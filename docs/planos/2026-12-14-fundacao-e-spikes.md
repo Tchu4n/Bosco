@@ -49,7 +49,7 @@ status: aguardando o dono
 - [x] Rust instalado em 2026-12-14 pelo rustup: `rustc` e `cargo` 1.100.1, com `clippy` e `rustfmt`.
 - [x] Bibliotecas do Tauri 2 instaladas em 2026-12-14, com a lista da página oficial de pré-requisitos (Debian/Ubuntu): webkit2gtk 4.1 (2.52.5), libsoup 3 (3.8.1), build-essential, libxdo, libssl, libayatana-appindicator3, librsvg2, file.
 - [x] Repositório privado criado pelo dono em 2026-12-14: [Tchu4n/Bosco](https://github.com/Tchu4n/Bosco), clonado em `~/Documents/Projetos/Bosco`. O vault e o `.gitignore` aguardam o primeiro commit do dono.
-- [ ] Um computador Windows para os spikes 4 e 5: o da cliente (Windows 11, 4 GB; o app vai pelo instalador gerado no CI). Uma VM local não cabe nos 21 GB livres do disco.
+- [x] Windows para o spike 5 (tarefa 7): o computador da cliente (Windows 11, 4 GB), por **acesso remoto** com a permissão dela, cerca de 30 minutos. O teste visual (tarefa 6) roda no CI e não precisa dele.
 - [x] `jq` (usado pelo hook do Claude Code): já instalado, versão 1.8.2.
 
 ### Tarefa 1: fundação do repositório
