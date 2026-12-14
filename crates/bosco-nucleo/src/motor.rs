@@ -126,8 +126,9 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
                 encaixou = true;
             }
         }
-        // Depois do plano as semanas são iguais: uma semana vazia quer dizer que o resto não cabe nunca.
-        let projetada = fim_do_plano.is_none_or(|fim| segunda > fim);
+        // Depois do plano as semanas são iguais: uma semana inteira (sem dias antes de `hoje`)
+        // vazia quer dizer que o resto não cabe nunca.
+        let projetada = segunda >= inicio && fim_do_plano.is_none_or(|fim| segunda > fim);
         match segunda.checked_add(1.week()).ok() {
             Some(proxima) if encaixou || !projetada => segunda = proxima,
             _ => break,

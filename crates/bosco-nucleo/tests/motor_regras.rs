@@ -249,6 +249,20 @@ fn previsao_depois_do_fim() {
 }
 
 #[test]
+fn hoje_no_fim_de_semana_depois_do_fim() {
+    let mut plano = plano_base();
+    plano.filas.insert(MAT, fila(MAT, 41..=52));
+    // Sábado depois da última fase: a semana de hoje não tem bloco, mas a seguinte tem.
+    let enc = encaixar(&plano, d(2027, 1, 23));
+    assert_eq!(onde(&enc, 41, 1), Some((d(2027, 1, 25), MANHA)));
+    assert_eq!(enc.previsao.get(&MAT), Some(&d(2027, 2, 9)));
+    assert!(enc.avisos.contains(&Aviso::PassaDoLimite {
+        materia: MAT,
+        termina: Some(d(2027, 2, 9)),
+    }));
+}
+
+#[test]
 fn fixture_enem_medicina_carrega() -> Result<(), Box<dyn std::error::Error>> {
     let plano: Plano = serde_json::from_str(include_str!("fixtures/enem_medicina.json"))?;
     let assuntos: usize = plano.filas.values().map(Vec::len).sum();
@@ -327,13 +341,14 @@ proptest! {
             for a in fila {
                 let feitas = (1..=a.blocos).filter(|p| partes.contains(&(a.id, *p))).count();
                 let completo = feitas == usize::from(a.blocos);
-                let avisado = enc.avisos.iter().any(|av| matches!(
+                let aviso = |sem_data: bool| enc.avisos.iter().any(|av| matches!(
                     av,
-                    Aviso::PassaDoLimite { materia: m, .. } if m == materia
+                    Aviso::PassaDoLimite { materia: m, termina } if m == materia && termina.is_none() == sem_data
                 ));
-                prop_assert!(completo || avisado, "assunto perdido: {a:?}");
+                // Assunto incompleto só com a fila sem fim (`termina: None`).
+                prop_assert!(completo || aviso(true), "assunto perdido: {a:?}");
                 if completo && enc.tarefas.iter().any(|t| t.assunto == a.id && t.dia > plano.limite) {
-                    prop_assert!(avisado, "passou do limite sem aviso: {a:?}");
+                    prop_assert!(aviso(false), "passou do limite sem aviso: {a:?}");
                 }
             }
         }

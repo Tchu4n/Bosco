@@ -24,6 +24,22 @@ Código descartável, só depois da aprovação do dono. Cada spike tem de 1 a 2
 - **Regras:** 10 testes de regra e 1 teste de propriedade, todos verdes; `clippy` estrito sem aviso. Duas regras ficaram ambíguas e o dono já decidiu: tempo livre como total da semana, nos últimos blocos de matéria; e a grade repetida depois da última fase, com `termina: None`.
 - **Datas:** o dono trocou o `chrono` pelo `jiff` em 2026-12-14 (RUSTSEC-2026-0543: o `chrono` está sem manutenção e não tem versão corrigida). Datas são `jiff::civil::Date`, e os portões estão verdes sem nenhum aviso ignorado.
 
+## Resultado do spike 1b (2026-12-14)
+3 sessões novas por linguagem (mesmo modelo, mesmo prompt, mesmos 10 testes de regra e mesmos tipos prontos; cada sessão escreveu só `encaixar`, numa pasta isolada, sem ver a outra versão nem o motor do repositório). Números conferidos pelo controlador rodando os testes e os linters de novo.
+
+| Medida (mediana das 3) | Rust | TypeScript |
+|---|---|---|
+| Testes que falharam na 1ª versão | 0 (0, 0, 0) | 0 (0, 0, 0) |
+| Rodadas até verde | 1 | 1 |
+| Erros do compilador / `tsc` | 0 (1, 0, 0) | 0 (0, 0, 0) |
+| Avisos do linter na 1ª passada (`clippy` pedantic × `eslint` strictTypeChecked) | 2 (2, 3, 1) | 0 (0, 0, 0) |
+| Linhas de `encaixar` (sem brancas e comentários) | 204 (192, 204, 217) | 100 (100, 121, 90) |
+| Blocos repetidos (`jscpd`, mín. 30 tokens) | 0 (0, 0, 1 de 7 linhas) | 0 (0, 0, 0) |
+
+- **Erros pegos antes de rodar:** empate. Nenhuma das 6 versões teve teste falhando, então não houve erro de regra para o compilador pegar. Os avisos do `clippy` eram de estilo (pedantic), não bugs.
+- **Repetição:** empate na mediana (0 × 0); uma sessão Rust repetiu um trecho de 7 linhas (2,9%).
+- **Leitura honesta:** os 10 testes foram fáceis demais para separar as linguagens (todas passaram de primeira). Pelo critério (Rust igual ou melhor nos dois), o ADR-002 está **confirmado**: empate em erros e em repetição. O código Rust saiu com o dobro de linhas.
+
 ## Respondido pelo dono (2026-12-14)
 Computador da cliente: Ryzen 3, 4 GB, Windows. Prioridade: código confiável gerado pelo Claude Code, sem precisar auditar. Prazo de janeiro: não importa. Backup: arquivo exportado. Instalador: sem assinatura.
 

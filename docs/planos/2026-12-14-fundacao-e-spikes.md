@@ -105,9 +105,9 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
 **Arquivos:**
 - Criar: `spikes/1b-ts/{package.json,tsconfig.json,src/encaixe.ts,test/encaixe.test.ts}` (descartável).
 
-- [ ] Em **3 sessões novas para cada linguagem**, com o mesmo prompt e sem mostrar a outra versão, pedir ao Claude Code a função `encaixar` em Rust e em TypeScript estrito, com os **mesmos 9 testes** (Vitest no TS). Comparar a **mediana** das 3 (A-13).
-- [ ] Comparar e registrar em `spikes.md`: quantos testes falharam na primeira versão de cada uma, quantas rodadas até ficar verde, avisos dos linters (`clippy` × `eslint`), linhas e blocos repetidos (`jscpd` nos dois).
-- [ ] Critério: Rust igual ou melhor em erros pegos antes de rodar e em repetição → ADR-002 confirmado. Pior nos dois → o ADR-002 volta para o dono (opção S4).
+- [x] Em **3 sessões novas para cada linguagem**, com o mesmo prompt e sem mostrar a outra versão, pedir ao Claude Code a função `encaixar` em Rust e em TypeScript estrito, com os **mesmos 9 testes** (Vitest no TS). Comparar a **mediana** das 3 (A-13).
+- [x] Comparar e registrar em `spikes.md`: quantos testes falharam na primeira versão de cada uma, quantas rodadas até ficar verde, avisos dos linters (`clippy` × `eslint`), linhas e blocos repetidos (`jscpd` nos dois). Registrado em 2026-12-14, com o `jscpd` rodado a pedido do dono.
+- [x] Critério: Rust igual ou melhor em erros pegos antes de rodar e em repetição → ADR-002 confirmado. Pior nos dois → o ADR-002 volta para o dono (opção S4). Resultado em 2026-12-14: empate nos dois → ADR-002 confirmado.
 
 ### Tarefa 4: spike 2, operações e desfazer
 
