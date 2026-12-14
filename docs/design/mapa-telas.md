@@ -1,0 +1,196 @@
+---
+title: Mapa da configuração e do planejamento
+date: 2026-12-12
+tags: [design, v2, configuracao, metas, fases]
+---
+
+# Mapa da configuração e do planejamento
+
+Regras que cada tela fixou. Este mapa é vivo: cada tarefa do plano acrescenta a sua parte. A origem das regras está na spec.
+
+## Menu
+- O item do menu se chama **Planejamento** (ícone `flag-banner`) e fica entre Calendário e Pendências. A escolha do nome foi do dono, em 2026-12-12.
+- O item tem a troca **Metas | Fases**, no mesmo padrão da troca Semana/Mês/Ano do Calendário.
+- O popup "Metas" do Hoje continua e mostra só as metas da semana.
+
+## Metas
+Telas: "Planejamento — metas", "Planejamento — metas, nova meta" e "Planejamento — metas, estourada".
+
+- **Tipos (4):**
+  - prazo de matéria (`calendar-check`)
+  - quantidade por período (`pencil-simple`)
+  - nota-alvo de simulado (`exam`)
+  - hábito (`arrows-clockwise`)
+- **Estados:**
+  - **cabe** (verde): termina antes do alvo;
+  - **apertada** (amarela): termina, mas com menos de 1 semana de sobra;
+  - **estoura** (vermelha): passa do alvo.
+- **Estourar avisa, não bloqueia.** O card mostra o atraso em texto (quebra a linha, não corta) e o botão "Ver saídas". Aberto, ele traz três saídas:
+  - estender a projeção;
+  - mais blocos para a matéria (mostrando quem perde);
+  - aceitar com aviso.
+- A barra de viabilidade **nunca passa do trilho**: um atraso de 12 semanas, com previsão depois da prova, enche a barra e o tamanho do atraso fica no texto.
+- **Nome da meta:**
+  - até 40 caracteres, com contador no campo ("16/40");
+  - na lista, cortado com "…" pela largura;
+  - a pílula de estado tem largura fixa (104), para as barras ficarem alinhadas.
+- A lateral mostra o resumo da viabilidade ("3 de 6 metas cabem") e a legenda dos estados.
+- Criar meta: os campos são tipo, nome, alvo, período e matéria. O aviso de que a meta não cabe aparece antes de criar, mas não impede a criação.
+
+## Fases
+Telas: "Planejamento — fases", "… dividir o plano" (modal) e "… começa no meio do ano".
+
+- **Faixa:**
+  - uma pílula clicável por fase, com largura proporcional aos dias e **mínimo de 40 px**;
+  - o que a fase curta ganha sai das outras, na proporção;
+  - a régua de meses é calculada fase a fase, então a fase esticada não desloca as datas das outras;
+  - a faixa começa no **início do plano**, não em janeiro.
+- **Pílula:**
+  - o tipo vem do ícone: Conteúdo `book-open`, Só simulados `exam`, Folga `calendar-x` com contorno tracejado;
+  - a cor lilás marca só a fase selecionada;
+  - abaixo de 100 px, a pílula mostra só o ícone, e o nome inteiro fica na legenda embaixo.
+- **Eventos:** reta final e data limite ficam em cima da faixa, com os mesmos ícones das pílulas do topo (`timer`, `star`). Eles substituem o ◆ do plano. A marca de "hoje" também fica em cima, para não cobrir o nome da fase.
+- **Detalhe da fase:**
+  - à esquerda, "Muda nesta fase"; à direita, em cinza, "Herdado de <fase anterior>";
+  - a primeira fase não herda nada e mostra "Define a base";
+  - os tipos são Conteúdo, Só simulados e Folga.
+- **Dividir o plano:**
+  - modelos Semestres, Trimestres, Meses, Ciclos de N semanas e Livre, com a prévia da faixa;
+  - a reta final continua como fase própria;
+  - cada fase nova começa herdando tudo.
+
+## Edição em níveis
+Tela: "Semana — editar, aplicar mudança".
+
+- A célula trocada fica com contorno de 2,5 e um lápis até a troca ser aplicada.
+- **"Aplicar a troca"** dá três opções, com "Só esta semana" já marcada:
+  - Só esta semana;
+  - Daqui pra frente;
+  - Até o fim da fase "<fase atual>".
+- **Cada opção mostra o efeito calculado antes de aplicar.** Se a opção faz uma matéria passar da reta final, o efeito aparece em vermelho, mas a opção continua disponível (avisa, não bloqueia). O efeito da opção marcada aparece num aviso Info.
+- Os dias que já passaram não mudam, e tudo pode ser desfeito.
+- O modal encosta à direita (`sobreposicao(direita=True)`) para a célula alterada continuar à vista.
+
+## Configuração
+Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "… nova matéria" (modal), "… filas e histórico" e "… revisão".
+
+- **Seções, nesta ordem:** Perfil, Plano, Blocos e dias, Grade semanal, Matérias e cores, Cursos e filas, Revisão, Histórico e Temas ("em breve").
+- **Perfil:**
+  - nome e aniversário;
+  - o nome alimenta as saudações, e o aniversário abre uma mensagem no Hoje.
+- **Plano:**
+  - nome, início e **data limite**; a reta final é uma fase (ver Plano genérico, abaixo);
+  - mudar uma data recalcula a previsão de todas as matérias;
+  - "Duplicar plano" copia fases, grade, metas e filas, e só as datas mudam;
+  - os planos arquivados ficam listados, com "Duplicar" e "Abrir";
+  - fases e metas ficam em Planejamento, não aqui.
+- **Blocos e dias:** os blocos com nome, início e fim, mais os dias ativos (de Seg a Dom) e os dias livres por semana.
+- **Grade:**
+  - a célula Treino é uma **atividade fixa**: não vem da fila e volta toda semana no mesmo bloco;
+  - o botão "+ Atividade fixa" fica no card.
+- **Revisão:**
+  - intervalos editáveis (Rev 1 = 1 dia, Rev 2 = 7, Rev 3 = 15, Rev 4 = 30), com um botão para acrescentar uma revisão;
+  - as sugestões seguem a ordem mais erros → pendentes → semana anterior, e a ordem se muda arrastando.
+- **Nova matéria** (pedido do dono, 2026-12-12):
+  - nome livre, com até 24 caracteres e contador, cortado com "…" nas telas estreitas;
+  - **ícone**: 48 ícones genéricos em 8 campos do conhecimento (Exatas, Natureza, Humanas, Linguagens, Tecnologia, Artes, Saúde, Negócios e direito), com busca. O app não é só para o ENEM: serve também a um curso online ou a um semestre de faculdade;
+  - **cor**: uma paleta de 12 pastéis predefinidos (tokens `paleta/…`) ou qualquer cor pelo círculo ao lado. O círculo é branco no centro e fica mais saturado em direção à borda, e a cor também pode ser digitada em hex;
+  - a prévia mostra a pílula com o nome, o ícone e a cor escolhidos;
+  - curso ou fila: começa com uma fila vazia ou importa um cronograma.
+
+## Aniversário
+Tela: "Hoje — aniversário".
+
+- A mensagem aparece **uma vez**, na primeira abertura do Bosco no dia do aniversário cadastrado no Perfil, sobre o Hoje.
+- Usa o mesmo molde da celebração de dia completo, mas em lilás (`ligado`), para não confundir com o dia dourado. Tem o ícone `cake` e só o botão Fechar.
+
+## Programar assuntos e montar a grade (2026-12-12)
+Telas: "Configuração — novo assunto", "… importar cronograma" e "… grade, escolher célula".
+
+- **Novo assunto** (na fila de uma matéria):
+  - campos: nome, **matéria** (seletor), tipo (Aula, Questões, Leitura, Projeto), quantos blocos ocupa, onde entra na fila, material ou link (com anexo) e prazo opcional;
+  - a matéria vem preenchida com a da fila de onde a janela abriu e pode ser trocada no seletor (pílula com `caret-down`). Pedido do dono em 2026-12-14;
+  - o efeito na previsão da matéria aparece antes de salvar ("Química termina 1 semana depois").
+- **Importar cronograma:**
+  - entrada por lista colada ou por arquivo (planilha, texto ou PDF);
+  - cada linha vira um assunto, e prefixos como "Semana 1 —" e números são tirados do nome;
+  - a prévia numerada mostra quantos assuntos foram encontrados;
+  - dá para escolher os blocos por assunto e onde os assuntos entram na fila;
+  - o efeito na previsão aparece antes de confirmar, e a importação pode ser desfeita pelo Histórico.
+- **Célula da grade:**
+  - um clique abre um menu logo abaixo da célula, que fica com um anel em volta;
+  - no menu: as matérias como pílulas (a atual tem o anel), "+" para criar uma matéria, atividade fixa, revisão, simulado e livre;
+  - a escolha vale para toda semana. Para mudar uma semana só, a pessoa usa a tela Semana, com a edição em níveis.
+
+## Plano genérico (2026-12-12)
+Spec: plano genérico. Telas: "Configuração — novo evento", "Simulados — ENCCEJA · Fatec · UERJ" e "Hoje — semana de evento". Também mudaram: Configuração — perfil e plano, Planejamento — fases, Mês e ano e Simulados — nova categoria.
+
+- **Eventos:**
+  - uma data com nome, que vale para o plano todo ou para uma matéria;
+  - a data limite é o evento obrigatório que fecha o plano;
+  - no Plano, cada linha mostra o escopo, a data e a previsão ("Matemática termina 11 ago, 11 dias antes");
+  - os eventos aparecem na faixa de fases, com ícone e nome, e no calendário do Mês e ano;
+  - um evento de matéria aparece no Hoje **só na semana do evento**, como aviso Info no topo dos blocos.
+- **Reta final:** não é mais um campo do Plano, é só uma fase do tipo "Só simulados".
+- **"Salvar como modelo"** fica ao lado de "Duplicar plano". Por enquanto, o único modelo pronto é o ENEM.
+- **Simulados:**
+  - a categoria define as **partes da prova** (nome, cor, questões), como pontua (acertos, nota com **escala livre**, ou feito/não feito), quantos dias tem a prova e a meta de tempo;
+  - numa categoria com provas diferentes, cada linha da tabela mostra as partes e o resultado na escala daquela prova.
+- **A faixa de fases** marca "hoje" com um traço sem rótulo, explicado na legenda junto com "evento". O rótulo batia no evento da mesma semana.
+
+## Assistente de configuração inicial (aprovado pela cliente em 2026-12-14)
+Spec: [assistente](../specs/2026-12-13-assistente-configuracao-design.md). Regras em [Assistente inicial](../sistema/assistente-inicial.md). Telas: "Assistente — 1 Perfil", "— 2 Datas" (e "plano curto", "reta final personalizada"), "— 3 Matérias" (e "do zero"), "— 4 Dia", "— 5 Assuntos", "— Resumo", "— Mais detalhes" (e "eventos"), "Hoje — primeiro dia" e "Hoje — vazio, configuração pela metade".
+
+- Tela cheia, sem o menu: perguntas à esquerda (860), prévia do plano à direita (580). Indicador "N de 5" e Sair no topo.
+- A prévia cresce a cada passo (saudação → faixa do plano → matérias → semana → assuntos). A parte do passo atual fica num card com contorno; o resto, esmaecido. No Resumo, tudo aparece sem destaque. Nada na prévia é clicável.
+- Pular por enquanto nas telas 1, 4 e 5. Continuar em verde, Voltar à esquerda.
+- Matérias do modelo vêm marcadas (Caixa de marcar) com ícone e cor sugeridos; o lápis troca. Do zero, a pessoa escreve o nome.
+- Assuntos: por matéria, Importar cronograma, Digitar ou Depois (padrão). O cartão "Planejar com a sua IA" (`sparkle`) aparece sempre; com 6 meses ou mais, em destaque e recomendando.
+- Plano com menos de 4 semanas: aviso em vermelho, sem bloquear.
+- Primeiro Hoje: a matéria que ficou para depois aparece como "sem assuntos ainda", com "Adicionar assuntos"; sem pendência nem notificação.
+- Saiu no meio: o Hoje vazio vira "Seu plano está quase pronto", com "Continuar configuração".
+
+### Mudanças de 2026-12-14 (pedidas pelo dono, aprovadas)
+- **"Marcos" virou "Eventos"** em todas as telas e regras.
+- **Reta final no passo 2:** Sem · Padrão · Personalizada. Padrão começa 9 semanas antes da data limite e acompanha a data. Personalizada pede a data de início ou quantas semanas antes; o 2º semestre encolhe para caber. Sem: o plano todo é de conteúdo, e a reta final pode ser criada depois em Planejamento → Fases. Plano do zero e plano curto vêm com Sem.
+- **Tempo livre planejado no passo 4** (e em Configuração → Blocos e dias): quanto (horas) e por qual período (semana, mês ou fase). Regra no [motor](../sistema/motor.md#tempo-livre-planejado).
+- **Resumo:** além de Começar, tem **Configurar mais detalhes** (secundário).
+- **Mais detalhes** (opcional): lista com Eventos, Fases, Metas, Atividades fixas, Simulados, Lembretes, Revisão e Conectar a IA. Cada linha abre a seção, que usa as mesmas janelas da Configuração; uma seção já feita mostra o resumo ("3 eventos") e Editar. Concluir leva ao Hoje a qualquer momento. Na seção Eventos, a faixa da prévia mostra os eventos só com ícone, porque os nomes estão na lista.
+- **Fim do dia com tarefa aberta** (tela "Hoje — ficou de ontem"): na abertura seguinte, a janela "Ficou de ontem" (ícone `person-simple-run`) pergunta: No próximo tempo livre · Num dia que eu escolher · A fila anda, com o efeito de cada opção e um aviso Info para a opção marcada. A caixa "Não perguntar de novo" vem desmarcada. Regra em [Dia e tarefas](../sistema/dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta).
+
+## Telas que faltavam (2026-12-14)
+Pedido do dono: fechar todas as telas do computador. As do celular ficam fora por enquanto, e o assistente de conectar a IA vem depois de um brainstorm.
+
+- **Mais detalhes, uma tela por seção:** Fases, Metas, Atividades fixas, Simulados, Lembretes e Revisão, além de Eventos. Todas usam o molde do assistente: topo "Mais detalhes · <seção>", Voltar, Pular por enquanto e Salvar. A prévia destaca a parte que a seção muda: a faixa do plano em Fases e Eventos, a semana em Atividades fixas (a atividade fica escura, como a pílula Treino). Nas outras seções, nada fica em destaque.
+  - Metas começa vazia, com os 4 tipos e um exemplo de cada; Criar abre a janela Nova meta já com o tipo.
+  - Lembretes traz as categorias do modelo ENEM (Questão, Aula, Anki, Isolada) já ligadas; quem não usar desliga.
+  - Simulados traz as categorias do modelo (ENEM e Treinamento Enem), com Editar.
+- **Ficou de ontem:**
+  - "dia escolhido": abaixo da opção aparecem o dia (campo de data) e o bloco. Se o bloco estourar, aparece um aviso vermelho, mas a escolha continua possível (avisa, não bloqueia);
+  - "várias tarefas": cada tarefa tem o próprio destino (Tempo livre · Escolher dia · Fila anda), e "Para todas" aplica um destino a todas de uma vez. O aviso mostra o efeito somado.
+- **Registrar simulado:** categoria, prova, data, tempo (vem do cronômetro, se usado) e acertos por parte da categoria, com o total. "Erros por assunto" é opcional e alimenta as sugestões de revisão.
+- **Registrar lista:** lista, data, acertos, tempo e o diagnóstico calculado na hora (chip do semáforo).
+- **Semana — dois dias trocados:** depois de arrastar um dia sobre outro, os dois trocam de lugar e um toast traz Desfazer.
+- **Nova atividade fixa:** nome, dias, bloco, duração e em que fases vale, com o efeito na matéria que perde o tempo.
+- **Nova categoria de lembrete:** nome e ícone; a categoria vira um filtro em Pendências.
+- **Gerar relatório:** período, o que entra (caixas), a prévia do texto, e os botões Copiar texto e Baixar arquivo. Nada sai do Bosco sem a pessoa copiar ou baixar.
+
+## Assistente de conectar a IA (2026-12-14)
+Spec: [assistente de IA](../specs/2026-12-14-assistente-ia-design.md). Telas: "Assistente IA — 1 App ou terminal", "— 2 Qual IA" (e "Claude"), "— 3 Instalar" (esperando, achei, terminal), "— 4 Entrar", "— 5 Conectar" (antes, conectado, erro), "— 6 Pronto" e "Configuração — IA".
+
+- Mesmo molde do assistente inicial, com "N de 6". À direita, o painel **Sua IA no Bosco**: Modo, IA, Instalada, Conta e Ligada ao Bosco. O item feito ganha contorno, valor e check; o que falta fica tracejado e esmaecido, com "a fazer". No passo 6, o painel lista o que a IA pode fazer.
+- Opções de rádio para App ou Terminal e Gemini ou Claude, cada uma com a vantagem ou o custo embaixo. Escolher Claude mostra o aviso azul do plano Pro, sem bloquear.
+- Instalar: sistema detectado com troca (Windows, Mac, Linux), passos numerados, e uma caixa tracejada "Esperando a instalação…" com **Já instalei**. Ao achar, a caixa vira o aviso azul "Achei o …". No terminal, a linha de instalação fica num quadro com **Copiar**.
+- Conectar: um botão; conectado vira aviso azul; erro vira aviso vermelho que diz o que fazer, com **Tentar de novo** e **Fazer manualmente**.
+- Pronto: três pedidos de exemplo (o primeiro em destaque), **Abrir minha IA** e a nota do Histórico ("IA via MCP").
+- **Configuração → IA** (entre Histórico e Temas): estado da ligação, Testar, Desconectar (vermelho) e Conectar outra IA.
+- **Qual IA:** nota embaixo das opções: o Bosco funciona com qualquer IA local que aceite conectores; o assistente ensina duas.
+- **Presets** (tela Pronto e Configuração → IA): cartão lilás com selo, nome, chip "preset", descrição e **Usar preset**. Fica acima dos pedidos de exemplo. Primeiro preset: [ENEM Medicina](../presets/enem-medicina.md).
+- **Primeiro dia:** o sino fica quieto, sem número nem anel (nada aconteceu ainda). Parâmetro `notif` em `hoje_base`.
+
+## Cronômetro em tela cheia (2026-12-14)
+Tela: "Simulados — cronômetro em tela cheia". Pedido da cliente.
+
+- Botão de tela cheia (`corners-out`) no card Cronômetro, ao lado de pausar e parar.
+- Tela sem menu: "Cronometrando", o nome da prova, o tempo em 160 px (o mesmo desenho do relógio do Hoje: branco, contorno navy de 6 e sombra lilás), a barra da meta, a linha da meta e os controles. "Sair da tela cheia" (`corners-in`) e "Esc" no canto.
+- O tempo de 160 px é a única exceção da escala de texto.

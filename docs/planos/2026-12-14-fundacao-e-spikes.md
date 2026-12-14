@@ -1,0 +1,183 @@
+---
+title: "Plano 1: fundação e spikes"
+date: 2026-12-14
+tags: [plano, stack, spikes]
+status: aguardando o dono
+---
+
+# Plano 1: fundação e spikes
+
+> **Para agentes:** use superpowers:executing-plans (ou subagent-driven-development, se o dono pedir). Passos com `- [ ]`. **Nada deste plano roda antes do "pode codar" do dono.**
+
+**Meta:** montar o repositório com portões automáticos de qualidade e provar, com os spikes, que a stack aceita aguenta as partes difíceis do Bosco.
+
+**Arquitetura:** workspace Cargo com a crate `bosco-nucleo` (motor + operações + SQLite), o binário `bosco-mcp` (rmcp) e o app Tauri 2, cuja interface é React 19 + Mantine 9. A interface só desenha e chama comandos; toda regra fica no núcleo.
+
+**Ferramentas:** Rust estável (rustup), Tauri 2, rusqlite (`bundled`), rmcp 3.x, React 19, Mantine 9, Vite, Vitest, Playwright, pnpm, GitHub Actions.
+
+**Ajustes de 2026-12-14:** este plano já incorpora a [auditoria do workflow](2026-12-14-auditoria-workflow-e-caminho.md) (achados A-01, A-03 a A-11, A-13 a A-15, revisão R-1) e o [kit do Claude Code](2026-12-14-kit-claude-code.md).
+
+**Spec:** [spikes](../stack/spikes.md), [brainstorm, seção 9](../stack/BRAINSTORM.md), [ADRs](../stack/adr/INDEX.md), [handoff](../design/HANDOFF.md), [sistema](../sistema/INDEX.md).
+
+## Restrições globais
+
+- **Portões que recusam código** (o dono não audita; a máquina audita): `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` com `clippy::pedantic` ligado no workspace, `cargo test --workspace`, `tsc --noEmit` com `strict: true`, `eslint` sem aviso, `vitest run`. O CI roda tudo em **Ubuntu e Windows**, e nada entra com portão vermelho.
+- **Sem duplicação:** nenhuma regra de negócio fora de `bosco-nucleo`. A interface e o `bosco-mcp` só chamam funções do núcleo.
+- **Sem `unwrap()` / `expect()` fora de testes** (lint `clippy::unwrap_used` e `clippy::expect_used` como erro).
+- **Lints num só lugar** (`Cargo.toml` da raiz): `[workspace.lints.rust] unsafe_code = "forbid"`; `[workspace.lints.clippy] pedantic = { level = "warn", priority = -1 }`, `unwrap_used` e `expect_used` como `deny`, e cada exceção ao pedantic listada ali com o motivo. `#[allow]` no código só com comentário do motivo (A-04, A-05).
+- **Tipos gerados:** tipos que a interface recebe do Rust são gerados com tauri-specta v2 + specta v2 em `app/src/bindings.ts`; nunca escritos à mão (A-03).
+- **Escrita no banco:** sempre `BEGIN IMMEDIATE` (`TransactionBehavior::Immediate`), com `busy_timeout` de 5 s; transação DEFERRED não espera o timeout ao passar de leitura a escrita (A-09).
+- **Esquema versionado:** `PRAGMA user_version` e migrações em SQL embutidas, aplicadas numa transação ao abrir (A-01).
+- **Um comando de pronto:** `scripts/portoes.sh` (fmt, clippy, test, `cargo deny`, tsc, eslint, vitest, hex). Pronto = código 0.
+- Banco: SQLite com `rusqlite` e a feature `bundled` (não depende de SQLite no Windows); modo WAL. A cliente usa **Windows 11**, que já traz a WebView2 [Inferência; conferir na tarefa 7].
+- Datas: `chrono::NaiveDate`, semana começando na segunda, horário local; sem fuso.
+- Código de spike é descartável: pode virar a base do Plano 2 só se passar no critério e nos portões.
+- Commits: só o dono faz commit e cria branch (regra escrita no `CLAUDE.md` da raiz, tarefa 1).
+
+## Foco da revisão
+
+1. **App e IA gravando ao mesmo tempo:** nenhuma escrita se perde, e nenhum "database is locked" chega à pessoa → teste na tarefa 5.
+2. **Plano que não cabe:** a fila termina depois da data limite; a previsão mostra a data real, e nada trava (avisa, não bloqueia) → teste na tarefa 2.
+3. **Assunto maior que o espaço do dia:** um assunto de 2 blocos com só 1 bloco livre no dia continua no próximo bloco da matéria → teste na tarefa 2.
+4. **Caminho do Windows com acento** (`C:\Users\Conceição\...`): o banco abre e grava → teste na tarefa 4 (CI Windows).
+5. **Instalador sem assinatura:** a instalação passa pelo aviso do Windows sem pedir ferramenta de desenvolvimento → verificação na tarefa 7.
+
+---
+
+### Tarefa 0: pré-requisitos (o dono faz ou autoriza)
+
+- [x] Rust instalado em 2026-12-14 pelo rustup: `rustc` e `cargo` 1.100.1, com `clippy` e `rustfmt`.
+- [x] Bibliotecas do Tauri 2 instaladas em 2026-12-14, com a lista da página oficial de pré-requisitos (Debian/Ubuntu): webkit2gtk 4.1 (2.52.5), libsoup 3 (3.8.1), build-essential, libxdo, libssl, libayatana-appindicator3, librsvg2, file.
+- [x] Repositório privado criado pelo dono em 2026-12-14: [Tchu4n/Bosco](https://github.com/Tchu4n/Bosco), clonado em `~/Documents/Projetos/Bosco`. O vault e o `.gitignore` aguardam o primeiro commit do dono.
+- [ ] Um computador Windows para os spikes 4 e 5: o da cliente (Windows 11, 4 GB; o app vai pelo instalador gerado no CI). Uma VM local não cabe nos 21 GB livres do disco.
+- [x] `jq` (usado pelo hook do Claude Code): já instalado, versão 1.8.2.
+
+### Tarefa 1: fundação do repositório
+
+**Arquivos:**
+- Criar: `CLAUDE.md`, `Cargo.toml` (workspace, com os lints), `rust-toolchain.toml`, `deny.toml`, `crates/bosco-nucleo/{Cargo.toml,src/lib.rs}`, `scripts/portoes.sh`, `scripts/hook-portoes.sh`, `.claude/settings.json`, `.github/workflows/ci.yml`.
+- Já existe: `.gitignore` (criado em 2026-12-14).
+
+**Interfaces:**
+- Produz: o workspace com os membros `crates/bosco-nucleo`, `crates/bosco-mcp` (tarefa 5) e `app/src-tauri` (tarefa 6); lints em `[workspace.lints]`.
+
+- [ ] Criar o `CLAUDE.md`, os dois scripts e o `.claude/settings.json` **como estão no [kit](2026-12-14-kit-claude-code.md)**, seções (a), (c) e (d). Confirmar no Claude Code, com `/hooks`, que o hook `Stop` aparece e bloqueia: um teste vermelho de propósito faz o Claude continuar em vez de encerrar.
+- [ ] Teste de fumaça: `crates/bosco-nucleo/src/lib.rs` com `pub fn versao() -> &'static str` e um teste `versao_nao_vazia`.
+- [ ] Rodar `scripts/portoes.sh`. Esperado: código 0. Conferir com `cargo clippy --explain too_many_lines` o nome e o limite do lint de função longa, e registrar no kit.
+- [ ] Auditoria de dependências: `deny.toml` mínimo (avisos, licenças, origens) e `cargo deny check` verde. Para o pnpm, confirmar o comando de auditoria na documentação oficial antes de pô-lo no script (A-06).
+- [ ] CI: um job que roda `scripts/portoes.sh` em `ubuntu-latest` e `windows-latest` (no Windows, via Git Bash). Esperado: verde nos dois; registrar o tempo de cada um.
+- [ ] Prova de que o portão recusa: um `unwrap()` num ramo de teste temporário deixa o CI vermelho; depois o ramo é removido.
+
+### Tarefa 2: spike 1, o motor em Rust
+
+**Arquivos:**
+- Criar: `crates/bosco-nucleo/src/{modelo.rs,motor.rs}`, `crates/bosco-nucleo/tests/motor_regras.rs`, `crates/bosco-nucleo/tests/fixtures/enem_medicina.json`, `crates/bosco-nucleo/benches/encaixe.rs`.
+
+**Interfaces:**
+- Produz:
+  - `modelo.rs`: `MateriaId(u32)`, `AssuntoId(u32)`, `Assunto { id, materia: MateriaId, nome: String, blocos: u8, adiamentos: u8 }`, `Celula { dia_semana: Weekday, bloco: u8, conteudo: Conteudo }` com `enum Conteudo { Materia(MateriaId), Revisao, Simulado, AtividadeFixa(String), Livre }`, `Fase { inicio: NaiveDate, fim: NaiveDate, tipo: TipoFase, grade: Option<Vec<Celula>> }` com `enum TipoFase { Conteudo, SoSimulados, Folga }`, `Plano { inicio, limite: NaiveDate, fases: Vec<Fase>, filas: BTreeMap<MateriaId, Vec<Assunto>>, feitas: Vec<Tarefa>, tempo_livre_blocos_semana: u8 }`.
+  - `motor.rs`: `pub fn encaixar(plano: &Plano, hoje: NaiveDate) -> Encaixe`, com `Encaixe { tarefas: Vec<Tarefa>, previsao: BTreeMap<MateriaId, NaiveDate>, avisos: Vec<Aviso> }`, `Tarefa { dia: NaiveDate, bloco: u8, assunto: AssuntoId, parte: u8 }`, `enum Aviso { PassaDoLimite { materia: MateriaId, termina: NaiveDate }, AssuntoAdiado { assunto: AssuntoId } }`.
+  - `modelo.rs` também define `Estado` (o plano em memória que o motor recebe e as operações alteram: `Plano` + `feitas`), usado pela tarefa 4 (A-15).
+  - O motor é **puro**: sem banco, sem relógio do sistema (o `hoje` entra por parâmetro).
+
+Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir de seg 2027-01-04, grade seg–sex com Manhã = Mat e Tarde = Quí, fila Mat `[A1(1), A2(2), A3(1)]` e fila Quí `[Q1(1), Q2(1)]` (número = blocos).
+
+- [ ] Testes, em `tests/motor_regras.rs`, um por regra de [motor.md](../sistema/motor.md):
+  - `r1_so_a_fila_afetada_se_move`: acrescentar Q3 à fila de Quí não muda nenhuma tarefa de Mat.
+  - `r2_passado_nao_muda`: com `hoje = 2027-01-06` e A1 feita em 2027-01-04, A1 continua em 2027-01-04.
+  - `r3_ordem_da_fila`: A1 vem antes de A2, e A2 antes de A3.
+  - `r4_assunto_de_dois_blocos`: A2 ocupa as manhãs de 2027-01-05 (parte 1) e 2027-01-06 (parte 2).
+  - `previsao_mat`: a previsão de Mat é 2027-01-07.
+  - `r7_adiado_tres_vezes`: um assunto com `adiamentos = 3` gera `Aviso::AssuntoAdiado`.
+  - `passa_do_limite_avisa_e_nao_trava`: com o limite em 2027-01-06, a previsão de Mat é 2027-01-07 e sai `Aviso::PassaDoLimite`; as tarefas são geradas mesmo assim.
+  - `so_simulados_nao_recebe_assunto`: uma fase `SoSimulados` de 2027-01-11 a 2027-01-15 não recebe nenhuma tarefa.
+  - `tempo_livre_fica_nos_ultimos_blocos`: fila de Mat com `[B1..B6]` (1 bloco cada) e `tempo_livre_blocos_semana = 1` → B1 a B4 de seg a qui, a manhã de sex 2027-01-08 fica sem tarefa, e B5 vai para seg 2027-01-11 ([motor.md](../sistema/motor.md#tempo-livre-planejado)).
+- [ ] Rodar `cargo test -p bosco-nucleo`. Esperado: falham, porque o motor ainda não existe.
+- [ ] Implementar `encaixar` até todos passarem. A regra 5 (recálculo fora do histórico) é da tarefa 4.
+- [ ] Teste de propriedade (`proptest`) `encaixar_nao_perde_nem_duplica`: para planos gerados (filas de 0 a 30 assuntos de 1 a 3 blocos, grades com 0 a 3 blocos por dia), cada assunto da fila aparece nas tarefas com exatamente `blocos` partes ou fica depois da data limite com `Aviso::PassaDoLimite`; nenhum aparece duas vezes (A-07).
+- [ ] Gerar a fixture `enem_medicina.json` a partir do anexo de [presets/enem-medicina.md](../presets/enem-medicina.md): 8 matérias, cerca de 640 assuntos de 1 bloco, a grade do modelo ENEM e 44 semanas.
+- [ ] Desempenho: o bench `encaixe_enem_medicina` em `--release` mede menos de **50 ms** por encaixe completo.
+- [ ] Portões verdes. Registrar no [spikes.md](../stack/spikes.md): tempo medido, linhas de código e se alguma regra ficou ambígua (uma regra ambígua volta para o dono antes de seguir).
+
+### Tarefa 3: spike 1b, Rust × TypeScript com o Claude Code
+
+**Arquivos:**
+- Criar: `spikes/1b-ts/{package.json,tsconfig.json,src/encaixe.ts,test/encaixe.test.ts}` (descartável).
+
+- [ ] Em **3 sessões novas para cada linguagem**, com o mesmo prompt e sem mostrar a outra versão, pedir ao Claude Code a função `encaixar` em Rust e em TypeScript estrito, com os **mesmos 9 testes** (Vitest no TS). Comparar a **mediana** das 3 (A-13).
+- [ ] Comparar e registrar em `spikes.md`: quantos testes falharam na primeira versão de cada uma, quantas rodadas até ficar verde, avisos dos linters (`clippy` × `eslint`), linhas e blocos repetidos (`jscpd` nos dois).
+- [ ] Critério: Rust igual ou melhor em erros pegos antes de rodar e em repetição → ADR-002 confirmado. Pior nos dois → o ADR-002 volta para o dono (opção S4).
+
+### Tarefa 4: spike 2, operações e desfazer
+
+**Arquivos:**
+- Criar: `crates/bosco-nucleo/src/{operacoes.rs,banco.rs}`, `crates/bosco-nucleo/tests/oplog.rs`.
+
+**Interfaces:**
+- Consome: `modelo.rs`.
+- Produz:
+  - `enum Operacao { CriarAssunto(Assunto), RemoverAssunto(AssuntoId), MarcarFeita(Tarefa), ... }` com `fn inversa(&self, antes: &Estado) -> Operacao`;
+  - `struct Lote { id: u64, autor: Autor, operacoes: Vec<Operacao> }` com `enum Autor { Pessoa, IaMcp }`;
+  - `Banco::abrir(caminho: &Path) -> Result<Banco, Erro>`, `Banco::aplicar(&mut self, lote: Lote) -> Result<u64, Erro>` (uma transação), `Banco::desfazer(&mut self) -> Result<Option<u64>, Erro>` e `Banco::refazer`;
+  - tabela `operacao (id, lote, autor, quando, dados, inversa)`.
+
+- [ ] Testes em `tests/oplog.rs`:
+  - `desfazer_lote_de_importacao`: aplicar um lote de 44 `CriarAssunto`, fechar, reabrir, desfazer → o hash do estado é igual ao de antes do lote.
+  - `mil_operacoes`: 1.000 lotes de 1 operação, todos desfeitos → o estado vazio.
+  - `recalculo_nao_e_passo`: depois de `MarcarFeita`, o histórico tem 1 lote, não 2.
+  - `caminho_com_acento`: abrir o banco em `<tmp>/Conceição/bosco.db` e gravar.
+  - `migracao_v1_para_v2`: um banco criado com o esquema 1 abre com o código do esquema 2, os dados continuam e o `user_version` vira 2 (A-01).
+  - Propriedade (`proptest`) `aplicar_e_desfazer_volta_igual`: para sequências geradas de lotes, aplicar tudo e desfazer tudo devolve o hash do estado inicial (A-07).
+- [ ] Rodar: falham. Implementar. Rodar: passam, no Ubuntu e no Windows (CI).
+- [ ] Registrar o resultado no `spikes.md`.
+
+### Tarefa 5: spike 3, a IA com o app aberto
+
+**Arquivos:**
+- Criar: `crates/bosco-mcp/{Cargo.toml,src/main.rs}`, `crates/bosco-nucleo/tests/concorrencia.rs`.
+
+**Interfaces:**
+- Consome: `Banco::aplicar` e `Banco::desfazer` (tarefa 4).
+- Produz:
+  - o binário `bosco-mcp` (stdio, rmcp 3.x), que **abre o banco direto** (ADR-004 revisado, R-1), com as ferramentas `listar_materias`, `criar_assuntos(materia: String, nomes: Vec<String>, blocos: u8)` (um lote) e `desfazer_ultimo`;
+  - `Banco::versao_dados(&self) -> i64` (`PRAGMA data_version`), que a interface consulta a cada 500 ms para saber que outro processo gravou.
+
+- [ ] Teste `duas_conexoes_gravando`: dois processos gravam 200 lotes cada, ao mesmo tempo, com transações IMMEDIATE e `busy_timeout` de 5 s → 400 lotes no banco e nenhum erro.
+- [ ] Teste `leitura_antes_da_escrita`: cada lote lê o estado antes de gravar (como o desfazer faz) e mesmo assim nenhum `SQLITE_BUSY` chega a quem chamou (A-09).
+- [ ] Teste `versao_muda_com_escrita_externa`: o processo B grava e `versao_dados` do processo A muda.
+- [ ] Manual, com o dono: ligar o `bosco-mcp` ao agy e ao Claude Code; pedir "crie 10 assuntos de Física"; ver a mudança na tela (tarefa 6) em menos de **1 s**; desfazer pelo app e ver os 10 sumirem.
+- [ ] Registrar no `spikes.md`. Se falhar, o ADR-004 volta para revisão.
+
+### Tarefa 6: spike 4, a identidade no Tauri com Mantine
+
+**Arquivos:**
+- Criar: `app/` (Tauri 2 + Vite + React 19 + Mantine 9), `app/scripts/gerar-tema.ts`, `app/src/tema/` (gerado), `app/src/componentes/{BotaoAdesivo.tsx,Bloco.tsx,Tarefa.tsx}`, `app/src/telas/Hoje.tsx`, `app/tests/visual.spec.ts`.
+
+**Interfaces:**
+- Consome: `docs/design/tokens.dtcg.json`.
+- Produz: `gerar-tema.ts` lê o DTCG e escreve `tema/variaveis.css` (uma variável por token) e `tema/mantine.ts` (`createTheme`, escalas de 10 tons para as cores que o Mantine exige). O comando Tauri `hoje(data: NaiveDate) -> Encaixe` (A-14), anotado para o tauri-specta, chama `bosco_nucleo::motor::encaixar`.
+
+- [ ] Gerar `app/src/bindings.ts` com o tauri-specta; o CI falha se o arquivo gerado mudar sem estar no pull request (`git diff --exit-code app/src/bindings.ts`) (A-03).
+- [ ] Teste `tema_cobre_todos_os_tokens`: cada token do DTCG tem uma variável CSS, e nenhum arquivo em `app/src` tem cor em hex (lint por regex no CI).
+- [ ] Tela Hoje com os dados de exemplo da tela "Hoje" do FigCraft, e o Botão adesivo com os 5 estados e a animação do [DESIGN.md](../design/DESIGN.md).
+- [ ] Teste visual: a interface buildada pelo Vite, aberta no **Chromium do Playwright** em 1440 × 900 (a WebView2 do Windows 11 é do Edge, baseada no Chromium), comparada com `docs/design/telas/Hoje.png` → diferença **< 2% dos pixels**. O Playwright não dirige a janela do Tauri; o teste de fumaça do app inteiro com WebDriver (`@wdio/tauri-service`, recomendado pela doc do Tauri) fica para o Plano 2 (A-11).
+- [ ] Contar os ajustes forçados no Mantine (`!important`, sobrescrita de classe interna). Mais de 10 → o ADR-006 volta para o dono.
+- [ ] Registrar no `spikes.md`.
+
+### Tarefa 7: spike 5, instalar na máquina da cliente
+
+**Arquivos:**
+- Modificar: `.github/workflows/ci.yml` (job `instalador` no `windows-latest`, com o instalador NSIS sem assinatura como artefato).
+
+- [ ] O CI gera o instalador `.exe`.
+- [ ] Manual, com o dono, num Windows de 4 GB (o da cliente): instalar passando pelo aviso "O Windows protegeu o computador" → "Mais informações" → "Executar assim mesmo"; abrir; gravar; fechar; reabrir.
+- [ ] Conferir que a WebView2 já está no Windows 11 da cliente (o app abre sem instalar nada a mais).
+- [ ] Carregar o plano ENEM Medicina (~640 itens), usar por 10 minutos e medir a **soma de todos os processos** no Gerenciador de Tarefas: o app, os `msedgewebview2.exe` dele e o `bosco-mcp`. Esperado: **< 250 MB**; acima de 400 MB, o ADR-001 volta para revisão (A-10).
+- [ ] Registrar no `spikes.md`.
+
+### Tarefa 8: fechar o Plano 1
+
+- [ ] Atualizar cada ADR com o resultado do spike dele (confirmado ou de volta para o dono).
+- [ ] Se tudo passar: escrever o Plano 2 (o núcleo de verdade: o modelo de dados completo, as fatias do [workflow](../workflow.md) e as telas na ordem de valor).
+
+Related: [Planos](../INDEX.md) · [Spikes](../stack/spikes.md) · [Stack](../decisoes/2026-12-14-stack.md)

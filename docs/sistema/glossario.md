@@ -1,0 +1,37 @@
+---
+title: Glossário
+date: 2026-12-13
+tags: [sistema, glossario]
+---
+
+# Glossário
+
+| Termo | Significado |
+|---|---|
+| **Plano** | O planejamento de um objetivo (ex.: ENEM 2027): nome, início, fases, eventos e data limite. Um ativo por vez. |
+| **Data limite** | O evento obrigatório que fecha o plano (a prova, o fim do semestre). |
+| **Fase** | Trecho do plano com tipo próprio (Conteúdo, Só simulados, Folga); muda o que quiser e herda o resto da anterior. |
+| **Reta final** | Uma fase do tipo Só simulados, antes da data limite. Opcional. |
+| **Evento** | Data com nome (prova, entrega, inscrição), do plano todo ou de uma matéria. |
+| **Próximo evento relevante** | A reta final, se existir; senão a data limite. Referência das previsões e das pílulas "N semanas até…". |
+| **Tempo livre planejado** | Horas por período que o motor deixa sem assunto novo; absorve atrasos antes de empurrar a fila. |
+| **Bloco** | Faixa de horário do dia (ex.: Manhã 06:00–10:50). Quantidade e horários configuráveis. |
+| **Grade semanal** | O que cada célula (dia × bloco) recebe: matéria, atividade fixa, revisão, simulado ou livre. Pertence a uma fase. |
+| **Atividade fixa** | Célula que não vem da fila e volta toda semana no mesmo bloco (ex.: Treino). |
+| **Matéria** | Nome, ícone e cor escolhidos pela pessoa; tem uma fila. |
+| **Fila** | Os assuntos de uma matéria, em ordem. |
+| **Assunto** | Unidade de conteúdo da fila, de uma matéria (escolhida ao criar): tipo (Aula, Questões, Leitura, Projeto), blocos que ocupa, material, prazo opcional. |
+| **Curso** | Origem de uma fila, importada de um cronograma (lista colada, planilha, texto ou PDF). |
+| **Tarefa** | Um assunto encaixado num bloco de um dia: Pendente, Atual, Feita ou Atrasada. |
+| **Atrasada** | Tarefa arrastada de um bloco anterior do mesmo dia. |
+| **Assunto adiado** | Assunto adiado 3 vezes seguidas; ganha um card com saídas. Chamado de "assunto emperrado" até 2026-12-14. |
+| **Revisão sugerida** | Sugestão do que revisar num bloco de revisão (mais erros, revisões pendentes, semana anterior). |
+| **Dia completo** | Dia em que tudo o que foi proposto foi feito no mesmo dia; fica dourado. |
+| **Meta** | Prazo de matéria, quantidade por período, nota-alvo ou hábito; cabe, apertada ou estoura. |
+| **Pendência / lembrete** | Algo a fazer, com categoria criada pela pessoa, data limite e recorrência opcional; insiste depois do prazo. |
+| **Categoria de simulado** | Agrupamento de provas comparáveis, com nível, partes da prova e forma de nota. |
+| **Partes da prova** | Divisões de uma prova (nome, cor, questões), como as 4 áreas do ENEM. |
+| **Edição em níveis** | Mudar a grade com alcance escolhido: só esta semana, daqui pra frente ou até o fim da fase. |
+| **Operação** | Cada mudança registrada no histórico; tudo pode ser desfeito. |
+
+Related: [Sistema](INDEX.md) · [Modelo de dados](modelo-de-dados.md)
