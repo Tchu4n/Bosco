@@ -1,0 +1,15 @@
+/// Versão do núcleo, a do `Cargo.toml`.
+#[must_use]
+pub fn versao() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn versao_nao_vazia() {
+        assert_ne!(versao(), "");
+    }
+}

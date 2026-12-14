@@ -1,0 +1,18 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  portoes:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install  # rustup ≥1.28 não instala sozinho; lê o rust-toolchain.toml
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - run: scripts/portoes.sh

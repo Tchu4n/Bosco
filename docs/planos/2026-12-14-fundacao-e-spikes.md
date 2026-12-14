@@ -61,12 +61,12 @@ status: aguardando o dono
 **Interfaces:**
 - Produz: o workspace com os membros `crates/bosco-nucleo`, `crates/bosco-mcp` (tarefa 5) e `app/src-tauri` (tarefa 6); lints em `[workspace.lints]`.
 
-- [ ] Criar o `CLAUDE.md`, os dois scripts e o `.claude/settings.json` **como estão no [kit](2026-12-14-kit-claude-code.md)**, seções (a), (c) e (d). Confirmar no Claude Code, com `/hooks`, que o hook `Stop` aparece e bloqueia: um teste vermelho de propósito faz o Claude continuar em vez de encerrar.
-- [ ] Teste de fumaça: `crates/bosco-nucleo/src/lib.rs` com `pub fn versao() -> &'static str` e um teste `versao_nao_vazia`.
-- [ ] Rodar `scripts/portoes.sh`. Esperado: código 0. Conferir com `cargo clippy --explain too_many_lines` o nome e o limite do lint de função longa, e registrar no kit.
-- [ ] Auditoria de dependências: `deny.toml` mínimo (avisos, licenças, origens) e `cargo deny check` verde. Para o pnpm, confirmar o comando de auditoria na documentação oficial antes de pô-lo no script (A-06).
-- [ ] CI: um job que roda `scripts/portoes.sh` em `ubuntu-latest` e `windows-latest` (no Windows, via Git Bash). Esperado: verde nos dois; registrar o tempo de cada um.
-- [ ] Prova de que o portão recusa: um `unwrap()` num ramo de teste temporário deixa o CI vermelho; depois o ramo é removido.
+- [x] Criar o `CLAUDE.md`, os dois scripts e o `.claude/settings.json` **como estão no [kit](2026-12-14-kit-claude-code.md)**, seções (a), (c) e (d). Confirmar no Claude Code, com `/hooks`, que o hook `Stop` aparece e bloqueia: um teste vermelho de propósito faz o Claude continuar em vez de encerrar. Provado pelo comportamento (sem `/hooks` aqui): com teste vermelho, `echo {} | scripts/hook-portoes.sh` imprime `"decision":"block"`; sem ele, sai 0 sem saída.
+- [x] Teste de fumaça: `crates/bosco-nucleo/src/lib.rs` com `pub fn versao() -> &'static str` e um teste `versao_nao_vazia`.
+- [x] Rodar `scripts/portoes.sh`. Esperado: código 0. Conferir com `cargo clippy --explain too_many_lines` o nome e o limite do lint de função longa, e registrar no kit.
+- [x] Auditoria de dependências: `deny.toml` mínimo (avisos, licenças, origens) e `cargo deny check` verde. Para o pnpm, confirmar o comando de auditoria na documentação oficial antes de pô-lo no script (A-06).
+- [ ] CI: um job que roda `scripts/portoes.sh` em `ubuntu-latest` e `windows-latest` (no Windows, via Git Bash). Esperado: verde nos dois; registrar o tempo de cada um. Aguarda push do dono (workflow `.github/workflows/ci.yml` pronto).
+- [ ] Prova de que o portão recusa: um `unwrap()` num ramo de teste temporário deixa o CI vermelho; depois o ramo é removido. Localmente provado: `unwrap()` em código não-teste faz `scripts/portoes.sh` sair 101 (clippy). Prova no CI aguarda push do dono.
 
 ### Tarefa 2: spike 1, o motor em Rust
 
@@ -91,7 +91,8 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
   - `r7_adiado_tres_vezes`: um assunto com `adiamentos = 3` gera `Aviso::AssuntoAdiado`.
   - `passa_do_limite_avisa_e_nao_trava`: com o limite em 2027-01-06, a previsão de Mat é 2027-01-07 e sai `Aviso::PassaDoLimite`; as tarefas são geradas mesmo assim.
   - `so_simulados_nao_recebe_assunto`: uma fase `SoSimulados` de 2027-01-11 a 2027-01-15 não recebe nenhuma tarefa.
-  - `tempo_livre_fica_nos_ultimos_blocos`: fila de Mat com `[B1..B6]` (1 bloco cada) e `tempo_livre_blocos_semana = 1` → B1 a B4 de seg a qui, a manhã de sex 2027-01-08 fica sem tarefa, e B5 vai para seg 2027-01-11 ([motor.md](../sistema/motor.md#tempo-livre-planejado)).
+  - `tempo_livre_fica_nos_ultimos_blocos`: fila de Mat com `[B1..B6]` (1 bloco cada) e `tempo_livre_blocos_semana = 1` → B1 a B5 de seg a sex de manhã; a tarde de sex 2027-01-08 (último bloco de matéria da semana, seja qual for a matéria) fica sem tarefa; B6 vai para seg 2027-01-11 ([motor.md](../sistema/motor.md#tempo-livre-planejado)). Corrigido pelo dono em 2026-12-14: o tempo livre é um total do período, nos últimos blocos, e não depende da matéria.
+  - `previsao_depois_do_fim`: depois da última fase, o motor repete a grade da última fase de Conteúdo; matéria sem bloco nessa grade sai com `Aviso::PassaDoLimite` e previsão sem data (decisão do dono em 2026-12-14).
 - [ ] Rodar `cargo test -p bosco-nucleo`. Esperado: falham, porque o motor ainda não existe.
 - [ ] Implementar `encaixar` até todos passarem. A regra 5 (recálculo fora do histórico) é da tarefa 4.
 - [ ] Teste de propriedade (`proptest`) `encaixar_nao_perde_nem_duplica`: para planos gerados (filas de 0 a 30 assuntos de 1 a 3 blocos, grades com 0 a 3 blocos por dia), cada assunto da fila aparece nas tarefas com exatamente `blocos` partes ou fica depois da data limite com `Aviso::PassaDoLimite`; nenhum aparece duas vezes (A-07).

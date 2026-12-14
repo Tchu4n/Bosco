@@ -145,6 +145,8 @@ if [ -d app ]; then
 fi
 ```
 
+Lint de função longa: `clippy::too_many_lines`, limite padrão 100 linhas (`cargo clippy --explain too_many_lines`, conferido na tarefa 1). Auditoria do pnpm, para entrar no `portoes.sh` quando existir `app/`: `pnpm audit --audit-level high` (sai com 1 se houver aviso no nível ou acima; fonte: pnpm.io/cli/audit).
+
 Antes da tarefa 1 existir no repositório, nenhum desses comandos roda. O `cargo deny` e o `pnpm` entram quando as partes deles forem criadas.
 
 ## (d) Portões dentro do Claude Code (L13 confirmada)
