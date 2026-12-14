@@ -1,3 +1,6 @@
+pub mod modelo;
+pub mod motor;
+
 /// Versão do núcleo, a do `Cargo.toml`.
 #[must_use]
 pub fn versao() -> &'static str {

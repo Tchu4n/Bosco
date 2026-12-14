@@ -39,7 +39,7 @@ App de computador para planejar estudos. Stack: Tauri 2, núcleo em Rust (`crate
 1. Toda regra de negócio fica em `bosco-nucleo`. A interface e o `bosco-mcp` só chamam o núcleo.
 2. Tipos TS que vêm do Rust são **gerados** (`app/src/bindings.ts`); nunca escritos à mão.
 3. Sem `unwrap`/`expect` fora de testes; sem `unsafe`; sem `#[allow]` sem comentário com o motivo.
-4. Datas são `chrono::NaiveDate` dentro do Rust; texto só na fronteira do JSON.
+4. Datas são `jiff::civil::Date` dentro do Rust; texto só na fronteira do JSON.
 5. Toda escrita no banco passa por uma operação com inversa, numa transação `IMMEDIATE`.
 6. Cor só por variável do tema; nunca hex em `app/src`.
 7. Dependência nova só com o motivo escrito no pull request.
@@ -89,7 +89,7 @@ Tarefa <N> do plano docs/planos/<plano>.md, e só ela.
 ### Comando Tauri (ponte)
 ```text
 Tarefa <N>: comando Tauri `<nome>`.
-O comando só converte: recebe tipos do núcleo (datas como NaiveDate via serde), chama UMA função de bosco-nucleo e devolve o resultado ou o erro convertido em mensagem para a pessoa (texto do docs/design/mapa-telas.md).
+O comando só converte: recebe tipos do núcleo (datas como jiff::civil::Date via serde), chama UMA função de bosco-nucleo e devolve o resultado ou o erro convertido em mensagem para a pessoa (texto do docs/design/mapa-telas.md).
 Anote com #[specta::specta], registre no builder e regenere app/src/bindings.ts.
 Nada de lógica além da conversão. Teste: um teste de integração que chama o comando com um banco temporário.
 Rode `scripts/portoes.sh`. Não faça commit.

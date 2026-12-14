@@ -18,6 +18,12 @@ Código descartável, só depois da aprovação do dono. Cada spike tem de 1 a 2
 | 4 | A identidade fica fiel no Tauri | Tela Hoje e o botão adesivo (5 estados e animação), buildados pelo Vite e abertos no Chromium do Playwright (a WebView2 do Windows 11 é do Edge, baseada no Chromium); Linux (WebKitGTK) só registrado | diferença visual contra o PNG do FigCraft **< 2% dos pixels** no Windows; animação sem queda de quadro; sem ajuste forçado no Mantine | sombra ou contorno diferentes, ou o Mantine exigindo muitos ajustes forçados | ADR-001, ADR-005, ADR-006 |
 | 5 | Instalar e rodar numa máquina como a da cliente | Instalador sem assinatura no Windows 11 da cliente (4 GB); plano ENEM Medicina carregado, 10 min de uso, conector da IA ligado; soma de todos os processos (app, WebView2, `bosco-mcp`) | instala (passando pelo aviso do Windows), abre, grava, atualiza; app + conector usando **< 250 MB** de memória [limite proposto] | > 400 MB, ou travar a máquina | ADR-001 |
 
+## Resultado do spike 1 (2026-12-14)
+- **Tempo:** 0,14 ms por encaixe completo do plano ENEM Medicina (642 assuntos, 44 semanas, `cargo bench`, release, média de 100 voltas). Meta: < 50 ms.
+- **Linhas:** `motor.rs` 165 + `modelo.rs` 71, sem linhas em branco e sem comentários (195 + 102 no total).
+- **Regras:** 10 testes de regra e 1 teste de propriedade, todos verdes; `clippy` estrito sem aviso. Duas regras ficaram ambíguas e o dono já decidiu: tempo livre como total da semana, nos últimos blocos de matéria; e a grade repetida depois da última fase, com `termina: None`.
+- **Datas:** o dono trocou o `chrono` pelo `jiff` em 2026-12-14 (RUSTSEC-2026-0543: o `chrono` está sem manutenção e não tem versão corrigida). Datas são `jiff::civil::Date`, e os portões estão verdes sem nenhum aviso ignorado.
+
 ## Respondido pelo dono (2026-12-14)
 Computador da cliente: Ryzen 3, 4 GB, Windows. Prioridade: código confiável gerado pelo Claude Code, sem precisar auditar. Prazo de janeiro: não importa. Backup: arquivo exportado. Instalador: sem assinatura.
 

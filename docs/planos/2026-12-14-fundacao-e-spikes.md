@@ -30,7 +30,7 @@ status: aguardando o dono
 - **Esquema versionado:** `PRAGMA user_version` e migrações em SQL embutidas, aplicadas numa transação ao abrir (A-01).
 - **Um comando de pronto:** `scripts/portoes.sh` (fmt, clippy, test, `cargo deny`, tsc, eslint, vitest, hex). Pronto = código 0.
 - Banco: SQLite com `rusqlite` e a feature `bundled` (não depende de SQLite no Windows); modo WAL. A cliente usa **Windows 11**, que já traz a WebView2 [Inferência; conferir na tarefa 7].
-- Datas: `chrono::NaiveDate`, semana começando na segunda, horário local; sem fuso.
+- Datas: `jiff::civil::Date` (trocado de `chrono` pelo dono em 2026-12-14: RUSTSEC-2026-0543, chrono sem manutenção), semana começando na segunda, horário local; sem fuso.
 - Código de spike é descartável: pode virar a base do Plano 2 só se passar no critério e nos portões.
 - Commits: só o dono faz commit e cria branch (regra escrita no `CLAUDE.md` da raiz, tarefa 1).
 
@@ -75,14 +75,14 @@ status: aguardando o dono
 
 **Interfaces:**
 - Produz:
-  - `modelo.rs`: `MateriaId(u32)`, `AssuntoId(u32)`, `Assunto { id, materia: MateriaId, nome: String, blocos: u8, adiamentos: u8 }`, `Celula { dia_semana: Weekday, bloco: u8, conteudo: Conteudo }` com `enum Conteudo { Materia(MateriaId), Revisao, Simulado, AtividadeFixa(String), Livre }`, `Fase { inicio: NaiveDate, fim: NaiveDate, tipo: TipoFase, grade: Option<Vec<Celula>> }` com `enum TipoFase { Conteudo, SoSimulados, Folga }`, `Plano { inicio, limite: NaiveDate, fases: Vec<Fase>, filas: BTreeMap<MateriaId, Vec<Assunto>>, feitas: Vec<Tarefa>, tempo_livre_blocos_semana: u8 }`.
-  - `motor.rs`: `pub fn encaixar(plano: &Plano, hoje: NaiveDate) -> Encaixe`, com `Encaixe { tarefas: Vec<Tarefa>, previsao: BTreeMap<MateriaId, NaiveDate>, avisos: Vec<Aviso> }`, `Tarefa { dia: NaiveDate, bloco: u8, assunto: AssuntoId, parte: u8 }`, `enum Aviso { PassaDoLimite { materia: MateriaId, termina: NaiveDate }, AssuntoAdiado { assunto: AssuntoId } }`.
+  - `modelo.rs`: `MateriaId(u32)`, `AssuntoId(u32)`, `Assunto { id, materia: MateriaId, nome: String, blocos: u8, adiamentos: u8 }`, `Celula { dia_semana: jiff::civil::Weekday, bloco: u8, conteudo: Conteudo }` com `enum Conteudo { Materia(MateriaId), Revisao, Simulado, AtividadeFixa(String), Livre }`, `Fase { inicio: Date, fim: Date, tipo: TipoFase, grade: Option<Vec<Celula>> }` com `enum TipoFase { Conteudo, SoSimulados, Folga }`, `Plano { inicio, limite: Date, fases: Vec<Fase>, filas: BTreeMap<MateriaId, Vec<Assunto>>, feitas: Vec<Tarefa>, tempo_livre_blocos_semana: u8 }`.
+  - `motor.rs`: `pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe`, com `Encaixe { tarefas: Vec<Tarefa>, previsao: BTreeMap<MateriaId, Date>, avisos: Vec<Aviso> }`, `Tarefa { dia: Date, bloco: u8, assunto: AssuntoId, parte: u8 }`, `enum Aviso { PassaDoLimite { materia: MateriaId, termina: Option<Date> }, AssuntoAdiado { assunto: AssuntoId } }`.
   - `modelo.rs` também define `Estado` (o plano em memória que o motor recebe e as operações alteram: `Plano` + `feitas`), usado pela tarefa 4 (A-15).
   - O motor é **puro**: sem banco, sem relógio do sistema (o `hoje` entra por parâmetro).
 
 Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir de seg 2027-01-04, grade seg–sex com Manhã = Mat e Tarde = Quí, fila Mat `[A1(1), A2(2), A3(1)]` e fila Quí `[Q1(1), Q2(1)]` (número = blocos).
 
-- [ ] Testes, em `tests/motor_regras.rs`, um por regra de [motor.md](../sistema/motor.md):
+- [x] Testes, em `tests/motor_regras.rs`, um por regra de [motor.md](../sistema/motor.md):
   - `r1_so_a_fila_afetada_se_move`: acrescentar Q3 à fila de Quí não muda nenhuma tarefa de Mat.
   - `r2_passado_nao_muda`: com `hoje = 2027-01-06` e A1 feita em 2027-01-04, A1 continua em 2027-01-04.
   - `r3_ordem_da_fila`: A1 vem antes de A2, e A2 antes de A3.
@@ -93,12 +93,12 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
   - `so_simulados_nao_recebe_assunto`: uma fase `SoSimulados` de 2027-01-11 a 2027-01-15 não recebe nenhuma tarefa.
   - `tempo_livre_fica_nos_ultimos_blocos`: fila de Mat com `[B1..B6]` (1 bloco cada) e `tempo_livre_blocos_semana = 1` → B1 a B5 de seg a sex de manhã; a tarde de sex 2027-01-08 (último bloco de matéria da semana, seja qual for a matéria) fica sem tarefa; B6 vai para seg 2027-01-11 ([motor.md](../sistema/motor.md#tempo-livre-planejado)). Corrigido pelo dono em 2026-12-14: o tempo livre é um total do período, nos últimos blocos, e não depende da matéria.
   - `previsao_depois_do_fim`: depois da última fase, o motor repete a grade da última fase de Conteúdo; matéria sem bloco nessa grade sai com `Aviso::PassaDoLimite` e previsão sem data (decisão do dono em 2026-12-14).
-- [ ] Rodar `cargo test -p bosco-nucleo`. Esperado: falham, porque o motor ainda não existe.
-- [ ] Implementar `encaixar` até todos passarem. A regra 5 (recálculo fora do histórico) é da tarefa 4.
-- [ ] Teste de propriedade (`proptest`) `encaixar_nao_perde_nem_duplica`: para planos gerados (filas de 0 a 30 assuntos de 1 a 3 blocos, grades com 0 a 3 blocos por dia), cada assunto da fila aparece nas tarefas com exatamente `blocos` partes ou fica depois da data limite com `Aviso::PassaDoLimite`; nenhum aparece duas vezes (A-07).
-- [ ] Gerar a fixture `enem_medicina.json` a partir do anexo de [presets/enem-medicina.md](../presets/enem-medicina.md): 8 matérias, cerca de 640 assuntos de 1 bloco, a grade do modelo ENEM e 44 semanas.
-- [ ] Desempenho: o bench `encaixe_enem_medicina` em `--release` mede menos de **50 ms** por encaixe completo.
-- [ ] Portões verdes. Registrar no [spikes.md](../stack/spikes.md): tempo medido, linhas de código e se alguma regra ficou ambígua (uma regra ambígua volta para o dono antes de seguir).
+- [x] Rodar `cargo test -p bosco-nucleo`. Esperado: falham, porque o motor ainda não existe.
+- [x] Implementar `encaixar` até todos passarem. A regra 5 (recálculo fora do histórico) é da tarefa 4.
+- [x] Teste de propriedade (`proptest`) `encaixar_nao_perde_nem_duplica`: para planos gerados (filas de 0 a 30 assuntos de 1 a 3 blocos, grades com 0 a 3 blocos por dia), cada assunto da fila aparece nas tarefas com exatamente `blocos` partes ou fica depois da data limite com `Aviso::PassaDoLimite`; nenhum aparece duas vezes (A-07).
+- [x] Gerar a fixture `enem_medicina.json` a partir do anexo de [presets/enem-medicina.md](../presets/enem-medicina.md): 8 matérias, cerca de 640 assuntos de 1 bloco, a grade do modelo ENEM e 44 semanas.
+- [x] Desempenho: o bench `encaixe_enem_medicina` em `--release` mede menos de **50 ms** por encaixe completo.
+- [x] Portões verdes. Registrar no [spikes.md](../stack/spikes.md): tempo medido, linhas de código e se alguma regra ficou ambígua (uma regra ambígua volta para o dono antes de seguir).
 
 ### Tarefa 3: spike 1b, Rust × TypeScript com o Claude Code
 
@@ -156,7 +156,7 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
 
 **Interfaces:**
 - Consome: `docs/design/tokens.dtcg.json`.
-- Produz: `gerar-tema.ts` lê o DTCG e escreve `tema/variaveis.css` (uma variável por token) e `tema/mantine.ts` (`createTheme`, escalas de 10 tons para as cores que o Mantine exige). O comando Tauri `hoje(data: NaiveDate) -> Encaixe` (A-14), anotado para o tauri-specta, chama `bosco_nucleo::motor::encaixar`.
+- Produz: `gerar-tema.ts` lê o DTCG e escreve `tema/variaveis.css` (uma variável por token) e `tema/mantine.ts` (`createTheme`, escalas de 10 tons para as cores que o Mantine exige). O comando Tauri `hoje(data: Date) -> Encaixe` (A-14), anotado para o tauri-specta, chama `bosco_nucleo::motor::encaixar`.
 
 - [ ] Gerar `app/src/bindings.ts` com o tauri-specta; o CI falha se o arquivo gerado mudar sem estar no pull request (`git diff --exit-code app/src/bindings.ts`) (A-03).
 - [ ] Teste `tema_cobre_todos_os_tokens`: cada token do DTCG tem uma variável CSS, e nenhum arquivo em `app/src` tem cor em hex (lint por regex no CI).

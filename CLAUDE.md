@@ -11,7 +11,7 @@ App de computador para planejar estudos. Stack: Tauri 2, núcleo em Rust (`crate
 1. Toda regra de negócio fica em `bosco-nucleo`. A interface e o `bosco-mcp` só chamam o núcleo.
 2. Tipos TS que vêm do Rust são **gerados** (`app/src/bindings.ts`); nunca escritos à mão.
 3. Sem `unwrap`/`expect` fora de testes; sem `unsafe`; sem `#[allow]` sem comentário com o motivo.
-4. Datas são `chrono::NaiveDate` dentro do Rust; texto só na fronteira do JSON.
+4. Datas são `jiff::civil::Date` dentro do Rust; texto só na fronteira do JSON.
 5. Toda escrita no banco passa por uma operação com inversa, numa transação `IMMEDIATE`.
 6. Cor só por variável do tema; nunca hex em `app/src`.
 7. Dependência nova só com o motivo escrito no pull request.

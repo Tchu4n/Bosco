@@ -1,0 +1,341 @@
+//! Uma regra de `docs/sistema/motor.md` por teste, com a fixture mínima do plano.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use bosco_nucleo::modelo::{
+    Assunto, AssuntoId, Celula, Conteudo, Fase, MateriaId, Plano, Tarefa, TipoFase,
+};
+use bosco_nucleo::motor::{Aviso, Encaixe, encaixar};
+use jiff::ToSpan;
+use jiff::civil::{Date, Weekday, date as d};
+use proptest::prelude::*;
+
+const MAT: MateriaId = MateriaId(1);
+const QUI: MateriaId = MateriaId(2);
+const BIO: MateriaId = MateriaId(3);
+const MANHA: u8 = 0;
+const TARDE: u8 = 1;
+const SEMANA_UTIL: [Weekday; 5] = [
+    Weekday::Monday,
+    Weekday::Tuesday,
+    Weekday::Wednesday,
+    Weekday::Thursday,
+    Weekday::Friday,
+];
+
+fn assunto(id: u32, materia: MateriaId, blocos: u8) -> Assunto {
+    Assunto {
+        id: AssuntoId(id),
+        materia,
+        nome: format!("assunto {id}"),
+        blocos,
+        adiamentos: 0,
+    }
+}
+
+fn fila(materia: MateriaId, ids: std::ops::RangeInclusive<u32>) -> Vec<Assunto> {
+    ids.map(|id| assunto(id, materia, 1)).collect()
+}
+
+/// Seg–sex: Manhã = Mat, Tarde = Quí.
+fn grade() -> Vec<Celula> {
+    SEMANA_UTIL
+        .iter()
+        .flat_map(|&dia_semana| {
+            [
+                Celula {
+                    dia_semana,
+                    bloco: MANHA,
+                    conteudo: Conteudo::Materia(MAT),
+                },
+                Celula {
+                    dia_semana,
+                    bloco: TARDE,
+                    conteudo: Conteudo::Materia(QUI),
+                },
+            ]
+        })
+        .collect()
+}
+
+/// Plano de 2 semanas a partir de seg 2027-01-04; Mat `[A1(1), A2(2), A3(1)]`, Quí `[Q1(1), Q2(1)]`.
+fn plano_base() -> Plano {
+    Plano {
+        inicio: d(2027, 1, 4),
+        limite: d(2027, 1, 17),
+        fases: vec![Fase {
+            inicio: d(2027, 1, 4),
+            fim: d(2027, 1, 17),
+            tipo: TipoFase::Conteudo,
+            grade: Some(grade()),
+        }],
+        filas: BTreeMap::from([
+            (
+                MAT,
+                vec![assunto(1, MAT, 1), assunto(2, MAT, 2), assunto(3, MAT, 1)],
+            ),
+            (QUI, vec![assunto(11, QUI, 1), assunto(12, QUI, 1)]),
+        ]),
+        feitas: Vec::new(),
+        tempo_livre_blocos_semana: 0,
+    }
+}
+
+/// Dia e bloco da parte de um assunto, se encaixada.
+fn onde(enc: &Encaixe, assunto: u32, parte: u8) -> Option<(Date, u8)> {
+    enc.tarefas
+        .iter()
+        .find(|t| t.assunto == AssuntoId(assunto) && t.parte == parte)
+        .map(|t| (t.dia, t.bloco))
+}
+
+fn tarefas_de(enc: &Encaixe, ids: &[u32]) -> Vec<Tarefa> {
+    enc.tarefas
+        .iter()
+        .filter(|t| ids.contains(&t.assunto.0))
+        .copied()
+        .collect()
+}
+
+#[test]
+fn r1_so_a_fila_afetada_se_move() {
+    let antes = encaixar(&plano_base(), d(2027, 1, 4));
+    let mut plano = plano_base();
+    plano
+        .filas
+        .entry(QUI)
+        .or_default()
+        .push(assunto(13, QUI, 1));
+    let depois = encaixar(&plano, d(2027, 1, 4));
+    assert_eq!(
+        tarefas_de(&antes, &[1, 2, 3]),
+        tarefas_de(&depois, &[1, 2, 3])
+    );
+    assert!(onde(&depois, 13, 1).is_some());
+}
+
+#[test]
+fn r2_passado_nao_muda() {
+    let mut plano = plano_base();
+    plano.feitas.push(Tarefa {
+        dia: d(2027, 1, 4),
+        bloco: MANHA,
+        assunto: AssuntoId(1),
+        parte: 1,
+    });
+    let enc = encaixar(&plano, d(2027, 1, 6));
+    assert_eq!(onde(&enc, 1, 1), Some((d(2027, 1, 4), MANHA)));
+    assert_eq!(tarefas_de(&enc, &[1]).len(), 1);
+}
+
+#[test]
+fn r3_ordem_da_fila() {
+    let enc = encaixar(&plano_base(), d(2027, 1, 4));
+    let a1 = onde(&enc, 1, 1);
+    let a2 = onde(&enc, 2, 1);
+    let a3 = onde(&enc, 3, 1);
+    assert!(a1.is_some() && a2.is_some() && a3.is_some());
+    assert!(a1 < a2 && a2 < a3);
+}
+
+#[test]
+fn r4_assunto_de_dois_blocos() {
+    let enc = encaixar(&plano_base(), d(2027, 1, 4));
+    assert_eq!(onde(&enc, 2, 1), Some((d(2027, 1, 5), MANHA)));
+    assert_eq!(onde(&enc, 2, 2), Some((d(2027, 1, 6), MANHA)));
+}
+
+#[test]
+fn previsao_mat() {
+    let enc = encaixar(&plano_base(), d(2027, 1, 4));
+    assert_eq!(enc.previsao.get(&MAT), Some(&d(2027, 1, 7)));
+}
+
+#[test]
+fn r7_adiado_tres_vezes() {
+    let mut plano = plano_base();
+    if let Some(a3) = plano.filas.get_mut(&MAT).and_then(|f| f.get_mut(2)) {
+        a3.adiamentos = 3;
+    }
+    let enc = encaixar(&plano, d(2027, 1, 4));
+    assert!(enc.avisos.contains(&Aviso::AssuntoAdiado {
+        assunto: AssuntoId(3)
+    }));
+    assert!(!enc.avisos.contains(&Aviso::AssuntoAdiado {
+        assunto: AssuntoId(1)
+    }));
+}
+
+#[test]
+fn passa_do_limite_avisa_e_nao_trava() {
+    let mut plano = plano_base();
+    plano.limite = d(2027, 1, 6);
+    let enc = encaixar(&plano, d(2027, 1, 4));
+    assert_eq!(enc.previsao.get(&MAT), Some(&d(2027, 1, 7)));
+    assert!(enc.avisos.contains(&Aviso::PassaDoLimite {
+        materia: MAT,
+        termina: Some(d(2027, 1, 7)),
+    }));
+    assert_eq!(onde(&enc, 3, 1), Some((d(2027, 1, 7), MANHA)));
+}
+
+#[test]
+fn so_simulados_nao_recebe_assunto() {
+    let mut plano = plano_base();
+    plano.fases = vec![
+        Fase {
+            inicio: d(2027, 1, 4),
+            fim: d(2027, 1, 10),
+            tipo: TipoFase::Conteudo,
+            grade: Some(grade()),
+        },
+        Fase {
+            inicio: d(2027, 1, 11),
+            fim: d(2027, 1, 15),
+            tipo: TipoFase::SoSimulados,
+            grade: None,
+        },
+    ];
+    plano.filas.insert(MAT, fila(MAT, 21..=28));
+    let enc = encaixar(&plano, d(2027, 1, 4));
+    let semana_simulados = d(2027, 1, 11)..=d(2027, 1, 15);
+    assert!(
+        enc.tarefas
+            .iter()
+            .all(|t| !semana_simulados.contains(&t.dia))
+    );
+    // A fila não para: segue depois da fase.
+    assert_eq!(onde(&enc, 26, 1), Some((d(2027, 1, 18), MANHA)));
+}
+
+#[test]
+fn tempo_livre_fica_nos_ultimos_blocos() {
+    let mut plano = plano_base();
+    plano.tempo_livre_blocos_semana = 1;
+    plano.filas.insert(MAT, fila(MAT, 21..=26));
+    plano.filas.insert(QUI, fila(QUI, 31..=36));
+    let enc = encaixar(&plano, d(2027, 1, 4));
+    for (id, dia) in (21..=25).zip(4..=8) {
+        assert_eq!(onde(&enc, id, 1), Some((d(2027, 1, dia), MANHA)));
+    }
+    assert!(
+        !enc.tarefas
+            .iter()
+            .any(|t| t.dia == d(2027, 1, 8) && t.bloco == TARDE)
+    );
+    assert_eq!(onde(&enc, 26, 1), Some((d(2027, 1, 11), MANHA)));
+}
+
+#[test]
+fn previsao_depois_do_fim() {
+    let mut plano = plano_base();
+    plano.filas.insert(MAT, fila(MAT, 41..=52));
+    plano.filas.insert(BIO, vec![assunto(60, BIO, 1)]);
+    let enc = encaixar(&plano, d(2027, 1, 4));
+    // 10 manhãs no plano; as 2 que sobram repetem a grade da última fase de Conteúdo.
+    assert_eq!(onde(&enc, 52, 1), Some((d(2027, 1, 19), MANHA)));
+    assert_eq!(enc.previsao.get(&MAT), Some(&d(2027, 1, 19)));
+    assert!(enc.avisos.contains(&Aviso::PassaDoLimite {
+        materia: MAT,
+        termina: Some(d(2027, 1, 19)),
+    }));
+    // Bio não tem bloco na grade: aviso sem data e sem previsão.
+    assert!(!enc.previsao.contains_key(&BIO));
+    assert!(enc.avisos.contains(&Aviso::PassaDoLimite {
+        materia: BIO,
+        termina: None,
+    }));
+    assert!(onde(&enc, 60, 1).is_none());
+}
+
+#[test]
+fn fixture_enem_medicina_carrega() -> Result<(), Box<dyn std::error::Error>> {
+    let plano: Plano = serde_json::from_str(include_str!("fixtures/enem_medicina.json"))?;
+    let assuntos: usize = plano.filas.values().map(Vec::len).sum();
+    assert_eq!(plano.filas.len(), 8);
+    assert!((600..=700).contains(&assuntos));
+    assert_eq!(plano.inicio.checked_add((44 * 7 - 1).days())?, plano.limite); // 44 semanas
+    Ok(())
+}
+
+fn plano_gerado() -> impl Strategy<Value = Plano> {
+    let celula = (0i8..7, 0u8..3, 0u32..3).prop_map(|(dia, bloco, materia)| Celula {
+        dia_semana: Weekday::from_monday_zero_offset(dia).unwrap_or(Weekday::Monday),
+        bloco,
+        conteudo: Conteudo::Materia(MateriaId(materia)),
+    });
+    let filas = prop::collection::vec(prop::collection::vec(1u8..=3, 0..=30), 3);
+    (
+        prop::collection::vec(celula, 0..=21),
+        filas,
+        0u8..4,
+        1i64..6,
+    )
+        .prop_map(|(celulas, filas, tempo_livre, semanas)| {
+            // Grade com 0 a 3 blocos por dia: uma célula por (dia, bloco).
+            let mut vistas = BTreeSet::new();
+            let grade: Vec<Celula> = celulas
+                .into_iter()
+                .filter(|c| vistas.insert((c.dia_semana.to_monday_zero_offset(), c.bloco)))
+                .collect();
+            let inicio = d(2027, 1, 4);
+            let fim = inicio
+                .checked_add((7 * semanas - 1).days())
+                .unwrap_or(inicio);
+            let mut proximo_id = 0;
+            let filas = filas
+                .into_iter()
+                .zip(0u32..)
+                .map(|(blocos, m)| {
+                    let fila = blocos
+                        .into_iter()
+                        .map(|b| {
+                            proximo_id += 1;
+                            assunto(proximo_id, MateriaId(m), b)
+                        })
+                        .collect();
+                    (MateriaId(m), fila)
+                })
+                .collect();
+            Plano {
+                inicio,
+                limite: fim,
+                fases: vec![Fase {
+                    inicio,
+                    fim,
+                    tipo: TipoFase::Conteudo,
+                    grade: Some(grade),
+                }],
+                filas,
+                feitas: Vec::new(),
+                tempo_livre_blocos_semana: tempo_livre,
+            }
+        })
+}
+
+proptest! {
+    #[test]
+    fn encaixar_nao_perde_nem_duplica(plano in plano_gerado()) {
+        let enc = encaixar(&plano, plano.inicio);
+        let mut partes = BTreeSet::new();
+        let mut celulas = BTreeSet::new();
+        for t in &enc.tarefas {
+            prop_assert!(partes.insert((t.assunto, t.parte)), "parte duplicada: {t:?}");
+            prop_assert!(celulas.insert((t.dia, t.bloco)), "bloco com duas tarefas: {t:?}");
+        }
+        for (materia, fila) in &plano.filas {
+            for a in fila {
+                let feitas = (1..=a.blocos).filter(|p| partes.contains(&(a.id, *p))).count();
+                let completo = feitas == usize::from(a.blocos);
+                let avisado = enc.avisos.iter().any(|av| matches!(
+                    av,
+                    Aviso::PassaDoLimite { materia: m, .. } if m == materia
+                ));
+                prop_assert!(completo || avisado, "assunto perdido: {a:?}");
+                if completo && enc.tarefas.iter().any(|t| t.assunto == a.id && t.dia > plano.limite) {
+                    prop_assert!(avisado, "passou do limite sem aviso: {a:?}");
+                }
+            }
+        }
+    }
+}
