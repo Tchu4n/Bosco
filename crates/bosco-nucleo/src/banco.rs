@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
-use crate::modelo::{AssuntoId, Estado, Tarefa};
-use crate::operacoes::{Autor, Lote, Operacao};
+use crate::modelo::{AssuntoId, Estado, MateriaId, Tarefa};
+use crate::operacoes::{self, Autor, Lote, Operacao};
 
 /// Versão do esquema que este código usa (`PRAGMA user_version`).
 const VERSAO: u32 = 2;
@@ -40,6 +40,13 @@ pub enum Erro {
     AssuntoInexistente(AssuntoId),
     TarefaJaFeita(Tarefa),
     TarefaNaoFeita(Tarefa),
+    /// Vazio ou com mais de 24 caracteres.
+    NomeDeMateriaInvalido(String),
+    NomeDeMateriaRepetido(String),
+    MateriaJaExiste(MateriaId),
+    MateriaInexistente(MateriaId),
+    /// Nenhuma matéria com esse nome exato.
+    MateriaNaoEncontrada(String),
 }
 
 impl fmt::Display for Erro {
@@ -53,6 +60,16 @@ impl fmt::Display for Erro {
             Erro::AssuntoInexistente(id) => write!(f, "o assunto {} não existe", id.0),
             Erro::TarefaJaFeita(t) => write!(f, "a tarefa {t:?} já está feita"),
             Erro::TarefaNaoFeita(t) => write!(f, "a tarefa {t:?} não está feita"),
+            Erro::NomeDeMateriaInvalido(n) => {
+                write!(
+                    f,
+                    "o nome de matéria \"{n}\" precisa ter de 1 a 24 caracteres"
+                )
+            }
+            Erro::NomeDeMateriaRepetido(n) => write!(f, "já existe uma matéria \"{n}\""),
+            Erro::MateriaJaExiste(id) => write!(f, "a matéria {} já existe", id.0),
+            Erro::MateriaInexistente(id) => write!(f, "a matéria {} não existe", id.0),
+            Erro::MateriaNaoEncontrada(n) => write!(f, "nenhuma matéria se chama \"{n}\""),
         }
     }
 }
@@ -111,24 +128,62 @@ impl Banco {
     /// # Errors
     /// Lote vazio, operação recusada ou falha do SQLite; o estado não muda.
     pub fn aplicar(&mut self, lote: Lote) -> Result<u64, Erro> {
-        if lote.operacoes.is_empty() {
-            return Err(Erro::LoteVazio);
-        }
+        self.gravar_lote(lote.autor, |_| Ok(lote.operacoes))
+    }
+
+    /// Cria os assuntos `nomes` no fim da fila da matéria com o nome exato `materia`, num lote
+    /// só, e devolve o número do lote. Os ids saem do estado relido dentro da transação.
+    ///
+    /// # Errors
+    /// Matéria não encontrada, lote vazio ou falha do SQLite; o estado não muda.
+    pub fn criar_assuntos(
+        &mut self,
+        autor: Autor,
+        materia: &str,
+        nomes: Vec<String>,
+        blocos: u8,
+    ) -> Result<u64, Erro> {
+        self.gravar_lote(autor, |estado| {
+            operacoes::criar_assuntos(estado, materia, nomes, blocos)
+        })
+    }
+
+    /// Relê o estado do banco, com o que outra conexão gravou.
+    ///
+    /// # Errors
+    /// Falha do SQLite ou estado gravado ilegível.
+    pub fn recarregar(&mut self) -> Result<&Estado, Erro> {
+        let tx = self.conexao.transaction()?;
+        self.estado = ler(&tx)?;
+        tx.commit()?;
+        Ok(&self.estado)
+    }
+
+    /// Monta as operações a partir do estado relido e grava o lote, tudo numa transação.
+    fn gravar_lote(
+        &mut self,
+        autor: Autor,
+        montar: impl FnOnce(&Estado) -> Result<Vec<Operacao>, Erro>,
+    ) -> Result<u64, Erro> {
         let tx = self
             .conexao
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         // outra conexão (o app ou o bosco-mcp) pode ter gravado: a base é o banco, não o cache
         let mut estado = ler(&tx)?;
+        let operacoes = montar(&estado)?;
+        if operacoes.is_empty() {
+            return Err(Erro::LoteVazio);
+        }
         tx.execute("DELETE FROM operacao WHERE desfeita = 1", [])?;
         let id: i64 = tx.query_row("SELECT COALESCE(MAX(lote), 0) + 1 FROM operacao", [], |l| {
             l.get(0)
         })?;
-        let autor = match lote.autor {
+        let autor = match autor {
             Autor::Pessoa => "Pessoa",
             Autor::IaMcp => "IaMcp",
         };
         let quando = jiff::Timestamp::now().to_string();
-        for op in lote.operacoes {
+        for op in operacoes {
             let inversa = op.inversa(&estado);
             op.aplicar(&mut estado)?;
             tx.execute(

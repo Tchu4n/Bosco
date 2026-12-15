@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 1ced3a681c7b4aa56ea042a27d5c5b1d06f9816e73f955d734ee5a9ba24cfa32 # shrinks to lotes = [[CriarAssunto(Assunto { id: AssuntoId(1), materia: MateriaId(2), nome: "assunto 1", blocos: 1, adiamentos: 0 })], [CriarMateria(MateriaId(2), Materia { nome: "Química" })]]

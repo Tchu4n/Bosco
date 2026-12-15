@@ -69,6 +69,7 @@ fn plano_base() -> Plano {
             tipo: TipoFase::Conteudo,
             grade: Some(grade()),
         }],
+        materias: BTreeMap::new(),
         filas: BTreeMap::from([
             (
                 MAT,
@@ -320,6 +321,7 @@ fn plano_gerado() -> impl Strategy<Value = Plano> {
                     tipo: TipoFase::Conteudo,
                     grade: Some(grade),
                 }],
+                materias: BTreeMap::new(),
                 filas,
                 feitas: Vec::new(),
                 tempo_livre_blocos_semana: tempo_livre,

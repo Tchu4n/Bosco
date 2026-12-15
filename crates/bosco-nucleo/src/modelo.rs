@@ -11,6 +11,14 @@ pub struct MateriaId(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct AssuntoId(pub u32);
 
+/// O nome é escolhido pela pessoa; ícone e cor (`docs/sistema/modelo-de-dados.md`) entram
+/// quando a tela precisar.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Materia {
+    /// De 1 a 24 caracteres, sem repetir entre matérias (`Operacao::CriarMateria`).
+    pub nome: String,
+}
+
 /// Unidade de conteúdo da fila de uma matéria.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Assunto {
@@ -75,6 +83,9 @@ pub struct Plano {
     pub limite: Date,
     /// Em ordem de data, sem sobreposição.
     pub fases: Vec<Fase>,
+    /// Vazio nos estados gravados antes de a matéria ter nome.
+    #[serde(default)]
+    pub materias: BTreeMap<MateriaId, Materia>,
     pub filas: BTreeMap<MateriaId, Vec<Assunto>>,
     /// Tarefas feitas; ficam na data em que foram feitas (regra 2).
     pub feitas: Vec<Tarefa>,

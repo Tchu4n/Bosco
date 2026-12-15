@@ -4,8 +4,8 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use bosco_nucleo::banco::Banco;
-use bosco_nucleo::modelo::{Assunto, AssuntoId, Estado, MateriaId, Tarefa};
+use bosco_nucleo::banco::{Banco, Erro};
+use bosco_nucleo::modelo::{Assunto, AssuntoId, Estado, Materia, MateriaId, Tarefa};
 use bosco_nucleo::motor::encaixar;
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
 use jiff::civil::date as d;
@@ -61,6 +61,10 @@ fn tarefa(assunto: u32) -> Tarefa {
         assunto: AssuntoId(assunto),
         parte: 1,
     }
+}
+
+fn materia(id: u32, nome: &str) -> Operacao {
+    Operacao::CriarMateria(MateriaId(id), Materia { nome: nome.into() })
 }
 
 fn lote(operacoes: Vec<Operacao>) -> Lote {
@@ -164,6 +168,101 @@ fn duas_conexoes_nao_perdem_escrita() -> R {
     Ok(())
 }
 
+#[test]
+fn criar_e_remover_materia_desfaz_igual() -> R {
+    let pasta = Pasta::nova("materia");
+    let mut banco = abrir(&pasta.banco())?;
+    let vazio = banco.estado().clone();
+    banco.aplicar(lote(vec![materia(1, "Física")]))?;
+    let com_fisica = banco.estado().clone();
+    assert_eq!(
+        com_fisica.materias.get(&MateriaId(1)),
+        Some(&Materia {
+            nome: "Física".into()
+        })
+    );
+    banco.aplicar(lote(vec![Operacao::RemoverMateria(MateriaId(1))]))?;
+    assert!(banco.estado().materias.is_empty());
+    assert!(banco.desfazer()?.is_some());
+    assert_eq!(banco.estado(), &com_fisica);
+    assert!(banco.desfazer()?.is_some());
+    assert_eq!(banco.estado(), &vazio);
+    Ok(())
+}
+
+#[test]
+fn materia_com_nome_repetido_ou_invalido_da_erro() -> R {
+    let pasta = Pasta::nova("nome-materia");
+    let mut banco = abrir(&pasta.banco())?;
+    banco.aplicar(lote(vec![materia(1, "Física")]))?;
+    let antes = banco.estado().clone();
+    assert!(matches!(
+        banco.aplicar(lote(vec![materia(2, "Física")])),
+        Err(Erro::NomeDeMateriaRepetido(_))
+    ));
+    assert!(matches!(
+        banco.aplicar(lote(vec![materia(1, "Química")])),
+        Err(Erro::MateriaJaExiste(MateriaId(1)))
+    ));
+    for nome in [String::new(), "   ".into(), "ç".repeat(25)] {
+        assert!(matches!(
+            banco.aplicar(lote(vec![materia(3, &nome)])),
+            Err(Erro::NomeDeMateriaInvalido(_))
+        ));
+    }
+    assert!(matches!(
+        banco.aplicar(lote(vec![Operacao::RemoverMateria(MateriaId(9))])),
+        Err(Erro::MateriaInexistente(MateriaId(9)))
+    ));
+    assert_eq!(banco.estado(), &antes);
+    // 24 letras com acento são 48 bytes, e cabem: o limite conta caracteres
+    banco.aplicar(lote(vec![materia(3, &"ç".repeat(24))]))?;
+    Ok(())
+}
+
+#[test]
+fn criar_assuntos_pelo_nome_da_materia() -> R {
+    let pasta = Pasta::nova("criar-assuntos");
+    let mut banco = abrir(&pasta.banco())?;
+    banco.aplicar(lote(vec![materia(1, "Física"), materia(2, "Química")]))?;
+    banco.aplicar(lote(vec![Operacao::CriarAssunto(assunto(7, 2))]))?;
+
+    let n = banco.criar_assuntos(
+        Autor::IaMcp,
+        "Física",
+        vec!["Cinemática".into(), "Dinâmica".into()],
+        2,
+    )?;
+    assert_eq!(n, 3);
+    let fila: Vec<_> = banco.estado().filas[&MateriaId(1)]
+        .iter()
+        .map(|a| (a.id, a.nome.as_str(), a.blocos))
+        .collect();
+    // ids novos depois do maior que já existe, em qualquer matéria
+    assert_eq!(
+        fila,
+        [
+            (AssuntoId(8), "Cinemática", 2),
+            (AssuntoId(9), "Dinâmica", 2)
+        ]
+    );
+    let autores: Vec<String> = rusqlite::Connection::open(pasta.banco())?
+        .prepare("SELECT DISTINCT autor FROM operacao WHERE lote = 3")?
+        .query_map([], |l| l.get(0))?
+        .collect::<Result<_, _>>()?;
+    assert_eq!(autores, ["IaMcp"]);
+
+    // nome que não bate exato: erro, e nada é gravado
+    let antes = banco.estado().clone();
+    assert!(matches!(
+        banco.criar_assuntos(Autor::IaMcp, "física", vec!["Óptica".into()], 1),
+        Err(Erro::MateriaNaoEncontrada(_))
+    ));
+    assert_eq!(banco.estado(), &antes);
+    assert_eq!(banco.historico()?.len(), 3);
+    Ok(())
+}
+
 /// O esquema 1 como foi entregue: a tabela `operacao` do brief e o estado em JSON.
 const ESQUEMA_1: &str = "
     CREATE TABLE estado (id INTEGER PRIMARY KEY CHECK (id = 1), dados TEXT NOT NULL);
@@ -220,6 +319,9 @@ fn operacao() -> impl Strategy<Value = Operacao> {
         2 => (1..6u32).prop_map(|id| Operacao::RemoverAssunto(AssuntoId(id))),
         1 => (1..4u32).prop_map(|id| Operacao::MarcarFeita(tarefa(id))),
         1 => (1..4u32).prop_map(|id| Operacao::DesmarcarFeita(tarefa(id))),
+        1 => (1..4u32, prop::bool::ANY)
+            .prop_map(|(id, fisica)| materia(id, if fisica { "Física" } else { "Química" })),
+        1 => (1..4u32).prop_map(|id| Operacao::RemoverMateria(MateriaId(id))),
     ]
 }
 

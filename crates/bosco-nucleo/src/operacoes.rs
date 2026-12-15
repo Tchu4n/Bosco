@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
-use crate::modelo::{Assunto, AssuntoId, Estado, Tarefa};
+use crate::modelo::{Assunto, AssuntoId, Estado, Materia, MateriaId, Tarefa};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Operacao {
@@ -12,7 +12,13 @@ pub enum Operacao {
     MarcarFeita(Tarefa),
     /// A inversa de `MarcarFeita`.
     DesmarcarFeita(Tarefa),
+    CriarMateria(MateriaId, Materia),
+    /// Os assuntos da matéria ficam; o que fazer com eles é decisão da tela que remover.
+    RemoverMateria(MateriaId),
 }
+
+/// Limite do nome da matéria, em caracteres (`docs/sistema/modelo-de-dados.md`).
+const NOME_MATERIA: usize = 24;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Autor {
@@ -44,6 +50,11 @@ impl Operacao {
                 .map_or_else(|| self.clone(), |a| Operacao::CriarAssunto(a.clone())),
             Operacao::MarcarFeita(t) => Operacao::DesmarcarFeita(*t),
             Operacao::DesmarcarFeita(t) => Operacao::MarcarFeita(*t),
+            Operacao::CriarMateria(id, _) => Operacao::RemoverMateria(*id),
+            Operacao::RemoverMateria(id) => antes
+                .materias
+                .get(id)
+                .map_or_else(|| self.clone(), |m| Operacao::CriarMateria(*id, m.clone())),
         }
     }
 
@@ -55,7 +66,8 @@ impl Operacao {
     /// `CriarAssunto` precisa levar a posição.
     ///
     /// # Errors
-    /// Assunto repetido ou inexistente; tarefa já feita ou não feita.
+    /// Assunto repetido ou inexistente; tarefa já feita ou não feita; matéria repetida ou
+    /// inexistente; nome de matéria vazio, longo ou repetido.
     pub fn aplicar(&self, estado: &mut Estado) -> Result<(), Erro> {
         match self {
             Operacao::CriarAssunto(a) => {
@@ -96,7 +108,66 @@ impl Operacao {
                     .ok_or(Erro::TarefaNaoFeita(*t))?;
                 estado.feitas.remove(i);
             }
+            Operacao::CriarMateria(id, m) => {
+                if m.nome.trim().is_empty() || m.nome.chars().count() > NOME_MATERIA {
+                    return Err(Erro::NomeDeMateriaInvalido(m.nome.clone()));
+                }
+                if estado.materias.contains_key(id) {
+                    return Err(Erro::MateriaJaExiste(*id));
+                }
+                if estado.materias.values().any(|outra| outra.nome == m.nome) {
+                    return Err(Erro::NomeDeMateriaRepetido(m.nome.clone()));
+                }
+                estado.materias.insert(*id, m.clone());
+            }
+            Operacao::RemoverMateria(id) => {
+                estado
+                    .materias
+                    .remove(id)
+                    .ok_or(Erro::MateriaInexistente(*id))?;
+            }
         }
         Ok(())
     }
+}
+
+/// O próximo id de assunto livre: um depois do maior, em qualquer matéria.
+#[must_use]
+pub fn proximo_assunto(estado: &Estado) -> AssuntoId {
+    let maior = estado.filas.values().flatten().map(|a| a.id.0).max();
+    // no teto do u32, repete o id e `CriarAssunto` recusa, em vez de estourar
+    AssuntoId(maior.map_or(1, |m| m.saturating_add(1)))
+}
+
+/// As operações que criam `nomes`, em ordem, no fim da fila da matéria com o nome exato
+/// `materia`, com ids novos. Ler `estado` e gravar o lote precisam ser a mesma transação
+/// (`Banco::criar_assuntos`), senão outro processo pode pegar os mesmos ids.
+///
+/// # Errors
+/// Nenhuma matéria com esse nome.
+pub fn criar_assuntos(
+    estado: &Estado,
+    materia: &str,
+    nomes: Vec<String>,
+    blocos: u8,
+) -> Result<Vec<Operacao>, Erro> {
+    let id = estado
+        .materias
+        .iter()
+        .find_map(|(id, m)| (m.nome == materia).then_some(*id))
+        .ok_or_else(|| Erro::MateriaNaoEncontrada(materia.to_owned()))?;
+    let primeiro = proximo_assunto(estado).0;
+    Ok(nomes
+        .into_iter()
+        .zip(primeiro..)
+        .map(|(nome, n)| {
+            Operacao::CriarAssunto(Assunto {
+                id: AssuntoId(n),
+                materia: id,
+                nome,
+                blocos,
+                adiamentos: 0,
+            })
+        })
+        .collect())
 }

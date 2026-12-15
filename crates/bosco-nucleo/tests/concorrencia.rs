@@ -3,12 +3,13 @@
 //! Os "processos" são este próprio binário de teste, reexecutado só com o teste `filho` e a
 //! variável `BOSCO_FILHO`; sem ela, `filho` não faz nada.
 
+use std::collections::BTreeSet;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
 use bosco_nucleo::banco::Banco;
-use bosco_nucleo::modelo::{Assunto, AssuntoId, MateriaId};
+use bosco_nucleo::modelo::{Assunto, AssuntoId, Materia, MateriaId};
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
 
 type R = Result<(), Box<dyn Error>>;
@@ -95,6 +96,13 @@ fn filho() -> R {
                 banco.refazer()?;
             }
         }
+        // o núcleo escolhe os ids, dentro da transação
+        "criar_assuntos" => {
+            for i in 0..LOTES / 2 {
+                let nomes = vec![format!("{base} {i} a"), format!("{base} {i} b")];
+                banco.criar_assuntos(Autor::IaMcp, "Física", nomes, 1)?;
+            }
+        }
         "um_lote" => {
             banco.aplicar(criar(base))?;
         }
@@ -136,12 +144,43 @@ fn leitura_antes_da_escrita() -> R {
 }
 
 #[test]
+fn ids_de_assunto_nunca_repetem() -> R {
+    let pasta = Pasta::nova("ids")?;
+    Banco::abrir(&pasta.banco())?.aplicar(Lote {
+        id: 0,
+        autor: Autor::Pessoa,
+        operacoes: vec![Operacao::CriarMateria(
+            MateriaId(1),
+            Materia {
+                nome: "Física".into(),
+            },
+        )],
+    })?;
+    esperar(vec![
+        processo("criar_assuntos", &pasta.banco(), 1)?,
+        processo("criar_assuntos", &pasta.banco(), 2)?,
+    ])?;
+    let banco = Banco::abrir(&pasta.banco())?;
+    let ids: BTreeSet<_> = banco
+        .estado()
+        .filas
+        .values()
+        .flatten()
+        .map(|a| a.id)
+        .collect();
+    assert_eq!(ids.len(), 400);
+    Ok(())
+}
+
+#[test]
 fn versao_muda_com_escrita_externa() -> R {
     let pasta = Pasta::nova("versao")?;
-    let banco = Banco::abrir(&pasta.banco())?;
+    let mut banco = Banco::abrir(&pasta.banco())?;
     let antes = banco.versao_dados()?;
     assert_eq!(banco.versao_dados()?, antes, "sem escrita, a versão fica");
     esperar(vec![processo("um_lote", &pasta.banco(), 1)?])?;
     assert_ne!(banco.versao_dados()?, antes);
+    // e reler traz o que o outro processo gravou
+    assert_eq!(banco.recarregar()?.filas.values().flatten().count(), 1);
     Ok(())
 }

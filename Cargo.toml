@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/bosco-nucleo"]
+members = ["crates/bosco-nucleo", "crates/bosco-mcp"]
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

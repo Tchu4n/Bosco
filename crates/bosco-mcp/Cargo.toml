@@ -1,0 +1,15 @@
+[package]
+name = "bosco-mcp"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bosco-nucleo = { path = "../bosco-nucleo" }
+# sem as features padrão, que trazem o chrono (RUSTSEC-2026-0543): só servidor, macros e stdio
+rmcp = { version = "3.14", default-features = false, features = ["macros", "server", "transport-io"] }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt"] }

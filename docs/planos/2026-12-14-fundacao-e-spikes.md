@@ -143,11 +143,11 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
   - o binário `bosco-mcp` (stdio, rmcp 3.x), que **abre o banco direto** (ADR-004 revisado, R-1), com as ferramentas `listar_materias`, `criar_assuntos(materia: String, nomes: Vec<String>, blocos: u8)` (um lote) e `desfazer_ultimo`;
   - `Banco::versao_dados(&self) -> i64` (`PRAGMA data_version`), que a interface consulta a cada 500 ms para saber que outro processo gravou.
 
-- [ ] Teste `duas_conexoes_gravando`: dois processos gravam 200 lotes cada, ao mesmo tempo, com transações IMMEDIATE e `busy_timeout` de 5 s → 400 lotes no banco e nenhum erro.
-- [ ] Teste `leitura_antes_da_escrita`: cada lote lê o estado antes de gravar (como o desfazer faz) e mesmo assim nenhum `SQLITE_BUSY` chega a quem chamou (A-09).
-- [ ] Teste `versao_muda_com_escrita_externa`: o processo B grava e `versao_dados` do processo A muda.
-- [ ] Manual, com o dono: ligar o `bosco-mcp` ao agy e ao Claude Code; pedir "crie 10 assuntos de Física"; ver a mudança na tela (tarefa 6) em menos de **1 s**; desfazer pelo app e ver os 10 sumirem.
-- [ ] Registrar no `spikes.md`. Se falhar, o ADR-004 volta para revisão.
+- [x] Teste `duas_conexoes_gravando`: dois processos gravam 200 lotes cada, ao mesmo tempo, com transações IMMEDIATE e `busy_timeout` de 5 s → 400 lotes no banco e nenhum erro.
+- [x] Teste `leitura_antes_da_escrita`: cada lote lê o estado antes de gravar (como o desfazer faz) e mesmo assim nenhum `SQLITE_BUSY` chega a quem chamou (A-09).
+- [x] Teste `versao_muda_com_escrita_externa`: o processo B grava e `versao_dados` do processo A muda.
+- [ ] Manual, com o dono: ligar o `bosco-mcp` ao agy e ao Claude Code; pedir "crie 10 assuntos de Física"; ver a mudança na tela (tarefa 6) em menos de **1 s**; desfazer pelo app e ver os 10 sumirem. Aguarda tarefa 6 e o dono.
+- [x] Registrar no `spikes.md`. Se falhar, o ADR-004 volta para revisão.
 
 ### Tarefa 6: spike 4, a identidade no Tauri com Mantine
 
