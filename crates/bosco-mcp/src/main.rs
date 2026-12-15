@@ -37,7 +37,7 @@ impl Bosco {
     }
 
     #[tool(
-        description = "Cria assuntos no fim da fila de uma matéria, num passo só do histórico (desfeito de uma vez)."
+        description = "Cria assuntos no fim da fila de uma matéria, num passo só do histórico (desfeito de uma vez). Mande todos os nomes numa chamada só, em vez de uma chamada por assunto."
     )]
     fn criar_assuntos(&self, Parameters(p): Parameters<CriarAssuntos>) -> Result<String, String> {
         let n = p.nomes.len();

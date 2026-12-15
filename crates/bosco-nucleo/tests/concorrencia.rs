@@ -2,11 +2,16 @@
 //!
 //! Os "processos" são este próprio binário de teste, reexecutado só com o teste `filho` e a
 //! variável `BOSCO_FILHO`; sem ela, `filho` não faz nada.
+//!
+//! Calibração (dono, 2026-12-15): as cargas imitam o uso real (a pessoa em ritmo humano, a IA em rajadas curtas), porque o busy handler do SQLite não faz fila e quem espera espera a rajada inteira do outro.
+//! Limite conhecido: um único processo que segure o banco por mais de 5 s seguidos (o `busy_timeout`) ainda faz o outro receber `SQLITE_BUSY`.
 
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::modelo::{Assunto, AssuntoId, Materia, MateriaId};
@@ -73,6 +78,66 @@ fn esperar(filhos: Vec<Child>) -> R {
     Ok(())
 }
 
+/// Tempos de um filho, impressos no stderr para o log do CI mostrar onde o tempo foi. Mede a
+/// chamada inteira ao núcleo: a espera no `BEGIN IMMEDIATE` mais a transação até o `COMMIT`.
+struct Medida {
+    modo: String,
+    inicio: Instant,
+    lotes: u32,
+    chamadas: Vec<Duration>,
+}
+
+impl Medida {
+    fn chamar<T, E: std::fmt::Display + Into<Box<dyn Error>>>(
+        &mut self,
+        f: impl FnOnce() -> Result<T, E>,
+    ) -> Result<T, Box<dyn Error>> {
+        let t = Instant::now();
+        let r = f();
+        self.chamadas.push(t.elapsed());
+        r.map_err(|e| {
+            // uma chamada de ~5 s é o busy handler esgotado; bem menos que isso é outra causa
+            self.imprimir(&format!("FALHOU em {:?}: {e}", t.elapsed()));
+            e.into()
+        })
+    }
+
+    fn imprimir(&self, fim: &str) {
+        let mut d = self.chamadas.clone();
+        d.sort();
+        let maior = d.last().copied().unwrap_or_default();
+        let mediana = d.get(d.len() / 2).copied().unwrap_or_default();
+        eprintln!(
+            "[filho {}] lotes={} chamadas={} laço={:?} maior chamada={maior:?} mediana={mediana:?} {fim}",
+            self.modo,
+            self.lotes,
+            d.len(),
+            self.inicio.elapsed(),
+        );
+    }
+}
+
+/// Barreira simples: cada filho marca que abriu o banco e espera os dois marcarem.
+fn largada(pasta: &Path, base: u32) -> R {
+    std::fs::write(pasta.join(format!("pronto-{base}")), "")?;
+    let limite = Instant::now() + Duration::from_secs(30);
+    loop {
+        let prontos = std::fs::read_dir(pasta)?
+            .filter(|e| {
+                e.as_ref()
+                    .is_ok_and(|e| e.file_name().to_string_lossy().starts_with("pronto-"))
+            })
+            .count();
+        if prontos >= 2 {
+            return Ok(());
+        }
+        if Instant::now() > limite {
+            return Err("o outro processo não chegou na largada".into());
+        }
+        sleep(Duration::from_millis(1));
+    }
+}
+
 /// O lado de "outro processo". Qualquer erro (um `SQLITE_BUSY`, por exemplo) sai com código
 /// diferente de 0, e o teste pai falha.
 #[test]
@@ -80,34 +145,67 @@ fn filho() -> R {
     let Ok(modo) = std::env::var("BOSCO_FILHO") else {
         return Ok(());
     };
-    let mut banco = Banco::abrir(Path::new(&std::env::var("BOSCO_BANCO")?))?;
+    let caminho = std::env::var("BOSCO_BANCO")?;
+    let caminho = Path::new(&caminho);
     let base: u32 = std::env::var("BOSCO_BASE")?.parse()?;
+    let mut m = Medida {
+        modo: format!("{modo} {base}"),
+        inicio: Instant::now(),
+        lotes: 0,
+        chamadas: Vec::new(),
+    };
+    let mut banco = m.chamar(|| Banco::abrir(caminho))?;
     match modo.as_str() {
         "gravar" => {
             for i in 0..LOTES {
-                banco.aplicar(criar(base + i))?;
+                m.chamar(|| banco.aplicar(criar(base + i)))?;
+                m.lotes += 1;
             }
         }
-        // aplicar, desfazer e refazer leem o estado e o registro dentro da transação antes de gravar
-        "ler_e_gravar" => {
-            for i in 0..LOTES {
-                banco.aplicar(criar(base + i))?;
-                banco.desfazer()?;
-                banco.refazer()?;
+        // ritmo humano: 20 lotes com 50 a 150 ms entre eles; aplicar, desfazer e refazer leem o
+        // estado e o registro dentro da transação antes de gravar
+        "pessoa" => {
+            largada(caminho.parent().ok_or("banco sem pasta")?, base)?;
+            m.inicio = Instant::now();
+            for i in 0..20 {
+                if i > 0 {
+                    sleep(Duration::from_millis(50 + u64::from(i * 37 % 101)));
+                }
+                m.chamar(|| banco.aplicar(criar(base + i)))?;
+                m.chamar(|| banco.desfazer())?;
+                m.chamar(|| banco.refazer())?;
+                m.lotes += 1;
+            }
+        }
+        // a IA disparando ferramentas: 5 rajadas de 10 chamadas seguidas, com pausa curta entre elas
+        "ia" => {
+            largada(caminho.parent().ok_or("banco sem pasta")?, base)?;
+            m.inicio = Instant::now();
+            for rajada in 0..5 {
+                if rajada > 0 {
+                    sleep(Duration::from_millis(200));
+                }
+                for i in 0..10 {
+                    m.chamar(|| banco.aplicar(criar(base + rajada * 10 + i)))?;
+                    m.lotes += 1;
+                }
             }
         }
         // o núcleo escolhe os ids, dentro da transação
         "criar_assuntos" => {
             for i in 0..LOTES / 2 {
                 let nomes = vec![format!("{base} {i} a"), format!("{base} {i} b")];
-                banco.criar_assuntos(Autor::IaMcp, "Física", nomes, 1)?;
+                m.chamar(|| banco.criar_assuntos(Autor::IaMcp, "Física", nomes, 1))?;
+                m.lotes += 1;
             }
         }
         "um_lote" => {
-            banco.aplicar(criar(base))?;
+            m.chamar(|| banco.aplicar(criar(base)))?;
+            m.lotes += 1;
         }
         outro => return Err(format!("modo desconhecido: {outro}").into()),
     }
+    m.imprimir("ok");
     Ok(())
 }
 
@@ -131,8 +229,8 @@ fn leitura_antes_da_escrita() -> R {
     let pasta = Pasta::nova("leitura")?;
     drop(Banco::abrir(&pasta.banco())?);
     esperar(vec![
-        processo("ler_e_gravar", &pasta.banco(), 1_000)?,
-        processo("ler_e_gravar", &pasta.banco(), 2_000)?,
+        processo("pessoa", &pasta.banco(), 1_000)?,
+        processo("ia", &pasta.banco(), 2_000)?,
     ])?;
     // Cada lote cria um assunto, então lotes feitos e assuntos no estado batem; se um processo
     // gravasse a partir de um estado velho, um dos dois números se perderia.
