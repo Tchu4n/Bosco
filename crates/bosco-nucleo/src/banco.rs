@@ -40,6 +40,10 @@ pub enum Erro {
     AssuntoInexistente(AssuntoId),
     TarefaJaFeita(Tarefa),
     TarefaNaoFeita(Tarefa),
+    /// Nome vazio ou só com espaços.
+    AssuntoSemNome,
+    /// Com 0 blocos; leva o nome do assunto.
+    AssuntoSemBlocos(String),
     /// Vazio ou com mais de 24 caracteres.
     NomeDeMateriaInvalido(String),
     NomeDeMateriaRepetido(String),
@@ -60,6 +64,10 @@ impl fmt::Display for Erro {
             Erro::AssuntoInexistente(id) => write!(f, "o assunto {} não existe", id.0),
             Erro::TarefaJaFeita(t) => write!(f, "a tarefa {t:?} já está feita"),
             Erro::TarefaNaoFeita(t) => write!(f, "a tarefa {t:?} não está feita"),
+            Erro::AssuntoSemNome => write!(f, "o assunto precisa de um nome"),
+            Erro::AssuntoSemBlocos(n) => {
+                write!(f, "o assunto \"{n}\" precisa ocupar pelo menos 1 bloco")
+            }
             Erro::NomeDeMateriaInvalido(n) => {
                 write!(
                     f,
@@ -184,6 +192,8 @@ impl Banco {
         };
         let quando = jiff::Timestamp::now().to_string();
         for op in operacoes {
+            // só aqui: desfazer e refazer reaplicam sem validar (`Operacao::validar`)
+            op.validar(&estado)?;
             let inversa = op.inversa(&estado);
             op.aplicar(&mut estado)?;
             tx.execute(

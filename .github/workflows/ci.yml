@@ -15,4 +15,29 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny
+      # O Tauri compila contra a WebKitGTK no Linux; no Windows usa a WebView2, que já vem no sistema.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: app
       - run: scripts/portoes.sh
+      # O `cargo test` dos portões regenera app/src/bindings.ts; diferença = tipo mudou sem o arquivo no PR (A-03).
+      - if: runner.os == 'Linux'
+        run: git diff --exit-code app/src/bindings.ts
+      # Teste visual do spike 4 (Chromium do Playwright, 1440 × 900, < 2% dos pixels).
+      - if: runner.os == 'Linux'
+        run: pnpm exec playwright install --with-deps chromium
+        working-directory: app
+      - if: runner.os == 'Windows'
+        run: pnpm exec playwright install chromium
+        working-directory: app
+      - run: pnpm visual
+        working-directory: app

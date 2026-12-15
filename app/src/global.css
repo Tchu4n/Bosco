@@ -1,0 +1,10 @@
+body {
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Foco de teclado do DESIGN.md: o mesmo anel em toda peça clicável (theme.focusClassName). */
+.foco:focus-visible {
+  outline: 2.5px dashed var(--contorno);
+  outline-offset: 3px;
+}

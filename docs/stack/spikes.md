@@ -52,10 +52,51 @@ Código descartável, só depois da aprovação do dono. Cada spike tem de 1 a 2
 - **Conferido por mutação:** com as transações trocadas por `DEFERRED`, os testes falham com `database is locked` (o caso A-09).
 - **Conector:** `bosco-mcp` (rmcp 3.14, stdio) abre o banco direto. Uso: `bosco-mcp <caminho do banco>`. Ferramentas: `listar_materias`, `criar_assuntos(materia, nomes, blocos)` (um lote só, autor `IaMcp`) e `desfazer_ultimo`. O teste `tests/stdio.rs` sobe o binário e manda `initialize` e dois `tools/call` por stdio. Depois confere no banco que o lote existe, e que uma matéria inexistente volta como erro à IA (`isError`) sem gravar nada.
 - **Núcleo:** a Matéria ganhou nome (`Plano.materias`, com `#[serde(default)]`; ícone e cor ficam para quando a tela precisar), mais as operações `CriarMateria` e `RemoverMateria` com inversa. O nome tem de 1 a 24 caracteres (contados em `char`) e não pode repetir. `Banco::criar_assuntos` acha a matéria pelo nome exato e tira os ids novos do estado relido dentro da mesma transação `IMMEDIATE`. Entraram também `Banco::versao_dados` (`PRAGMA data_version`, devolve `Result`) e `Banco::recarregar`.
+- **Correção, rodada 1 (revisão):** o próximo id de assunto agora olha também as feitas. Antes, um assunto novo podia reusar o id de um apagado, herdar as feitas dele e nunca ser encaixado. `CriarAssunto` também recusa nome vazio e 0 blocos, e o lote inteiro é recusado; antes, um assunto de 0 blocos ficava na fila para sempre.
 - **Achado do proptest:** a primeira versão recusava `RemoverMateria` quando a matéria tinha assuntos. Isso quebrava o desfazer quando o assunto tinha sido criado antes da matéria, e a regra saiu: os assuntos ficam, e o que fazer com eles é decisão da tela que remover.
 - **Linhas:** `bosco-mcp/src/main.rs` 71, sem linhas em branco e sem comentários (88 no total).
-- **Dependências novas** (só no `bosco-mcp`): `rmcp` sem as features padrão (`macros`, `server`, `transport-io`), porque a padrão traz o `chrono` (RUSTSEC-2026-0543); `tokio` (`macros`, `rt`), para o `#[tokio::main]` de uma thread; `serde`, para o derive dos parâmetros. O `schemars` vem reexportado pelo rmcp. `cargo deny` verde, sem nada ignorado, mas agora avisa que há 2 versões do `jiff`: o rmcp usa a 1.1 e o núcleo a 0.2. O núcleo compila com o `jiff` 1 sem mudar código, e a troca fica para o dono.
+- **Dependências novas** (só no `bosco-mcp`): `rmcp` sem as features padrão (`macros`, `server`, `transport-io`), porque a padrão traz o `chrono` (RUSTSEC-2026-0543); `tokio` (`macros`, `rt`), para o `#[tokio::main]` de uma thread; `serde`, para o derive dos parâmetros. O `schemars` vem reexportado pelo rmcp. O núcleo passou do `jiff` 0.2 para o 1, a versão que o rmcp usa, sem mudar código (decisão do controlador). `cargo deny` verde, sem aviso e sem nada ignorado.
 - **Falta (manual):** ligar o `bosco-mcp` ao agy e ao Claude Code, pedir "crie 10 assuntos de Física" e ver a tela mudar em menos de 1 s. Aguarda a tarefa 6 e o dono.
+
+## Resultado do spike 4 (2026-12-15)
+- **Diferença visual:** **20.093 pixels de 1.296.000 (1,55%)**, contra o critério de < 2%.
+  - Como foi medido: a tela Hoje buildada pelo Vite, aberta no Chromium do Playwright 1.66 (headless shell 160) em 1440 × 900, e comparada com `docs/design/telas/Hoje.png` (`toHaveScreenshot`, limiar padrão de 0,2 por pixel).
+  - Onde: Ubuntu. Windows (CI): aguarda push do dono.
+  - O que sobra é quase todo suavização de texto. Os 2 ícones coloridos (`calendario-cor`, `metas-cor`, exportados pelo dono) pesam no máximo uns 270 px (0,02%).
+- **Dois achados de render do Chromium:**
+  - **`border: 1.5px` vira 1 px** (o Chromium arredonda a borda para baixo). Todo contorno de 1,5 virou sombra interna (`box-shadow: inset 0 0 0 1.5px`), que sai igual ao FigCraft: 1 px cheio e 1 px de meio-tom. O `outline` do foco também cai de 2,5 para 2 px.
+  - **Com hinting, o Chromium do Linux arredonda o avanço de cada letra** e a linha encolhe até 2%. O teste roda com `--font-render-hinting=none`, que posiciona o texto em subpixel como o FigCraft e como a WebView2 (DirectWrite). Só com isso a diferença caiu de 4,1% para 3,9%; o resto veio de ajuste de medida.
+- **Ajustes forçados no Mantine: 0** (nenhum `!important`, nenhum seletor `.mantine-*` ou `.m_*`).
+  - Todo o visual entrou pelas APIs do Mantine: as variáveis de cada componente pela prop `vars`, as partes internas por `classNames`, e o foco do DESIGN.md por `theme.focusClassName`.
+  - O fundo e o texto do app saem do `cssVariablesResolver`, e a escala de 10 tons (`contorno`, o `primaryColor`) sai do `gerar-tema.ts`.
+  - O único conflito foi o `:active` do `Button`, que desce 1 px. Ele é vencido pela especificidade normal do `.adesivo:not(:disabled, [data-disabled]):active`.
+- **Botão adesivo:** os 5 estados foram conferidos no Chromium pelo estilo computado (script fora do repositório, sem teste no CI):
+
+  | Estado | Resultado |
+  |---|---|
+  | Padrão | sombra de 2 |
+  | Hover | `translate(-1px, -1px)`, sombra de 3, 120 ms `ease-out` |
+  | Pressionado | `translate(2px, 2px)`, sombra 0, 80 ms |
+  | Soltar | 160 ms com `cubic-bezier(.34, 1.56, .64, 1)` |
+  | Foco | anel tracejado, `outline-offset` de 3 |
+  | Desabilitado | 50%, sem sombra e sem movimento |
+  | `prefers-reduced-motion` | sem `transform` e sem transição |
+
+  "Sem queda de quadro" não foi medido: a animação usa só `transform` e `box-shadow`.
+- **Ponte:** o comando `hoje(data) -> Encaixe` só chama `motor::encaixar` sobre o estado do banco.
+  - O teste `tests/hoje.rs` chama o comando pelo IPC de teste do Tauri (`tauri::test`), com um banco temporário. A resposta é igual ao `encaixar` do núcleo serializado.
+  - `app/src/bindings.ts` é gerado pelo tauri-specta 2.0.0-rc.30 a cada `cargo test` (`tests/bindings.rs`). O CI falha com `git diff --exit-code app/src/bindings.ts`.
+  - O núcleo ganhou a feature opcional `specta` (derive de `specta::Type` em `Encaixe`, `Aviso`, `Tarefa`, `MateriaId` e `AssuntoId`), mais `Serialize` em `Encaixe` e `Aviso`.
+- **Build:** `pnpm tauri build --no-bundle` compila no Linux (release, 2 min 40 s): `target/release/bosco-app`. O instalador fica para a tarefa 7.
+- **Linhas** (sem linhas em branco e sem comentários): 1.092 no total.
+  - Interface: 860 linhas, das 1.092. `Hoje.tsx` tem 144, `Hoje.module.css` 186, `Tarefa` 66 + 110 de CSS e `Bloco` 51 + 88 de CSS.
+  - Ponte em Rust: 29 em `lib.rs`, mais 86 de teste.
+- **Bloqueio para fechar o spike: `cargo deny` vermelho.**
+  - O Tauri traz 5 crates com licença MPL-2.0: `cssparser`, `cssparser-macros`, `dtoa-short` e `selectors` (via `tauri-utils` → `kuchikiki`) e `option-ext` (via `dirs`).
+  - A MPL-2.0 não está na lista de licenças do `deny.toml`.
+  - Mudar o `deny.toml` é decisão do dono. Proposta: uma exceção por crate (`[licenses] exceptions`), e não liberar a MPL-2.0 para tudo.
+  - Advisories, bans e sources estão ok, e o `chrono` continua fora (`cargo tree -i chrono --target all` vazio).
+- **Leitura honesta:** o critério de fidelidade (< 2%) e o de ajustes forçados (nenhum) passaram no Linux. Pelo critério, o ADR-006 (Mantine) se sustenta. Falta o número no Windows.
 
 ## Respondido pelo dono (2026-12-14)
 Computador da cliente: Ryzen 3, 4 GB, Windows. Prioridade: código confiável gerado pelo Claude Code, sem precisar auditar. Prazo de janeiro: não importa. Backup: arquivo exportado. Instalador: sem assinatura.

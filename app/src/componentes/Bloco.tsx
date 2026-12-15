@@ -1,0 +1,55 @@
+import { Paper, Pill, Text } from '@mantine/core';
+import { MoonIcon, SunHorizonIcon, SunIcon, WarningIcon, XIcon } from '@phosphor-icons/react';
+
+import type { DadosBloco, Periodo } from '../telas/tipos';
+import a from './adesivo.module.css';
+import c from './Bloco.module.css';
+import { Selo } from './Selo';
+import { Tarefa } from './Tarefa';
+
+const selo: Record<Periodo, { Icone: typeof SunIcon; cor: string }> = {
+  manha: { Icone: SunIcon, cor: 'var(--selo-manha)' },
+  tarde: { Icone: SunHorizonIcon, cor: 'var(--selo-tarde)' },
+  noite: { Icone: MoonIcon, cor: 'var(--selo-noite)' },
+};
+
+/** Bloco do dia: card com a Etiqueta saindo da borda, as tarefas, a revisão sugerida e o rodapé. */
+export function Bloco({ periodo, nome, agora, tarefas, revisoes, rodape }: DadosBloco) {
+  const rotulo = agora ? `${nome} · agora` : nome;
+  return (
+    <Paper component="section" className={c.bloco} data-agora={agora || undefined} aria-label={agora ? `${nome}, agora` : nome}>
+      <div className={c.etiqueta}>
+        <Selo {...selo[periodo]} />
+        {rotulo}
+      </div>
+      <div className={c.tarefas}>
+        {tarefas.map((t) => (
+          <Tarefa key={t.titulo} {...t} />
+        ))}
+      </div>
+      {revisoes.length > 0 && (
+        <div className={c.revisoes}>
+          <Text className={c.revisaoTitulo}>Revisão sugerida</Text>
+          {revisoes.map((r) => (
+            <Pill
+              key={r}
+              className={[a.adesivo, c.revisao].join(' ')}
+              withRemoveButton
+              removeButtonProps={{ 'aria-label': `Recusar: ${r}`, icon: <XIcon size={14} /> }}
+              classNames={{ remove: c.revisaoRecusar, label: c.revisaoTexto }}
+              vars={() => ({ root: { '--pill-height': '32px', '--pill-fz': '12px' } })}
+            >
+              {r}
+            </Pill>
+          ))}
+        </div>
+      )}
+      <Text className={c.rodape}>
+        {rodape.horario}
+        <span className={c.separador}>·</span>
+        {rodape.excesso && <WarningIcon className={c.aviso} size={16} aria-label="Passou do planejado" />}
+        <span className={rodape.excesso ? c.excesso : undefined}>{rodape.planejado}</span>
+      </Text>
+    </Paper>
+  );
+}

@@ -38,3 +38,6 @@ desktop.ini
 !.vscode/extensions.json
 *.swp
 *.log
+
+# Cópia da referência do teste visual (app/tests/copiar-referencia.ts)
+app/tests/.referencia/

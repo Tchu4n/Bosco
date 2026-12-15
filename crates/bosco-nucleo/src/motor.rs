@@ -4,10 +4,12 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use jiff::ToSpan;
 use jiff::civil::Date;
+use serde::Serialize;
 
 use crate::modelo::{AssuntoId, Celula, Conteudo, Fase, MateriaId, Plano, Tarefa, TipoFase};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Encaixe {
     /// As feitas, nas suas datas, e as encaixadas de `hoje` em diante, em ordem de data e bloco.
     pub tarefas: Vec<Tarefa>,
@@ -16,7 +18,8 @@ pub struct Encaixe {
     pub avisos: Vec<Aviso>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum Aviso {
     /// A matéria termina depois da data limite; `None` quando não termina nunca
     /// (sem bloco na grade que se repete depois da última fase).

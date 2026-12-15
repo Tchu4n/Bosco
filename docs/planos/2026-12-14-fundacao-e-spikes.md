@@ -158,12 +158,12 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
 - Consome: `docs/design/tokens.dtcg.json`.
 - Produz: `gerar-tema.ts` lê o DTCG e escreve `tema/variaveis.css` (uma variável por token) e `tema/mantine.ts` (`createTheme`, escalas de 10 tons para as cores que o Mantine exige). O comando Tauri `hoje(data: Date) -> Encaixe` (A-14), anotado para o tauri-specta, chama `bosco_nucleo::motor::encaixar`.
 
-- [ ] Gerar `app/src/bindings.ts` com o tauri-specta; o CI falha se o arquivo gerado mudar sem estar no pull request (`git diff --exit-code app/src/bindings.ts`) (A-03).
-- [ ] Teste `tema_cobre_todos_os_tokens`: cada token do DTCG tem uma variável CSS, e nenhum arquivo em `app/src` tem cor em hex (lint por regex no CI).
-- [ ] Tela Hoje com os dados de exemplo da tela "Hoje" do FigCraft, e o Botão adesivo com os 5 estados e a animação do [DESIGN.md](../design/DESIGN.md).
-- [ ] Teste visual: a interface buildada pelo Vite, aberta no **Chromium do Playwright** em 1440 × 900 (a WebView2 do Windows 11 é do Edge, baseada no Chromium), comparada com `docs/design/telas/Hoje.png` → diferença **< 2% dos pixels**. O Playwright não dirige a janela do Tauri; o teste de fumaça do app inteiro com WebDriver (`@wdio/tauri-service`, recomendado pela doc do Tauri) fica para o Plano 2 (A-11).
-- [ ] Contar os ajustes forçados no Mantine (`!important`, sobrescrita de classe interna). Mais de 10 → o ADR-006 volta para o dono.
-- [ ] Registrar no `spikes.md`.
+- [x] Gerar `app/src/bindings.ts` com o tauri-specta; o CI falha se o arquivo gerado mudar sem estar no pull request (`git diff --exit-code app/src/bindings.ts`) (A-03).
+- [x] Teste `tema_cobre_todos_os_tokens`: cada token do DTCG tem uma variável CSS, e nenhum arquivo em `app/src` tem cor em hex (lint por regex no CI).
+- [x] Tela Hoje com os dados de exemplo da tela "Hoje" do FigCraft, e o Botão adesivo com os 5 estados e a animação do [DESIGN.md](../design/DESIGN.md).
+- [x] Teste visual: a interface buildada pelo Vite, aberta no **Chromium do Playwright** em 1440 × 900 (a WebView2 do Windows 11 é do Edge, baseada no Chromium), comparada com `docs/design/telas/Hoje.png` → diferença **< 2% dos pixels**. O Playwright não dirige a janela do Tauri; o teste de fumaça do app inteiro com WebDriver (`@wdio/tauri-service`, recomendado pela doc do Tauri) fica para o Plano 2 (A-11).
+- [x] Contar os ajustes forçados no Mantine (`!important`, sobrescrita de classe interna). Mais de 10 → o ADR-006 volta para o dono.
+- [x] Registrar no `spikes.md`.
 
 ### Tarefa 7: spike 5, instalar na máquina da cliente
 

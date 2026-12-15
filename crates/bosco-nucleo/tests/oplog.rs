@@ -5,10 +5,12 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use bosco_nucleo::banco::{Banco, Erro};
-use bosco_nucleo::modelo::{Assunto, AssuntoId, Estado, Materia, MateriaId, Tarefa};
+use bosco_nucleo::modelo::{
+    Assunto, AssuntoId, Celula, Conteudo, Estado, Fase, Materia, MateriaId, Tarefa, TipoFase,
+};
 use bosco_nucleo::motor::encaixar;
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
-use jiff::civil::date as d;
+use jiff::civil::{Weekday, date as d};
 use proptest::prelude::*;
 
 type R = Result<(), Box<dyn Error>>;
@@ -260,6 +262,127 @@ fn criar_assuntos_pelo_nome_da_materia() -> R {
     ));
     assert_eq!(banco.estado(), &antes);
     assert_eq!(banco.historico()?.len(), 3);
+    Ok(())
+}
+
+#[test]
+fn id_de_assunto_apagado_nao_volta() -> R {
+    let pasta = Pasta::nova("id-apagado");
+    let mut banco = abrir(&pasta.banco())?;
+    banco.aplicar(lote(vec![materia(1, "Física")]))?;
+    banco.criar_assuntos(Autor::IaMcp, "Física", vec!["Cinemática".into()], 1)?;
+    banco.aplicar(lote(vec![Operacao::MarcarFeita(tarefa(1))]))?;
+    // a feita fica na data em que foi feita (regra 2), mesmo com o assunto removido
+    banco.aplicar(lote(vec![Operacao::RemoverAssunto(AssuntoId(1))]))?;
+    banco.criar_assuntos(Autor::IaMcp, "Física", vec!["Dinâmica".into()], 1)?;
+    let novo = banco.estado().filas[&MateriaId(1)][0].id;
+    assert_ne!(novo, AssuntoId(1), "herdaria a feita do assunto apagado");
+
+    // e o motor encaixa o assunto novo
+    let mut plano = banco.estado().clone();
+    plano.inicio = d(2027, 2, 1);
+    plano.limite = d(2027, 2, 28);
+    plano.fases = vec![Fase {
+        inicio: d(2027, 2, 1),
+        fim: d(2027, 2, 28),
+        tipo: TipoFase::Conteudo,
+        grade: Some(vec![Celula {
+            dia_semana: Weekday::Tuesday,
+            bloco: 0,
+            conteudo: Conteudo::Materia(MateriaId(1)),
+        }]),
+    }];
+    let encaixe = encaixar(&plano, d(2027, 2, 2));
+    assert!(
+        encaixe
+            .tarefas
+            .iter()
+            .any(|t| t.assunto == novo && !plano.feitas.contains(t))
+    );
+    Ok(())
+}
+
+#[test]
+fn assunto_sem_nome_ou_sem_blocos_da_erro() -> R {
+    let pasta = Pasta::nova("assunto-invalido");
+    let mut banco = abrir(&pasta.banco())?;
+    banco.aplicar(lote(vec![materia(1, "Física")]))?;
+    let antes = banco.estado().clone();
+    // o lote é tudo ou nada: o nome bom ao lado do vazio também não entra
+    for nomes in [vec!["Cinemática".into(), String::new()], vec!["  ".into()]] {
+        assert!(matches!(
+            banco.criar_assuntos(Autor::IaMcp, "Física", nomes, 1),
+            Err(Erro::AssuntoSemNome)
+        ));
+    }
+    assert!(matches!(
+        banco.criar_assuntos(Autor::IaMcp, "Física", vec!["Cinemática".into()], 0),
+        Err(Erro::AssuntoSemBlocos(_))
+    ));
+    let mut zero = assunto(9, 1);
+    zero.blocos = 0;
+    assert!(matches!(
+        banco.aplicar(lote(vec![Operacao::CriarAssunto(zero)])),
+        Err(Erro::AssuntoSemBlocos(_))
+    ));
+    assert_eq!(banco.estado(), &antes);
+    assert_eq!(banco.historico()?.len(), 1);
+    Ok(())
+}
+
+/// Grava o estado direto no banco, sem passar pelas operações: dado de antes das regras.
+fn gravar_antigo(caminho: &Path, estado: &Estado) -> R {
+    drop(abrir(caminho)?);
+    rusqlite::Connection::open(caminho)?.execute(
+        "INSERT INTO estado (id, dados) VALUES (1, ?1)",
+        [serde_json::to_string(estado)?],
+    )?;
+    Ok(())
+}
+
+#[test]
+fn desfazer_volta_assunto_antigo_de_0_blocos() -> R {
+    let pasta = Pasta::nova("antigo-assunto");
+    let mut antigo = Estado::default();
+    let mut zero = assunto(1, 1);
+    zero.blocos = 0;
+    zero.nome = String::new();
+    antigo.filas.insert(MateriaId(1), vec![zero]);
+    gravar_antigo(&pasta.banco(), &antigo)?;
+
+    let mut banco = Banco::abrir(&pasta.banco())?;
+    banco.aplicar(lote(vec![Operacao::RemoverAssunto(AssuntoId(1))]))?;
+    let removido = banco.estado().clone();
+    assert_eq!(banco.desfazer()?, Some(1));
+    assert_eq!(banco.estado(), &antigo);
+    assert_eq!(banco.refazer()?, Some(1));
+    assert_eq!(banco.estado(), &removido);
+    Ok(())
+}
+
+#[test]
+fn desfazer_volta_materia_antiga_de_nome_invalido() -> R {
+    let pasta = Pasta::nova("antigo-materia");
+    let mut antigo = Estado::default();
+    for (id, nome) in [
+        (1, "ç".repeat(25)),
+        (2, "Física".into()),
+        (3, "Física".into()),
+    ] {
+        antigo.materias.insert(MateriaId(id), Materia { nome });
+    }
+    gravar_antigo(&pasta.banco(), &antigo)?;
+
+    let mut banco = Banco::abrir(&pasta.banco())?;
+    banco.aplicar(lote(vec![
+        Operacao::RemoverMateria(MateriaId(1)),
+        Operacao::RemoverMateria(MateriaId(3)),
+    ]))?;
+    let removido = banco.estado().clone();
+    assert_eq!(banco.desfazer()?, Some(1));
+    assert_eq!(banco.estado(), &antigo);
+    assert_eq!(banco.refazer()?, Some(1));
+    assert_eq!(banco.estado(), &removido);
     Ok(())
 }
 

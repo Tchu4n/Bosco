@@ -58,7 +58,36 @@ impl Operacao {
         }
     }
 
-    /// Aplica no estado, ou recusa sem mudar nada.
+    /// As regras de entrada, só para operações novas (`Banco` chama antes de gravar um lote).
+    /// Desfazer e refazer não validam: dado gravado antes de uma regra existir tem que voltar.
+    ///
+    /// # Errors
+    /// Assunto sem nome ou com 0 blocos; nome de matéria vazio, longo ou repetido.
+    pub fn validar(&self, estado: &Estado) -> Result<(), Erro> {
+        match self {
+            Operacao::CriarAssunto(a) => {
+                if a.nome.trim().is_empty() {
+                    return Err(Erro::AssuntoSemNome);
+                }
+                if a.blocos == 0 {
+                    return Err(Erro::AssuntoSemBlocos(a.nome.clone()));
+                }
+            }
+            Operacao::CriarMateria(_, m) => {
+                if m.nome.trim().is_empty() || m.nome.chars().count() > NOME_MATERIA {
+                    return Err(Erro::NomeDeMateriaInvalido(m.nome.clone()));
+                }
+                if estado.materias.values().any(|outra| outra.nome == m.nome) {
+                    return Err(Erro::NomeDeMateriaRepetido(m.nome.clone()));
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Aplica no estado, ou recusa sem mudar nada. Só recusa o que deixaria o estado
+    /// incoerente; as regras de entrada ficam em `validar`.
     ///
     /// Filas e feitas ficam em ordem (de id e de tarefa), e é a ordem que devolve um item
     /// removido ao lugar certo ao desfazer.
@@ -67,7 +96,7 @@ impl Operacao {
     ///
     /// # Errors
     /// Assunto repetido ou inexistente; tarefa já feita ou não feita; matéria repetida ou
-    /// inexistente; nome de matéria vazio, longo ou repetido.
+    /// inexistente.
     pub fn aplicar(&self, estado: &mut Estado) -> Result<(), Erro> {
         match self {
             Operacao::CriarAssunto(a) => {
@@ -109,14 +138,8 @@ impl Operacao {
                 estado.feitas.remove(i);
             }
             Operacao::CriarMateria(id, m) => {
-                if m.nome.trim().is_empty() || m.nome.chars().count() > NOME_MATERIA {
-                    return Err(Erro::NomeDeMateriaInvalido(m.nome.clone()));
-                }
                 if estado.materias.contains_key(id) {
                     return Err(Erro::MateriaJaExiste(*id));
-                }
-                if estado.materias.values().any(|outra| outra.nome == m.nome) {
-                    return Err(Erro::NomeDeMateriaRepetido(m.nome.clone()));
                 }
                 estado.materias.insert(*id, m.clone());
             }
@@ -131,10 +154,12 @@ impl Operacao {
     }
 }
 
-/// O próximo id de assunto livre: um depois do maior, em qualquer matéria.
+/// O próximo id de assunto livre: um depois do maior das filas e das feitas. As feitas ficam
+/// depois que o assunto sai, e um id reusado herdaria as feitas do assunto apagado.
 #[must_use]
 pub fn proximo_assunto(estado: &Estado) -> AssuntoId {
-    let maior = estado.filas.values().flatten().map(|a| a.id.0).max();
+    let filas = estado.filas.values().flatten().map(|a| a.id.0);
+    let maior = filas.chain(estado.feitas.iter().map(|t| t.assunto.0)).max();
     // no teto do u32, repete o id e `CriarAssunto` recusa, em vez de estourar
     AssuntoId(maior.map_or(1, |m| m.saturating_add(1)))
 }

@@ -6,9 +6,11 @@ use jiff::civil::{Date, Weekday};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct MateriaId(pub u32);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct AssuntoId(pub u32);
 
 /// O nome é escolhido pela pessoa; ícone e cor (`docs/sistema/modelo-de-dados.md`) entram
@@ -68,6 +70,7 @@ pub struct Fase {
 
 /// Um assunto (ou uma parte dele) encaixado num bloco de um dia.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Tarefa {
     pub dia: Date,
     pub bloco: u8,

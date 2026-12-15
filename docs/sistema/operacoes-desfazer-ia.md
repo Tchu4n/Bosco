@@ -29,6 +29,7 @@ sequenceDiagram
 ## Regras
 
 - **Desfazer universal:** de um check numa tarefa a uma importação inteira.
+- A IA também pode desfazer: o último passo, seja dela ou da pessoa (decisão do dono em 2026-12-15).
 - Um **lote** (importação, pedido à IA) é desfeito de uma vez, como um passo só.
 - O recálculo do motor não é passo próprio: desfazer a causa desfaz o recálculo.
 - Desfazer e refazer ficam no rodapé do menu lateral; o Histórico (Configuração) lista cada mudança com Desfazer na linha e quem fez (você ou a IA via MCP).
