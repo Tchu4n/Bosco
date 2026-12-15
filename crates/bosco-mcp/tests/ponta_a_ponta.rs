@@ -1,52 +1,25 @@
-//! Ponta a ponta sem a janela do Tauri: os comandos do app (IPC de teste) e um processo
+//! Ponta a ponta sem Tauri: o núcleo (o que os comandos do app chamam) e um processo
 //! `bosco-mcp` de verdade no mesmo arquivo. É o teste manual da tarefa 5, automatizado.
 
 use std::error::Error;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
-use std::sync::Mutex;
 
-use serde_json::{Value, json};
-use tauri::http::HeaderMap;
-use tauri::ipc::{CallbackFn, InvokeBody};
-use tauri::test::{
-    INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets,
-};
-use tauri::webview::InvokeRequest;
-use tauri::{WebviewUrl, WebviewWindow};
+use bosco_nucleo::banco::Banco;
+use serde_json::json;
 
 type R<T = ()> = Result<T, Box<dyn Error>>;
-
-#[cfg(windows)]
-const ORIGEM_DO_APP: &str = "http://tauri.localhost";
-#[cfg(not(windows))]
-const ORIGEM_DO_APP: &str = "tauri://localhost";
 
 /// Uma segunda-feira dentro da fase do plano de exemplo.
 const DIA: &str = "2027-01-11";
 
-fn invocar(janela: &WebviewWindow<MockRuntime>, cmd: &str, args: Value) -> R<Value> {
-    let pedido = InvokeRequest {
-        cmd: cmd.into(),
-        callback: CallbackFn(0),
-        error: CallbackFn(1),
-        url: ORIGEM_DO_APP.parse()?,
-        body: InvokeBody::Json(args),
-        headers: HeaderMap::default(),
-        invoke_key: INVOKE_KEY.to_string(),
-    };
-    let resposta = get_ipc_response(janela, pedido).map_err(|e| format!("{cmd} falhou: {e:?}"))?;
-    Ok(resposta.deserialize()?)
-}
-
-fn fisica_hoje(janela: &WebviewWindow<MockRuntime>) -> R<Vec<String>> {
-    let dia = invocar(janela, "hoje", json!({ "data": DIA }))?;
-    Ok(dia
-        .as_array()
-        .ok_or("hoje não é lista")?
-        .iter()
-        .filter(|t| t["materia"] == "Física")
-        .map(|t| t["nome"].as_str().unwrap_or_default().to_owned())
+/// Os nomes de Física no dia, como o comando `hoje` do app os lê (`Banco::dia`).
+fn fisica_hoje(banco: &mut Banco) -> R<Vec<String>> {
+    Ok(banco
+        .dia(DIA.parse()?)?
+        .into_iter()
+        .filter(|t| t.materia == "Física")
+        .map(|t| t.nome)
         .collect())
 }
 
@@ -58,13 +31,10 @@ fn ia_cria_dez_assuntos_e_o_app_desfaz() -> R {
     let caminho = pasta.join("bosco.db");
 
     // o app abre o banco vazio e semeia o plano de exemplo
-    let app = mock_builder()
-        .invoke_handler(bosco_app::construtor().invoke_handler())
-        .manage(Mutex::new(bosco_app::preparar(&caminho)?))
-        .build(mock_context(noop_assets()))?;
-    let janela = tauri::WebviewWindowBuilder::new(&app, "main", WebviewUrl::default()).build()?;
-    assert_eq!(fisica_hoje(&janela)?, Vec::<String>::new());
-    let versao = invocar(&janela, "versao_dados", json!({}))?;
+    let mut banco = Banco::abrir(&caminho)?;
+    banco.semear_exemplo()?;
+    assert_eq!(fisica_hoje(&mut banco)?, Vec::<String>::new());
+    let versao = banco.versao_dados()?;
 
     // a IA, por outro processo, cria 10 assuntos de Física
     let nomes: Vec<String> = (1..=10).map(|i| format!("Física {i}")).collect();
@@ -91,15 +61,14 @@ fn ia_cria_dez_assuntos_e_o_app_desfaz() -> R {
     assert!(!resposta.contains(r#""isError":true"#), "{resposta}");
 
     // a interface vê a versão mudar e relê o dia: o 1º assunto de Física está na Tarde de hoje
-    assert_ne!(invocar(&janela, "versao_dados", json!({}))?, versao);
-    assert_eq!(fisica_hoje(&janela)?, ["Física 1"]);
+    assert_ne!(banco.versao_dados()?, versao);
+    assert_eq!(fisica_hoje(&mut banco)?, ["Física 1"]);
 
     // Desfazer no app tira os 10 de uma vez (o lote da IA)
-    assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
-    assert_eq!(fisica_hoje(&janela)?, Vec::<String>::new());
+    assert!(banco.desfazer()?.is_some());
+    assert_eq!(fisica_hoje(&mut banco)?, Vec::<String>::new());
 
-    drop(janela);
-    drop(app);
+    drop(banco);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }

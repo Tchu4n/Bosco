@@ -157,12 +157,10 @@ dependencies = [
 name = "bosco-mcp"
 version = "0.1.0"
 dependencies = [
- "bosco-app",
  "bosco-nucleo",
  "rmcp",
  "serde",
  "serde_json",
- "tauri",
  "tokio",
 ]
 
