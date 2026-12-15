@@ -66,7 +66,7 @@ status: aguardando o dono
 - [x] Rodar `scripts/portoes.sh`. Esperado: código 0. Conferir com `cargo clippy --explain too_many_lines` o nome e o limite do lint de função longa, e registrar no kit.
 - [x] Auditoria de dependências: `deny.toml` mínimo (avisos, licenças, origens) e `cargo deny check` verde. Para o pnpm, confirmar o comando de auditoria na documentação oficial antes de pô-lo no script (A-06).
 - [x] CI: um job que roda `scripts/portoes.sh` em `ubuntu-latest` e `windows-latest` (no Windows, via Git Bash). Esperado: verde nos dois; registrar o tempo de cada um. Verde nos dois (run 49578715536, 2026-12-15): Ubuntu 3 min 56 s, Windows 8 min 57 s; instalador 6 min 49 s.
-- [ ] Prova de que o portão recusa: um `unwrap()` num ramo de teste temporário deixa o CI vermelho; depois o ramo é removido. Localmente provado: `unwrap()` em código não-teste faz `scripts/portoes.sh` sair 101 (clippy). Prova no CI aguarda push do dono.
+- [x] Prova de que o portão recusa: um `unwrap()` num ramo de teste temporário deixa o CI vermelho; depois o ramo é removido. Localmente provado: `unwrap()` em código não-teste faz `scripts/portoes.sh` sair 101 (clippy). Prova no CI aguarda push do dono. Provado no CI em 2026-12-15 (run 49592287550, branch temporária `ci-prova-unwrap`): portões vermelhos no clippy (`unwrap_used`); branch apagada em seguida.
 
 ### Tarefa 2: spike 1, o motor em Rust
 
