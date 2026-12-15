@@ -156,10 +156,18 @@ fn filho() -> R {
     };
     let mut banco = m.chamar(|| Banco::abrir(caminho))?;
     match modo.as_str() {
+        // o plano pedia "200 seguidos"; mudou por decisão do dono em 2026-12-15, pela inanição medida no Windows (espera de 4,55 s de 5 s)
         "gravar" => {
-            for i in 0..LOTES {
-                m.chamar(|| banco.aplicar(criar(base + i)))?;
-                m.lotes += 1;
+            largada(caminho.parent().ok_or("banco sem pasta")?, base)?;
+            m.inicio = Instant::now();
+            for rajada in 0..LOTES / 10 {
+                if rajada > 0 {
+                    sleep(Duration::from_millis(200));
+                }
+                for i in 0..10 {
+                    m.chamar(|| banco.aplicar(criar(base + rajada * 10 + i)))?;
+                    m.lotes += 1;
+                }
             }
         }
         // ritmo humano: 20 lotes com 50 a 150 ms entre eles; aplicar, desfazer e refazer leem o
