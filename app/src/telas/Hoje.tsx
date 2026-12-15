@@ -1,4 +1,4 @@
-import { ActionIcon, AppShell, Badge, Indicator, NavLink, Paper, ScrollArea, Text, Title } from '@mantine/core';
+import { ActionIcon, Alert, AppShell, Badge, Indicator, NavLink, Paper, ScrollArea, Text, Title } from '@mantine/core';
 import {
   ArrowUUpLeftIcon,
   ArrowUUpRightIcon,
@@ -44,11 +44,12 @@ function SeloImagem({ src }: { src: string }) {
   );
 }
 
-type PropsRedondo = { rotulo: string; Icone: Icon; cor?: string; tamanho?: number; icone?: number };
+type PropsRedondo = { rotulo: string; Icone: Icon; cor?: string; tamanho?: number; icone?: number; aoClicar?: () => void };
 
-function BotaoRedondo({ rotulo, Icone, cor = 'var(--fundo-superficie)', tamanho = 34, icone = 20 }: PropsRedondo) {
+function BotaoRedondo({ rotulo, Icone, cor = 'var(--fundo-superficie)', tamanho = 34, icone = 20, aoClicar }: PropsRedondo) {
   return (
     <ActionIcon
+      onClick={aoClicar}
       className={[a.adesivo, c.redondo].join(' ')}
       aria-label={rotulo}
       radius="xl"
@@ -68,13 +69,23 @@ function BotaoRedondo({ rotulo, Icone, cor = 'var(--fundo-superficie)', tamanho 
   );
 }
 
+type Props = {
+  dados: DadosHoje;
+  /** O botão Desfazer do rodapé do menu. */
+  aoDesfazer?: () => void;
+  /** Erro de leitura ou gravação, mostrado no topo da coluna. */
+  aviso?: string;
+};
+
 /** Tela Hoje (docs/design/telas/Hoje.png). Só mostra o que recebe; nada é calculado aqui. */
-export function Hoje({ dados }: { dados: DadosHoje }) {
-  const pilulas: [string, Icon][] = [
-    [dados.pilulas.semana, CalendarBlankIcon],
-    [dados.pilulas.bloco, SunIcon],
-    [dados.pilulas.retaFinal, TimerIcon],
-  ];
+export function Hoje({ dados, aoDesfazer, aviso }: Props) {
+  const pilulas: [string, Icon][] = dados.pilulas
+    ? [
+        [dados.pilulas.semana, CalendarBlankIcon],
+        [dados.pilulas.bloco, SunIcon],
+        [dados.pilulas.retaFinal, TimerIcon],
+      ]
+    : [];
   return (
     <AppShell navbar={{ width: 232, breakpoint: 0 }} withBorder={false}>
       <AppShell.Navbar className={c.menu}>
@@ -100,7 +111,7 @@ export function Hoje({ dados }: { dados: DadosHoje }) {
           ))}
         </nav>
         <div className={c.historico}>
-          <BotaoRedondo rotulo="Desfazer" Icone={ArrowUUpLeftIcon} />
+          <BotaoRedondo rotulo="Desfazer" Icone={ArrowUUpLeftIcon} aoClicar={aoDesfazer} />
           <BotaoRedondo rotulo="Refazer" Icone={ArrowUUpRightIcon} />
         </div>
       </AppShell.Navbar>
@@ -119,28 +130,49 @@ export function Hoje({ dados }: { dados: DadosHoje }) {
               <div className={c.acoes}>
                 <BotaoAdesivo selo={<SeloImagem src={calendarioCor} />}>Mês</BotaoAdesivo>
                 <BotaoAdesivo selo={<SeloImagem src={metasCor} />}>Metas da semana</BotaoAdesivo>
-                <Indicator label={dados.naoLidas} size={14} offset={3} color="var(--alerta-cor)" className={c.sino} classNames={{ indicator: c.sinoContador }}>
+                <Indicator
+                  label={dados.naoLidas}
+                  disabled={dados.naoLidas === 0}
+                  size={14}
+                  offset={3}
+                  color="var(--alerta-cor)"
+                  className={c.sino}
+                  data-quieto={dados.naoLidas === 0 || undefined}
+                  classNames={{ indicator: c.sinoContador }}
+                >
                   <BotaoRedondo rotulo={`Notificações, ${dados.naoLidas} não lidas`} Icone={BellIcon} cor="var(--selo-pendencia)" tamanho={28} icone={16} />
                 </Indicator>
               </div>
             </header>
+
+            {aviso && (
+              <Alert className={c.aviso} title="Algo deu errado">
+                {aviso}
+              </Alert>
+            )}
 
             <div className={c.cabecalho}>
               <div>
                 <Title order={1} className={c.data}>
                   {dados.data}
                 </Title>
-                <Text className={c.saudacao}>
-                  <strong>{dados.saudacao}</strong> {dados.mensagem}
-                </Text>
+                {dados.saudacao && (
+                  <Text className={c.saudacao}>
+                    <strong>{dados.saudacao}</strong> {dados.mensagem}
+                  </Text>
+                )}
               </div>
-              <Paper className={c.citacao}>
-                <Text className={c.citacaoTexto}>{dados.citacao.texto}</Text>
-                <Text className={c.citacaoAutor}>{dados.citacao.autor}</Text>
-              </Paper>
-              <Text className={c.relogio} aria-label={`Agora: ${dados.relogio}`}>
-                {dados.relogio}
-              </Text>
+              {dados.citacao && (
+                <Paper className={c.citacao}>
+                  <Text className={c.citacaoTexto}>{dados.citacao.texto}</Text>
+                  <Text className={c.citacaoAutor}>{dados.citacao.autor}</Text>
+                </Paper>
+              )}
+              {dados.relogio && (
+                <Text className={c.relogio} aria-label={`Agora: ${dados.relogio}`}>
+                  {dados.relogio}
+                </Text>
+              )}
             </div>
 
             <div className={c.blocos}>

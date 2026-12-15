@@ -6,7 +6,9 @@ use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::Serialize;
 
-use crate::modelo::{AssuntoId, Celula, Conteudo, Fase, MateriaId, Plano, Tarefa, TipoFase};
+use crate::modelo::{
+    Assunto, AssuntoId, Celula, Conteudo, Fase, MateriaId, Plano, Tarefa, TipoFase,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -144,6 +146,48 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
         previsao,
         avisos,
     }
+}
+
+/// Uma tarefa de um dia, com os nomes que a tela mostra.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct TarefaDoDia {
+    pub bloco: u8,
+    pub assunto: AssuntoId,
+    pub nome: String,
+    pub materia: String,
+    /// Parte do assunto, de 1 a `blocos`.
+    pub parte: u8,
+    pub blocos: u8,
+    pub feita: bool,
+}
+
+/// As tarefas de `data`, em ordem de bloco: as feitas nesse dia e as encaixadas pelo motor
+/// (com `hoje = data`). Feita de assunto que já saiu da fila não aparece: não tem mais nome.
+#[must_use]
+pub fn dia(plano: &Plano, data: Date) -> Vec<TarefaDoDia> {
+    let assuntos: BTreeMap<AssuntoId, &Assunto> =
+        plano.filas.values().flatten().map(|a| (a.id, a)).collect();
+    encaixar(plano, data)
+        .tarefas
+        .into_iter()
+        .filter(|t| t.dia == data)
+        .filter_map(|t| {
+            let a = assuntos.get(&t.assunto)?;
+            Some(TarefaDoDia {
+                bloco: t.bloco,
+                assunto: t.assunto,
+                nome: a.nome.clone(),
+                materia: plano
+                    .materias
+                    .get(&a.materia)
+                    .map_or_else(String::new, |m| m.nome.clone()),
+                parte: t.parte,
+                blocos: a.blocos,
+                feita: plano.feitas.contains(&t),
+            })
+        })
+        .collect()
 }
 
 /// Assuntos adiados e matérias que passam do limite. Tira da previsão a matéria cuja fila

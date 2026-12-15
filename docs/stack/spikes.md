@@ -57,6 +57,7 @@ Código descartável, só depois da aprovação do dono. Cada spike tem de 1 a 2
 - **Linhas:** `bosco-mcp/src/main.rs` 71, sem linhas em branco e sem comentários (88 no total).
 - **Dependências novas** (só no `bosco-mcp`): `rmcp` sem as features padrão (`macros`, `server`, `transport-io`), porque a padrão traz o `chrono` (RUSTSEC-2026-0543); `tokio` (`macros`, `rt`), para o `#[tokio::main]` de uma thread; `serde`, para o derive dos parâmetros. O `schemars` vem reexportado pelo rmcp. O núcleo passou do `jiff` 0.2 para o 1, a versão que o rmcp usa, sem mudar código (decisão do controlador). `cargo deny` verde, sem aviso e sem nada ignorado.
 - **Falta (manual):** ligar o `bosco-mcp` ao agy e ao Claude Code, pedir "crie 10 assuntos de Física" e ver a tela mudar em menos de 1 s. Aguarda a tarefa 6 e o dono.
+- **Caminho do banco (o que o `bosco-mcp` recebe):** `~/.local/share/dev.bosco.estudos/bosco.db` no Linux e `%APPDATA%\dev.bosco.estudos\bosco.db` no Windows. É a pasta de dados do app (identificador `dev.bosco.estudos`) e vale a partir de 2026-12-15. Os passos estão no plano, tarefa 5.
 
 ## Resultado do spike 4 (2026-12-15)
 - **Diferença visual:** **20.093 pixels de 1.296.000 (1,55%)**, contra o critério de < 2%.
@@ -66,11 +67,13 @@ Código descartável, só depois da aprovação do dono. Cada spike tem de 1 a 2
 - **Dois achados de render do Chromium:**
   - **`border: 1.5px` vira 1 px** (o Chromium arredonda a borda para baixo). Todo contorno de 1,5 virou sombra interna (`box-shadow: inset 0 0 0 1.5px`), que sai igual ao FigCraft: 1 px cheio e 1 px de meio-tom. O `outline` do foco também cai de 2,5 para 2 px.
   - **Com hinting, o Chromium do Linux arredonda o avanço de cada letra** e a linha encolhe até 2%. O teste roda com `--font-render-hinting=none`, que posiciona o texto em subpixel como o FigCraft e como a WebView2 (DirectWrite). Só com isso a diferença caiu de 4,1% para 3,9%; o resto veio de ajuste de medida.
-- **Ajustes forçados no Mantine: 0** (nenhum `!important`, nenhum seletor `.mantine-*` ou `.m_*`).
+- **Ajustes forçados no Mantine: 1** (nenhum `!important`, nenhum seletor `.mantine-*` ou `.m_*`).
+  - O ajuste é o do Button desabilitado (correção, rodada 1). O Mantine troca o fundo, o texto e a borda por cinzas fora dos tokens (`--mantine-color-disabled*`).
+  - O `.botao:disabled` do `BotaoAdesivo.module.css` devolve as variáveis do estado normal (`--button-bg`, `--button-color`, `--button-bd`). A opacidade de 50% e a sombra zerada vêm do `.adesivo`.
   - Todo o visual entrou pelas APIs do Mantine: as variáveis de cada componente pela prop `vars`, as partes internas por `classNames`, e o foco do DESIGN.md por `theme.focusClassName`.
   - O fundo e o texto do app saem do `cssVariablesResolver`, e a escala de 10 tons (`contorno`, o `primaryColor`) sai do `gerar-tema.ts`.
   - O único conflito foi o `:active` do `Button`, que desce 1 px. Ele é vencido pela especificidade normal do `.adesivo:not(:disabled, [data-disabled]):active`.
-- **Botão adesivo:** os 5 estados foram conferidos no Chromium pelo estilo computado (script fora do repositório, sem teste no CI):
+- **Botão adesivo:** os 5 estados foram conferidos no Chromium pelo estilo computado, por script fora do repositório. Desde a rodada 1, o estado desabilitado tem teste no CI (`app/tests/botao.spec.ts`): opacidade 0,5, sem sombra de adesivo, e fundo e texto iguais aos do normal.
 
   | Estado | Resultado |
   |---|---|
@@ -87,16 +90,28 @@ Código descartável, só depois da aprovação do dono. Cada spike tem de 1 a 2
   - O teste `tests/hoje.rs` chama o comando pelo IPC de teste do Tauri (`tauri::test`), com um banco temporário. A resposta é igual ao `encaixar` do núcleo serializado.
   - `app/src/bindings.ts` é gerado pelo tauri-specta 2.0.0-rc.30 a cada `cargo test` (`tests/bindings.rs`). O CI falha com `git diff --exit-code app/src/bindings.ts`.
   - O núcleo ganhou a feature opcional `specta` (derive de `specta::Type` em `Encaixe`, `Aviso`, `Tarefa`, `MateriaId` e `AssuntoId`), mais `Serialize` em `Encaixe` e `Aviso`.
+- **Tela ligada ao banco (2026-12-15, tarefa 5b):**
+  - **Comandos:**
+    - `hoje(data)` passou a devolver as tarefas do dia com nomes (`TarefaDoDia`, de `Banco::dia`, que relê o banco e chama `motor::dia`). O `Encaixe` só tinha ids.
+    - Entraram `versao_dados`, em texto (o specta não exporta `i64`), e `desfazer`, que diz se havia o que desfazer.
+  - **Atualização da tela:** a interface consulta `versao_dados` a cada 500 ms e relê o dia quando ele muda. É o único efeito da tela.
+  - **Plano de exemplo:**
+    - Com o banco vazio, o app grava o plano de exemplo de `bosco_nucleo::exemplo` num lote que dá para desfazer. Para isso entrou a operação `DefinirPlano`, com inversa: datas, fases e tempo livre.
+    - O teste visual abre `exemplo.html`, com os dados do FigCraft. Os nomes de matéria e assunto vêm de `app/src/telas/semente.json`, gerado do mesmo plano de exemplo.
 - **Build:** `pnpm tauri build --no-bundle` compila no Linux (release, 2 min 40 s): `target/release/bosco-app`. O instalador fica para a tarefa 7.
 - **Linhas** (sem linhas em branco e sem comentários): 1.092 no total.
   - Interface: 860 linhas, das 1.092. `Hoje.tsx` tem 144, `Hoje.module.css` 186, `Tarefa` 66 + 110 de CSS e `Bloco` 51 + 88 de CSS.
   - Ponte em Rust: 29 em `lib.rs`, mais 86 de teste.
-- **Bloqueio para fechar o spike: `cargo deny` vermelho.**
-  - O Tauri traz 5 crates com licença MPL-2.0: `cssparser`, `cssparser-macros`, `dtoa-short` e `selectors` (via `tauri-utils` → `kuchikiki`) e `option-ext` (via `dirs`).
-  - A MPL-2.0 não está na lista de licenças do `deny.toml`.
-  - Mudar o `deny.toml` é decisão do dono. Proposta: uma exceção por crate (`[licenses] exceptions`), e não liberar a MPL-2.0 para tudo.
-  - Advisories, bans e sources estão ok, e o `chrono` continua fora (`cargo tree -i chrono --target all` vazio).
-- **Leitura honesta:** o critério de fidelidade (< 2%) e o de ajustes forçados (nenhum) passaram no Linux. Pelo critério, o ADR-006 (Mantine) se sustenta. Falta o número no Windows.
+- **Licenças (decisão do dono, 2026-12-15):** a MPL-2.0 é aceita só nos 5 crates que o Tauri traz.
+  - Os crates: `cssparser`, `cssparser-macros`, `dtoa-short` e `selectors` (via `tauri-utils` → `kuchikiki`) e `option-ext` (via `dirs`).
+  - Entram como exceção por crate em `[licenses] exceptions` do `deny.toml`, sem pôr a MPL-2.0 na lista geral.
+  - O `cargo deny` está verde e sem nada ignorado, e o `chrono` continua fora (`cargo tree -i chrono --target all` vazio).
+- **CSP (rodada 1):** a CSP do `tauri.conf.json` deixou de ser `null`.
+  - É `default-src 'self'`, com `connect-src ipc: http://ipc.localhost` para o IPC do Tauri 2, `img-src 'self' data:`, `font-src 'self'` e `style-src 'self'`.
+  - O `'unsafe-inline'` ficou só em `style-src-elem` e `style-src-attr`, porque o Mantine põe `<style>` e `style="--var"` em tempo de execução. Os scripts continuam só `'self'`.
+  - O `vite preview` serve a mesma CSP, lida do `tauri.conf.json`, então o teste visual roda debaixo dela, sem nenhuma violação no console.
+  - O app buildado abriu no Linux (WebKitGTK) com estilos, fonte e ícones. O IPC sob a CSP não foi exercitado, porque a tela ainda não chama o `hoje`.
+- **Leitura honesta:** os dois critérios passaram no Linux: fidelidade (< 2%) e ajustes forçados (1, longe do limite de 10). Pelo critério, o ADR-006 (Mantine) se sustenta. Falta o número no Windows.
 
 ## Respondido pelo dono (2026-12-14)
 Computador da cliente: Ryzen 3, 4 GB, Windows. Prioridade: código confiável gerado pelo Claude Code, sem precisar auditar. Prazo de janeiro: não importa. Backup: arquivo exportado. Instalador: sem assinatura.

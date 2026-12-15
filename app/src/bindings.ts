@@ -7,12 +7,27 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	/**
-	 * O encaixe do plano gravado, de `data` em diante (A-14).
+	 * As tarefas de `data`, relidas do banco (A-14).
 	 * 
 	 * # Errors
-	 * O banco ficou inutilizável porque outro comando falhou no meio.
+	 * O banco não pôde ser lido.
 	 */
-	hoje: (data: string, options?: InvokeOptions) => __TAURI_INVOKE<Encaixe_Serialize>("hoje", { data }, options),
+	hoje: (data: string, options?: InvokeOptions) => __TAURI_INVOKE<TarefaDoDia[]>("hoje", { data }, options),
+	/**
+	 * Muda quando outra conexão (a IA pelo `bosco-mcp`) grava; a interface consulta a cada 500 ms
+	 * e só compara. Vai como texto porque o specta não exporta `i64` sem perda.
+	 * 
+	 * # Errors
+	 * O banco não pôde ser lido.
+	 */
+	versaoDados: (options?: InvokeOptions) => __TAURI_INVOKE<string>("versao_dados", undefined, options),
+	/**
+	 * Desfaz o último passo do histórico, seja da pessoa ou da IA; `false` se não havia nada.
+	 * 
+	 * # Errors
+	 * O banco não pôde gravar; nada muda.
+	 */
+	desfazer: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("desfazer", undefined, options),
 };
 
 /** Built-in Tauri events */
@@ -54,63 +69,16 @@ export const tauriEvents = {
 /* Types */
 export type AssuntoId = number;
 
-export type Aviso = Aviso_Serialize | Aviso_Deserialize;
-
-export type Aviso_Deserialize = 
-/**
- *  A matéria termina depois da data limite; `None` quando não termina nunca
- *  (sem bloco na grade que se repete depois da última fase).
- */
-({ PassaDoLimite: {
-	materia: MateriaId,
-	termina?: string | null,
-} }) & { AssuntoAdiado?: never } | 
-/**  Adiado 3 vezes seguidas (regra 7). */
-({ AssuntoAdiado: {
-	assunto: AssuntoId,
-} }) & { PassaDoLimite?: never };
-
-export type Aviso_Serialize = 
-/**
- *  A matéria termina depois da data limite; `None` quando não termina nunca
- *  (sem bloco na grade que se repete depois da última fase).
- */
-({ PassaDoLimite: {
-	materia: MateriaId,
-	termina: string | null,
-} }) & { AssuntoAdiado?: never } | 
-/**  Adiado 3 vezes seguidas (regra 7). */
-({ AssuntoAdiado: {
-	assunto: AssuntoId,
-} }) & { PassaDoLimite?: never };
-
-export type Encaixe = Encaixe_Serialize | Encaixe_Deserialize;
-
-export type Encaixe_Deserialize = {
-	/**  As feitas, nas suas datas, e as encaixadas de `hoje` em diante, em ordem de data e bloco. */
-	tarefas: Tarefa[],
-	/**  Dia da última tarefa de cada matéria; ausente se a fila não termina. */
-	previsao: { [key in MateriaId]: string },
-	avisos: Aviso_Deserialize[],
-};
-
-export type Encaixe_Serialize = {
-	/**  As feitas, nas suas datas, e as encaixadas de `hoje` em diante, em ordem de data e bloco. */
-	tarefas: Tarefa[],
-	/**  Dia da última tarefa de cada matéria; ausente se a fila não termina. */
-	previsao: { [key in MateriaId]: string },
-	avisos: Aviso_Serialize[],
-};
-
-export type MateriaId = number;
-
-/**  Um assunto (ou uma parte dele) encaixado num bloco de um dia. */
-export type Tarefa = {
-	dia: string,
+/**  Uma tarefa de um dia, com os nomes que a tela mostra. */
+export type TarefaDoDia = {
 	bloco: number,
 	assunto: AssuntoId,
+	nome: string,
+	materia: string,
 	/**  Parte do assunto, de 1 a `blocos`. */
 	parte: number,
+	blocos: number,
+	feita: boolean,
 };
 
 /* Tauri Specta runtime */

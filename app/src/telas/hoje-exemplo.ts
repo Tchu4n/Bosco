@@ -1,12 +1,20 @@
-// Dados de exemplo da tela "Hoje" do FigCraft (docs/design/telas/Hoje.png). Só texto pronto:
-// nada é calculado aqui; no Plano 2 eles vêm de bindings.ts.
+// A tela "Hoje" do FigCraft (docs/design/telas/Hoje.png), só para a página de exemplo do teste
+// visual (exemplo.html); o app lê o banco. Os nomes de matéria e assunto vêm do plano de exemplo
+// do núcleo (semente.json, gerado de `bosco_nucleo::exemplo`); aqui fica só o que o modelo ainda
+// não tem (detalhe, duração, cor, horários, revisões, citação) e a Física de exemplo, que no
+// núcleo tem a fila vazia de propósito.
 import { AtomIcon, DnaIcon, SigmaIcon } from '@phosphor-icons/react';
 
+import semente from './semente.json';
 import type { DadosHoje, Materia } from './tipos';
 
-const matematica: Materia = { nome: 'Matemática', cor: 'var(--materia-mat)', corTexto: 'var(--materia-mat-texto)', Icone: SigmaIcon };
-const fisica: Materia = { nome: 'Física', cor: 'var(--materia-fis)', corTexto: 'var(--materia-fis-texto)', Icone: AtomIcon };
-const biologia: Materia = { nome: 'Biologia', cor: 'var(--materia-bio)', corTexto: 'var(--materia-bio-texto)', Icone: DnaIcon };
+const plano: { materias: Record<string, { nome: string }>; filas: Record<string, { nome: string }[]> } = semente;
+const nome = (materia: number) => plano.materias[materia].nome;
+const assunto = (materia: number, i: number) => plano.filas[materia][i].nome;
+
+const matematica: Materia = { nome: nome(1), cor: 'var(--materia-mat)', corTexto: 'var(--materia-mat-texto)', Icone: SigmaIcon };
+const fisica: Materia = { nome: nome(2), cor: 'var(--materia-fis)', corTexto: 'var(--materia-fis-texto)', Icone: AtomIcon };
+const biologia: Materia = { nome: nome(3), cor: 'var(--materia-bio)', corTexto: 'var(--materia-bio-texto)', Icone: DnaIcon };
 
 export const hojeExemplo: DadosHoje = {
   pilulas: { semana: 'Semana 2 de 34', bloco: 'Bloco 1 de 3', retaFinal: '33 semanas até a reta final' },
@@ -22,9 +30,9 @@ export const hojeExemplo: DadosHoje = {
       nome: 'Manhã',
       agora: true,
       tarefas: [
-        { titulo: 'Razão e proporção — aulas 1 a 4', detalhe: 'Aula · Mente Matemática', materia: matematica, duracao: '1h40', estado: 'feita' },
-        { titulo: 'Razão e proporção — 15 questões', detalhe: 'Exercícios · PDF p. 1–4', materia: matematica, duracao: '1h10', estado: 'atual', cronometro: '0:32 de 1h10' },
-        { titulo: 'Cálculo mental', detalhe: 'Treino · 20 min', materia: matematica, duracao: '0h20', estado: 'pendente' },
+        { titulo: assunto(1, 0), detalhe: 'Aula · Mente Matemática', materia: matematica, duracao: '1h40', estado: 'feita' },
+        { titulo: assunto(1, 1), detalhe: 'Exercícios · PDF p. 1–4', materia: matematica, duracao: '1h10', estado: 'atual', cronometro: '0:32 de 1h10' },
+        { titulo: assunto(1, 2), detalhe: 'Treino · 20 min', materia: matematica, duracao: '0h20', estado: 'pendente' },
       ],
       revisoes: [],
       rodape: { horario: '06:00–10:50 · 4h50', planejado: '3h10 de 4h50 planejadas' },
@@ -48,8 +56,8 @@ export const hojeExemplo: DadosHoje = {
       nome: 'Noite',
       agora: false,
       tarefas: [
-        { titulo: 'Treinamento ENEM — lista 3', detalhe: '15 questões · meta 40 min', materia: matematica, duracao: '0h40', estado: 'pendente' },
-        { titulo: 'Membrana celular — função', detalhe: 'Aula · Ferretto', materia: biologia, duracao: '1h00', estado: 'pendente' },
+        { titulo: assunto(1, 3), detalhe: '15 questões · meta 40 min', materia: matematica, duracao: '0h40', estado: 'pendente' },
+        { titulo: assunto(3, 0), detalhe: 'Aula · Ferretto', materia: biologia, duracao: '1h00', estado: 'pendente' },
       ],
       revisoes: [],
       rodape: { horario: '19:00–21:00 · 2h00', planejado: '1h40 de 2h00 planejadas' },

@@ -146,7 +146,16 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
 - [x] Teste `duas_conexoes_gravando`: dois processos gravam 200 lotes cada, ao mesmo tempo, com transações IMMEDIATE e `busy_timeout` de 5 s → 400 lotes no banco e nenhum erro.
 - [x] Teste `leitura_antes_da_escrita`: cada lote lê o estado antes de gravar (como o desfazer faz) e mesmo assim nenhum `SQLITE_BUSY` chega a quem chamou (A-09).
 - [x] Teste `versao_muda_com_escrita_externa`: o processo B grava e `versao_dados` do processo A muda.
-- [ ] Manual, com o dono: ligar o `bosco-mcp` ao agy e ao Claude Code; pedir "crie 10 assuntos de Física"; ver a mudança na tela (tarefa 6) em menos de **1 s**; desfazer pelo app e ver os 10 sumirem. Aguarda tarefa 6 e o dono.
+- [ ] Manual, com o dono: ligar o `bosco-mcp` ao agy e ao Claude Code; pedir "crie 10 assuntos de Física"; ver a mudança na tela em menos de **1 s**; desfazer pelo app e ver os 10 sumirem. A versão automática passa (`crates/bosco-mcp/tests/ponta_a_ponta.rs`). Passos:
+  1. Compilar, na raiz do repositório: `cargo build --release -p bosco-mcp` e `cd app && pnpm tauri build --no-bundle`.
+  2. Abrir o app (`target/release/bosco-app`; no Windows, `target\release\bosco-app.exe`).
+     - Com o banco vazio, ele grava o plano de exemplo: Manhã com Matemática, Tarde com Física (fila vazia) e Noite com Biologia.
+     - Banco no Linux: `~/.local/share/dev.bosco.estudos/bosco.db`; no Windows: `%APPDATA%\dev.bosco.estudos\bosco.db`.
+  3. Ligar o conector, uma vez em cada IA (no Windows, `bosco-mcp.exe` e o caminho do Windows):
+     - Claude Code: `claude mcp add --scope user bosco -- ~/Documents/Projetos/Bosco/target/release/bosco-mcp ~/.local/share/dev.bosco.estudos/bosco.db`
+     - agy: `agy mcp add bosco ~/Documents/Projetos/Bosco/target/release/bosco-mcp ~/.local/share/dev.bosco.estudos/bosco.db`
+  4. Com o app aberto, pedir à IA: "No Bosco, crie 10 assuntos de Física, de 1 bloco cada". O primeiro aparece no bloco da Tarde de hoje em menos de 1 s.
+  5. Clicar em Desfazer (a seta no rodapé do menu): a Tarde fica vazia de novo. Repetir os passos 4 e 5 com a outra IA.
 - [x] Registrar no `spikes.md`. Se falhar, o ADR-004 volta para revisão.
 
 ### Tarefa 6: spike 4, a identidade no Tauri com Mantine
@@ -170,11 +179,11 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
 **Arquivos:**
 - Modificar: `.github/workflows/ci.yml` (job `instalador` no `windows-latest`, com o instalador NSIS sem assinatura como artefato).
 
-- [ ] O CI gera o instalador `.exe`.
-- [ ] Manual, com o dono, num Windows de 4 GB (o da cliente): instalar passando pelo aviso "O Windows protegeu o computador" → "Mais informações" → "Executar assim mesmo"; abrir; gravar; fechar; reabrir.
-- [ ] Conferir que a WebView2 já está no Windows 11 da cliente (o app abre sem instalar nada a mais).
-- [ ] Carregar o plano ENEM Medicina (~640 itens), usar por 10 minutos e medir a **soma de todos os processos** no Gerenciador de Tarefas: o app, os `msedgewebview2.exe` dele e o `bosco-mcp`. Esperado: **< 250 MB**; acima de 400 MB, o ADR-001 volta para revisão (A-10).
-- [ ] Registrar no `spikes.md`.
+- [ ] O CI gera o instalador `.exe` (job `instalador` escrito; aguarda push do dono).
+- [ ] Manual, com o dono, num Windows de 4 GB (o da cliente): instalar passando pelo aviso "O Windows protegeu o computador" → "Mais informações" → "Executar assim mesmo"; abrir; gravar; fechar; reabrir. (aguarda o dono e o acesso remoto ao Windows da cliente)
+- [ ] Conferir que a WebView2 já está no Windows 11 da cliente (o app abre sem instalar nada a mais). (aguarda o dono e o acesso remoto ao Windows da cliente)
+- [ ] Carregar o plano ENEM Medicina (~640 itens), usar por 10 minutos e medir a **soma de todos os processos** no Gerenciador de Tarefas: o app, os `msedgewebview2.exe` dele e o `bosco-mcp`. Esperado: **< 250 MB**; acima de 400 MB, o ADR-001 volta para revisão (A-10). (aguarda o dono e o acesso remoto ao Windows da cliente)
+- [ ] Registrar no `spikes.md` (aguarda o dono e o acesso remoto ao Windows da cliente).
 
 ### Tarefa 8: fechar o Plano 1
 

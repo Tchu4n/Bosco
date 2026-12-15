@@ -13,3 +13,9 @@ bosco-nucleo = { path = "../bosco-nucleo" }
 rmcp = { version = "3.14", default-features = false, features = ["macros", "server", "transport-io"] }
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt"] }
+
+[dev-dependencies]
+# ponta a ponta (tests/ponta_a_ponta.rs): os comandos do app pelo IPC de teste do Tauri
+bosco-app = { path = "../../app/src-tauri" }
+serde_json = "1"
+tauri = { version = "2.13", features = ["test"] }

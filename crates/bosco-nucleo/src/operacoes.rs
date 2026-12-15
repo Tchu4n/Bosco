@@ -3,7 +3,9 @@
 use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
-use crate::modelo::{Assunto, AssuntoId, Estado, Materia, MateriaId, Tarefa};
+use jiff::civil::Date;
+
+use crate::modelo::{Assunto, AssuntoId, Estado, Fase, Materia, MateriaId, Tarefa};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Operacao {
@@ -15,6 +17,13 @@ pub enum Operacao {
     CriarMateria(MateriaId, Materia),
     /// Os assuntos da matéria ficam; o que fazer com eles é decisão da tela que remover.
     RemoverMateria(MateriaId),
+    /// Datas, fases (com a grade) e tempo livre do plano; a inversa é o valor de antes.
+    DefinirPlano {
+        inicio: Date,
+        limite: Date,
+        fases: Vec<Fase>,
+        tempo_livre_blocos_semana: u8,
+    },
 }
 
 /// Limite do nome da matéria, em caracteres (`docs/sistema/modelo-de-dados.md`).
@@ -55,6 +64,12 @@ impl Operacao {
                 .materias
                 .get(id)
                 .map_or_else(|| self.clone(), |m| Operacao::CriarMateria(*id, m.clone())),
+            Operacao::DefinirPlano { .. } => Operacao::DefinirPlano {
+                inicio: antes.inicio,
+                limite: antes.limite,
+                fases: antes.fases.clone(),
+                tempo_livre_blocos_semana: antes.tempo_livre_blocos_semana,
+            },
         }
     }
 
@@ -79,6 +94,19 @@ impl Operacao {
                 }
                 if estado.materias.values().any(|outra| outra.nome == m.nome) {
                     return Err(Erro::NomeDeMateriaRepetido(m.nome.clone()));
+                }
+            }
+            Operacao::DefinirPlano {
+                inicio,
+                limite,
+                fases,
+                ..
+            } => {
+                // cada fase com início antes do fim, e as fases em ordem, sem sobreposição
+                let em_ordem = fases.iter().all(|f| f.inicio <= f.fim)
+                    && fases.windows(2).all(|par| par[0].fim < par[1].inicio);
+                if inicio > limite || !em_ordem {
+                    return Err(Erro::FasesInvalidas);
                 }
             }
             _ => {}
@@ -148,6 +176,17 @@ impl Operacao {
                     .materias
                     .remove(id)
                     .ok_or(Erro::MateriaInexistente(*id))?;
+            }
+            Operacao::DefinirPlano {
+                inicio,
+                limite,
+                fases,
+                tempo_livre_blocos_semana,
+            } => {
+                estado.inicio = *inicio;
+                estado.limite = *limite;
+                estado.fases.clone_from(fases);
+                estado.tempo_livre_blocos_semana = *tempo_livre_blocos_semana;
             }
         }
         Ok(())

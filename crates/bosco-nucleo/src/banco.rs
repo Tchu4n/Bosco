@@ -7,7 +7,11 @@ use std::time::Duration;
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
+use jiff::civil::Date;
+
+use crate::exemplo;
 use crate::modelo::{AssuntoId, Estado, MateriaId, Tarefa};
+use crate::motor::{self, TarefaDoDia};
 use crate::operacoes::{self, Autor, Lote, Operacao};
 
 /// Versão do esquema que este código usa (`PRAGMA user_version`).
@@ -51,6 +55,8 @@ pub enum Erro {
     MateriaInexistente(MateriaId),
     /// Nenhuma matéria com esse nome exato.
     MateriaNaoEncontrada(String),
+    /// Início depois da data limite, ou fases fora de ordem ou sobrepostas.
+    FasesInvalidas,
 }
 
 impl fmt::Display for Erro {
@@ -78,6 +84,10 @@ impl fmt::Display for Erro {
             Erro::MateriaJaExiste(id) => write!(f, "a matéria {} já existe", id.0),
             Erro::MateriaInexistente(id) => write!(f, "a matéria {} não existe", id.0),
             Erro::MateriaNaoEncontrada(n) => write!(f, "nenhuma matéria se chama \"{n}\""),
+            Erro::FasesInvalidas => write!(
+                f,
+                "as fases precisam estar em ordem, sem se sobrepor, e o início antes da data limite"
+            ),
         }
     }
 }
@@ -154,6 +164,35 @@ impl Banco {
         self.gravar_lote(autor, |estado| {
             operacoes::criar_assuntos(estado, materia, nomes, blocos)
         })
+    }
+
+    /// Grava o plano de exemplo da tela Hoje (`exemplo::operacoes`) como um lote da pessoa, só
+    /// se o banco estiver vazio; devolve o número do lote, ou `None` se já havia plano.
+    ///
+    /// # Errors
+    /// Falha do SQLite ou estado gravado ilegível; o estado não muda.
+    pub fn semear_exemplo(&mut self) -> Result<Option<u64>, Erro> {
+        // o vazio é conferido dentro da transação do lote: dois processos não semeiam duas vezes
+        let gravou = self.gravar_lote(Autor::Pessoa, |estado| {
+            Ok(if *estado == Estado::default() {
+                exemplo::operacoes()
+            } else {
+                Vec::new()
+            })
+        });
+        match gravou {
+            Ok(lote) => Ok(Some(lote)),
+            Err(Erro::LoteVazio) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// As tarefas de `data`, relidas do banco (com o que outra conexão gravou).
+    ///
+    /// # Errors
+    /// Falha do SQLite ou estado gravado ilegível.
+    pub fn dia(&mut self, data: Date) -> Result<Vec<TarefaDoDia>, Erro> {
+        Ok(motor::dia(self.recarregar()?, data))
     }
 
     /// Relê o estado do banco, com o que outra conexão gravou.

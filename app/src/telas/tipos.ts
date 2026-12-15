@@ -23,16 +23,18 @@ export type DadosBloco = {
   agora: boolean;
   tarefas: DadosTarefa[];
   revisoes: string[];
-  rodape: { horario: string; planejado: string; excesso?: boolean };
+  rodape?: { horario: string; planejado: string; excesso?: boolean };
 };
 
+/** O que vem só do design (pílulas, saudação, citação, relógio) é opcional: o modelo ainda não
+ *  tem esses dados, e a tela lida do banco os deixa de fora. */
 export type DadosHoje = {
-  pilulas: { semana: string; bloco: string; retaFinal: string };
+  pilulas?: { semana: string; bloco: string; retaFinal: string };
   naoLidas: number;
   data: string;
-  saudacao: string;
-  mensagem: string;
-  citacao: { texto: string; autor: string };
-  relogio: string;
+  saudacao?: string;
+  mensagem?: string;
+  citacao?: { texto: string; autor: string };
+  relogio?: string;
   blocos: DadosBloco[];
 };

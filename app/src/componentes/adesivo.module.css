@@ -33,6 +33,7 @@
   --sombra: 0px;
   opacity: 0.5;
   transform: none;
+  transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

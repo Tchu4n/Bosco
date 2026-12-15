@@ -7,3 +7,12 @@
 .selo {
   margin-inline-end: 7px;
 }
+
+/* Ajuste forçado (1): o disabled do Button do Mantine troca fundo, texto e borda por cinzas
+   fora dos tokens; o DESIGN.md pede a cor do estado normal a 50% (a opacidade vem do .adesivo). */
+.botao:disabled,
+.botao[data-disabled] {
+  border: var(--button-bd);
+  background: var(--button-bg);
+  color: var(--button-color);
+}

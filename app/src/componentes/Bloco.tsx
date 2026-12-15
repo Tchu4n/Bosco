@@ -44,12 +44,14 @@ export function Bloco({ periodo, nome, agora, tarefas, revisoes, rodape }: Dados
           ))}
         </div>
       )}
-      <Text className={c.rodape}>
-        {rodape.horario}
-        <span className={c.separador}>·</span>
-        {rodape.excesso && <WarningIcon className={c.aviso} size={16} aria-label="Passou do planejado" />}
-        <span className={rodape.excesso ? c.excesso : undefined}>{rodape.planejado}</span>
-      </Text>
+      {rodape && (
+        <Text className={c.rodape}>
+          {rodape.horario}
+          <span className={c.separador}>·</span>
+          {rodape.excesso && <WarningIcon className={c.aviso} size={16} aria-label="Passou do planejado" />}
+          <span className={rodape.excesso ? c.excesso : undefined}>{rodape.planejado}</span>
+        </Text>
+      )}
     </Paper>
   );
 }

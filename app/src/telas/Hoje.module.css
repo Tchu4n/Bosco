@@ -135,13 +135,25 @@
   background: var(--fundo-superficie);
 }
 
-/* O anel do sino que pulsa, parado no quadro do FigCraft. */
+/* O anel do sino que pulsa, parado no quadro do FigCraft; quieto quando não há não lidas. */
 .sino {
   display: flex;
   margin: -4px;
   padding: 2px;
   border: 2px solid color-mix(in srgb, var(--alerta-cor) 45%, transparent);
   border-radius: 99px;
+
+  &[data-quieto] {
+    border-color: transparent;
+  }
+}
+
+.aviso {
+  margin-top: 12px;
+  border: 1.5px solid var(--alerta-cor);
+  border-radius: 16px;
+  background: var(--alerta-fundo);
+  color: var(--texto-primario);
 }
 
 .sinoContador {

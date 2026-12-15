@@ -445,6 +445,13 @@ fn operacao() -> impl Strategy<Value = Operacao> {
         1 => (1..4u32, prop::bool::ANY)
             .prop_map(|(id, fisica)| materia(id, if fisica { "Física" } else { "Química" })),
         1 => (1..4u32).prop_map(|id| Operacao::RemoverMateria(MateriaId(id))),
+        // início em 3 de janeiro passa do limite e é recusado: o lote inteiro sai
+        1 => (0..3i8, 0..3u8).prop_map(|(dia, livre)| Operacao::DefinirPlano {
+            inicio: d(2027, 1, 1 + dia),
+            limite: d(2027, 1, 2),
+            fases: Vec::new(),
+            tempo_livre_blocos_semana: livre,
+        }),
     ]
 }
 

@@ -1,4 +1,5 @@
 pub mod banco;
+pub mod exemplo;
 pub mod modelo;
 pub mod motor;
 pub mod operacoes;
