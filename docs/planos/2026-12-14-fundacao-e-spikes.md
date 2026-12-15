@@ -65,7 +65,7 @@ status: aguardando o dono
 - [x] Teste de fumaça: `crates/bosco-nucleo/src/lib.rs` com `pub fn versao() -> &'static str` e um teste `versao_nao_vazia`.
 - [x] Rodar `scripts/portoes.sh`. Esperado: código 0. Conferir com `cargo clippy --explain too_many_lines` o nome e o limite do lint de função longa, e registrar no kit.
 - [x] Auditoria de dependências: `deny.toml` mínimo (avisos, licenças, origens) e `cargo deny check` verde. Para o pnpm, confirmar o comando de auditoria na documentação oficial antes de pô-lo no script (A-06).
-- [ ] CI: um job que roda `scripts/portoes.sh` em `ubuntu-latest` e `windows-latest` (no Windows, via Git Bash). Esperado: verde nos dois; registrar o tempo de cada um. Aguarda push do dono (workflow `.github/workflows/ci.yml` pronto).
+- [x] CI: um job que roda `scripts/portoes.sh` em `ubuntu-latest` e `windows-latest` (no Windows, via Git Bash). Esperado: verde nos dois; registrar o tempo de cada um. Verde nos dois (run 49578715536, 2026-12-15): Ubuntu 3 min 56 s, Windows 8 min 57 s; instalador 6 min 49 s.
 - [ ] Prova de que o portão recusa: um `unwrap()` num ramo de teste temporário deixa o CI vermelho; depois o ramo é removido. Localmente provado: `unwrap()` em código não-teste faz `scripts/portoes.sh` sair 101 (clippy). Prova no CI aguarda push do dono.
 
 ### Tarefa 2: spike 1, o motor em Rust
@@ -129,7 +129,7 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
   - `caminho_com_acento`: abrir o banco em `<tmp>/Conceição/bosco.db` e gravar.
   - `migracao_v1_para_v2`: um banco criado com o esquema 1 abre com o código do esquema 2, os dados continuam e o `user_version` vira 2 (A-01).
   - Propriedade (`proptest`) `aplicar_e_desfazer_volta_igual`: para sequências geradas de lotes, aplicar tudo e desfazer tudo devolve o hash do estado inicial (A-07).
-- [ ] Rodar: falham. Implementar. Rodar: passam, no Ubuntu e no Windows (CI). Ubuntu: passam; Windows (CI): aguarda push do dono.
+- [x] Rodar: falham. Implementar. Rodar: passam, no Ubuntu e no Windows (CI). Ubuntu: passam; Windows (CI): passam (run 49578715536, 2026-12-15).
 - [x] Registrar o resultado no `spikes.md`.
 
 ### Tarefa 5: spike 3, a IA com o app aberto
@@ -179,7 +179,7 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
 **Arquivos:**
 - Modificar: `.github/workflows/ci.yml` (job `instalador` no `windows-latest`, com o instalador NSIS sem assinatura como artefato).
 
-- [ ] O CI gera o instalador `.exe` (job `instalador` escrito; aguarda push do dono).
+- [x] O CI gera o instalador `.exe` (run 49578715536, 2026-12-15: artefato `instalador-bosco`, 5,4 MB, com o .exe do NSIS e o bosco-mcp.exe).
 - [ ] Manual, com o dono, num Windows de 4 GB (o da cliente): instalar passando pelo aviso "O Windows protegeu o computador" → "Mais informações" → "Executar assim mesmo"; abrir; gravar; fechar; reabrir. (aguarda o dono e o acesso remoto ao Windows da cliente)
 - [ ] Conferir que a WebView2 já está no Windows 11 da cliente (o app abre sem instalar nada a mais). (aguarda o dono e o acesso remoto ao Windows da cliente)
 - [ ] Carregar o plano ENEM Medicina (~640 itens), usar por 10 minutos e medir a **soma de todos os processos** no Gerenciador de Tarefas: o app, os `msedgewebview2.exe` dele e o `bosco-mcp`. Esperado: **< 250 MB**; acima de 400 MB, o ADR-001 volta para revisão (A-10). (aguarda o dono e o acesso remoto ao Windows da cliente)
