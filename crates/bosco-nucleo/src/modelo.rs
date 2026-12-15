@@ -68,7 +68,7 @@ pub struct Tarefa {
     pub parte: u8,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Plano {
     pub inicio: Date,
     /// Data limite: o evento que fecha o plano.

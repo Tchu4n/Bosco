@@ -1,5 +1,7 @@
+pub mod banco;
 pub mod modelo;
 pub mod motor;
+pub mod operacoes;
 
 /// Versão do núcleo, a do `Cargo.toml`.
 #[must_use]

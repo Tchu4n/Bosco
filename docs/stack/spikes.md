@@ -40,6 +40,13 @@ Código descartável, só depois da aprovação do dono. Cada spike tem de 1 a 2
 - **Repetição:** empate na mediana (0 × 0); uma sessão Rust repetiu um trecho de 7 linhas (2,9%).
 - **Leitura honesta:** os 10 testes foram fáceis demais para separar as linguagens (todas passaram de primeira). Pelo critério (Rust igual ou melhor nos dois), o ADR-002 está **confirmado**: empate em erros e em repetição. O código Rust saiu com o dobro de linhas.
 
+## Resultado do spike 2 (2026-12-15)
+- **Testes:** 7 em `tests/oplog.rs`, todos verdes no Ubuntu (7 s em debug, quase tudo no `mil_operacoes` e no proptest): importar 44 assuntos, fechar, reabrir e desfazer volta ao estado **idêntico**; 1.000 lotes desfeitos voltam ao estado vazio; `MarcarFeita` deixa 1 lote no histórico; o banco abre e grava em `<tmp>/Conceição/bosco.db`; duas conexões no mesmo arquivo não perdem a escrita uma da outra; um banco do esquema 1 abre no esquema 2 com os dados e o histórico. Windows (CI): aguarda push do dono.
+- **Propriedade:** `aplicar_e_desfazer_volta_igual` (256 casos) confere o estado depois de **cada** desfazer e de cada refazer, e que um lote inválido é recusado inteiro. Conferido por mutação: trocar a inserção em ordem por `push` faz o teste falhar (comparar só o estado inicial com o final não pegava).
+- **Linhas:** `banco.rs` 186 + `operacoes.rs` 79, sem linhas em branco e sem comentários (239 + 102 no total).
+- **Decisões:** o estado vai inteiro em JSON numa linha da tabela `estado`, relido do banco logo depois do `BEGIN IMMEDIATE` e gravado na mesma transação do lote; o estado em memória é só cache (atalho do spike; as tabelas do modelo vêm no Plano 2). O esquema 2 só acrescenta `operacao.desfeita`, que o refazer usa. A ordem da fila e das feitas é a do id e a da tarefa; é ela que devolve um item removido ao lugar certo ao desfazer, e por isso uma futura `MoverAssunto` vai exigir que `CriarAssunto` leve a posição. Entrou a variante `DesmarcarFeita`, a inversa de `MarcarFeita`. O `Plano` ganhou `Default` (o estado vazio). Dependência nova: `rusqlite` com `bundled`; `cargo deny` verde.
+- **Comparação:** o "hash do estado" é a igualdade do `Plano` (`PartialEq`), sem crate de hash.
+
 ## Respondido pelo dono (2026-12-14)
 Computador da cliente: Ryzen 3, 4 GB, Windows. Prioridade: código confiável gerado pelo Claude Code, sem precisar auditar. Prazo de janeiro: não importa. Backup: arquivo exportado. Instalador: sem assinatura.
 

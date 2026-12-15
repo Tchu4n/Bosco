@@ -1,0 +1,250 @@
+//! SQLite com registro de operações (ADR-003): cada escrita é um lote de operações com as
+//! inversas, numa transação `IMMEDIATE`.
+
+use std::fmt;
+use std::path::Path;
+use std::time::Duration;
+
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+
+use crate::modelo::{AssuntoId, Estado, Tarefa};
+use crate::operacoes::{Autor, Lote, Operacao};
+
+/// Versão do esquema que este código usa (`PRAGMA user_version`).
+const VERSAO: u32 = 2;
+
+/// Migrações em ordem; a de índice `i` leva o esquema da versão `i` à `i + 1`.
+const MIGRACOES: [&str; VERSAO as usize] = [
+    // shortcut: o estado vai inteiro em JSON numa linha; tabelas do modelo quando o Plano 2 as definir.
+    "CREATE TABLE estado (id INTEGER PRIMARY KEY CHECK (id = 1), dados TEXT NOT NULL);
+     CREATE TABLE operacao (
+         id INTEGER PRIMARY KEY,
+         lote INTEGER NOT NULL,
+         autor TEXT NOT NULL,
+         quando TEXT NOT NULL,
+         dados TEXT NOT NULL,
+         inversa TEXT NOT NULL
+     );",
+    // 2: marca os lotes desfeitos, para o refazer saber o que voltar.
+    "ALTER TABLE operacao ADD COLUMN desfeita INTEGER NOT NULL DEFAULT 0;",
+];
+
+#[derive(Debug)]
+pub enum Erro {
+    Sqlite(rusqlite::Error),
+    Json(serde_json::Error),
+    /// O arquivo veio de uma versão mais nova do app.
+    VersaoNova(u32),
+    LoteVazio,
+    AssuntoJaExiste(AssuntoId),
+    AssuntoInexistente(AssuntoId),
+    TarefaJaFeita(Tarefa),
+    TarefaNaoFeita(Tarefa),
+}
+
+impl fmt::Display for Erro {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Erro::Sqlite(e) => write!(f, "banco: {e}"),
+            Erro::Json(e) => write!(f, "json: {e}"),
+            Erro::VersaoNova(v) => write!(f, "banco da versão {v}, mais nova que este app"),
+            Erro::LoteVazio => write!(f, "lote sem operações"),
+            Erro::AssuntoJaExiste(id) => write!(f, "o assunto {} já existe", id.0),
+            Erro::AssuntoInexistente(id) => write!(f, "o assunto {} não existe", id.0),
+            Erro::TarefaJaFeita(t) => write!(f, "a tarefa {t:?} já está feita"),
+            Erro::TarefaNaoFeita(t) => write!(f, "a tarefa {t:?} não está feita"),
+        }
+    }
+}
+
+impl std::error::Error for Erro {}
+
+impl From<rusqlite::Error> for Erro {
+    fn from(e: rusqlite::Error) -> Self {
+        Erro::Sqlite(e)
+    }
+}
+
+impl From<serde_json::Error> for Erro {
+    fn from(e: serde_json::Error) -> Self {
+        Erro::Json(e)
+    }
+}
+
+pub struct Banco {
+    conexao: Connection,
+    estado: Estado,
+}
+
+impl Banco {
+    /// Abre (ou cria) o banco em modo WAL e aplica as migrações que faltam, numa transação.
+    ///
+    /// # Errors
+    /// Falha do SQLite, estado gravado ilegível ou banco de versão mais nova.
+    pub fn abrir(caminho: &Path) -> Result<Banco, Erro> {
+        let mut conexao = Connection::open(caminho)?;
+        conexao.busy_timeout(Duration::from_secs(5))?;
+        conexao.pragma_update_and_check(None, "journal_mode", "WAL", |l| l.get::<_, String>(0))?;
+        let tx = conexao.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let versao: u32 = tx.pragma_query_value(None, "user_version", |l| l.get(0))?;
+        if versao > VERSAO {
+            return Err(Erro::VersaoNova(versao));
+        }
+        for sql in &MIGRACOES[versao as usize..] {
+            tx.execute_batch(sql)?;
+        }
+        tx.pragma_update(None, "user_version", VERSAO)?;
+        let estado = ler(&tx)?;
+        tx.commit()?;
+        Ok(Banco { conexao, estado })
+    }
+
+    /// O estado do fim da última transação desta conexão; outra conexão pode já ter mudado o banco.
+    #[must_use]
+    pub fn estado(&self) -> &Estado {
+        &self.estado
+    }
+
+    /// Aplica o lote inteiro ou nada, e devolve o número dele. Um lote novo apaga o que
+    /// podia ser refeito.
+    ///
+    /// # Errors
+    /// Lote vazio, operação recusada ou falha do SQLite; o estado não muda.
+    pub fn aplicar(&mut self, lote: Lote) -> Result<u64, Erro> {
+        if lote.operacoes.is_empty() {
+            return Err(Erro::LoteVazio);
+        }
+        let tx = self
+            .conexao
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        // outra conexão (o app ou o bosco-mcp) pode ter gravado: a base é o banco, não o cache
+        let mut estado = ler(&tx)?;
+        tx.execute("DELETE FROM operacao WHERE desfeita = 1", [])?;
+        let id: i64 = tx.query_row("SELECT COALESCE(MAX(lote), 0) + 1 FROM operacao", [], |l| {
+            l.get(0)
+        })?;
+        let autor = match lote.autor {
+            Autor::Pessoa => "Pessoa",
+            Autor::IaMcp => "IaMcp",
+        };
+        let quando = jiff::Timestamp::now().to_string();
+        for op in lote.operacoes {
+            let inversa = op.inversa(&estado);
+            op.aplicar(&mut estado)?;
+            tx.execute(
+                "INSERT INTO operacao (lote, autor, quando, dados, inversa) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    id,
+                    autor,
+                    quando,
+                    serde_json::to_string(&op)?,
+                    serde_json::to_string(&inversa)?
+                ],
+            )?;
+        }
+        gravar(&tx, &estado)?;
+        tx.commit()?;
+        self.estado = estado;
+        Ok(natural(id)?)
+    }
+
+    /// Desfaz o último lote feito, com as inversas na ordem contrária.
+    ///
+    /// # Errors
+    /// Falha do SQLite ou registro ilegível; o estado não muda.
+    pub fn desfazer(&mut self) -> Result<Option<u64>, Erro> {
+        self.voltar(true)
+    }
+
+    /// Refaz o lote desfeito mais antigo.
+    ///
+    /// # Errors
+    /// Falha do SQLite ou registro ilegível; o estado não muda.
+    pub fn refazer(&mut self) -> Result<Option<u64>, Erro> {
+        self.voltar(false)
+    }
+
+    /// Muda quando outra conexão grava no banco (`PRAGMA data_version`); a interface compara
+    /// com o valor anterior a cada 500 ms (ADR-004). As gravações desta conexão não a mudam.
+    ///
+    /// # Errors
+    /// Falha do SQLite.
+    pub fn versao_dados(&self) -> Result<i64, Erro> {
+        Ok(self
+            .conexao
+            .pragma_query_value(None, "data_version", |l| l.get(0))?)
+    }
+
+    /// Os lotes feitos (não desfeitos), do mais antigo ao mais novo.
+    ///
+    /// # Errors
+    /// Falha do SQLite.
+    pub fn historico(&self) -> Result<Vec<u64>, Erro> {
+        let mut consulta = self
+            .conexao
+            .prepare("SELECT DISTINCT lote FROM operacao WHERE desfeita = 0 ORDER BY lote")?;
+        let lotes = consulta.query_map([], |l| natural(l.get(0)?))?;
+        Ok(lotes.collect::<Result<_, _>>()?)
+    }
+
+    fn voltar(&mut self, desfazer: bool) -> Result<Option<u64>, Erro> {
+        let (qual, operacoes) = if desfazer {
+            (
+                "SELECT MAX(lote) FROM operacao WHERE desfeita = 0",
+                "SELECT inversa FROM operacao WHERE lote = ?1 ORDER BY id DESC",
+            )
+        } else {
+            (
+                "SELECT MIN(lote) FROM operacao WHERE desfeita = 1",
+                "SELECT dados FROM operacao WHERE lote = ?1 ORDER BY id",
+            )
+        };
+        let tx = self
+            .conexao
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        // outra conexão (o app ou o bosco-mcp) pode ter gravado: a base é o banco, não o cache
+        let mut estado = ler(&tx)?;
+        let Some(lote) = tx.query_row(qual, [], |l| l.get::<_, Option<i64>>(0))? else {
+            self.estado = estado;
+            return Ok(None);
+        };
+        {
+            let mut consulta = tx.prepare(operacoes)?;
+            for json in consulta.query_map([lote], |l| l.get::<_, String>(0))? {
+                serde_json::from_str::<Operacao>(&json?)?.aplicar(&mut estado)?;
+            }
+        }
+        tx.execute(
+            "UPDATE operacao SET desfeita = ?1 WHERE lote = ?2",
+            params![desfazer, lote],
+        )?;
+        gravar(&tx, &estado)?;
+        tx.commit()?;
+        self.estado = estado;
+        Ok(Some(natural(lote)?))
+    }
+}
+
+/// Os números de lote são `u64` na interface e `INTEGER` (com sinal) no SQLite.
+fn natural(v: i64) -> rusqlite::Result<u64> {
+    u64::try_from(v).map_err(|_| rusqlite::Error::IntegralValueOutOfRange(0, v))
+}
+
+fn ler(tx: &Transaction<'_>) -> Result<Estado, Erro> {
+    Ok(tx
+        .query_row("SELECT dados FROM estado WHERE id = 1", [], |l| {
+            l.get::<_, String>(0)
+        })
+        .optional()?
+        .map(|json| serde_json::from_str(&json))
+        .transpose()?
+        .unwrap_or_default())
+}
+
+fn gravar(tx: &Transaction<'_>, estado: &Estado) -> Result<(), Erro> {
+    tx.execute(
+        "INSERT INTO estado (id, dados) VALUES (1, ?1) ON CONFLICT (id) DO UPDATE SET dados = excluded.dados",
+        [serde_json::to_string(estado)?],
+    )?;
+    Ok(())
+}

@@ -122,15 +122,15 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
   - `Banco::abrir(caminho: &Path) -> Result<Banco, Erro>`, `Banco::aplicar(&mut self, lote: Lote) -> Result<u64, Erro>` (uma transação), `Banco::desfazer(&mut self) -> Result<Option<u64>, Erro>` e `Banco::refazer`;
   - tabela `operacao (id, lote, autor, quando, dados, inversa)`.
 
-- [ ] Testes em `tests/oplog.rs`:
+- [x] Testes em `tests/oplog.rs`:
   - `desfazer_lote_de_importacao`: aplicar um lote de 44 `CriarAssunto`, fechar, reabrir, desfazer → o hash do estado é igual ao de antes do lote.
   - `mil_operacoes`: 1.000 lotes de 1 operação, todos desfeitos → o estado vazio.
   - `recalculo_nao_e_passo`: depois de `MarcarFeita`, o histórico tem 1 lote, não 2.
   - `caminho_com_acento`: abrir o banco em `<tmp>/Conceição/bosco.db` e gravar.
   - `migracao_v1_para_v2`: um banco criado com o esquema 1 abre com o código do esquema 2, os dados continuam e o `user_version` vira 2 (A-01).
   - Propriedade (`proptest`) `aplicar_e_desfazer_volta_igual`: para sequências geradas de lotes, aplicar tudo e desfazer tudo devolve o hash do estado inicial (A-07).
-- [ ] Rodar: falham. Implementar. Rodar: passam, no Ubuntu e no Windows (CI).
-- [ ] Registrar o resultado no `spikes.md`.
+- [ ] Rodar: falham. Implementar. Rodar: passam, no Ubuntu e no Windows (CI). Ubuntu: passam; Windows (CI): aguarda push do dono.
+- [x] Registrar o resultado no `spikes.md`.
 
 ### Tarefa 5: spike 3, a IA com o app aberto
 
