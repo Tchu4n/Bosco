@@ -2,7 +2,7 @@
 title: "Plano 1: fundação e spikes"
 date: 2026-12-14
 tags: [plano, stack, spikes]
-status: aguardando o dono
+status: concluído
 ---
 
 # Plano 1: fundação e spikes
@@ -194,6 +194,6 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
 ### Tarefa 8: fechar o Plano 1
 
 - [x] Atualizar cada ADR com o resultado do spike dele (confirmado ou de volta para o dono).
-- [ ] Se tudo passar: escrever o Plano 2 (o núcleo de verdade: o modelo de dados completo, as fatias do [workflow](../workflow.md) e as telas na ordem de valor).
+- [x] Se tudo passar: escrever o Plano 2 (o núcleo de verdade: o modelo de dados completo, as fatias do [workflow](../workflow.md) e as telas na ordem de valor). Escrito em 2026-12-18: [Plano 2, fatia 1](2026-12-18-fatia-1-do-hoje-vazio-ao-dia.md), aguardando o dono.
 
 Related: [Planos](../INDEX.md) · [Spikes](../stack/spikes.md) · [Stack](../decisoes/2026-12-14-stack.md)

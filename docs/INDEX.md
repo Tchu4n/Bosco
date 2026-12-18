@@ -14,7 +14,8 @@ App de computador para planejar estudos, que se reorganiza sozinho quando a vida
 - [Sistema](sistema/INDEX.md): as regras do app (a fonte da verdade do comportamento)
 
 **Para construir**
-- [Plano 1: fundação e spikes](planos/2026-12-14-fundacao-e-spikes.md): o próximo trabalho (aguarda o "pode codar")
+- [Plano 1: fundação e spikes](planos/2026-12-14-fundacao-e-spikes.md): concluído em 2026-12-18; todos os spikes passaram
+- [Plano 2: fatia 1, do Hoje vazio ao dia](planos/2026-12-18-fatia-1-do-hoje-vazio-ao-dia.md): aprovado em 2026-12-18; o próximo trabalho
 - [Auditoria do workflow e caminho](planos/2026-12-14-auditoria-workflow-e-caminho.md): achados aplicados no Plano 1 e as fatias até o Instalador 0.1
 - [Kit do Claude Code](planos/2026-12-14-kit-claude-code.md): CLAUDE.md, portões, hook e prompts-modelo para cada tipo de tarefa
 - [Stack](stack/INDEX.md): brainstorm, ADRs e spikes
