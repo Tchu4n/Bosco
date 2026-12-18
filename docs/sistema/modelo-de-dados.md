@@ -1,0 +1,56 @@
+---
+title: Modelo de dados
+date: 2026-12-13
+tags: [sistema, dados]
+---
+
+# Modelo de dados
+
+```mermaid
+erDiagram
+    PERFIL ||--o{ PLANO : tem
+    PLANO ||--|{ FASE : "dividido em"
+    PLANO ||--|{ EVENTO : "fechado pela data limite"
+    PLANO ||--|{ BLOCO : "dia tem"
+    PLANO ||--o{ DIA : calendario
+    FASE ||--|| GRADE_SEMANAL : "muda ou herda"
+    GRADE_SEMANAL ||--o{ CELULA : "dia x bloco"
+    CELULA }o--o| MATERIA : "materia ou tipo"
+    MATERIA ||--|| FILA : tem
+    FILA ||--o{ ASSUNTO : "em ordem"
+    EVENTO }o--o| MATERIA : "do plano ou de uma materia"
+    DIA ||--o{ TAREFA : "por bloco"
+    TAREFA }o--|| ASSUNTO : "encaixa"
+    PLANO ||--o{ META : tem
+    META }o--o| MATERIA : "pode apontar"
+    META }o--o| EVENTO : "prazo pode ser"
+    PLANO ||--o{ PENDENCIA : tem
+    PENDENCIA }o--|| CATEGORIA_PENDENCIA : "agrupada em"
+    PENDENCIA }o--o| MATERIA : "pode ligar"
+    CATEGORIA_SIMULADO ||--o{ PARTE : "prova tem"
+    CATEGORIA_SIMULADO ||--o{ SIMULADO : registra
+    SIMULADO ||--o{ RESULTADO_PARTE : "por parte"
+    OPERACAO }o--|| PLANO : altera
+```
+
+## Peças
+
+| Peça | O que guarda |
+|---|---|
+| **Perfil** | nome (saudações) e aniversário (dia e mês) |
+| **Plano** | nome, início; um plano ativo por vez, os outros arquivados |
+| **Fase** | nome, início, fim, tipo (Conteúdo, Só simulados, Folga) e o que muda nela |
+| **Evento** | nome, data, ícone, escopo (plano todo ou uma matéria). A **data limite** é o evento obrigatório que fecha o plano |
+| **Bloco** | nome, início e fim (ex.: Manhã 06:00–10:50). Os dias ativos e os dias livres por semana ficam junto |
+| **Grade semanal** | o que cada célula (dia × bloco) recebe: uma matéria, atividade fixa, revisão, simulado ou livre |
+| **Matéria** | nome (até 24 caracteres), ícone, cor |
+| **Fila** | os assuntos de uma matéria, em ordem; vem de um curso importado ou é montada à mão |
+| **Assunto** | nome, tipo (Aula, Questões, Leitura, Projeto), quantos blocos ocupa, material ou link, prazo opcional |
+| **Dia** | data e tipo (normal, simulado, folga) |
+| **Tarefa** | um assunto encaixado num bloco de um dia, com estado (ver [Dia e tarefas](dia-e-tarefas.md)) |
+| **Meta** | tipo, nome (até 40 caracteres), alvo, período, matéria ou evento |
+| **Pendência** | lembrete com categoria, data limite, recorrência, link ou anexo, matéria opcional |
+| **Categoria de simulado** | nome, nível, partes da prova, forma de nota, dias de prova, meta de tempo |
+| **Operação** | cada mudança registrada no histórico, para desfazer |
+
+Related: [Sistema](INDEX.md) · [Plano, fases e eventos](plano-fases-eventos.md) · [Motor](motor.md)

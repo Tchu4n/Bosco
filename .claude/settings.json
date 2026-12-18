@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git commit:*)", "Bash(git push:*)", "Bash(git merge:*)", "Bash(git rebase:*)",
+      "Bash(git checkout -b:*)", "Bash(git switch -c:*)", "Bash(git branch:*)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "scripts/hook-portoes.sh" } ] }
+    ]
+  }
+}

@@ -1,0 +1,346 @@
+{
+ "Tema": {
+  "texto": {
+   "primario": {
+    "$type": "color",
+    "$value": "#1D2B4F"
+   },
+   "secundario": {
+    "$type": "color",
+    "$value": "#4A5468"
+   },
+   "invertido": {
+    "$type": "color",
+    "$value": "#FFFFFF"
+   }
+  },
+  "contorno": {
+   "$type": "color",
+   "$value": "{Tema.texto.primario}"
+  },
+  "fundo": {
+   "app": {
+    "$type": "color",
+    "$value": "#E9EBEF"
+   },
+   "superficie": {
+    "$type": "color",
+    "$value": "#FFFFFF"
+   }
+  },
+  "ligado": {
+   "$type": "color",
+   "$value": "#D0BFFF"
+  },
+  "ligado-claro": {
+   "$type": "color",
+   "$value": "#E5DBFF"
+  },
+  "agora": {
+   "fundo-bloco": {
+    "$type": "color",
+    "$value": "#FBEEC4"
+   },
+   "etiqueta": {
+    "$type": "color",
+    "$value": "#F2C230"
+   }
+  },
+  "cumprida": {
+   "fundo": {
+    "$type": "color",
+    "$value": "#EBFBEE"
+   },
+   "borda": {
+    "$type": "color",
+    "$value": "#8CE99A"
+   },
+   "selo": {
+    "$type": "color",
+    "$value": "#2F9E44"
+   }
+  },
+  "ouro": {
+   "$type": "color",
+   "$value": "#FCC419"
+  },
+  "calendario": {
+   "dia": {
+    "$type": "color",
+    "$value": "#F1F3F5"
+   }
+  },
+  "painel": {
+   "topo": {
+    "$type": "color",
+    "$value": "#DCD3FA"
+   },
+   "base": {
+    "$type": "color",
+    "$value": "#CDE4F7"
+   }
+  },
+  "selo": {
+   "manha": {
+    "$type": "color",
+    "$value": "#FFD43B"
+   },
+   "tarde": {
+    "$type": "color",
+    "$value": "#FFC078"
+   },
+   "noite": {
+    "$type": "color",
+    "$value": "#B197FC"
+   },
+   "pendencia": {
+    "$type": "color",
+    "$value": "#FFA8A8"
+   },
+   "calendario": {
+    "$type": "color",
+    "$value": "#74C0FC"
+   },
+   "metas": {
+    "$type": "color",
+    "$value": "#8CE99A"
+   },
+   "seta": {
+    "$type": "color",
+    "$value": "#A5D8FF"
+   },
+   "cronometro": {
+    "$type": "color",
+    "$value": "{Tema.selo.manha}"
+   }
+  },
+  "relogio": {
+   "sombra": {
+    "$type": "color",
+    "$value": "#B197FC"
+   }
+  },
+  "sobreposicao": {
+   "$type": "color",
+   "$value": "#1D2B4F66"
+  },
+  "borda": {
+   "padrao": {
+    "$type": "color",
+    "$value": "#E4DED1"
+   }
+  },
+  "alerta": {
+   "cor": {
+    "$type": "color",
+    "$value": "#C92A2A"
+   },
+   "fundo": {
+    "$type": "color",
+    "$value": "#FFF5F5"
+   }
+  },
+  "info": {
+   "cor": {
+    "$type": "color",
+    "$value": "#1864AB"
+   },
+   "fundo": {
+    "$type": "color",
+    "$value": "#E7F5FF"
+   }
+  },
+  "materia": {
+   "mat": {
+    "$type": "color",
+    "$value": "#7048E8"
+   },
+   "mat-texto": {
+    "$type": "color",
+    "$value": "#FFFFFF"
+   },
+   "fis": {
+    "$type": "color",
+    "$value": "#74C0FC"
+   },
+   "fis-texto": {
+    "$type": "color",
+    "$value": "#0B2A40"
+   },
+   "qui": {
+    "$type": "color",
+    "$value": "#D6336C"
+   },
+   "qui-texto": {
+    "$type": "color",
+    "$value": "#FFFFFF"
+   },
+   "bio": {
+    "$type": "color",
+    "$value": "#26843A"
+   },
+   "bio-texto": {
+    "$type": "color",
+    "$value": "#FFFFFF"
+   },
+   "lin": {
+    "$type": "color",
+    "$value": "#F08C00"
+   },
+   "lin-texto": {
+    "$type": "color",
+    "$value": "#1D2B4F"
+   },
+   "hum": {
+    "$type": "color",
+    "$value": "#9A5414"
+   },
+   "hum-texto": {
+    "$type": "color",
+    "$value": "#FFFFFF"
+   },
+   "nat": {
+    "$type": "color",
+    "$value": "#00866E"
+   },
+   "nat-texto": {
+    "$type": "color",
+    "$value": "#FFFFFF"
+   }
+  },
+  "semaforo": {
+   "verde": {
+    "$type": "color",
+    "$value": "{Tema.cumprida.borda}"
+   },
+   "amarelo": {
+    "$type": "color",
+    "$value": "{Tema.selo.manha}"
+   },
+   "vermelho": {
+    "$type": "color",
+    "$value": "{Tema.selo.pendencia}"
+   }
+  },
+  "botao": {
+   "aceitar": {
+    "$type": "color",
+    "$value": "{Tema.semaforo.verde}"
+   },
+   "cancelar": {
+    "$type": "color",
+    "$value": "{Tema.semaforo.vermelho}"
+   }
+  },
+  "atrasada": {
+   "cor": {
+    "$type": "color",
+    "$value": "#E8590C"
+   },
+   "selo": {
+    "$type": "color",
+    "$value": "{Tema.selo.tarde}"
+   }
+  },
+  "notificacao": {
+   "ponto": {
+    "$type": "color",
+    "$value": "{Tema.alerta.cor}"
+   }
+  },
+  "grafico": {
+   "serie": {
+    "$type": "color",
+    "$value": "{Tema.texto.primario}"
+   },
+   "serie-2": {
+    "$type": "color",
+    "$value": "{Tema.ligado}"
+   }
+  },
+  "paleta": {
+   "rosa": {
+    "$type": "color",
+    "$value": "#FCC2D7"
+   },
+   "vermelho": {
+    "$type": "color",
+    "$value": "#FFC9C9"
+   },
+   "laranja": {
+    "$type": "color",
+    "$value": "#FFD8A8"
+   },
+   "amarelo": {
+    "$type": "color",
+    "$value": "#FFEC99"
+   },
+   "lima": {
+    "$type": "color",
+    "$value": "#D8F5A2"
+   },
+   "verde": {
+    "$type": "color",
+    "$value": "#B2F2BB"
+   },
+   "teal": {
+    "$type": "color",
+    "$value": "#96F2D7"
+   },
+   "ciano": {
+    "$type": "color",
+    "$value": "#99E9F2"
+   },
+   "azul": {
+    "$type": "color",
+    "$value": "#A5D8FF"
+   },
+   "indigo": {
+    "$type": "color",
+    "$value": "#BAC8FF"
+   },
+   "violeta": {
+    "$type": "color",
+    "$value": "#D0BFFF"
+   },
+   "uva": {
+    "$type": "color",
+    "$value": "#EEBEFA"
+   }
+  },
+  "seletor": {
+   "vermelho": {
+    "$type": "color",
+    "$value": "#FF0000"
+   },
+   "amarelo": {
+    "$type": "color",
+    "$value": "#FFFF00"
+   },
+   "verde": {
+    "$type": "color",
+    "$value": "#00FF00"
+   },
+   "ciano": {
+    "$type": "color",
+    "$value": "#00FFFF"
+   },
+   "azul": {
+    "$type": "color",
+    "$value": "#0000FF"
+   },
+   "magenta": {
+    "$type": "color",
+    "$value": "#FF00FF"
+   },
+   "centro": {
+    "$type": "color",
+    "$value": "#FFFFFF"
+   },
+   "borda": {
+    "$type": "color",
+    "$value": "#FFFFFF00"
+   }
+  }
+ }
+}

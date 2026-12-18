@@ -1,0 +1,69 @@
+import { Badge, Checkbox, Paper, Text } from '@mantine/core';
+import { CheckIcon, TimerIcon } from '@phosphor-icons/react';
+
+import type { DadosTarefa } from '../telas/tipos';
+import a from './adesivo.module.css';
+import { Selo } from './Selo';
+import c from './Tarefa.module.css';
+
+/** Tarefa (Estado × Matéria): a matéria chega como propriedade, nunca como variante. */
+export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro }: DadosTarefa) {
+  const atual = estado === 'atual';
+  return (
+    <Paper
+      className={[c.tarefa, estado === 'feita' ? undefined : a.adesivo].filter(Boolean).join(' ')}
+      data-estado={estado}
+      style={atual ? { '--cor-materia': materia.cor } : undefined}
+    >
+      <Checkbox
+        className={c.caixa}
+        classNames={{ input: c.caixaEntrada }}
+        radius="xl"
+        checked={estado === 'feita'}
+        readOnly
+        icon={({ className }) => <CheckIcon className={className} />}
+        aria-label={`${titulo}, ${materia.nome}`}
+        vars={() => ({
+          root: {
+            '--checkbox-size': '28px',
+            '--checkbox-color': 'var(--cumprida-selo)',
+            '--checkbox-icon-color': 'var(--texto-invertido)',
+          },
+        })}
+      />
+      <div className={c.textos}>
+        <div className={c.linha}>
+          {atual && (
+            <span className={c.atual}>
+              <Selo Icone={TimerIcon} cor="var(--selo-cronometro)" tamanho={22} />
+              <span className={c.atualRotulo}>ATUAL</span>
+              <span className={c.atualTempo}>· {cronometro}</span>
+            </span>
+          )}
+          <Text className={c.titulo} truncate="end" title={titulo}>
+            {titulo}
+          </Text>
+        </div>
+        <Text className={c.detalhe}>{detalhe}</Text>
+      </div>
+      <Badge
+        className={c.materia}
+        leftSection={<materia.Icone size={18} />}
+        vars={() => ({
+          root: {
+            '--badge-bg': atual ? 'var(--fundo-superficie)' : materia.cor,
+            '--badge-color': atual ? materia.cor : materia.corTexto,
+            '--badge-bd': '0 solid transparent',
+            '--badge-height': '27px',
+            '--badge-padding-x': '8px',
+            '--badge-section-margin': '5px',
+            '--badge-fz': '13px',
+          },
+        })}
+      >
+        {materia.nome}
+      </Badge>
+      <Text className={c.duracao}>{duracao}</Text>
+    </Paper>
+  );
+}

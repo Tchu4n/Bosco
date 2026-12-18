@@ -1,0 +1,47 @@
+# Obsidian: estado pessoal de cada máquina (a configuração de links em app.json vai para o repositório)
+docs/.obsidian/workspace*.json
+docs/.obsidian/cache
+docs/.obsidian/graph.json
+.trash/
+
+# Rust e Tauri
+target/
+**/src-tauri/gen/schemas/
+
+# Binários e instaladores gerados (o instalador oficial é o artefato do CI)
+*.exe
+/bundle/
+
+# Node, Vite e testes
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+coverage/
+playwright-report/
+test-results/
+
+# Dados locais do app em desenvolvimento (nunca dados reais da cliente)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.log
+
+# Cópia da referência do teste visual (app/tests/copiar-referencia.ts)
+app/tests/.referencia/

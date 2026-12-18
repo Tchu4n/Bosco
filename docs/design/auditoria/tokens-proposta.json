@@ -1,0 +1,165 @@
+{
+  "$description": "Proposta da auditoria de 2026-12-14, aplicada no mesmo dia (texto/secundario, grafico/*, escala de texto e de cantos, foco). Os nomes semânticos são para o código.",
+  "color": {
+    "text": {
+      "primary": {
+        "$value": "{texto/primario}"
+      },
+      "secondary": {
+        "$value": "#4A5468",
+        "$note": "novo valor de texto/secundario (hoje #5B6478): passa 4,5 em todos os fundos, inclusive ligado (4,56)"
+      },
+      "inverse": {
+        "$value": "{texto/invertido}"
+      }
+    },
+    "status": {
+      "danger": {
+        "$value": "{alerta/cor}",
+        "$note": "só perigo e erro: excluir, estoura, falhou"
+      },
+      "danger-bg": {
+        "$value": "{alerta/fundo}"
+      },
+      "info": {
+        "$value": "{info/cor}"
+      },
+      "info-bg": {
+        "$value": "{info/fundo}"
+      },
+      "done": {
+        "$value": "{cumprida/selo}",
+        "$note": "só 'feito'"
+      },
+      "done-bg": {
+        "$value": "{cumprida/fundo}"
+      },
+      "done-border": {
+        "$value": "{cumprida/borda}"
+      },
+      "late": {
+        "$value": "{atrasada/cor}",
+        "$note": "atrasado e excesso planejado (A-07)"
+      }
+    },
+    "action": {
+      "accept": {
+        "$value": "{botao/aceitar}"
+      },
+      "cancel": {
+        "$value": "{botao/cancelar}"
+      },
+      "dismiss": {
+        "$value": "{selo/pendencia}",
+        "$note": "decisão do dono: o X de fechar continua rosa"
+      }
+    },
+    "now": {
+      "bg": {
+        "$value": "{agora/fundo-bloco}"
+      },
+      "tag": {
+        "$value": "{agora/etiqueta}"
+      }
+    },
+    "selected": {
+      "strong": {
+        "$value": "{ligado}"
+      },
+      "soft": {
+        "$value": "{ligado-claro}"
+      }
+    },
+    "focus": {
+      "$value": "{contorno}",
+      "$note": "aplicado: anel navy tracejado 2,5, 3 px por fora (escolha do dono; o lilás tinha 1,4:1 contra o fundo)"
+    },
+    "subject": {
+      "mat": {
+        "$value": "{materia/mat}"
+      },
+      "fis": {
+        "$value": "{materia/fis}"
+      },
+      "qui": {
+        "$value": "{materia/qui}"
+      },
+      "bio": {
+        "$value": "{materia/bio}"
+      },
+      "lin": {
+        "$value": "{materia/lin}"
+      },
+      "hum": {
+        "$value": "{materia/hum}"
+      },
+      "nat": {
+        "$value": "{materia/nat}"
+      },
+      "custom": {
+        "$value": "{paleta/*}",
+        "$note": "matéria criada pela pessoa: cor por propriedade do componente, não por variante (A-06)"
+      },
+      "$note": "escolhida pela pessoa: fora da auditoria de colisão de cor; texto sobre ela é escolhido automaticamente (AA)"
+    },
+    "chart": {
+      "series": {
+        "$value": "{texto/primario}",
+        "$note": "novo: dado geral (você, questões, acerto), fora das cores de matéria (A-24)"
+      },
+      "series-2": {
+        "$value": "{ligado}"
+      },
+      "reference": {
+        "$value": "{texto/secundario}"
+      }
+    }
+  },
+  "border": {
+    "width": {
+      "hairline": 1,
+      "default": 1.5,
+      "emphasis": 2,
+      "edited": 2.5,
+      "strong": 3,
+      "focus": 2.5
+    }
+  },
+  "radius": {
+    "small": 4,
+    "box": 8,
+    "control": 12,
+    "panel": 16,
+    "card": 22,
+    "pill": 99
+  },
+  "space": {
+    "xs": 4,
+    "sm": 6,
+    "md": 8,
+    "lg": 12,
+    "card-top": 30
+  },
+  "type": {
+    "family": "Nunito",
+    "size": {
+      "axis": 11,
+      "caption": 12,
+      "body-sm": 13,
+      "body": 15,
+      "title-sm": 17,
+      "title": 20,
+      "heading": 24,
+      "page": 34,
+      "display": 46
+    },
+    "$note": "17 tamanhos viram 9; 11 px só em eixo de gráfico e rótulo de mês (A-05, A-22)"
+  },
+  "opacity": {
+    "disabled": 0.5,
+    "preview-faded": {
+      "$value": 0.45,
+      "$note": "só fundo e contorno; texto nunca esmaece (A-02)"
+    }
+  }
+}

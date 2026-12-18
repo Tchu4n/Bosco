@@ -1,0 +1,214 @@
+{
+  "inicio": "2026-12-14",
+  "limite": "2027-08-08",
+  "fases": [
+    {
+      "inicio": "2026-12-14",
+      "fim": "2027-08-08",
+      "tipo": "Conteudo",
+      "grade": [
+        {
+          "dia_semana": 1,
+          "bloco": 0,
+          "conteudo": {
+            "Materia": 1
+          }
+        },
+        {
+          "dia_semana": 1,
+          "bloco": 1,
+          "conteudo": {
+            "Materia": 2
+          }
+        },
+        {
+          "dia_semana": 1,
+          "bloco": 2,
+          "conteudo": {
+            "Materia": 3
+          }
+        },
+        {
+          "dia_semana": 2,
+          "bloco": 0,
+          "conteudo": {
+            "Materia": 1
+          }
+        },
+        {
+          "dia_semana": 2,
+          "bloco": 1,
+          "conteudo": {
+            "Materia": 2
+          }
+        },
+        {
+          "dia_semana": 2,
+          "bloco": 2,
+          "conteudo": {
+            "Materia": 3
+          }
+        },
+        {
+          "dia_semana": 3,
+          "bloco": 0,
+          "conteudo": {
+            "Materia": 1
+          }
+        },
+        {
+          "dia_semana": 3,
+          "bloco": 1,
+          "conteudo": {
+            "Materia": 2
+          }
+        },
+        {
+          "dia_semana": 3,
+          "bloco": 2,
+          "conteudo": {
+            "Materia": 3
+          }
+        },
+        {
+          "dia_semana": 4,
+          "bloco": 0,
+          "conteudo": {
+            "Materia": 1
+          }
+        },
+        {
+          "dia_semana": 4,
+          "bloco": 1,
+          "conteudo": {
+            "Materia": 2
+          }
+        },
+        {
+          "dia_semana": 4,
+          "bloco": 2,
+          "conteudo": {
+            "Materia": 3
+          }
+        },
+        {
+          "dia_semana": 5,
+          "bloco": 0,
+          "conteudo": {
+            "Materia": 1
+          }
+        },
+        {
+          "dia_semana": 5,
+          "bloco": 1,
+          "conteudo": {
+            "Materia": 2
+          }
+        },
+        {
+          "dia_semana": 5,
+          "bloco": 2,
+          "conteudo": {
+            "Materia": 3
+          }
+        },
+        {
+          "dia_semana": 6,
+          "bloco": 0,
+          "conteudo": {
+            "Materia": 1
+          }
+        },
+        {
+          "dia_semana": 6,
+          "bloco": 1,
+          "conteudo": {
+            "Materia": 2
+          }
+        },
+        {
+          "dia_semana": 6,
+          "bloco": 2,
+          "conteudo": {
+            "Materia": 3
+          }
+        },
+        {
+          "dia_semana": 7,
+          "bloco": 0,
+          "conteudo": {
+            "Materia": 1
+          }
+        },
+        {
+          "dia_semana": 7,
+          "bloco": 1,
+          "conteudo": {
+            "Materia": 2
+          }
+        },
+        {
+          "dia_semana": 7,
+          "bloco": 2,
+          "conteudo": {
+            "Materia": 3
+          }
+        }
+      ]
+    }
+  ],
+  "materias": {
+    "1": {
+      "nome": "Matemática"
+    },
+    "2": {
+      "nome": "Física"
+    },
+    "3": {
+      "nome": "Biologia"
+    }
+  },
+  "filas": {
+    "1": [
+      {
+        "id": 1,
+        "materia": 1,
+        "nome": "Razão e proporção — aulas 1 a 4",
+        "blocos": 1,
+        "adiamentos": 0
+      },
+      {
+        "id": 2,
+        "materia": 1,
+        "nome": "Razão e proporção — 15 questões",
+        "blocos": 1,
+        "adiamentos": 0
+      },
+      {
+        "id": 3,
+        "materia": 1,
+        "nome": "Cálculo mental",
+        "blocos": 1,
+        "adiamentos": 0
+      },
+      {
+        "id": 4,
+        "materia": 1,
+        "nome": "Treinamento ENEM — lista 3",
+        "blocos": 1,
+        "adiamentos": 0
+      }
+    ],
+    "3": [
+      {
+        "id": 5,
+        "materia": 3,
+        "nome": "Membrana celular — função",
+        "blocos": 1,
+        "adiamentos": 0
+      }
+    ]
+  },
+  "feitas": [],
+  "tempo_livre_blocos_semana": 0
+}

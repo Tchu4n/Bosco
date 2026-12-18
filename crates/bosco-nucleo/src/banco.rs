@@ -1,0 +1,438 @@
+//! SQLite com registro de operações (ADR-003): cada escrita é um lote de operações com as
+//! inversas, numa transação `IMMEDIATE`.
+
+use std::fmt;
+use std::path::Path;
+use std::time::Duration;
+
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+
+use jiff::civil::Date;
+
+use crate::exemplo;
+use crate::modelo::{AssuntoId, Estado, MateriaId, Plano, Tarefa};
+use crate::motor::{self, TarefaDoDia};
+use crate::operacoes::{self, Autor, Lote, Operacao};
+
+/// Versão do esquema que este código usa (`PRAGMA user_version`).
+const VERSAO: u32 = 2;
+
+/// Migrações em ordem; a de índice `i` leva o esquema da versão `i` à `i + 1`.
+const MIGRACOES: [&str; VERSAO as usize] = [
+    // shortcut: o estado vai inteiro em JSON numa linha; tabelas do modelo quando o Plano 2 as definir.
+    "CREATE TABLE estado (id INTEGER PRIMARY KEY CHECK (id = 1), dados TEXT NOT NULL);
+     CREATE TABLE operacao (
+         id INTEGER PRIMARY KEY,
+         lote INTEGER NOT NULL,
+         autor TEXT NOT NULL,
+         quando TEXT NOT NULL,
+         dados TEXT NOT NULL,
+         inversa TEXT NOT NULL
+     );",
+    // 2: marca os lotes desfeitos, para o refazer saber o que voltar.
+    "ALTER TABLE operacao ADD COLUMN desfeita INTEGER NOT NULL DEFAULT 0;",
+];
+
+#[derive(Debug)]
+pub enum Erro {
+    Sqlite(rusqlite::Error),
+    Json(serde_json::Error),
+    /// O arquivo veio de uma versão mais nova do app.
+    VersaoNova(u32),
+    LoteVazio,
+    AssuntoJaExiste(AssuntoId),
+    AssuntoInexistente(AssuntoId),
+    TarefaJaFeita(Tarefa),
+    TarefaNaoFeita(Tarefa),
+    /// Nome vazio ou só com espaços.
+    AssuntoSemNome,
+    /// Com 0 blocos; leva o nome do assunto.
+    AssuntoSemBlocos(String),
+    /// Vazio ou com mais de 24 caracteres.
+    NomeDeMateriaInvalido(String),
+    NomeDeMateriaRepetido(String),
+    MateriaJaExiste(MateriaId),
+    MateriaInexistente(MateriaId),
+    /// Nenhuma matéria com esse nome exato.
+    MateriaNaoEncontrada(String),
+    /// Início depois da data limite, ou fases fora de ordem ou sobrepostas.
+    FasesInvalidas,
+}
+
+impl fmt::Display for Erro {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Erro::Sqlite(e) => write!(f, "banco: {e}"),
+            Erro::Json(e) => write!(f, "json: {e}"),
+            Erro::VersaoNova(v) => write!(f, "banco da versão {v}, mais nova que este app"),
+            Erro::LoteVazio => write!(f, "lote sem operações"),
+            Erro::AssuntoJaExiste(id) => write!(f, "o assunto {} já existe", id.0),
+            Erro::AssuntoInexistente(id) => write!(f, "o assunto {} não existe", id.0),
+            Erro::TarefaJaFeita(t) => write!(f, "a tarefa {t:?} já está feita"),
+            Erro::TarefaNaoFeita(t) => write!(f, "a tarefa {t:?} não está feita"),
+            Erro::AssuntoSemNome => write!(f, "o assunto precisa de um nome"),
+            Erro::AssuntoSemBlocos(n) => {
+                write!(f, "o assunto \"{n}\" precisa ocupar pelo menos 1 bloco")
+            }
+            Erro::NomeDeMateriaInvalido(n) => {
+                write!(
+                    f,
+                    "o nome de matéria \"{n}\" precisa ter de 1 a 24 caracteres"
+                )
+            }
+            Erro::NomeDeMateriaRepetido(n) => write!(f, "já existe uma matéria \"{n}\""),
+            Erro::MateriaJaExiste(id) => write!(f, "a matéria {} já existe", id.0),
+            Erro::MateriaInexistente(id) => write!(f, "a matéria {} não existe", id.0),
+            Erro::MateriaNaoEncontrada(n) => write!(f, "nenhuma matéria se chama \"{n}\""),
+            Erro::FasesInvalidas => write!(
+                f,
+                "as fases precisam estar em ordem, sem se sobrepor, e o início antes da data limite"
+            ),
+        }
+    }
+}
+
+impl Erro {
+    /// O nome da variante, estável, para o registro de erros.
+    #[must_use]
+    pub fn tipo(&self) -> &'static str {
+        match self {
+            Erro::Sqlite(_) => "sqlite",
+            Erro::Json(_) => "json",
+            Erro::VersaoNova(_) => "versao_nova",
+            Erro::LoteVazio => "lote_vazio",
+            Erro::AssuntoJaExiste(_) => "assunto_ja_existe",
+            Erro::AssuntoInexistente(_) => "assunto_inexistente",
+            Erro::TarefaJaFeita(_) => "tarefa_ja_feita",
+            Erro::TarefaNaoFeita(_) => "tarefa_nao_feita",
+            Erro::AssuntoSemNome => "assunto_sem_nome",
+            Erro::AssuntoSemBlocos(_) => "assunto_sem_blocos",
+            Erro::NomeDeMateriaInvalido(_) => "nome_de_materia_invalido",
+            Erro::NomeDeMateriaRepetido(_) => "nome_de_materia_repetido",
+            Erro::MateriaJaExiste(_) => "materia_ja_existe",
+            Erro::MateriaInexistente(_) => "materia_inexistente",
+            Erro::MateriaNaoEncontrada(_) => "materia_nao_encontrada",
+            Erro::FasesInvalidas => "fases_invalidas",
+        }
+    }
+
+    /// Como o `Display`, mas sem nome de matéria ou assunto nem texto do JSON da pessoa: nesses
+    /// casos vai só o tipo. Para o registro de erros (docs/sistema/diagnostico.md).
+    #[must_use]
+    pub fn detalhe(&self) -> String {
+        match self {
+            // sem texto da pessoa: só o tipo
+            Erro::Json(_)
+            | Erro::AssuntoSemBlocos(_)
+            | Erro::NomeDeMateriaInvalido(_)
+            | Erro::NomeDeMateriaRepetido(_)
+            | Erro::MateriaNaoEncontrada(_) => self.tipo().to_owned(),
+            // o texto do SQLite cita o caminho do banco (com o nome do usuário): só o código
+            Erro::Sqlite(e) => match e.sqlite_error() {
+                Some(f) => format!("banco: {:?}", f.code),
+                None => self.tipo().to_owned(),
+            },
+            // só números e ids
+            Erro::VersaoNova(_)
+            | Erro::LoteVazio
+            | Erro::AssuntoJaExiste(_)
+            | Erro::AssuntoInexistente(_)
+            | Erro::TarefaJaFeita(_)
+            | Erro::TarefaNaoFeita(_)
+            | Erro::AssuntoSemNome
+            | Erro::MateriaJaExiste(_)
+            | Erro::MateriaInexistente(_)
+            | Erro::FasesInvalidas => self.to_string(),
+        }
+    }
+
+    /// Do SQLite, o código e o código estendido (o `Debug` do erro citaria o caminho do banco);
+    /// nos demais, o mesmo que `detalhe`.
+    #[must_use]
+    pub fn detalhe_debug(&self) -> String {
+        match self {
+            Erro::Sqlite(e) => e
+                .sqlite_error()
+                .map_or_else(|| self.detalhe(), |f| format!("{f:?}")),
+            _ => self.detalhe(),
+        }
+    }
+}
+
+impl std::error::Error for Erro {}
+
+impl From<rusqlite::Error> for Erro {
+    fn from(e: rusqlite::Error) -> Self {
+        Erro::Sqlite(e)
+    }
+}
+
+impl From<serde_json::Error> for Erro {
+    fn from(e: serde_json::Error) -> Self {
+        Erro::Json(e)
+    }
+}
+
+pub struct Banco {
+    conexao: Connection,
+    estado: Estado,
+}
+
+impl Banco {
+    /// Abre (ou cria) o banco em modo WAL e aplica as migrações que faltam, numa transação.
+    ///
+    /// # Errors
+    /// Falha do SQLite, estado gravado ilegível ou banco de versão mais nova.
+    pub fn abrir(caminho: &Path) -> Result<Banco, Erro> {
+        let mut conexao = Connection::open(caminho)?;
+        conexao.busy_timeout(Duration::from_secs(5))?;
+        conexao.pragma_update_and_check(None, "journal_mode", "WAL", |l| l.get::<_, String>(0))?;
+        let tx = conexao.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let versao: u32 = tx.pragma_query_value(None, "user_version", |l| l.get(0))?;
+        if versao > VERSAO {
+            return Err(Erro::VersaoNova(versao));
+        }
+        for sql in &MIGRACOES[versao as usize..] {
+            tx.execute_batch(sql)?;
+        }
+        tx.pragma_update(None, "user_version", VERSAO)?;
+        let estado = ler(&tx)?;
+        tx.commit()?;
+        Ok(Banco { conexao, estado })
+    }
+
+    /// O estado do fim da última transação desta conexão; outra conexão pode já ter mudado o banco.
+    #[must_use]
+    pub fn estado(&self) -> &Estado {
+        &self.estado
+    }
+
+    /// Aplica o lote inteiro ou nada, e devolve o número dele. Um lote novo apaga o que
+    /// podia ser refeito.
+    ///
+    /// # Errors
+    /// Lote vazio, operação recusada ou falha do SQLite; o estado não muda.
+    pub fn aplicar(&mut self, lote: Lote) -> Result<u64, Erro> {
+        self.gravar_lote(lote.autor, |_| Ok(lote.operacoes))
+    }
+
+    /// Cria os assuntos `nomes` no fim da fila da matéria com o nome exato `materia`, num lote
+    /// só, e devolve o número do lote. Os ids saem do estado relido dentro da transação.
+    ///
+    /// # Errors
+    /// Matéria não encontrada, lote vazio ou falha do SQLite; o estado não muda.
+    pub fn criar_assuntos(
+        &mut self,
+        autor: Autor,
+        materia: &str,
+        nomes: Vec<String>,
+        blocos: u8,
+    ) -> Result<u64, Erro> {
+        self.gravar_lote(autor, |estado| {
+            operacoes::criar_assuntos(estado, materia, nomes, blocos)
+        })
+    }
+
+    /// Troca o que houver no banco por `plano` (matérias, assuntos, feitas, datas e fases),
+    /// num lote só, e devolve o número do lote; um desfazer volta ao estado de antes.
+    ///
+    /// # Errors
+    /// Fases fora de ordem, matéria ou assunto inválido ou repetido, ou falha do SQLite; o
+    /// estado não muda.
+    pub fn importar(&mut self, autor: Autor, plano: Plano) -> Result<u64, Erro> {
+        self.gravar_lote(autor, |estado| Ok(operacoes::importar(estado, plano)))
+    }
+
+    /// Grava o plano de exemplo da tela Hoje (`exemplo::operacoes`) como um lote da pessoa, só
+    /// se o banco nunca teve operação (nem desfeita: reabrir depois de desfazer tudo não semeia); devolve o número do lote, ou `None` se já havia plano. O app não chama: só os testes, para ter um plano com nomes.
+    ///
+    /// # Errors
+    /// Falha do SQLite ou estado gravado ilegível; o estado não muda.
+    pub fn semear_exemplo(&mut self) -> Result<Option<u64>, Erro> {
+        // o vazio é conferido dentro da transação do lote: dois processos não semeiam duas vezes
+        let gravou = self.gravar_lote_em(Autor::Pessoa, true, |_| Ok(exemplo::operacoes()));
+        match gravou {
+            Ok(lote) => Ok(Some(lote)),
+            Err(Erro::LoteVazio) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// As tarefas de `data`, relidas do banco (com o que outra conexão gravou).
+    ///
+    /// # Errors
+    /// Falha do SQLite ou estado gravado ilegível.
+    pub fn dia(&mut self, data: Date) -> Result<Vec<TarefaDoDia>, Erro> {
+        Ok(motor::dia(self.recarregar()?, data))
+    }
+
+    /// Relê o estado do banco, com o que outra conexão gravou.
+    ///
+    /// # Errors
+    /// Falha do SQLite ou estado gravado ilegível.
+    pub fn recarregar(&mut self) -> Result<&Estado, Erro> {
+        let tx = self.conexao.transaction()?;
+        self.estado = ler(&tx)?;
+        tx.commit()?;
+        Ok(&self.estado)
+    }
+
+    /// Monta as operações a partir do estado relido e grava o lote, tudo numa transação.
+    fn gravar_lote(
+        &mut self,
+        autor: Autor,
+        montar: impl FnOnce(&Estado) -> Result<Vec<Operacao>, Erro>,
+    ) -> Result<u64, Erro> {
+        self.gravar_lote_em(autor, false, montar)
+    }
+
+    /// Como `gravar_lote`; com `so_virgem`, não grava (`LoteVazio`) se a tabela já teve operação.
+    fn gravar_lote_em(
+        &mut self,
+        autor: Autor,
+        so_virgem: bool,
+        montar: impl FnOnce(&Estado) -> Result<Vec<Operacao>, Erro>,
+    ) -> Result<u64, Erro> {
+        let tx = self
+            .conexao
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if so_virgem && tx.query_row("SELECT EXISTS (SELECT 1 FROM operacao)", [], |l| l.get(0))? {
+            return Err(Erro::LoteVazio);
+        }
+        // outra conexão (o app ou o bosco-mcp) pode ter gravado: a base é o banco, não o cache
+        let mut estado = ler(&tx)?;
+        let operacoes = montar(&estado)?;
+        if operacoes.is_empty() {
+            return Err(Erro::LoteVazio);
+        }
+        tx.execute("DELETE FROM operacao WHERE desfeita = 1", [])?;
+        let id: i64 = tx.query_row("SELECT COALESCE(MAX(lote), 0) + 1 FROM operacao", [], |l| {
+            l.get(0)
+        })?;
+        let autor = match autor {
+            Autor::Pessoa => "Pessoa",
+            Autor::IaMcp => "IaMcp",
+        };
+        let quando = jiff::Timestamp::now().to_string();
+        for op in operacoes {
+            // só aqui: desfazer e refazer reaplicam sem validar (`Operacao::validar`)
+            op.validar(&estado)?;
+            let inversa = op.inversa(&estado);
+            op.aplicar(&mut estado)?;
+            tx.execute(
+                "INSERT INTO operacao (lote, autor, quando, dados, inversa) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    id,
+                    autor,
+                    quando,
+                    serde_json::to_string(&op)?,
+                    serde_json::to_string(&inversa)?
+                ],
+            )?;
+        }
+        gravar(&tx, &estado)?;
+        tx.commit()?;
+        self.estado = estado;
+        Ok(natural(id)?)
+    }
+
+    /// Desfaz o último lote feito, com as inversas na ordem contrária.
+    ///
+    /// # Errors
+    /// Falha do SQLite ou registro ilegível; o estado não muda.
+    pub fn desfazer(&mut self) -> Result<Option<u64>, Erro> {
+        self.voltar(true)
+    }
+
+    /// Refaz o lote desfeito mais antigo.
+    ///
+    /// # Errors
+    /// Falha do SQLite ou registro ilegível; o estado não muda.
+    pub fn refazer(&mut self) -> Result<Option<u64>, Erro> {
+        self.voltar(false)
+    }
+
+    /// Muda quando outra conexão grava no banco (`PRAGMA data_version`); a interface compara
+    /// com o valor anterior a cada 500 ms (ADR-004). As gravações desta conexão não a mudam.
+    ///
+    /// # Errors
+    /// Falha do SQLite.
+    pub fn versao_dados(&self) -> Result<i64, Erro> {
+        Ok(self
+            .conexao
+            .pragma_query_value(None, "data_version", |l| l.get(0))?)
+    }
+
+    /// Os lotes feitos (não desfeitos), do mais antigo ao mais novo.
+    ///
+    /// # Errors
+    /// Falha do SQLite.
+    pub fn historico(&self) -> Result<Vec<u64>, Erro> {
+        let mut consulta = self
+            .conexao
+            .prepare("SELECT DISTINCT lote FROM operacao WHERE desfeita = 0 ORDER BY lote")?;
+        let lotes = consulta.query_map([], |l| natural(l.get(0)?))?;
+        Ok(lotes.collect::<Result<_, _>>()?)
+    }
+
+    fn voltar(&mut self, desfazer: bool) -> Result<Option<u64>, Erro> {
+        let (qual, operacoes) = if desfazer {
+            (
+                "SELECT MAX(lote) FROM operacao WHERE desfeita = 0",
+                "SELECT inversa FROM operacao WHERE lote = ?1 ORDER BY id DESC",
+            )
+        } else {
+            (
+                "SELECT MIN(lote) FROM operacao WHERE desfeita = 1",
+                "SELECT dados FROM operacao WHERE lote = ?1 ORDER BY id",
+            )
+        };
+        let tx = self
+            .conexao
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        // outra conexão (o app ou o bosco-mcp) pode ter gravado: a base é o banco, não o cache
+        let mut estado = ler(&tx)?;
+        let Some(lote) = tx.query_row(qual, [], |l| l.get::<_, Option<i64>>(0))? else {
+            self.estado = estado;
+            return Ok(None);
+        };
+        {
+            let mut consulta = tx.prepare(operacoes)?;
+            for json in consulta.query_map([lote], |l| l.get::<_, String>(0))? {
+                serde_json::from_str::<Operacao>(&json?)?.aplicar(&mut estado)?;
+            }
+        }
+        tx.execute(
+            "UPDATE operacao SET desfeita = ?1 WHERE lote = ?2",
+            params![desfazer, lote],
+        )?;
+        gravar(&tx, &estado)?;
+        tx.commit()?;
+        self.estado = estado;
+        Ok(Some(natural(lote)?))
+    }
+}
+
+/// Os números de lote são `u64` na interface e `INTEGER` (com sinal) no SQLite.
+fn natural(v: i64) -> rusqlite::Result<u64> {
+    u64::try_from(v).map_err(|_| rusqlite::Error::IntegralValueOutOfRange(0, v))
+}
+
+fn ler(tx: &Transaction<'_>) -> Result<Estado, Erro> {
+    Ok(tx
+        .query_row("SELECT dados FROM estado WHERE id = 1", [], |l| {
+            l.get::<_, String>(0)
+        })
+        .optional()?
+        .map(|json| serde_json::from_str(&json))
+        .transpose()?
+        .unwrap_or_default())
+}
+
+fn gravar(tx: &Transaction<'_>, estado: &Estado) -> Result<(), Erro> {
+    tx.execute(
+        "INSERT INTO estado (id, dados) VALUES (1, ?1) ON CONFLICT (id) DO UPDATE SET dados = excluded.dados",
+        [serde_json::to_string(estado)?],
+    )?;
+    Ok(())
+}

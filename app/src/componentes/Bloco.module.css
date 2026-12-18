@@ -1,0 +1,101 @@
+.bloco {
+  position: relative;
+  padding: 30px 16px 16px;
+  border: 1px solid var(--contorno);
+  border-radius: 22px;
+  background: var(--fundo-superficie);
+
+  &[data-agora] {
+    border-width: 2px;
+    background: var(--agora-fundo-bloco);
+  }
+}
+
+.etiqueta {
+  position: absolute;
+  top: -20px;
+  left: 15px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px 0 6px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+  background: var(--fundo-superficie);
+  font-size: 17px;
+  font-weight: 900;
+  color: var(--texto-primario);
+
+  [data-agora] > & {
+    top: -21px;
+    left: 14px;
+    background: var(--agora-etiqueta);
+  }
+}
+
+.tarefas {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.revisoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 8px;
+  margin-top: 9px;
+  padding-left: 12px;
+}
+
+.revisaoTitulo {
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.revisao {
+  padding: 0 5px 0 12px;
+  border-radius: 99px;
+  background: var(--ligado-claro);
+  color: var(--texto-primario);
+}
+
+.revisaoTexto {
+  font-weight: 700;
+}
+
+.revisaoRecusar {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  margin-left: 7px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+  background: var(--selo-pendencia);
+  color: var(--contorno);
+}
+
+.rodape {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+  padding-left: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--texto-secundario);
+}
+
+.separador {
+  margin: 0 7px;
+}
+
+.excesso {
+  color: var(--texto-primario);
+}
+
+.aviso {
+  margin-right: 6px;
+  color: var(--atrasada-cor);
+}

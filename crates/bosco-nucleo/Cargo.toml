@@ -1,0 +1,26 @@
+[package]
+name = "bosco-nucleo"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+jiff = { version = "1", default-features = false, features = ["std", "serde"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Só o app liga: tipos para o tauri-specta gerar app/src/bindings.ts (A-03).
+specta = { version = "=2.0.0-rc.29", features = ["derive", "jiff1"], optional = true }
+
+[features]
+specta = ["dep:specta"]
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+[[bench]]
+name = "encaixe"
+harness = false

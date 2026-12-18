@@ -1,0 +1,12 @@
+[workspace]
+resolver = "3"
+members = ["crates/bosco-nucleo", "crates/bosco-mcp", "crates/bosco-registro", "app/src-tauri"]
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+# Exceções ao pedantic: nenhuma por enquanto. Cada uma entra aqui, com o motivo.
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"

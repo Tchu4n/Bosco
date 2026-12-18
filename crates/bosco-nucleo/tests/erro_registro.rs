@@ -1,0 +1,43 @@
+//! O que o `Erro` entrega ao registro de erros: o tipo e um texto sem o conteúdo da pessoa.
+
+use bosco_nucleo::banco::Erro;
+
+#[test]
+fn erros_com_nome_so_entregam_o_tipo() {
+    for e in [
+        Erro::AssuntoSemBlocos("Cinemática".into()),
+        Erro::NomeDeMateriaInvalido("Cinemática".into()),
+        Erro::NomeDeMateriaRepetido("Cinemática".into()),
+        Erro::MateriaNaoEncontrada("Cinemática".into()),
+    ] {
+        for texto in [e.detalhe(), e.detalhe_debug(), e.tipo().to_string()] {
+            assert!(!texto.contains("Cinem"), "{e:?} vazou: {texto}");
+        }
+        assert_ne!(e.tipo(), "");
+    }
+    assert_eq!(
+        Erro::MateriaNaoEncontrada("x".into()).tipo(),
+        "materia_nao_encontrada"
+    );
+    assert_eq!(Erro::LoteVazio.detalhe(), "lote sem operações");
+}
+
+#[test]
+fn erro_do_sqlite_nao_leva_o_caminho_do_banco() {
+    let pasta =
+        std::env::temp_dir().join(format!("bosco-erro-pasta-secreta-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&pasta);
+    // uma pasta no lugar do arquivo: o SQLite cita o caminho na mensagem
+    let Err(e) = bosco_nucleo::banco::Banco::abrir(&pasta) else {
+        panic!("abriu uma pasta como banco");
+    };
+    assert!(e.to_string().contains("secreta"), "premissa: {e}");
+    for texto in [e.detalhe(), e.detalhe_debug()] {
+        assert!(
+            !texto.contains("secreta") && !texto.contains(&*std::env::temp_dir().to_string_lossy()),
+            "{texto}"
+        );
+    }
+    assert_eq!(e.detalhe(), "banco: CannotOpen");
+    let _ = std::fs::remove_dir_all(pasta);
+}
