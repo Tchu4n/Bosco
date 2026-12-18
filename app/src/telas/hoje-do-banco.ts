@@ -91,15 +91,23 @@ export function usarHoje(data: string) {
     return () => clearInterval(id);
   }, [reler]);
 
-  // a gravação desta conexão não muda `versao_dados`: relê na hora
-  const desfazer = useCallback(async () => {
-    try {
-      await commands.desfazer();
-    } catch (e) {
-      setErro(mensagem(e));
-    }
-    await reler();
-  }, [reler]);
+  // a gravação desta conexão não muda `versao_dados`: relê na hora. A falha da gravação
+  // sobrevive à releitura (que apaga `erro`) e fica na tela.
+  const voltar = useCallback(
+    async (comando: () => Promise<boolean>) => {
+      let falha: string | undefined;
+      try {
+        await comando();
+      } catch (e) {
+        falha = `Não deu para desfazer ou refazer: ${mensagem(e)}`;
+      }
+      await reler();
+      if (falha) setErro(falha);
+    },
+    [reler],
+  );
+  const desfazer = useCallback(() => voltar(commands.desfazer), [voltar]);
+  const refazer = useCallback(() => voltar(commands.refazer), [voltar]);
 
-  return { tarefas, erro, desfazer };
+  return { tarefas, erro, desfazer, refazer };
 }

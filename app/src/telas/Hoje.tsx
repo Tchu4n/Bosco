@@ -73,12 +73,14 @@ type Props = {
   dados: DadosHoje;
   /** O botão Desfazer do rodapé do menu. */
   aoDesfazer?: () => void;
+  /** O botão Refazer do rodapé do menu. */
+  aoRefazer?: () => void;
   /** Erro de leitura ou gravação, mostrado no topo da coluna. */
   aviso?: string;
 };
 
 /** Tela Hoje (docs/design/telas/Hoje.png). Só mostra o que recebe; nada é calculado aqui. */
-export function Hoje({ dados, aoDesfazer, aviso }: Props) {
+export function Hoje({ dados, aoDesfazer, aoRefazer, aviso }: Props) {
   const pilulas: [string, Icon][] = dados.pilulas
     ? [
         [dados.pilulas.semana, CalendarBlankIcon],
@@ -112,7 +114,7 @@ export function Hoje({ dados, aoDesfazer, aviso }: Props) {
         </nav>
         <div className={c.historico}>
           <BotaoRedondo rotulo="Desfazer" Icone={ArrowUUpLeftIcon} aoClicar={aoDesfazer} />
-          <BotaoRedondo rotulo="Refazer" Icone={ArrowUUpRightIcon} />
+          <BotaoRedondo rotulo="Refazer" Icone={ArrowUUpRightIcon} aoClicar={aoRefazer} />
         </div>
       </AppShell.Navbar>
 

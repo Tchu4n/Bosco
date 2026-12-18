@@ -5,7 +5,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 
 use bosco_nucleo::banco::Banco;
-use bosco_nucleo::modelo::{Materia, MateriaId};
+use bosco_nucleo::modelo::{Materia, MateriaId, Tarefa};
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
 
 const PEDIDOS: [&str; 5] = [
@@ -34,6 +34,9 @@ fn criar_assuntos_por_stdio() -> Result<(), Box<dyn Error>> {
     })?;
 
     let mut mcp = Command::new(env!("CARGO_BIN_EXE_bosco-mcp"))
+        .env("XDG_DATA_HOME", &pasta)
+        .env("LOCALAPPDATA", &pasta)
+        .env("HOME", &pasta)
         .arg(&caminho)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -79,6 +82,105 @@ fn criar_assuntos_por_stdio() -> Result<(), Box<dyn Error>> {
         .collect();
     assert_eq!(nomes, ["Cinemática", "Dinâmica"]);
     drop(banco);
+    // o erro esperado foi registrado na pasta de teste, não na do sistema
+    assert!(pasta.join("dev.bosco.estudos/logs").is_dir());
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+const PEDIDOS_LISTAR: [&str; 5] = [
+    r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"teste","version":"0"}}}"#,
+    r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+    r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"listar_assuntos","arguments":{"materia":"Física"}}}"#,
+    r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"listar_assuntos","arguments":{"materia":"Biologia"}}}"#,
+    r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"listar_assuntos","arguments":{"materia":"Física"}}}"#,
+];
+
+#[test]
+fn listar_assuntos_por_stdio() -> Result<(), Box<dyn Error>> {
+    let pasta = std::env::temp_dir().join(format!("bosco-mcp-listar-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    std::fs::create_dir_all(&pasta)?;
+    let caminho = pasta.join("bosco.db");
+    Banco::abrir(&caminho)?.aplicar(Lote {
+        id: 0,
+        autor: Autor::Pessoa,
+        operacoes: vec![Operacao::CriarMateria(
+            MateriaId(1),
+            Materia {
+                nome: "Física".into(),
+            },
+        )],
+    })?;
+
+    // Cinemática (1): nenhuma parte feita; Dinâmica (2): só a parte 1, marcada em 2 dias;
+    // Óptica (3): as duas; Vetores (4): 1 bloco, nenhuma feita
+    let mut banco = Banco::abrir(&caminho)?;
+    let nomes = vec!["Cinemática".into(), "Dinâmica".into(), "Óptica".into()];
+    banco.criar_assuntos(Autor::IaMcp, "Física", nomes, 2)?;
+    banco.criar_assuntos(Autor::IaMcp, "Física", vec!["Vetores".into()], 1)?;
+    let feita = |dia: &str, assunto: u32, parte: u8| -> Result<Operacao, Box<dyn Error>> {
+        let t: Tarefa = serde_json::from_value(serde_json::json!(
+            {"dia": dia, "bloco": 1, "assunto": assunto, "parte": parte}
+        ))?;
+        Ok(Operacao::MarcarFeita(t))
+    };
+    banco.aplicar(Lote {
+        id: 0,
+        autor: Autor::Pessoa,
+        operacoes: vec![
+            feita("2026-12-01", 2, 1)?,
+            feita("2026-12-02", 2, 1)?,
+            feita("2026-12-01", 3, 1)?,
+            feita("2026-12-02", 3, 2)?,
+        ],
+    })?;
+    drop(banco);
+
+    let mut mcp = Command::new(env!("CARGO_BIN_EXE_bosco-mcp"))
+        .env("XDG_DATA_HOME", &pasta)
+        .env("LOCALAPPDATA", &pasta)
+        .env("HOME", &pasta)
+        .arg(&caminho)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let mut entrada = mcp.stdin.take().ok_or("sem stdin")?;
+    for pedido in PEDIDOS_LISTAR {
+        writeln!(entrada, "{pedido}")?;
+    }
+    let mut respostas = [None, None, None];
+    for linha in BufReader::new(mcp.stdout.take().ok_or("sem stdout")?).lines() {
+        let linha = linha?;
+        for (i, id) in [3, 4, 5].into_iter().enumerate() {
+            if linha.contains(&format!(r#""id":{id},"#)) {
+                respostas[i] = Some(linha.clone());
+            }
+        }
+        if respostas.iter().all(Option::is_some) {
+            break;
+        }
+    }
+    drop(entrada);
+    assert!(mcp.wait()?.success());
+
+    let [lista, inexistente, de_novo] = respostas.map(|r| r.ok_or("sem resposta"));
+    let (lista, inexistente, de_novo) = (lista?, inexistente?, de_novo?);
+    assert!(!lista.contains(r#""isError":true"#), "{lista}");
+    // a resposta é um JSON com as linhas separadas por \n; confere cada linha inteira, em ordem
+    let linhas = [
+        "1 | Cinemática | 2 blocos",
+        "2 | Dinâmica | 2 blocos | 1 de 2 feitos",
+        "3 | Óptica | 2 blocos | feito",
+        "4 | Vetores | 1 bloco",
+    ];
+    assert!(lista.contains(&linhas.join("\\n")), "{lista}");
+    assert!(inexistente.contains(r#""isError":true"#), "{inexistente}");
+    assert!(inexistente.contains("Biologia"), "{inexistente}");
+    assert_eq!(lista, de_novo.replace(r#""id":5"#, r#""id":3"#));
+
+    // ler não grava lote
+    assert_eq!(Banco::abrir(&caminho)?.historico()?, [1, 2, 3, 4]);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }

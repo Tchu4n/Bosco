@@ -7,7 +7,7 @@ status: aceita
 
 # ADR-002: núcleo em Rust (crate única)
 
-**Status:** Aceita em 2026-12-14 pelo dono (depende dos spikes).
+**Status:** Aceita em 2026-12-14 pelo dono. **Confirmada** pelos spikes 1 e 1b.
 
 ## Contexto
 O motor de reorganização e a camada única de operações precisam rodar para a interface (previsão antes de salvar) e para a IA (MCP, outro processo). Ver [motor](../../sistema/motor.md) e [operações](../../sistema/operacoes-desfazer-ia.md).
@@ -25,5 +25,9 @@ O motor de reorganização e a camada única de operações precisam rodar para 
 - Testes com `cargo test`, com casos tirados das regras; o CI recusa código com aviso do `clippy`.
 - Contingência: se o spike 1b mostrar o Claude Code pior em Rust que em TS, o núcleo vira pacote TS num processo auxiliar (S4 do brainstorm).
 - Depende dos spikes 1 e 1b.
+
+## Resultado dos spikes
+- **Spike 1 (2026-12-14):** 0,14 ms por encaixe completo do plano ENEM Medicina (meta < 50 ms); as regras do motor passam em testes de regra e de propriedade.
+- **Spike 1b (2026-12-14):** empate entre Rust e TypeScript em erros e em repetição (mediana de 3 sessões cada), o que confirma pelo critério. O Rust saiu com o dobro de linhas, e os testes foram fáceis demais para separar as linguagens.
 
 Related: [ADRs](INDEX.md) · [Brainstorm](../BRAINSTORM.md)

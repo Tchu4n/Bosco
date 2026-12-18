@@ -13,8 +13,10 @@ import { dadosDoDia, dataLocal, usarHoje } from './telas/hoje-do-banco';
 // shortcut: a data é a de quando o app abriu; virar o dia com o app aberto pede reabrir.
 function App() {
   const [data] = useState(dataLocal);
-  const { tarefas, erro, desfazer } = usarHoje(data);
-  return <Hoje dados={dadosDoDia(tarefas, data)} aoDesfazer={() => void desfazer()} aviso={erro} />;
+  const { tarefas, erro, desfazer, refazer } = usarHoje(data);
+  return <Hoje dados={dadosDoDia(tarefas, data)} aoDesfazer={() => void desfazer()}
+      aoRefazer={() => void refazer()}
+      aviso={erro} />;
 }
 
 const raiz = document.getElementById('root');

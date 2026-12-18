@@ -7,7 +7,7 @@ status: aceita
 
 # ADR-005: tokens do FigCraft para o tema Mantine
 
-**Status:** Aceita em 2026-12-14 pelo dono (depende dos spikes).
+**Status:** Aceita em 2026-12-14 pelo dono. **Confirmada** pelo spike 4.
 
 ## Contexto
 A fonte única de cor é `~/Documents/Figma/Bosco/gerador/gen_tokens.py` (fora do repositório), que já gera `tokens.dtcg.json` e `tokens.css` ([DESIGN.md](../../design/DESIGN.md)). A [decisão Mantine](../../decisoes/2026-12-08-mantine.md) pede escalas de 10 tons, mas os tokens v2 são valores únicos.
@@ -23,5 +23,8 @@ A fonte única de cor é `~/Documents/Figma/Bosco/gerador/gen_tokens.py` (fora d
 - Mudar uma cor no gerador muda o app.
 - O botão adesivo (sombra sólida, foco tracejado, animação de tecla) é componente próprio sobre o `Button` do Mantine.
 - Depende do spike 4.
+
+## Resultado dos spikes
+- **Spike 4 (2026-12-15):** o tema é gerado dos 76 tokens do design; a tela Hoje difere 1,55% da imagem no Linux e fica abaixo de 2% no Windows (CI). O botão adesivo tem os 5 estados e a animação.
 
 Related: [ADRs](INDEX.md) · [Brainstorm](../BRAINSTORM.md)

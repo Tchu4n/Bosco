@@ -44,6 +44,9 @@ fn ia_cria_dez_assuntos_e_o_app_desfaz() -> R {
         json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"criar_assuntos","arguments":{"materia":"Física","nomes":nomes,"blocos":1}}}),
     ];
     let mut mcp = Command::new(env!("CARGO_BIN_EXE_bosco-mcp"))
+        .env("XDG_DATA_HOME", &pasta)
+        .env("LOCALAPPDATA", &pasta)
+        .env("HOME", &pasta)
         .arg(&caminho)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

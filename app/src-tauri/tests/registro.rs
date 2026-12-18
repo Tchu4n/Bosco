@@ -1,0 +1,160 @@
+//! Um comando que falha grava uma linha de registro útil e sem o conteúdo da pessoa.
+//! Fica num arquivo só: o registro é global do processo.
+
+use std::error::Error;
+use std::sync::Mutex;
+
+use bosco_nucleo::banco::Banco;
+use bosco_nucleo::operacoes::Autor;
+use serde_json::Value;
+use std::path::Path;
+use tauri::Manager;
+use tauri::http::HeaderMap;
+use tauri::ipc::{CallbackFn, InvokeBody};
+use tauri::test::{
+    INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets,
+};
+use tauri::webview::InvokeRequest;
+use tauri::{WebviewUrl, WebviewWindow};
+
+#[cfg(windows)]
+const ORIGEM_DO_APP: &str = "http://tauri.localhost";
+#[cfg(not(windows))]
+const ORIGEM_DO_APP: &str = "tauri://localhost";
+
+fn chamar(janela: &WebviewWindow<MockRuntime>, cmd: &str, args: Value) -> Result<(), String> {
+    let pedido = InvokeRequest {
+        cmd: cmd.into(),
+        callback: CallbackFn(0),
+        error: CallbackFn(1),
+        url: ORIGEM_DO_APP.parse().map_err(|e| format!("{e}"))?,
+        body: InvokeBody::Json(args),
+        headers: HeaderMap::default(),
+        invoke_key: INVOKE_KEY.to_string(),
+    };
+    get_ipc_response(janela, pedido)
+        .map(|_| ())
+        .map_err(|e| format!("{e:?}"))
+}
+
+/// Troca `de` por `para` (do mesmo tamanho) nos bytes do arquivo do banco; devolve quantas vezes.
+/// Só vale com o banco fechado (sem o arquivo `-wal` pendente).
+fn remendar(arquivo: &Path, de: &str, para: &str) -> Result<usize, Box<dyn Error>> {
+    assert_eq!(de.len(), para.len());
+    let mut bytes = std::fs::read(arquivo)?;
+    let (de, para) = (de.as_bytes(), para.as_bytes());
+    let mut n = 0;
+    for i in 0..bytes.len().saturating_sub(de.len()) {
+        if &bytes[i..i + de.len()] == de {
+            bytes[i..i + de.len()].copy_from_slice(para);
+            n += 1;
+        }
+    }
+    std::fs::write(arquivo, bytes)?;
+    Ok(n)
+}
+
+#[test]
+fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<dyn Error>> {
+    let pasta = std::env::temp_dir().join(format!("bosco-app-registro-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    let logs = pasta.join("logs");
+    let dispatch = bosco_registro::montar(&logs, "app")?;
+    tracing::dispatcher::set_global_default(dispatch)?;
+
+    // o banco tem o plano de exemplo (com nomes de matéria e assunto)
+    let banco = bosco_app::preparar(&pasta.join("bosco.db"))?;
+    let app = mock_builder()
+        .invoke_handler(bosco_app::construtor().invoke_handler())
+        .manage(Mutex::new(banco))
+        .build(mock_context(noop_assets()))?;
+    let janela = tauri::WebviewWindowBuilder::new(&app, "main", WebviewUrl::default()).build()?;
+    // um panic com o banco travado o deixa envenenado: o comando passa a falhar
+    let estado = app.state::<Mutex<Banco>>();
+    let _ = std::thread::scope(|s| {
+        s.spawn(|| {
+            let _trava = estado.lock();
+            std::panic::panic_any("envenenar");
+        })
+        .join()
+    });
+    assert!(chamar(&janela, "hoje", serde_json::json!({ "data": "2027-01-11" })).is_err());
+
+    drop(app);
+
+    // erro real do núcleo, cujo texto repete conteúdo: o histórico gravado tem uma operação
+    // ilegível, e o serde diz "unknown variant `AlquimiaSecret`"
+    let b2 = pasta.join("b2.db");
+    bosco_app::preparar(&b2)?.criar_assuntos(Autor::IaMcp, "Física", vec!["Óptica".into()], 1)?;
+    assert!(remendar(&b2, "RemoverAssunto", "AlquimiaSecret")? > 0);
+    let app = mock_builder()
+        .invoke_handler(bosco_app::construtor().invoke_handler())
+        .manage(Mutex::new(bosco_app::preparar(&b2)?))
+        .build(mock_context(noop_assets()))?;
+    let janela = tauri::WebviewWindowBuilder::new(&app, "main", WebviewUrl::default()).build()?;
+    let erro_da_tela = chamar(&janela, "desfazer", serde_json::json!({}))
+        .err()
+        .ok_or("deveria falhar")?;
+    assert!(
+        erro_da_tela.contains("Alquimia"),
+        "a tela continua com o texto de sempre"
+    );
+    drop(app);
+
+    // a abertura do banco (o setup) devolve só o texto sem conteúdo
+    let b3 = pasta.join("b3.db");
+    drop(bosco_app::preparar(&b3)?);
+    assert!(remendar(&b3, "\"Conteudo\"", "\"Alquimia\"")? > 0);
+    // criar a pasta de dados: o texto devolvido e o registrado não levam o caminho
+    let arquivo = pasta.join("arquivo-secreto");
+    std::fs::write(&arquivo, "")?;
+    let e = bosco_app::criar_pasta(&arquivo.join("dentro"))
+        .err()
+        .ok_or("deveria falhar")?;
+    assert!(!e.contains("secreto"), "{e}");
+    let e = bosco_app::abrir(&b3).err().ok_or("deveria falhar")?;
+    assert!(!e.contains("Alquimia"), "{e}");
+
+    let arquivo = std::fs::read_dir(&logs)?
+        .next()
+        .ok_or("sem arquivo")??
+        .path();
+    let texto = std::fs::read_to_string(arquivo)?;
+    let linhas: Vec<Value> = texto
+        .lines()
+        .map(serde_json::from_str)
+        .collect::<Result<_, _>>()?;
+    let achar = |comando: &str, tipo: &str| {
+        linhas
+            .iter()
+            .find(|v| v["comando"] == comando && v["tipo"] == tipo)
+            .ok_or(format!("sem {comando}/{tipo} em {texto}"))
+    };
+    for (comando, tipo) in [
+        ("hoje", "mutex_envenenado"),
+        ("desfazer", "json"),
+        ("abrir", "json"),
+    ] {
+        let v = achar(comando, tipo)?;
+        assert_eq!(v["level"], "ERROR");
+        assert_eq!(v["programa"], "app");
+        for campo in [
+            "timestamp",
+            "target",
+            "message",
+            "error",
+            "error_debug",
+            "app_version",
+        ] {
+            assert!(v[campo].is_string(), "{campo} em {v}");
+        }
+    }
+    // nenhum nome do plano de exemplo
+    assert!(
+        !texto.contains("Alquimia") && !texto.contains("Razão") && !texto.contains("proporção"),
+        "{texto}"
+    );
+    assert!(!texto.contains("bosco.db"), "{texto}");
+    let _ = std::fs::remove_dir_all(pasta);
+    Ok(())
+}

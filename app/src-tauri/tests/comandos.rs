@@ -109,3 +109,19 @@ fn desfazer_desfaz_o_ultimo_lote_mesmo_de_fora() -> R {
     let _ = std::fs::remove_dir_all(caminho.parent().ok_or("sem pasta")?);
     Ok(())
 }
+
+#[test]
+fn refazer_devolve_o_lote_desfeito() -> R {
+    let (caminho, banco) = banco("refazer")?;
+    let (_app, janela) = app(banco)?;
+    let dia = || invocar(&janela, "hoje", json!({ "data": "2027-01-11" }));
+    let antes = dia()?;
+    // nada desfeito ainda: nada a refazer
+    assert_eq!(invocar(&janela, "refazer", json!({}))?, json!(false));
+    assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
+    assert_ne!(dia()?, antes);
+    assert_eq!(invocar(&janela, "refazer", json!({}))?, json!(true));
+    assert_eq!(dia()?, antes);
+    let _ = std::fs::remove_dir_all(caminho.parent().ok_or("sem pasta")?);
+    Ok(())
+}

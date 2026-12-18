@@ -39,6 +39,7 @@ flowchart LR
 - [Pendências e notificações](pendencias-notificacoes.md): lembretes, insistência, sino
 - [Simulados](simulados-e-provas.md): categorias, partes da prova, nota, nível, diagnóstico
 - [Operações, desfazer e IA](operacoes-desfazer-ia.md): a camada única de mudanças
+- [Diagnóstico](diagnostico.md): registro de erros que a pessoa manda ao suporte (proposta)
 
 ## Princípios
 

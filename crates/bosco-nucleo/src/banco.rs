@@ -92,6 +92,73 @@ impl fmt::Display for Erro {
     }
 }
 
+impl Erro {
+    /// O nome da variante, estável, para o registro de erros.
+    #[must_use]
+    pub fn tipo(&self) -> &'static str {
+        match self {
+            Erro::Sqlite(_) => "sqlite",
+            Erro::Json(_) => "json",
+            Erro::VersaoNova(_) => "versao_nova",
+            Erro::LoteVazio => "lote_vazio",
+            Erro::AssuntoJaExiste(_) => "assunto_ja_existe",
+            Erro::AssuntoInexistente(_) => "assunto_inexistente",
+            Erro::TarefaJaFeita(_) => "tarefa_ja_feita",
+            Erro::TarefaNaoFeita(_) => "tarefa_nao_feita",
+            Erro::AssuntoSemNome => "assunto_sem_nome",
+            Erro::AssuntoSemBlocos(_) => "assunto_sem_blocos",
+            Erro::NomeDeMateriaInvalido(_) => "nome_de_materia_invalido",
+            Erro::NomeDeMateriaRepetido(_) => "nome_de_materia_repetido",
+            Erro::MateriaJaExiste(_) => "materia_ja_existe",
+            Erro::MateriaInexistente(_) => "materia_inexistente",
+            Erro::MateriaNaoEncontrada(_) => "materia_nao_encontrada",
+            Erro::FasesInvalidas => "fases_invalidas",
+        }
+    }
+
+    /// Como o `Display`, mas sem nome de matéria ou assunto nem texto do JSON da pessoa: nesses
+    /// casos vai só o tipo. Para o registro de erros (docs/sistema/diagnostico.md).
+    #[must_use]
+    pub fn detalhe(&self) -> String {
+        match self {
+            // sem texto da pessoa: só o tipo
+            Erro::Json(_)
+            | Erro::AssuntoSemBlocos(_)
+            | Erro::NomeDeMateriaInvalido(_)
+            | Erro::NomeDeMateriaRepetido(_)
+            | Erro::MateriaNaoEncontrada(_) => self.tipo().to_owned(),
+            // o texto do SQLite cita o caminho do banco (com o nome do usuário): só o código
+            Erro::Sqlite(e) => match e.sqlite_error() {
+                Some(f) => format!("banco: {:?}", f.code),
+                None => self.tipo().to_owned(),
+            },
+            // só números e ids
+            Erro::VersaoNova(_)
+            | Erro::LoteVazio
+            | Erro::AssuntoJaExiste(_)
+            | Erro::AssuntoInexistente(_)
+            | Erro::TarefaJaFeita(_)
+            | Erro::TarefaNaoFeita(_)
+            | Erro::AssuntoSemNome
+            | Erro::MateriaJaExiste(_)
+            | Erro::MateriaInexistente(_)
+            | Erro::FasesInvalidas => self.to_string(),
+        }
+    }
+
+    /// Do SQLite, o código e o código estendido (o `Debug` do erro citaria o caminho do banco);
+    /// nos demais, o mesmo que `detalhe`.
+    #[must_use]
+    pub fn detalhe_debug(&self) -> String {
+        match self {
+            Erro::Sqlite(e) => e
+                .sqlite_error()
+                .map_or_else(|| self.detalhe(), |f| format!("{f:?}")),
+            _ => self.detalhe(),
+        }
+    }
+}
+
 impl std::error::Error for Erro {}
 
 impl From<rusqlite::Error> for Erro {
@@ -177,19 +244,13 @@ impl Banco {
     }
 
     /// Grava o plano de exemplo da tela Hoje (`exemplo::operacoes`) como um lote da pessoa, só
-    /// se o banco estiver vazio; devolve o número do lote, ou `None` se já havia plano.
+    /// se o banco nunca teve operação (nem desfeita: reabrir depois de desfazer tudo não semeia); devolve o número do lote, ou `None` se já havia plano.
     ///
     /// # Errors
     /// Falha do SQLite ou estado gravado ilegível; o estado não muda.
     pub fn semear_exemplo(&mut self) -> Result<Option<u64>, Erro> {
         // o vazio é conferido dentro da transação do lote: dois processos não semeiam duas vezes
-        let gravou = self.gravar_lote(Autor::Pessoa, |estado| {
-            Ok(if *estado == Estado::default() {
-                exemplo::operacoes()
-            } else {
-                Vec::new()
-            })
-        });
+        let gravou = self.gravar_lote_em(Autor::Pessoa, true, |_| Ok(exemplo::operacoes()));
         match gravou {
             Ok(lote) => Ok(Some(lote)),
             Err(Erro::LoteVazio) => Ok(None),
@@ -222,9 +283,22 @@ impl Banco {
         autor: Autor,
         montar: impl FnOnce(&Estado) -> Result<Vec<Operacao>, Erro>,
     ) -> Result<u64, Erro> {
+        self.gravar_lote_em(autor, false, montar)
+    }
+
+    /// Como `gravar_lote`; com `so_virgem`, não grava (`LoteVazio`) se a tabela já teve operação.
+    fn gravar_lote_em(
+        &mut self,
+        autor: Autor,
+        so_virgem: bool,
+        montar: impl FnOnce(&Estado) -> Result<Vec<Operacao>, Erro>,
+    ) -> Result<u64, Erro> {
         let tx = self
             .conexao
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if so_virgem && tx.query_row("SELECT EXISTS (SELECT 1 FROM operacao)", [], |l| l.get(0))? {
+            return Err(Erro::LoteVazio);
+        }
         // outra conexão (o app ou o bosco-mcp) pode ter gravado: a base é o banco, não o cache
         let mut estado = ler(&tx)?;
         let operacoes = montar(&estado)?;

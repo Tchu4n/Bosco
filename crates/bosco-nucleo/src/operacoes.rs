@@ -245,6 +245,36 @@ pub fn proximo_assunto(estado: &Estado) -> AssuntoId {
     AssuntoId(maior.map_or(1, |m| m.saturating_add(1)))
 }
 
+fn id_da_materia(estado: &Estado, nome: &str) -> Result<MateriaId, Erro> {
+    estado
+        .materias
+        .iter()
+        .find_map(|(id, m)| (m.nome == nome).then_some(*id))
+        .ok_or_else(|| Erro::MateriaNaoEncontrada(nome.to_owned()))
+}
+
+/// Os assuntos da matéria com o nome exato `materia`, na ordem da fila. Só lê.
+///
+/// # Errors
+/// Nenhuma matéria com esse nome.
+pub fn assuntos_da_materia<'a>(estado: &'a Estado, materia: &str) -> Result<&'a [Assunto], Erro> {
+    let id = id_da_materia(estado, materia)?;
+    Ok(estado.filas.get(&id).map_or(&[], Vec::as_slice))
+}
+
+/// Quantas partes distintas, de 1 a `blocos`, do assunto estão em `feitas` (a mesma parte feita
+/// em dois dias conta uma vez; parte além dos blocos atuais não conta). Só lê.
+#[must_use]
+pub fn partes_feitas(estado: &Estado, assunto: &Assunto) -> usize {
+    estado
+        .feitas
+        .iter()
+        .filter(|t| t.assunto == assunto.id && (1..=assunto.blocos).contains(&t.parte))
+        .map(|t| t.parte)
+        .collect::<std::collections::BTreeSet<_>>()
+        .len()
+}
+
 /// As operações que criam `nomes`, em ordem, no fim da fila da matéria com o nome exato
 /// `materia`, com ids novos. Ler `estado` e gravar o lote precisam ser a mesma transação
 /// (`Banco::criar_assuntos`), senão outro processo pode pegar os mesmos ids.
@@ -257,11 +287,7 @@ pub fn criar_assuntos(
     nomes: Vec<String>,
     blocos: u8,
 ) -> Result<Vec<Operacao>, Erro> {
-    let id = estado
-        .materias
-        .iter()
-        .find_map(|(id, m)| (m.nome == materia).then_some(*id))
-        .ok_or_else(|| Erro::MateriaNaoEncontrada(materia.to_owned()))?;
+    let id = id_da_materia(estado, materia)?;
     let primeiro = proximo_assunto(estado).0;
     Ok(nomes
         .into_iter()

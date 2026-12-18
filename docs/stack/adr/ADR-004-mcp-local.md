@@ -7,7 +7,7 @@ status: aceita
 
 # ADR-004: servidor MCP local
 
-**Status:** Aceita em 2026-12-14 pelo dono (depende dos spikes).
+**Status:** Aceita em 2026-12-14 pelo dono. **Confirmada** pelo spike 3 nos testes automáticos; falta o teste manual com a IA.
 
 ## Contexto
 A IA da pessoa (Antigravity ou Claude, em app ou terminal) liga ao Bosco por conector MCP local ([spec da IA](../../specs/2026-12-14-assistente-ia-design.md)). A IA abre o conector como outro processo, que pode rodar com o app aberto ou fechado.
@@ -26,5 +26,10 @@ Um binário `bosco-mcp` em Rust usando o rmcp, o SDK Rust oficial (stdio). As fe
 - A IA nunca escreve fora das operações, então tudo pode ser desfeito.
 - A tela mostra a mudança da IA em até 500 ms, pelo `data_version` (aceite do spike 3: < 1 s).
 - A documentação de como a IA usa o Bosco fica para depois do código ([decisão do dono](../../decisoes/2026-12-14-eventos-reta-final-tempo-livre.md)).
+
+## Resultado dos spikes
+- **Spike 3 (2026-12-15):** dois processos de verdade gravando no mesmo banco, sem `database is locked` e sem escrita perdida, no Linux e no Windows (CI). O `bosco-mcp` cria 10 assuntos e a tela os vê pelo `data_version`.
+- **Limite conhecido:** um processo que segure o banco por mais de 5 s seguidos faz o outro desistir. No Windows cada gravação leva cerca de 20 ms (10 vezes o Linux); com rajadas realistas, a maior espera foi 0,32 s. O `bosco-mcp` grava um pedido de cada vez e recebe listas numa chamada só (decisão do dono, 2026-12-15).
+- **Teste manual (2026-12-18, Linux):** pelo Claude Code, a tela mostrou os 10 assuntos 0,36 s depois da gravação, e o Desfazer do app os tirou. Falta repetir pelo agy.
 
 Related: [ADRs](INDEX.md) · [Brainstorm](../BRAINSTORM.md)

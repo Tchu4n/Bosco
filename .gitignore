@@ -8,6 +8,10 @@ docs/.obsidian/graph.json
 target/
 **/src-tauri/gen/schemas/
 
+# Binários e instaladores gerados (o instalador oficial é o artefato do CI)
+*.exe
+/bundle/
+
 # Node, Vite e testes
 node_modules/
 dist/

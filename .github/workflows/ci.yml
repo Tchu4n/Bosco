@@ -6,6 +6,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     defaults:
       run:
         shell: bash
@@ -46,6 +47,7 @@ jobs:
   instalador:
     needs: portoes
     runs-on: windows-latest
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash

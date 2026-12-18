@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::modelo::Estado;
 use bosco_nucleo::motor;
+use bosco_nucleo::operacoes::Autor;
 use jiff::civil::date;
 
 type R = Result<(), Box<dyn Error>>;
@@ -69,6 +70,34 @@ fn dia_do_exemplo_tem_matematica_e_biologia_sem_fisica() -> R {
         .collect();
     assert_eq!(vistas, [(0, "Matemática", false), (2, "Biologia", false)]);
     assert_eq!(dia[0].nome, "Razão e proporção — aulas 1 a 4");
+    let _ = std::fs::remove_dir_all(&p);
+    Ok(())
+}
+
+#[test]
+fn reabrir_depois_de_desfazer_tudo_nao_semeia_e_o_refazer_continua() -> R {
+    let p = pasta("reabrir")?;
+    let mut banco = Banco::abrir(&p.join("bosco.db"))?;
+    banco.semear_exemplo()?;
+    assert_eq!(banco.desfazer()?, Some(1));
+    let mut reaberto = Banco::abrir(&p.join("bosco.db"))?;
+    assert_eq!(reaberto.semear_exemplo()?, None);
+    assert_eq!(reaberto.estado(), &Estado::default());
+    assert_eq!(reaberto.refazer()?, Some(1));
+    assert_eq!(reaberto.historico()?, [1]);
+    let _ = std::fs::remove_dir_all(&p);
+    Ok(())
+}
+
+#[test]
+fn lote_novo_depois_de_desfazer_descarta_o_refazer() -> R {
+    let p = pasta("descarta")?;
+    let mut banco = Banco::abrir(&p.join("bosco.db"))?;
+    banco.semear_exemplo()?;
+    banco.criar_assuntos(Autor::Pessoa, "Física", vec!["Óptica".into()], 1)?;
+    assert_eq!(banco.desfazer()?, Some(2));
+    banco.criar_assuntos(Autor::Pessoa, "Física", vec!["Ondas".into()], 1)?;
+    assert_eq!(banco.refazer()?, None);
     let _ = std::fs::remove_dir_all(&p);
     Ok(())
 }

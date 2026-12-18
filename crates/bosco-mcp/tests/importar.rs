@@ -28,6 +28,9 @@ fn banco_com_exemplo(nome: &str) -> Result<(PathBuf, Banco), Box<dyn Error>> {
 fn importar_o_enem_medicina() -> R {
     let (pasta, mut banco) = banco_com_exemplo("ok")?;
     let saida = Command::new(env!("CARGO_BIN_EXE_bosco-mcp"))
+        .env("XDG_DATA_HOME", &pasta)
+        .env("LOCALAPPDATA", &pasta)
+        .env("HOME", &pasta)
         .args([
             "--importar".as_ref(),
             FIXTURE.as_ref(),
@@ -58,6 +61,9 @@ fn arquivo_invalido_nao_muda_o_banco() -> R {
     for (arquivo, conteudo) in [("quebrado.json", "{ nada"), ("sem_nome.json", &sem_nome)] {
         std::fs::write(pasta.join(arquivo), conteudo)?;
         let saida = Command::new(env!("CARGO_BIN_EXE_bosco-mcp"))
+            .env("XDG_DATA_HOME", &pasta)
+            .env("LOCALAPPDATA", &pasta)
+            .env("HOME", &pasta)
             .args([
                 "--importar".as_ref(),
                 pasta.join(arquivo).as_os_str(),

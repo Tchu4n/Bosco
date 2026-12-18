@@ -28,6 +28,13 @@ export const commands = {
 	 * O banco não pôde gravar; nada muda.
 	 */
 	desfazer: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("desfazer", undefined, options),
+	/**
+	 * Refaz o último lote desfeito; `false` se não havia nada.
+	 * 
+	 * # Errors
+	 * O banco não pôde gravar; nada muda.
+	 */
+	refazer: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("refazer", undefined, options),
 };
 
 /** Built-in Tauri events */
