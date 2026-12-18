@@ -3,22 +3,24 @@
 import { BookOpenIcon } from '@phosphor-icons/react';
 import { useCallback, useEffect, useState } from 'react';
 
-import { commands, type TarefaDoDia } from '../bindings';
+import { commands, type Hoje } from '../bindings';
 import type { DadosHoje, Materia, Periodo } from './tipos';
 
-// shortcut: nomes dos 3 blocos e cor e ícone neutros da matéria fixos aqui, até o Bloco e a
-// Matéria terem nome, horário, ícone e cor no modelo (Plano 2); tarefa de bloco 3 ou mais não aparece.
-const BLOCOS: [Periodo, string][] = [
-  ['manha', 'Manhã'],
-  ['tarde', 'Tarde'],
-  ['noite', 'Noite'],
-];
+// shortcut: o período (manhã, tarde, noite) vem da posição do bloco e a cor e o ícone da matéria
+// são neutros aqui; o redesenho da tela com os dados do núcleo é da Tarefa 9 do Plano 2.
+const PERIODOS: Periodo[] = ['manha', 'tarde', 'noite'];
 const materia = (nome: string): Materia => ({ nome, cor: 'var(--ligado)', corTexto: 'var(--texto-primario)', Icone: BookOpenIcon });
+
+const dois = (n: number) => String(n).padStart(2, '0');
 
 /** A data local de hoje no formato do comando (AAAA-MM-DD). */
 export function dataLocal(agora = new Date()): string {
-  const dois = (n: number) => String(n).padStart(2, '0');
   return `${agora.getFullYear()}-${dois(agora.getMonth() + 1)}-${dois(agora.getDate())}`;
+}
+
+/** A data e a hora locais de agora no formato do comando (AAAA-MM-DDTHH:MM:SS). */
+export function agoraLocal(agora = new Date()): string {
+  return `${dataLocal(agora)}T${dois(agora.getHours())}:${dois(agora.getMinutes())}:${dois(agora.getSeconds())}`;
 }
 
 /** "Segunda, 11 de janeiro", a partir de AAAA-MM-DD. */
@@ -30,43 +32,43 @@ function titulo(data: string): string {
 }
 
 /** O dia do núcleo no formato da tela. */
-export function dadosDoDia(tarefas: TarefaDoDia[], data: string): DadosHoje {
+export function dadosDoDia(hoje: Hoje, data: string): DadosHoje {
   return {
     naoLidas: 0,
     data: titulo(data),
-    blocos: BLOCOS.map(([periodo, nome], bloco) => ({
-      periodo,
-      nome,
+    blocos: hoje.blocos.slice(0, PERIODOS.length).map((bloco, i) => ({
+      periodo: PERIODOS[i],
+      nome: bloco.nome,
       agora: false,
       revisoes: [],
-      tarefas: tarefas
-        .filter((t) => t.bloco === bloco)
-        .map((t) => ({
-          titulo: t.blocos > 1 ? `${t.nome} (parte ${t.parte} de ${t.blocos})` : t.nome,
-          detalhe: '',
-          materia: materia(t.materia),
-          duracao: '',
-          estado: t.feita ? 'feita' : 'pendente',
-        })),
+      tarefas: bloco.tarefas.map((t) => ({
+        titulo: t.blocos > 1 ? `${t.nome} (parte ${t.parte} de ${t.blocos})` : t.nome,
+        detalhe: '',
+        materia: materia(t.materia),
+        duracao: '',
+        estado: t.feita ? 'feita' : 'pendente',
+      })),
     })),
   };
 }
 
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** O dia de `data`, sempre atual: consulta `versao_dados` a cada 500 ms (o único efeito). */
-export function usarHoje(data: string) {
-  const [tarefas, setTarefas] = useState<TarefaDoDia[]>([]);
+/** O dia de agora, sempre atual: consulta `versao_dados` a cada 500 ms (o único efeito). */
+export function usarHoje() {
+  const [hoje, setHoje] = useState<Hoje>({ situacao: 'SemPlano', blocos: [] });
+  const [carregado, setCarregado] = useState(false);
   const [erro, setErro] = useState<string>();
 
   const reler = useCallback(async () => {
     try {
-      setTarefas(await commands.hoje(data));
+      setHoje(await commands.hoje(agoraLocal()));
+      setCarregado(true);
       setErro(undefined);
     } catch (e) {
       setErro(mensagem(e));
     }
-  }, [data]);
+  }, []);
 
   useEffect(() => {
     let versao: string | undefined;
@@ -109,5 +111,5 @@ export function usarHoje(data: string) {
   const desfazer = useCallback(() => voltar(commands.desfazer), [voltar]);
   const refazer = useCallback(() => voltar(commands.refazer), [voltar]);
 
-  return { tarefas, erro, desfazer, refazer };
+  return { hoje, carregado, erro, desfazer, refazer };
 }

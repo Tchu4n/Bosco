@@ -107,7 +107,7 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
 
 fn gravar_fases(tx: &Transaction<'_>, fases: &[Fase]) -> Result<(), Erro> {
     let mut fase = tx.prepare_cached(
-        "INSERT INTO fase (posicao, inicio, fim, tipo, tem_grade) VALUES (?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO fase (posicao, nome, inicio, fim, tipo, tem_grade) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
     )?;
     let mut celula = tx.prepare_cached(
         "INSERT INTO celula (fase, ordem, dia_semana, bloco, tipo, materia, texto) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -115,6 +115,7 @@ fn gravar_fases(tx: &Transaction<'_>, fases: &[Fase]) -> Result<(), Erro> {
     for (posicao, f) in (0_u32..).zip(fases) {
         fase.execute(params![
             posicao,
+            f.nome,
             f.inicio.to_string(),
             f.fim.to_string(),
             tipo_da_fase(f.tipo),
@@ -270,7 +271,7 @@ fn ler_dias_ativos(tx: &Transaction<'_>) -> Result<Vec<Weekday>, Erro> {
 
 fn ler_fases(tx: &Transaction<'_>) -> Result<Vec<Fase>, Erro> {
     let mut consulta = tx.prepare_cached(
-        "SELECT posicao, inicio, fim, tipo, tem_grade FROM fase ORDER BY posicao",
+        "SELECT posicao, nome, inicio, fim, tipo, tem_grade FROM fase ORDER BY posicao",
     )?;
     let mut celulas = tx.prepare_cached(
         "SELECT dia_semana, bloco, tipo, materia, texto FROM celula WHERE fase = ?1 ORDER BY ordem",
@@ -279,15 +280,16 @@ fn ler_fases(tx: &Transaction<'_>) -> Result<Vec<Fase>, Erro> {
         .query_map([], |l| {
             Ok((
                 l.get::<_, u32>(0)?,
-                data(l, 1)?,
+                l.get::<_, String>(1)?,
                 data(l, 2)?,
-                tipo_lido(l, 3)?,
-                l.get::<_, bool>(4)?,
+                data(l, 3)?,
+                tipo_lido(l, 4)?,
+                l.get::<_, bool>(5)?,
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
     let mut saida = Vec::with_capacity(fases.len());
-    for (posicao, inicio, fim, tipo, tem_grade) in fases {
+    for (posicao, nome, inicio, fim, tipo, tem_grade) in fases {
         let grade = if tem_grade {
             let linhas = celulas.query_map([posicao], |l| {
                 Ok(Celula {
@@ -301,6 +303,7 @@ fn ler_fases(tx: &Transaction<'_>) -> Result<Vec<Fase>, Erro> {
             None
         };
         saida.push(Fase {
+            nome,
             inicio,
             fim,
             tipo,

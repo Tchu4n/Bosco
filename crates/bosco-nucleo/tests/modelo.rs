@@ -6,12 +6,12 @@ use std::error::Error;
 use std::path::PathBuf;
 
 use bosco_nucleo::banco::{Banco, Erro};
-use bosco_nucleo::exemplo;
 use bosco_nucleo::modelo::{
     Aniversario, Assunto, AssuntoId, Bloco, Estado, MateriaId, Perfil, Plano, TipoAssunto,
 };
 use bosco_nucleo::motor::encaixar;
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
+use bosco_nucleo::{exemplo, modelos};
 use jiff::civil::{Time, Weekday, date, time};
 
 type R = Result<(), Box<dyn Error>>;
@@ -36,7 +36,8 @@ fn definir(estado: &Estado, blocos: Vec<Bloco>, dias: Vec<Weekday>) -> Operacao 
         nome: estado.nome.clone(),
         inicio: estado.inicio,
         limite: estado.limite,
-        fases: estado.fases.clone(),
+        // sem fases: os testes de bloco não dependem da grade do exemplo
+        fases: Vec::new(),
         blocos,
         dias_ativos: dias,
         tempo_livre_minutos_semana: 0,
@@ -101,9 +102,19 @@ fn blocos_sem_sobreposicao() -> R {
         definir(&estado, vec![manha.clone(), sobreposta], dias.clone()).validar(&estado),
         Err(Erro::BlocosSobrepostos)
     ));
-    // um começando onde o outro termina não se sobrepõe, e a ordem na lista não importa
+    // um começando onde o outro termina não se sobrepõe
     let colada = bloco("Tarde", time(10, 50, 0, 0), time(12, 0, 0, 0));
-    definir(&estado, vec![colada.clone(), manha.clone()], dias.clone()).validar(&estado)?;
+    definir(&estado, vec![manha.clone(), colada.clone()], dias.clone()).validar(&estado)?;
+    // o índice na lista é o número do bloco: fora de ordem de horário é recusado
+    let tarde = bloco("Tarde", time(14, 0, 0, 0), time(18, 0, 0, 0));
+    assert!(matches!(
+        definir(&estado, vec![tarde, manha.clone()], dias.clone()).validar(&estado),
+        Err(Erro::BlocosSobrepostos)
+    ));
+    assert!(matches!(
+        definir(&estado, vec![colada.clone(), manha.clone()], dias.clone()).validar(&estado),
+        Err(Erro::BlocosSobrepostos)
+    ));
     assert!(matches!(
         definir(&estado, vec![], dias).validar(&estado),
         Err(Erro::SemBloco)
@@ -112,6 +123,91 @@ fn blocos_sem_sobreposicao() -> R {
         definir(&estado, vec![manha, colada], vec![]).validar(&estado),
         Err(Erro::SemDia)
     ));
+    Ok(())
+}
+
+#[test]
+fn bloco_com_fim_antes_do_inicio_e_invalido() {
+    let Ok(estado) = exemplo_aplicado() else {
+        panic!("exemplo");
+    };
+    for (inicio, fim) in [
+        (time(5, 0, 0, 0), time(4, 0, 0, 0)),
+        (time(19, 0, 0, 0), time(19, 0, 0, 0)),
+    ] {
+        let op = definir(
+            &estado,
+            vec![bloco("Estranho", inicio, fim)],
+            vec![Weekday::Monday],
+        );
+        assert!(matches!(op.validar(&estado), Err(Erro::BlocoInvalido)));
+    }
+}
+
+#[test]
+fn celula_com_bloco_inexistente_e_recusada() -> R {
+    let estado = exemplo_aplicado()?;
+    // a grade do exemplo usa os blocos 0 a 2; com 2 blocos, o 2 não existe
+    let com = |blocos: Vec<Bloco>| match definir(&estado, blocos, vec![Weekday::Monday]) {
+        Operacao::DefinirPlano {
+            nome,
+            inicio,
+            limite,
+            blocos,
+            dias_ativos,
+            tempo_livre_minutos_semana,
+            ..
+        } => Operacao::DefinirPlano {
+            nome,
+            inicio,
+            limite,
+            fases: estado.fases.clone(),
+            blocos,
+            dias_ativos,
+            tempo_livre_minutos_semana,
+        },
+        outra => outra,
+    };
+    assert!(matches!(
+        com(modelos::blocos_padrao()[..2].to_vec()).validar(&estado),
+        Err(Erro::FasesInvalidas)
+    ));
+    com(modelos::blocos_padrao()).validar(&estado)?;
+    Ok(())
+}
+
+#[test]
+fn aniversario_valido() {
+    let estado = Estado::default();
+    let com = |dia, mes| {
+        Operacao::DefinirPerfil(Perfil {
+            nome: String::new(),
+            aniversario: Some(Aniversario { dia, mes }),
+        })
+        .validar(&estado)
+    };
+    for (dia, mes) in [(1, 1), (31, 12), (29, 2), (30, 4)] {
+        assert!(com(dia, mes).is_ok(), "{dia}/{mes}");
+    }
+    for (dia, mes) in [(0, 5), (31, 2), (30, 2), (31, 4), (5, 13), (5, 0), (-1, 3)] {
+        assert!(
+            matches!(com(dia, mes), Err(Erro::AniversarioInvalido)),
+            "{dia}/{mes}"
+        );
+    }
+}
+
+#[test]
+fn motor_ignora_dias_fora_dos_dias_ativos() -> R {
+    // a grade do exemplo tem os 7 dias, mas o plano só estuda de segunda a sábado
+    let plano = plano_cheio(0)?;
+    assert_eq!(plano.dias_ativos.len(), 6);
+    let enc = encaixar(&plano, date(2027, 1, 11));
+    assert!(
+        enc.tarefas
+            .iter()
+            .all(|t| t.dia.weekday() != Weekday::Sunday)
+    );
     Ok(())
 }
 
@@ -153,26 +249,26 @@ fn usados(plano: &Plano) -> BTreeSet<(i32, u8)> {
 
 #[test]
 fn tempo_livre_libera_ultimos_blocos() -> R {
-    // semana de 21 blocos de matéria, do fim para o começo: Noite 120 min, Tarde 240, Manhã 290
-    let todos: BTreeSet<(i32, u8)> = (0..7).flat_map(|d| (0..3).map(move |b| (d, b))).collect();
+    // semana de 18 blocos de matéria (seg a sáb), do fim para o começo: Noite 120 min, Tarde 240
+    let todos: BTreeSet<(i32, u8)> = (0..6).flat_map(|d| (0..3).map(move |b| (d, b))).collect();
     assert_eq!(usados(&plano_cheio(0)?), todos);
 
-    // 240 minutos: a Noite de domingo (120) não basta, a Tarde de domingo (240) completa
+    // 240 minutos: a Noite de sábado (120) não basta, a Tarde de sábado (240) completa
     let mut esperado = todos.clone();
-    esperado.remove(&(6, 2));
-    esperado.remove(&(6, 1));
+    esperado.remove(&(5, 2));
+    esperado.remove(&(5, 1));
     assert_eq!(usados(&plano_cheio(240)?), esperado);
 
     // exatamente a duração do último bloco: só ele
     let mut esperado = todos.clone();
-    esperado.remove(&(6, 2));
+    esperado.remove(&(5, 2));
     assert_eq!(usados(&plano_cheio(120)?), esperado);
 
     // arredonda para cima em blocos inteiros: 121 minutos já tira dois
     assert_eq!(usados(&plano_cheio(121)?), {
         let mut e = todos.clone();
-        e.remove(&(6, 2));
-        e.remove(&(6, 1));
+        e.remove(&(5, 2));
+        e.remove(&(5, 1));
         e
     });
     Ok(())

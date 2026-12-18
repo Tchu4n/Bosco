@@ -1,13 +1,12 @@
 //! Os comandos chamados pelo IPC do Tauri (runtime de teste, sem janela), com banco temporário.
 
 use std::error::Error;
-use std::path::PathBuf;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
 
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::motor;
 use bosco_nucleo::operacoes::Autor;
-use jiff::civil::date;
+use jiff::civil::datetime;
 use serde_json::{Value, json};
 use tauri::http::HeaderMap;
 use tauri::ipc::{CallbackFn, InvokeBody};
@@ -35,10 +34,10 @@ fn banco(nome: &str) -> R<(PathBuf, Banco)> {
     Ok((caminho, banco))
 }
 
-fn app(banco: Banco) -> R<(App<MockRuntime>, WebviewWindow<MockRuntime>)> {
+fn app(banco: Banco, pasta: &Path) -> R<(App<MockRuntime>, WebviewWindow<MockRuntime>)> {
     let app = mock_builder()
         .invoke_handler(bosco_app::construtor().invoke_handler())
-        .manage(Mutex::new(banco))
+        .manage(bosco_app::Dados::novo(banco, pasta.to_path_buf()))
         .build(mock_context(noop_assets()))?;
     let janela = tauri::WebviewWindowBuilder::new(&app, "main", WebviewUrl::default()).build()?;
     Ok((app, janela))
@@ -64,11 +63,10 @@ fn banco_novo_comeca_vazio() -> R {
     let _ = std::fs::remove_dir_all(&pasta);
     std::fs::create_dir_all(&pasta)?;
     // decisão do dono (2026-12-18): o app instalado começa sem plano nenhum
-    let (_app, janela) = app(bosco_app::preparar(&pasta.join("bosco.db"))?)?;
-    assert_eq!(
-        invocar(&janela, "hoje", json!({ "data": "2027-01-11" }))?,
-        json!([])
-    );
+    let (_app, janela) = app(bosco_app::preparar(&pasta.join("bosco.db"))?, &pasta)?;
+    let hoje = invocar(&janela, "hoje", json!({ "agora": "2027-01-11T09:00:00" }))?;
+    assert_eq!(hoje, json!({ "situacao": "SemPlano", "blocos": [] }));
+    assert_eq!(invocar(&janela, "rascunho", json!({}))?, Value::Null);
     assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(false));
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
@@ -77,61 +75,236 @@ fn banco_novo_comeca_vazio() -> R {
 #[test]
 fn hoje_devolve_o_dia_do_banco() -> R {
     let (caminho, banco) = banco("hoje")?;
+    let pasta = caminho.parent().ok_or("sem pasta")?.to_path_buf();
     // o comando só converte: a resposta é o dia do núcleo, serializado
-    let esperado = serde_json::to_value(motor::dia(banco.estado(), date(2027, 1, 11)))?;
-    let (_app, janela) = app(banco)?;
-    let dia = invocar(&janela, "hoje", json!({ "data": "2027-01-11" }))?;
-    assert_eq!(dia, esperado);
-    assert_eq!(dia[0]["nome"], "Razão e proporção — aulas 1 a 4");
-    let _ = std::fs::remove_dir_all(caminho.parent().ok_or("sem pasta")?);
+    let esperado = serde_json::to_value(motor::hoje(
+        banco.estado(),
+        datetime(2027, 1, 11, 9, 0, 0, 0),
+    ))?;
+    let (_app, janela) = app(banco, &pasta)?;
+    let hoje = invocar(&janela, "hoje", json!({ "agora": "2027-01-11T09:00:00" }))?;
+    assert_eq!(hoje, esperado);
+    assert_eq!(hoje["situacao"], "DiaDeEstudo");
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+/// A primeira tarefa do bloco que tiver alguma, num dia de estudo às 12h (entre blocos, então
+/// nenhuma é a Atual).
+fn primeira_tarefa(janela: &WebviewWindow<MockRuntime>) -> R<(Value, Value)> {
+    let hoje = invocar(janela, "hoje", json!({ "agora": "2027-01-11T12:00:00" }))?;
+    let (bloco, tarefa) = hoje["blocos"]
+        .as_array()
+        .and_then(|bs| {
+            bs.iter().enumerate().find_map(|(i, b)| {
+                b["tarefas"]
+                    .as_array()
+                    .and_then(|ts| ts.first())
+                    .map(|t| (i, t.clone()))
+            })
+        })
+        .ok_or("nenhuma tarefa")?;
+    let t = json!({
+        "dia": "2027-01-11", "bloco": bloco,
+        "assunto": tarefa["assunto"], "parte": tarefa["parte"],
+    });
+    Ok((t, tarefa))
+}
+
+#[test]
+fn marcar_e_desmarcar() -> R {
+    let (caminho, banco) = banco("marcar")?;
+    let pasta = caminho.parent().ok_or("sem pasta")?.to_path_buf();
+    let (_app, janela) = app(banco, &pasta)?;
+    let (t, antes) = primeira_tarefa(&janela)?;
+    assert_eq!(antes["estado"], "Pendente");
+    let ver = |janela: &WebviewWindow<MockRuntime>| -> R<Value> {
+        let (_, depois) = primeira_tarefa(janela)?;
+        Ok(depois["estado"].clone())
+    };
+    assert_eq!(
+        invocar(&janela, "marcar_feita", json!({ "t": t }))?,
+        Value::Null
+    );
+    assert_eq!(ver(&janela)?, "Feita");
+    // desfazer volta ao pendente; refazer, ao feito
+    assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
+    assert_eq!(ver(&janela)?, "Pendente");
+    assert_eq!(invocar(&janela, "refazer", json!({}))?, json!(true));
+    assert_eq!(ver(&janela)?, "Feita");
+    assert_eq!(
+        invocar(&janela, "desmarcar_feita", json!({ "t": t }))?,
+        Value::Null
+    );
+    assert_eq!(ver(&janela)?, "Pendente");
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn colar_assuntos_um_lote() -> R {
+    let (caminho, banco) = banco("colar")?;
+    let pasta = caminho.parent().ok_or("sem pasta")?.to_path_buf();
+    let materia = banco
+        .estado()
+        .materias
+        .iter()
+        .find_map(|(id, m)| (m.nome == "Física").then_some(*id))
+        .ok_or("sem Física")?;
+    let fila = |b: &Banco| b.estado().filas.get(&materia).map_or(0, Vec::len);
+    let antes = (Banco::abrir(&caminho)?.historico()?.len(), fila(&banco));
+    let (_app, janela) = app(banco, &pasta)?;
+    let linhas: Vec<String> = (1..=10).map(|n| format!("  Assunto {n}  ")).collect();
+    let texto = linhas.join("\n\n");
+    let r = invocar(
+        &janela,
+        "colar_assuntos",
+        json!({ "materia": materia.0, "texto": texto, "tipo": "Questoes", "blocos": 2 }),
+    )?;
+    assert_eq!(r, Value::Null);
+    let depois = Banco::abrir(&caminho)?;
+    assert_eq!(depois.historico()?.len(), antes.0 + 1);
+    assert_eq!(fila(&depois), antes.1 + 10);
+    // um assunto só, e um só desfazer desfaz o assunto
+    invocar(
+        &janela,
+        "criar_assunto",
+        json!({ "materia": materia.0, "nome": "Um", "tipo": "Leitura", "blocos": 1 }),
+    )?;
+    assert_eq!(fila(&Banco::abrir(&caminho)?), antes.1 + 11);
+    assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
+    assert_eq!(fila(&Banco::abrir(&caminho)?), antes.1 + 10);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+fn banco_vazio(nome: &str) -> R<(PathBuf, Banco)> {
+    let pasta = std::env::temp_dir().join(format!("bosco-app-{nome}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    std::fs::create_dir_all(&pasta)?;
+    let banco = bosco_app::preparar(&pasta.join("bosco.db"))?;
+    Ok((pasta, banco))
+}
+
+#[test]
+fn fluxo_do_assistente() -> R {
+    let (pasta, banco) = banco_vazio("fluxo")?;
+    let (_app, janela) = app(banco, &pasta)?;
+    let r = invocar(
+        &janela,
+        "novo_rascunho",
+        json!({ "modelo": "Enem", "hoje": "2026-12-18" }),
+    )?;
+    // o Weekday vai como número ISO, o mesmo que o TS gerado diz
+    assert_eq!(r["dias_ativos"], json!([1, 2, 3, 4, 5, 6]));
+    assert_eq!(r["inicio"], "2026-12-21");
+    assert_eq!(r["passo"], 1);
+    // a prévia aceita o rascunho de volta e traz a semana com o dia como número
+    let previa = invocar(&janela, "previa", json!({ "r": r }))?;
+    assert!(previa["semana"][0]["dia_semana"].is_number());
+    assert_eq!(previa["materias"].as_array().map(Vec::len), Some(6));
+
+    let c = invocar(&janela, "salvar_rascunho", json!({ "r": r }))?;
+    assert_eq!(c["erros"], json!([]));
+    assert!(pasta.join("rascunho.json").exists());
+    assert_eq!(invocar(&janela, "rascunho", json!({}))?, r);
+
+    assert_eq!(invocar(&janela, "comecar", json!({ "r": r }))?, Value::Null);
+    let hoje = invocar(&janela, "hoje", json!({ "agora": "2026-12-21T09:00:00" }))?;
+    assert_eq!(hoje["situacao"], "DiaDeEstudo");
+    assert_eq!(invocar(&janela, "rascunho", json!({}))?, Value::Null);
+    assert!(!pasta.join("rascunho.json").exists());
+    // o Desfazer do Começar volta ao Hoje vazio
+    assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
+    let vazio = invocar(&janela, "hoje", json!({ "agora": "2026-12-21T09:00:00" }))?;
+    assert_eq!(vazio["situacao"], "SemPlano");
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn salvar_rascunho_devolve_erros() -> R {
+    let (pasta, banco) = banco_vazio("erros")?;
+    let (_app, janela) = app(banco, &pasta)?;
+    let mut r = invocar(
+        &janela,
+        "novo_rascunho",
+        json!({ "modelo": "Enem", "hoje": "2026-12-18" }),
+    )?;
+    for m in r["materias"].as_array_mut().ok_or("sem matérias")? {
+        m["marcada"] = json!(false);
+    }
+    // a conferência é do passo em que a pessoa está: o 3 é o das matérias
+    r["passo"] = json!(3);
+    let c = invocar(&janela, "salvar_rascunho", json!({ "r": r }))?;
+    assert_eq!(c["erros"], json!(["sem_materia"]));
+    // gravou mesmo com erro: Voltar não apaga nada
+    assert_eq!(invocar(&janela, "rascunho", json!({}))?, r);
+    // e o Começar com erro é recusado, sem plano e sem apagar o arquivo
+    let recusa = invocar(&janela, "comecar", json!({ "r": r }));
+    assert!(recusa.is_err());
+    assert!(pasta.join("rascunho.json").exists());
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn rascunho_ilegivel_volta_nulo() -> R {
+    let (pasta, banco) = banco_vazio("ilegivel")?;
+    std::fs::write(pasta.join("rascunho.json"), "{ isto não é json")?;
+    let (_app, janela) = app(banco, &pasta)?;
+    assert_eq!(invocar(&janela, "rascunho", json!({}))?, Value::Null);
+    let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }
 
 #[test]
 fn versao_dados_muda_com_escrita_de_fora() -> R {
     let (caminho, banco) = banco("versao")?;
-    let (_app, janela) = app(banco)?;
+    let pasta = caminho.parent().ok_or("sem pasta")?.to_path_buf();
+    let (_app, janela) = app(banco, &pasta)?;
     let antes = invocar(&janela, "versao_dados", json!({}))?;
     assert_eq!(invocar(&janela, "versao_dados", json!({}))?, antes);
     // outra conexão (o bosco-mcp) grava no mesmo arquivo
     Banco::abrir(&caminho)?.criar_assuntos(Autor::IaMcp, "Física", vec!["Óptica".into()], 1)?;
     assert_ne!(invocar(&janela, "versao_dados", json!({}))?, antes);
-    let _ = std::fs::remove_dir_all(caminho.parent().ok_or("sem pasta")?);
+    let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
+}
+
+fn nomes_do_dia(hoje: &Value) -> Vec<String> {
+    hoje["blocos"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|b| b["tarefas"].as_array().into_iter().flatten())
+        .filter_map(|t| t["nome"].as_str().map(str::to_owned))
+        .collect()
 }
 
 #[test]
 fn desfazer_desfaz_o_ultimo_lote_mesmo_de_fora() -> R {
     let (caminho, banco) = banco("desfazer")?;
-    let (_app, janela) = app(banco)?;
+    let pasta = caminho.parent().ok_or("sem pasta")?.to_path_buf();
+    let (_app, janela) = app(banco, &pasta)?;
+    let agora = json!({ "agora": "2027-01-11T12:00:00" });
+    let antes = nomes_do_dia(&invocar(&janela, "hoje", agora.clone())?);
     Banco::abrir(&caminho)?.criar_assuntos(Autor::IaMcp, "Física", vec!["Óptica".into()], 1)?;
-    let tem_fisica = |dia: &Value| {
-        dia.as_array()
-            .is_some_and(|ts| ts.iter().any(|t| t["materia"] == "Física"))
-    };
-    assert!(tem_fisica(&invocar(
-        &janela,
-        "hoje",
-        json!({ "data": "2027-01-11" })
-    )?));
     assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
-    assert!(!tem_fisica(&invocar(
-        &janela,
-        "hoje",
-        json!({ "data": "2027-01-11" })
-    )?));
+    assert_eq!(nomes_do_dia(&invocar(&janela, "hoje", agora)?), antes);
     // o lote da semente também se desfaz; depois, nada a desfazer
     assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
     assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(false));
-    let _ = std::fs::remove_dir_all(caminho.parent().ok_or("sem pasta")?);
+    let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }
 
 #[test]
 fn refazer_devolve_o_lote_desfeito() -> R {
     let (caminho, banco) = banco("refazer")?;
-    let (_app, janela) = app(banco)?;
-    let dia = || invocar(&janela, "hoje", json!({ "data": "2027-01-11" }));
+    let pasta = caminho.parent().ok_or("sem pasta")?.to_path_buf();
+    let (_app, janela) = app(banco, &pasta)?;
+    let dia = || invocar(&janela, "hoje", json!({ "agora": "2027-01-11T12:00:00" }));
     let antes = dia()?;
     // nada desfeito ainda: nada a refazer
     assert_eq!(invocar(&janela, "refazer", json!({}))?, json!(false));
@@ -139,6 +312,20 @@ fn refazer_devolve_o_lote_desfeito() -> R {
     assert_ne!(dia()?, antes);
     assert_eq!(invocar(&janela, "refazer", json!({}))?, json!(true));
     assert_eq!(dia()?, antes);
-    let _ = std::fs::remove_dir_all(caminho.parent().ok_or("sem pasta")?);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn linhas_da_lista_devolve_as_linhas_limpas_sem_gravar() -> R {
+    let (caminho, banco) = banco("linhas")?;
+    let pasta = caminho.parent().ok_or("sem pasta")?.to_path_buf();
+    let antes = Banco::abrir(&caminho)?.historico()?.len();
+    let (_app, janela) = app(banco, &pasta)?;
+    let r = invocar(&janela, "linhas_da_lista", json!({ "texto": "  A  \n\n B\n   \n" }))?;
+    assert_eq!(r, json!(["A", "B"]));
+    assert_eq!(invocar(&janela, "linhas_da_lista", json!({ "texto": " \n" }))?, json!([]));
+    assert_eq!(Banco::abrir(&caminho)?.historico()?.len(), antes);
+    let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }

@@ -2,7 +2,6 @@
 //! Fica num arquivo só: o registro é global do processo.
 
 use std::error::Error;
-use std::sync::Mutex;
 
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::operacoes::Autor;
@@ -61,6 +60,21 @@ fn remendar(arquivo: &Path, de: &str, para: &str) -> Result<usize, Box<dyn Error
     Ok(n)
 }
 
+fn linha_de_erro_completa(v: &Value) {
+    assert_eq!(v["level"], "ERROR");
+    assert_eq!(v["programa"], "app");
+    for campo in [
+        "timestamp",
+        "target",
+        "message",
+        "error",
+        "error_debug",
+        "app_version",
+    ] {
+        assert!(v[campo].is_string(), "{campo} em {v}");
+    }
+}
+
 #[test]
 fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<dyn Error>> {
     let pasta = std::env::temp_dir().join(format!("bosco-app-registro-{}", std::process::id()));
@@ -71,21 +85,32 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
 
     // o banco tem o plano de exemplo (com nomes de matéria e assunto)
     let banco = semeado(&pasta.join("bosco.db"))?;
+    // um rascunho que não abre, com um texto da pessoa dentro
+    std::fs::write(pasta.join("rascunho.json"), "{ \"nome\": \"SegredoDaPessoa")?;
     let app = mock_builder()
         .invoke_handler(bosco_app::construtor().invoke_handler())
-        .manage(Mutex::new(banco))
+        .manage(bosco_app::Dados::novo(banco, pasta.clone()))
         .build(mock_context(noop_assets()))?;
     let janela = tauri::WebviewWindowBuilder::new(&app, "main", WebviewUrl::default()).build()?;
     // um panic com o banco travado o deixa envenenado: o comando passa a falhar
-    let estado = app.state::<Mutex<Banco>>();
+    // o rascunho ilegível vira um aviso e `None`, sem derrubar o comando
+    chamar(&janela, "rascunho", serde_json::json!({}))?;
+    let estado = app.state::<bosco_app::Dados>();
     let _ = std::thread::scope(|s| {
         s.spawn(|| {
-            let _trava = estado.lock();
+            let _trava = estado.banco.lock();
             std::panic::panic_any("envenenar");
         })
         .join()
     });
-    assert!(chamar(&janela, "hoje", serde_json::json!({ "data": "2027-01-11" })).is_err());
+    assert!(
+        chamar(
+            &janela,
+            "hoje",
+            serde_json::json!({ "agora": "2027-01-11T09:00:00" })
+        )
+        .is_err()
+    );
 
     drop(app);
 
@@ -96,7 +121,10 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
     assert!(remendar(&b2, "RemoverAssunto", "AlquimiaSecret")? > 0);
     let app = mock_builder()
         .invoke_handler(bosco_app::construtor().invoke_handler())
-        .manage(Mutex::new(bosco_app::preparar(&b2)?))
+        .manage(bosco_app::Dados::novo(
+            bosco_app::preparar(&b2)?,
+            pasta.clone(),
+        ))
         .build(mock_context(noop_assets()))?;
     let janela = tauri::WebviewWindowBuilder::new(&app, "main", WebviewUrl::default()).build()?;
     let erro_da_tela = chamar(&janela, "desfazer", serde_json::json!({}))
@@ -143,19 +171,11 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
         ("abrir", "sqlite"),
     ] {
         let v = achar(comando, tipo)?;
-        assert_eq!(v["level"], "ERROR");
-        assert_eq!(v["programa"], "app");
-        for campo in [
-            "timestamp",
-            "target",
-            "message",
-            "error",
-            "error_debug",
-            "app_version",
-        ] {
-            assert!(v[campo].is_string(), "{campo} em {v}");
-        }
+        linha_de_erro_completa(v);
     }
+    let aviso = achar("rascunho", "rascunho_ilegivel")?;
+    assert_eq!(aviso["level"], "WARN");
+    assert!(!texto.contains("SegredoDaPessoa"), "{texto}");
     // nenhum nome do plano de exemplo
     assert!(
         !texto.contains("Alquimia") && !texto.contains("Razão") && !texto.contains("proporção"),

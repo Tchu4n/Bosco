@@ -49,6 +49,9 @@ fn erros_do_modelo_ampliado_tem_tipo_e_texto_proprios() {
         (Erro::BlocosSobrepostos, "blocos_sobrepostos"),
         (Erro::SemBloco, "sem_bloco"),
         (Erro::SemDia, "sem_dia"),
+        (Erro::BlocoInvalido, "bloco_invalido"),
+        (Erro::AniversarioInvalido, "aniversario_invalido"),
+        (Erro::LimiteAntesDoInicio, "limite_antes_do_inicio"),
     ] {
         assert_eq!(e.tipo(), tipo);
         assert_eq!(e.detalhe(), e.to_string());

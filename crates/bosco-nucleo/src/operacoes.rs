@@ -8,6 +8,7 @@ use jiff::civil::{Date, Weekday};
 use crate::modelo::{
     Assunto, AssuntoId, Bloco, Estado, Fase, Materia, MateriaId, Perfil, Plano, Tarefa, TipoAssunto,
 };
+use crate::modelos;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Operacao {
@@ -39,7 +40,7 @@ pub enum Operacao {
 }
 
 /// Limite do nome da matéria, em caracteres (`docs/sistema/modelo-de-dados.md`).
-const NOME_MATERIA: usize = 24;
+pub(crate) const NOME_MATERIA: usize = 24;
 
 /// Limite do nome da pessoa, em caracteres.
 const NOME_PESSOA: usize = 40;
@@ -117,11 +118,7 @@ impl Operacao {
                     return Err(Erro::NomeDeMateriaRepetido(m.nome.clone()));
                 }
             }
-            Operacao::DefinirPerfil(perfil) => {
-                if perfil.nome.chars().count() > NOME_PESSOA {
-                    return Err(Erro::NomeLongo);
-                }
-            }
+            Operacao::DefinirPerfil(perfil) => conferir_perfil(perfil)?,
             Operacao::DefinirPlano {
                 inicio,
                 limite,
@@ -130,17 +127,14 @@ impl Operacao {
                 dias_ativos,
                 ..
             } => {
-                if blocos.is_empty() {
-                    return Err(Erro::SemBloco);
-                }
-                if dias_ativos.is_empty() {
-                    return Err(Erro::SemDia);
-                }
-                // em ordem de horário, cada bloco começa depois de o anterior terminar
-                let mut por_horario: Vec<&Bloco> = blocos.iter().collect();
-                por_horario.sort_by_key(|b| (b.inicio, b.fim));
-                if por_horario.windows(2).any(|par| par[1].inicio < par[0].fim) {
-                    return Err(Erro::BlocosSobrepostos);
+                conferir_blocos(blocos, dias_ativos)?;
+                // toda célula das grades aponta para um bloco que existe
+                let celulas = fases.iter().filter_map(|f| f.grade.as_deref()).flatten();
+                if celulas
+                    .into_iter()
+                    .any(|c| usize::from(c.bloco) >= blocos.len())
+                {
+                    return Err(Erro::FasesInvalidas);
                 }
                 // cada fase com início antes do fim, e as fases em ordem, sem sobreposição
                 let em_ordem = fases.iter().all(|f| f.inicio <= f.fim)
@@ -240,6 +234,45 @@ impl Operacao {
     }
 }
 
+/// Nome da pessoa com até 40 caracteres e aniversário que existe.
+pub(crate) fn conferir_perfil(perfil: &Perfil) -> Result<(), Erro> {
+    if perfil.nome.chars().count() > NOME_PESSOA {
+        return Err(Erro::NomeLongo);
+    }
+    if let Some(a) = perfil.aniversario {
+        // fevereiro aceita 29: o aniversário não tem ano
+        let dias_do_mes = match a.mes {
+            2 => 29,
+            4 | 6 | 9 | 11 => 30,
+            1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+            _ => 0,
+        };
+        if !(1..=dias_do_mes).contains(&a.dia) {
+            return Err(Erro::AniversarioInvalido);
+        }
+    }
+    Ok(())
+}
+
+/// Pelo menos um bloco e um dia de estudo; cada bloco termina depois de começar; e, em ordem
+/// de horário, cada bloco começa depois de o anterior terminar (o índice na lista é o número do
+/// bloco).
+pub(crate) fn conferir_blocos(blocos: &[Bloco], dias_ativos: &[Weekday]) -> Result<(), Erro> {
+    if blocos.is_empty() {
+        return Err(Erro::SemBloco);
+    }
+    if dias_ativos.is_empty() {
+        return Err(Erro::SemDia);
+    }
+    if blocos.iter().any(|b| b.inicio >= b.fim) {
+        return Err(Erro::BlocoInvalido);
+    }
+    if blocos.windows(2).any(|par| par[1].inicio < par[0].fim) {
+        return Err(Erro::BlocosSobrepostos);
+    }
+    Ok(())
+}
+
 /// As operações que trocam `estado` por `plano`: tiram as feitas, os assuntos e as matérias
 /// de agora e põem as do plano. Num lote só, um desfazer volta ao estado de antes.
 #[must_use]
@@ -261,16 +294,29 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
                 .keys()
                 .map(|id| Operacao::RemoverMateria(*id)),
         );
+    // um JSON do Plano 1 não tem blocos nem dias: entram os padrões
+    let blocos = if plano.blocos.is_empty() {
+        modelos::blocos_padrao()
+    } else {
+        plano.blocos
+    };
+    let dias_ativos = if plano.dias_ativos.is_empty() {
+        modelos::dias_padrao()
+    } else {
+        plano.dias_ativos
+    };
     let definir = Operacao::DefinirPlano {
         nome: plano.nome,
         inicio: plano.inicio,
         limite: plano.limite,
         fases: plano.fases,
-        blocos: plano.blocos,
-        dias_ativos: plano.dias_ativos,
+        blocos,
+        dias_ativos,
         tempo_livre_minutos_semana: plano.tempo_livre_minutos_semana,
     };
-    let perfil = Operacao::DefinirPerfil(plano.perfil);
+    // sem perfil no JSON, o da pessoa fica como está
+    let perfil =
+        (plano.perfil != Perfil::default()).then_some(Operacao::DefinirPerfil(plano.perfil));
     let por = plano
         .materias
         .into_iter()
@@ -283,7 +329,7 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
                 .map(Operacao::CriarAssunto),
         )
         .chain(plano.feitas.into_iter().map(Operacao::MarcarFeita));
-    tirar.chain([definir, perfil]).chain(por).collect()
+    tirar.chain([definir]).chain(perfil).chain(por).collect()
 }
 
 /// O próximo id de assunto livre: um depois do maior das filas e das feitas. As feitas ficam
@@ -354,4 +400,48 @@ pub fn criar_assuntos(
             })
         })
         .collect())
+}
+
+/// As linhas de uma lista colada que viram assuntos: sem as vazias e sem os espaços das pontas
+/// (nome repetido fica). A regra de `assuntos_colados`; a interface a usa para a contagem e a
+/// prévia antes de gravar. Só lê.
+#[must_use]
+pub fn linhas_da_lista(texto: &str) -> Vec<String> {
+    texto
+        .lines()
+        .map(str::trim)
+        .filter(|linha| !linha.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// As operações de uma lista colada, um assunto por linha, no fim da fila da matéria `materia`:
+/// linhas vazias são ignoradas, os espaços das pontas saem, nome repetido entra, e tudo vai
+/// num lote só (mesma regra de transação de `criar_assuntos`).
+///
+/// # Errors
+/// Matéria que não existe, ou lista sem nenhuma linha com texto (`Erro::LoteVazio`).
+pub fn assuntos_colados(
+    estado: &Estado,
+    materia: MateriaId,
+    texto: &str,
+    tipo: TipoAssunto,
+    blocos: u8,
+) -> Result<Vec<Operacao>, Erro> {
+    let nome_da_materia = &estado
+        .materias
+        .get(&materia)
+        .ok_or(Erro::MateriaInexistente(materia))?
+        .nome;
+    let nomes = linhas_da_lista(texto);
+    if nomes.is_empty() {
+        return Err(Erro::LoteVazio);
+    }
+    let mut operacoes = criar_assuntos(estado, nome_da_materia, nomes, blocos)?;
+    for operacao in &mut operacoes {
+        if let Operacao::CriarAssunto(assunto) = operacao {
+            assunto.tipo = tipo;
+        }
+    }
+    Ok(operacoes)
 }

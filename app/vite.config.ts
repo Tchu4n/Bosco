@@ -19,6 +19,6 @@ export default defineConfig({
   server: { port: 1420, strictPort: true },
   preview: { headers: { 'Content-Security-Policy': csp } },
   // exemplo.html: a tela Hoje com os dados do FigCraft, aberta pelo teste visual.
-  build: { rolldownOptions: { input: ['index.html', 'exemplo.html'] } },
-  test: { include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'] },
+  build: { rolldownOptions: { input: ['index.html', 'exemplo.html', 'exemplo-vazio.html'] } },
+  test: { include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'scripts/**/*.test.ts'] },
 });

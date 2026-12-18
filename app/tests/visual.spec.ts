@@ -7,3 +7,15 @@ test('Hoje fica fiel ao FigCraft', async ({ page }) => {
   await page.evaluate(() => document.fonts.ready);
   await expect(page).toHaveScreenshot('Hoje.png', { maxDiffPixelRatio: 0.02 });
 });
+
+// Plano 2, tarefa 7: o Hoje sem plano, sem e com assistente começado.
+for (const [nome, consulta] of [
+  ['vazio.png', ''],
+  ['vazio-rascunho.png', '?rascunho'],
+] as const) {
+  test(`Hoje ${nome === 'vazio.png' ? 'vazio' : 'vazio, configuração pela metade'} fica fiel ao FigCraft`, async ({ page }) => {
+    await page.goto(`/exemplo-vazio.html${consulta}`);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page).toHaveScreenshot(nome, { maxDiffPixelRatio: 0.02 });
+  });
+}

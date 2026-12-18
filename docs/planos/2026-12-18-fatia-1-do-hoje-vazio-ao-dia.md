@@ -110,19 +110,19 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
   - em `Assunto`: `tipo: TipoAssunto` (`Aula`, `Questoes`, `Leitura`, `Projeto`; padrão `Aula`);
   - `Operacao::DefinirPerfil(Perfil)` e os campos novos em `Operacao::DefinirPlano { nome, blocos, dias_ativos, tempo_livre_minutos_semana, .. }`, cada uma com a sua inversa e o seu `validar`.
 
-- [ ] **Passo 1: testes que falham** em `tests/modelo.rs`:
+- [x] **Passo 1: testes que falham** em `tests/modelo.rs`:
   - `perfil_nome_ate_40`: 40 caracteres passam; 41 dão `Erro::NomeLongo`.
   - `blocos_sem_sobreposicao`: Manhã 06:00–10:50 e Tarde 10:00–12:00 dão `Erro::BlocosSobrepostos`; sem blocos ou sem dias dá `Erro::SemBloco` ou `Erro::SemDia`.
   - `tempo_livre_libera_ultimos_blocos`: com 240 minutos por semana, os últimos blocos de matéria da semana, do fim para o começo, ficam sem assunto novo até somar pelo menos 240 minutos de duração; com 0, nenhum fica.
   - `operacao_antiga_ainda_le`: o JSON de um `DefinirPlano` e de um `CriarMateria` do Plano 1, sem os campos novos, desserializa com os padrões.
   - `inversas_voltam`: o teste de propriedade do Plano 1 passa a gerar também `DefinirPerfil` e o `DefinirPlano` novo.
-- [ ] **Passo 2:** os testes falham.
-- [ ] **Passo 3:** implementar.
+- [x] **Passo 2:** os testes falham.
+- [x] **Passo 3:** implementar.
   - O motor troca a conta de blocos pela de minutos, usando a duração de cada `Bloco`.
   - O `exemplo` ganha os blocos e os dias padrão.
   - Cada variante nova de `Erro` (`NomeLongo`, `BlocosSobrepostos`, `SemBloco`, `SemDia` e, na tarefa 4, `JaTemPlano`) ganha o seu braço em `tipo()` e `detalhe()`, sem conteúdo da pessoa, como no registro de erros.
-- [ ] **Passo 4:** passam; `tests/stdio.rs` e `ponta_a_ponta.rs` do `bosco-mcp` continuam verdes.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 4:** passam; `tests/stdio.rs` e `ponta_a_ponta.rs` do `bosco-mcp` continuam verdes.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 3: modelos ENEM e do zero, grade automática e assuntos colados
 
@@ -136,10 +136,10 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
   - `enum Modelo { Enem, DoZero }`;
   - `modelos::data_limite_enem(inicio: Date) -> Date` e `modelos::fases(modelo: Modelo, inicio: Date, limite: Date, reta_final: RetaFinal) -> Vec<Fase>`, com `enum RetaFinal { Sem, Padrao, Personalizada(Date) }`;
   - `modelos::materias_enem() -> Vec<Materia>`, `modelos::blocos_padrao() -> Vec<Bloco>` e `modelos::dias_padrao() -> Vec<Weekday>`;
-  - `modelos::grade(modelo: Modelo, materias: &[MateriaId], blocos: usize, dias: &[Weekday]) -> Vec<Celula>`;
+  - `modelos::grade(modelo: Modelo, materias: &[Option<MateriaId>], blocos: usize, dias: &[Weekday]) -> Vec<Celula>` (no ENEM, uma posição por matéria de `materias_enem()`, `None` = desmarcada);
   - `operacoes::assuntos_colados(estado: &Estado, materia: MateriaId, texto: &str, tipo: TipoAssunto, blocos: u8) -> Result<Vec<Operacao>, Erro>`.
 
-- [ ] **Passo 1: testes que falham** em `tests/modelos.rs`:
+- [x] **Passo 1: testes que falham** em `tests/modelos.rs`:
   - `data_limite_enem`: início 2027-01-04 → 2027-11-07; início 2027-10-25 → 2028-11-05, porque o domingo de novembro de 2027 fica a menos de 4 semanas.
   - `fases_enem_padrao`: início 2027-01-04 e limite 2027-11-07 → "1º semestre" 2027-01-04..2027-06-30 (Conteúdo), "2º semestre" 2027-07-01..2027-09-04 (Conteúdo) e "Reta final" 2027-09-05..2027-11-07 (Só simulados).
   - `fases_enem_comeca_em_agosto`: sem "1º semestre".
@@ -147,10 +147,10 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
   - `grade_enem_igual_a_tela`: a grade do ENEM é a da tela "Semana", conferida com a prévia de "Assistente — 4 Dia" (Matemática nas manhãs de seg a sex etc.); a tabela esperada é escrita no teste a partir das imagens.
   - `grade_do_zero_rodizio`: 3 matérias × 3 blocos × 6 dias → cada matéria tem pelo menos 1 bloco por semana; com 10 blocos ou mais na semana, exatamente 1 é `Revisao`.
   - `colar_lista_suja`: `"  Cinemática \n\n Dinâmica\nDinâmica\n"` → 3 `CriarAssunto` (Cinemática, Dinâmica, Dinâmica), na ordem, todos com o tipo e os blocos pedidos; uma lista só de linhas vazias dá `Erro::LoteVazio`; 500 linhas entram num lote só.
-- [ ] **Passo 2:** os testes falham.
-- [ ] **Passo 3:** implementar. A grade e as cores do ENEM saem das telas, e os ícones da tela "Assistente — 3 Matérias".
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** os testes falham.
+- [x] **Passo 3:** implementar. A grade e as cores do ENEM saem das telas, e os ícones da tela "Assistente — 3 Matérias".
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 4: rascunho do assistente, prévia e Começar
 
@@ -169,7 +169,7 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
   - `rascunho::ler(pasta: &Path) -> Result<Option<Rascunho>, Erro>` e `rascunho::gravar(pasta: &Path, r: &Rascunho) -> Result<(), Erro>`, por arquivo temporário e troca de nome; um arquivo ilegível vira `Ok(None)` e é registrado no log, sem conteúdo da pessoa;
   - `Banco::criar_plano(&mut self, r: &Rascunho) -> Result<u64, Erro>`: um lote só, com perfil, plano, matérias e assuntos; dá `Erro::JaTemPlano` se já houver plano. A conferência fica dentro da transação `IMMEDIATE`, como a do exemplo em `gravar_lote_em`, para a IA não importar um plano entre a conferência e a gravação.
 
-- [ ] **Passo 1: testes que falham** em `tests/rascunho.rs`:
+- [x] **Passo 1: testes que falham** em `tests/rascunho.rs`:
   - `novo_enem_padroes`: `Rascunho::novo(Enem, 2026-12-30)` → início 2027-01-04, limite 2027-11-07, "ENEM 2027", 6 matérias marcadas, 3 blocos, seg a sáb, 240 minutos.
   - `conferir_datas`: limite antes do início → erro; plano de 3 semanas → só `PlanoCurto { semanas: 3 }`.
   - `conferir_materias`: nenhuma marcada → erro no passo 3; nome com 25 caracteres → `Erro::NomeDeMateriaInvalido`.
@@ -177,10 +177,10 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
   - `criar_plano_um_lote`: depois de `criar_plano`, `historico()` tem 1 lote; `desfazer()` volta ao plano vazio (o Hoje vazio); `refazer()` traz o plano de volta, igual.
   - `criar_plano_duas_vezes`: a segunda chamada dá `Erro::JaTemPlano`.
   - `criar_plano_com_a_ia_importando`: dois processos, um com `criar_plano` e outro com `importar`, ao mesmo tempo → um grava e o outro recebe `JaTemPlano` ou grava por cima pela regra do `importar`; nunca os dois lotes misturados.
-- [ ] **Passo 2:** os testes falham.
-- [ ] **Passo 3:** implementar. A prévia usa `modelos::grade` e `modelos::fases`; nada dela é calculado na interface.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** os testes falham.
+- [x] **Passo 3:** implementar. A prévia usa `modelos::grade` e `modelos::fases`; nada dela é calculado na interface.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 5: o dia de hoje, com blocos e estados
 
@@ -195,16 +195,16 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
   - `struct BlocoDoDia { nome: String, inicio: Time, fim: Time, agora: bool, tarefas: Vec<TarefaDoDia>, sem_assuntos: Vec<String> }`, em que `sem_assuntos` lista as matérias da grade desse bloco com a fila vazia;
   - `TarefaDoDia` ganha `estado: EstadoTarefa` (`Pendente`, `Atual`, `Feita`), `materia_cor: String`, `materia_icone: String` e `tipo: TipoAssunto`. Atual é a primeira tarefa não feita do bloco em que `agora` está.
 
-- [ ] **Passo 1: testes que falham** em `tests/hoje.rs`:
+- [x] **Passo 1: testes que falham** em `tests/hoje.rs`:
   - `sem_plano`: o plano padrão (vazio) → `SemPlano` e nenhum bloco.
   - `dia_de_estudo_com_atual`: exemplo, segunda às 07:00 → Manhã com `agora = true` e a 1ª tarefa `Atual`; às 12:00 (entre blocos) → nenhuma `Atual`.
   - `feita_fica_feita`: depois de `MarcarFeita`, a tarefa aparece como `Feita` no mesmo bloco.
   - `domingo_livre`, `antes_do_inicio` e `depois_do_limite`: cada um com a sua `Situacao` e sem tarefas.
   - `materia_sem_assuntos`: um plano do zero sem assuntos → `sem_assuntos` com as matérias do bloco.
-- [ ] **Passo 2:** os testes falham.
-- [ ] **Passo 3:** implementar; o `bosco-mcp` continua usando o que já usa.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** os testes falham.
+- [x] **Passo 3:** implementar; o `bosco-mcp` continua usando o que já usa.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 6: comandos do app
 
@@ -218,15 +218,15 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
   - Gravação: `salvar_rascunho(r: Rascunho) -> Conferencia`; `comecar(r: Rascunho)` (cria o plano e apaga o `rascunho.json`); `marcar_feita(t: Tarefa)`; `desmarcar_feita(t: Tarefa)`; `criar_assunto(materia: MateriaId, nome: String, tipo: TipoAssunto, blocos: u8)`; `colar_assuntos(materia: MateriaId, texto: String, tipo: TipoAssunto, blocos: u8)`.
   - `versao_dados`, `desfazer` e `refazer` ficam como estão.
 
-- [ ] **Passo 1: testes que falham** em `tests/comandos.rs`, pelo IPC de teste:
+- [x] **Passo 1: testes que falham** em `tests/comandos.rs`, pelo IPC de teste:
   - `fluxo_do_assistente`: `novo_rascunho` → `salvar_rascunho` → `comecar` → `hoje` traz `DiaDeEstudo`, e `rascunho` volta `null`.
   - `marcar_e_desmarcar`: `marcar_feita` → `Feita`; `desfazer` → `Pendente`.
   - `colar_assuntos_um_lote`: 10 linhas → 1 lote e 10 assuntos na fila.
   - `salvar_rascunho_devolve_erros`: um rascunho sem matéria marcada volta com erro e mesmo assim fica gravado (Voltar não apaga nada).
-- [ ] **Passo 2:** os testes falham.
-- [ ] **Passo 3:** implementar; o teste `gera_bindings_ts` regenera `bindings.ts`.
-- [ ] **Passo 4:** passam; o CI confere que `bindings.ts` está em dia.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** os testes falham.
+- [x] **Passo 3:** implementar; o teste `gera_bindings_ts` regenera `bindings.ts`.
+- [x] **Passo 4:** passam; o CI confere que `bindings.ts` está em dia.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 7: Hoje vazio e Continuar configuração
 
@@ -238,13 +238,13 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
 - Consome: `hoje`, `rascunho`, `novo_rascunho` (tarefa 6).
 - Produz: `HojeVazio({ temRascunho, aoEscolher(modelo), aoContinuar })`.
 
-- [ ] **Passo 1: testes que falham:**
+- [x] **Passo 1: testes que falham:**
   - Vitest `HojeVazio.test.tsx`: sem rascunho, mostra "Usar modelo ENEM" e "Criar do zero"; com rascunho, mostra "Continuar configuração" no lugar dos dois; os botões chamam o callback certo.
   - Teste visual: "Hoje — vazio" com menos de 2% de diferença (D8).
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar com os textos da tela ("Boas-vindas ao Bosco", "Seu dia ainda está em branco", a frase e a pílula "Plano ainda não criado").
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar com os textos da tela ("Boas-vindas ao Bosco", "Seu dia ainda está em branco", a frase e a pílula "Plano ainda não criado").
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 8: o assistente, passos 1 a 5 e Resumo
 

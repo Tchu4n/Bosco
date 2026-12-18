@@ -3,11 +3,12 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use jiff::ToSpan;
-use jiff::civil::Date;
+use jiff::civil::{Date, DateTime};
 use serde::Serialize;
 
 use crate::modelo::{
-    Assunto, AssuntoId, Celula, Conteudo, Fase, MateriaId, Plano, Tarefa, TipoFase,
+    Assunto, AssuntoId, Bloco, Celula, Conteudo, Fase, MateriaId, Plano, Tarefa, TipoAssunto,
+    TipoFase,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -41,24 +42,7 @@ pub enum Aviso {
 /// blocos inteiros, e com 0 nenhum fica livre. Depois da última fase, repete a grade da última fase de Conteúdo.
 #[must_use]
 pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
-    // Grade em vigor em cada fase: a própria ou a herdada da anterior.
-    let mut vigente: Option<&[Celula]> = None;
-    let grades: Vec<Option<&[Celula]>> = plano
-        .fases
-        .iter()
-        .map(|f| {
-            vigente = f.grade.as_deref().or(vigente);
-            vigente
-        })
-        .collect();
-    let repetida = plano
-        .fases
-        .iter()
-        .zip(&grades)
-        .rev()
-        .find(|(f, _)| f.tipo == TipoFase::Conteudo)
-        .and_then(|(_, g)| *g);
-    let fim_do_plano = plano.fases.iter().map(|f| f.fim).max();
+    let (grades, repetida, fim_do_plano) = grades_do_plano(plano);
 
     let materia_de: BTreeMap<AssuntoId, MateriaId> = plano
         .filas
@@ -93,11 +77,6 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
 
     let inicio = hoje.max(plano.inicio);
     let livre = u32::from(plano.tempo_livre_minutos_semana);
-    let minutos: Vec<u32> = plano
-        .blocos
-        .iter()
-        .map(|b| u32::from(b.minutos()))
-        .collect();
     // shortcut: perto de Date::MIN não há segunda anterior e a semana começa no próprio dia; irrelevante fora dessa borda.
     let mut segunda = inicio
         .iso_week_date()
@@ -111,7 +90,9 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
                 grade_do_dia(&plano.fases, &grades, repetida, fim_do_plano, dia)
                     .iter()
                     .filter_map(move |c| match c.conteudo {
-                        Conteudo::Materia(m) if c.dia_semana == dia.weekday() => {
+                        Conteudo::Materia(m)
+                            if c.dia_semana == dia.weekday() && dia_ativo(plano, dia) =>
+                        {
                             Some((dia, c.bloco, m))
                         }
                         _ => None,
@@ -119,7 +100,7 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
             })
             .collect();
         celulas.sort_unstable();
-        deixar_livre(&mut celulas, &minutos, livre);
+        deixar_livre(&mut celulas, &plano.blocos, livre);
 
         let mut encaixou = false;
         for (dia, bloco, m) in celulas {
@@ -154,15 +135,46 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
     }
 }
 
+/// A grade em vigor em cada fase (a própria ou a herdada da anterior), a que se repete depois
+/// da última fase e o último dia do plano.
+#[allow(clippy::type_complexity)] // trio usado só por `encaixar` e `hoje`; um tipo nomeado não clareia
+fn grades_do_plano(plano: &Plano) -> (Vec<Option<&[Celula]>>, Option<&[Celula]>, Option<Date>) {
+    let mut vigente: Option<&[Celula]> = None;
+    let grades: Vec<Option<&[Celula]>> = plano
+        .fases
+        .iter()
+        .map(|f| {
+            vigente = f.grade.as_deref().or(vigente);
+            vigente
+        })
+        .collect();
+    let repetida = plano
+        .fases
+        .iter()
+        .zip(&grades)
+        .rev()
+        .find(|(f, _)| f.tipo == TipoFase::Conteudo)
+        .and_then(|(_, g)| *g);
+    let fim_do_plano = plano.fases.iter().map(|f| f.fim).max();
+    (grades, repetida, fim_do_plano)
+}
+
+/// Dia em que a pessoa estuda. Sem `dias_ativos` (estado gravado antes de eles existirem), todos.
+fn dia_ativo(plano: &Plano, dia: Date) -> bool {
+    plano.dias_ativos.is_empty() || plano.dias_ativos.contains(&dia.weekday())
+}
+
 /// Tira de `celulas` (em ordem de dia e bloco) as últimas, do fim para o começo, até somarem
-/// pelo menos `livre` minutos; `minutos[b]` é a duração do bloco `b` (0 se não houver).
-fn deixar_livre(celulas: &mut Vec<(Date, u8, MateriaId)>, minutos: &[u32], livre: u32) {
+/// pelo menos `livre` minutos; a duração do bloco `b` é a de `blocos[b]` (0 se não houver).
+fn deixar_livre(celulas: &mut Vec<(Date, u8, MateriaId)>, blocos: &[Bloco], livre: u32) {
     let mut liberado = 0;
     while liberado < livre {
         let Some((_, bloco, _)) = celulas.pop() else {
             break;
         };
-        liberado += minutos.get(usize::from(bloco)).copied().unwrap_or(0);
+        liberado += blocos
+            .get(usize::from(bloco))
+            .map_or(0, |b| u32::from(b.minutos()));
     }
 }
 
@@ -258,4 +270,171 @@ fn grade_do_dia<'a>(
         _ => None,
     };
     grade.unwrap_or_default()
+}
+
+/// Como o dia de hoje se apresenta.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum Situacao {
+    /// Plano sem fases: nada começou, ou o Começar foi desfeito.
+    SemPlano,
+    AntesDoInicio,
+    DiaDeEstudo,
+    /// Dia fora dos `dias_ativos`, ou numa fase de Folga.
+    DiaLivre,
+    DepoisDoLimite,
+}
+
+/// Nesta fatia só estes três; Atrasada, arrasto e cronômetro ficam para a fatia 2 (D6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum EstadoTarefa {
+    Pendente,
+    /// A primeira não feita do bloco em que `agora` está.
+    Atual,
+    Feita,
+}
+
+/// Uma tarefa de hoje, com o que a tela precisa para desenhá-la.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct TarefaDeHoje {
+    pub bloco: u8,
+    pub assunto: AssuntoId,
+    pub nome: String,
+    pub materia: String,
+    /// Token de cor do tema da matéria, como `materia/mat`; vazio em matéria antiga.
+    pub materia_cor: String,
+    /// Nome do ícone da matéria; vazio em matéria antiga.
+    pub materia_icone: String,
+    pub tipo: TipoAssunto,
+    /// Parte do assunto, de 1 a `blocos`.
+    pub parte: u8,
+    pub blocos: u8,
+    pub feita: bool,
+    pub estado: EstadoTarefa,
+}
+
+/// Um bloco do dia, com as tarefas que o motor pôs nele.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct BlocoDoDia {
+    pub nome: String,
+    pub inicio: jiff::civil::Time,
+    pub fim: jiff::civil::Time,
+    /// A hora de `agora` está dentro de [início, fim).
+    pub agora: bool,
+    pub tarefas: Vec<TarefaDeHoje>,
+    /// Nomes das matérias que a grade põe neste bloco hoje e que não têm nada a encaixar.
+    pub sem_assuntos: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Hoje {
+    pub situacao: Situacao,
+    /// Vazio fora de `DiaDeEstudo`.
+    pub blocos: Vec<BlocoDoDia>,
+}
+
+/// O dia de `agora`: a situação e, num dia de estudo, os blocos com as tarefas e o estado de cada
+/// uma. Fase Só simulados é dia de estudo, com os blocos e sem tarefas de assunto.
+#[must_use]
+pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
+    let data = agora.date();
+    let situacao = if plano.fases.is_empty() {
+        Situacao::SemPlano
+    } else if data < plano.inicio {
+        Situacao::AntesDoInicio
+    } else if data > plano.limite {
+        Situacao::DepoisDoLimite
+    } else if !dia_ativo(plano, data)
+        || plano
+            .fases
+            .iter()
+            .find(|f| f.inicio <= data && data <= f.fim)
+            .is_some_and(|f| f.tipo == TipoFase::Folga)
+    {
+        Situacao::DiaLivre
+    } else {
+        Situacao::DiaDeEstudo
+    };
+    if situacao != Situacao::DiaDeEstudo {
+        return Hoje {
+            situacao,
+            blocos: Vec::new(),
+        };
+    }
+
+    let assuntos: BTreeMap<AssuntoId, &Assunto> =
+        plano.filas.values().flatten().map(|a| (a.id, a)).collect();
+    let encaixe = encaixar(plano, data);
+    let (grades, repetida, fim_do_plano) = grades_do_plano(plano);
+    let grade = grade_do_dia(&plano.fases, &grades, repetida, fim_do_plano, data);
+    let feitas: BTreeSet<(AssuntoId, u8)> =
+        plano.feitas.iter().map(|t| (t.assunto, t.parte)).collect();
+    let hora = agora.time();
+
+    let blocos = plano
+        .blocos
+        .iter()
+        .zip(0u8..)
+        .map(|(b, numero)| {
+            let agora_aqui = b.inicio <= hora && hora < b.fim;
+            let mut tarefas: Vec<TarefaDeHoje> = encaixe
+                .tarefas
+                .iter()
+                .filter(|t| t.dia == data && t.bloco == numero)
+                .filter_map(|t| {
+                    let a = assuntos.get(&t.assunto)?;
+                    let materia = plano.materias.get(&a.materia);
+                    let feita = plano.feitas.contains(t);
+                    Some(TarefaDeHoje {
+                        bloco: t.bloco,
+                        assunto: t.assunto,
+                        nome: a.nome.clone(),
+                        materia: materia.map_or_else(String::new, |m| m.nome.clone()),
+                        materia_cor: materia.map_or_else(String::new, |m| m.cor.clone()),
+                        materia_icone: materia.map_or_else(String::new, |m| m.icone.clone()),
+                        tipo: a.tipo,
+                        parte: t.parte,
+                        blocos: a.blocos,
+                        feita,
+                        estado: if feita {
+                            EstadoTarefa::Feita
+                        } else {
+                            EstadoTarefa::Pendente
+                        },
+                    })
+                })
+                .collect();
+            if agora_aqui && let Some(t) = tarefas.iter_mut().find(|t| !t.feita) {
+                t.estado = EstadoTarefa::Atual;
+            }
+            let sem_assuntos = grade
+                .iter()
+                .filter(|c| c.dia_semana == data.weekday() && c.bloco == numero)
+                .filter_map(|c| match c.conteudo {
+                    Conteudo::Materia(m) => Some(m),
+                    _ => None,
+                })
+                .filter(|m| {
+                    !plano.filas.get(m).is_some_and(|fila| {
+                        fila.iter()
+                            .any(|a| (1..=a.blocos).any(|p| !feitas.contains(&(a.id, p))))
+                    })
+                })
+                .filter_map(|m| plano.materias.get(&m).map(|m| m.nome.clone()))
+                .collect();
+            BlocoDoDia {
+                nome: b.nome.clone(),
+                inicio: b.inicio,
+                fim: b.fim,
+                agora: agora_aqui,
+                tarefas,
+                sem_assuntos,
+            }
+        })
+        .collect();
+    Hoje { situacao, blocos }
 }

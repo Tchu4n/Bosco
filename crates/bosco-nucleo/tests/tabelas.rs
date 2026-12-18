@@ -95,6 +95,7 @@ fn atividade_fixa_guarda_o_texto() -> R {
     use jiff::civil::Weekday;
     let mut plano = exemplo_aplicado()?;
     plano.fases = vec![Fase {
+        nome: "Reta, com acento".to_owned(),
         inicio: plano.inicio,
         fim: plano.limite,
         tipo: TipoFase::Conteudo,
@@ -151,7 +152,7 @@ fn como_no_plano_1(json: &mut serde_json::Value) {
                 for m in o
                     .get_mut("materias")
                     .into_iter()
-                    .flat_map(|m| m.as_object_mut())
+                    .filter_map(|m| m.as_object_mut())
                 {
                     m.values_mut().for_each(|m| tirar(m, &["icone", "cor"]));
                 }
@@ -172,7 +173,9 @@ fn como_no_plano_1(json: &mut serde_json::Value) {
                 }
             }
             if let Some(Value::Array(c)) = o.get_mut("CriarMateria") {
-                c.iter_mut().for_each(|m| tirar(m, &["icone", "cor"]));
+                for m in c {
+                    tirar(m, &["icone", "cor"]);
+                }
             }
             if let Some(a) = o.get_mut("CriarAssunto") {
                 tirar(a, &["tipo"]);

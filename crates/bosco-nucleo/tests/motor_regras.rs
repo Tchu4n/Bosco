@@ -66,6 +66,7 @@ fn plano_base() -> Plano {
         inicio: d(2027, 1, 4),
         limite: d(2027, 1, 17),
         fases: vec![Fase {
+            nome: String::new(),
             inicio: d(2027, 1, 4),
             fim: d(2027, 1, 17),
             tipo: TipoFase::Conteudo,
@@ -200,12 +201,14 @@ fn so_simulados_nao_recebe_assunto() {
     let mut plano = plano_base();
     plano.fases = vec![
         Fase {
+            nome: String::new(),
             inicio: d(2027, 1, 4),
             fim: d(2027, 1, 10),
             tipo: TipoFase::Conteudo,
             grade: Some(grade()),
         },
         Fase {
+            nome: String::new(),
             inicio: d(2027, 1, 11),
             fim: d(2027, 1, 15),
             tipo: TipoFase::SoSimulados,
@@ -331,6 +334,7 @@ fn plano_gerado() -> impl Strategy<Value = Plano> {
                 inicio,
                 limite: fim,
                 fases: vec![Fase {
+                    nome: String::new(),
                     inicio,
                     fim,
                     tipo: TipoFase::Conteudo,

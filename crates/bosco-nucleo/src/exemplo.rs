@@ -1,11 +1,12 @@
 //! O plano de exemplo da tela Hoje (`docs/design/telas/Hoje.png`), a única fonte destes dados:
 //! o app o grava no banco vazio, e `app/src/telas/semente.json` é gerado daqui.
 
-use jiff::civil::{Weekday, date, time};
+use jiff::civil::{Weekday, date};
 
 use crate::modelo::{
-    Assunto, AssuntoId, Bloco, Celula, Conteudo, Fase, Materia, MateriaId, TipoAssunto, TipoFase,
+    Assunto, AssuntoId, Celula, Conteudo, Fase, Materia, MateriaId, TipoAssunto, TipoFase,
 };
+use crate::modelos;
 use crate::operacoes::Operacao;
 
 const MATEMATICA: MateriaId = MateriaId(1);
@@ -21,29 +22,6 @@ const DIAS: [Weekday; 7] = [
     Weekday::Saturday,
     Weekday::Sunday,
 ];
-
-/// Os blocos padrão do modelo: Manhã 06:00–10:50, Tarde 14:00–18:00, Noite 19:00–21:00.
-#[must_use]
-pub fn blocos_padrao() -> Vec<Bloco> {
-    [
-        ("Manhã", time(6, 0, 0, 0), time(10, 50, 0, 0)),
-        ("Tarde", time(14, 0, 0, 0), time(18, 0, 0, 0)),
-        ("Noite", time(19, 0, 0, 0), time(21, 0, 0, 0)),
-    ]
-    .into_iter()
-    .map(|(nome, inicio, fim)| Bloco {
-        nome: nome.into(),
-        inicio,
-        fim,
-    })
-    .collect()
-}
-
-/// Os dias de estudo padrão do modelo: segunda a sábado.
-#[must_use]
-pub fn dias_padrao() -> Vec<Weekday> {
-    DIAS[..6].to_vec()
-}
 
 /// As operações do plano de exemplo: 3 matérias, uma por bloco (Manhã, Tarde, Noite) em todos
 /// os dias, numa fase de Conteúdo de 34 semanas. A fila de Física fica vazia, para o primeiro
@@ -68,13 +46,14 @@ pub fn operacoes() -> Vec<Operacao> {
         inicio: date(2026, 12, 14),
         limite: date(2027, 8, 8),
         fases: vec![Fase {
+            nome: String::new(),
             inicio: date(2026, 12, 14),
             fim: date(2027, 8, 8),
             tipo: TipoFase::Conteudo,
             grade: Some(grade),
         }],
-        blocos: blocos_padrao(),
-        dias_ativos: dias_padrao(),
+        blocos: modelos::blocos_padrao(),
+        dias_ativos: modelos::dias_padrao(),
         tempo_livre_minutos_semana: 0,
     }];
     for (id, nome, icone, cor) in [

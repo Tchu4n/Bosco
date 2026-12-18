@@ -6,12 +6,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::modelo::{
-    Aniversario, Assunto, AssuntoId, Bloco, Celula, Conteudo, Estado, Fase, Materia, MateriaId,
-    Perfil, Tarefa, TipoAssunto, TipoFase,
+    Aniversario, Assunto, AssuntoId, Celula, Conteudo, Estado, Fase, Materia, MateriaId, Perfil,
+    Tarefa, TipoAssunto, TipoFase,
 };
+use bosco_nucleo::modelos;
 use bosco_nucleo::motor::encaixar;
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
-use jiff::civil::{Weekday, date as d, time};
+use jiff::civil::{Weekday, date as d};
 use proptest::prelude::*;
 
 type R = Result<(), Box<dyn Error>>;
@@ -292,6 +293,7 @@ fn id_de_assunto_apagado_nao_volta() -> R {
     plano.inicio = d(2027, 2, 1);
     plano.limite = d(2027, 2, 28);
     plano.fases = vec![Fase {
+        nome: String::new(),
         inicio: d(2027, 2, 1),
         fim: d(2027, 2, 28),
         tipo: TipoFase::Conteudo,
@@ -461,18 +463,16 @@ fn operacao() -> impl Strategy<Value = Operacao> {
             .prop_map(|(id, fisica)| materia(id, if fisica { "Física" } else { "Química" })),
         1 => (1..4u32).prop_map(|id| Operacao::RemoverMateria(MateriaId(id))),
         // início em 3 de janeiro passa do limite e é recusado: o lote inteiro sai
-        1 => (0..3i8, 0..3u16).prop_map(|(dia, livre)| Operacao::DefinirPlano {
-            nome: format!("plano {livre}"),
-            inicio: d(2027, 1, 1 + dia),
-            limite: d(2027, 1, 2),
-            fases: Vec::new(),
-            blocos: vec![Bloco {
-                nome: "Manhã".into(),
-                inicio: time(6, 0, 0, 0),
-                fim: time(10, 50, 0, 0),
-            }],
-            dias_ativos: vec![Weekday::Monday, Weekday::Saturday],
-            tempo_livre_minutos_semana: livre * 60,
+        1 => (0..3i8, 0..3u16, 0..3usize, 1..7usize).prop_map(|(dia, livre, blocos, dias)| {
+            Operacao::DefinirPlano {
+                nome: format!("plano {livre}"),
+                inicio: d(2027, 1, 1 + dia),
+                limite: d(2027, 1, 2),
+                fases: Vec::new(),
+                blocos: modelos::blocos_padrao()[..=blocos].to_vec(),
+                dias_ativos: modelos::dias_padrao()[..dias].to_vec(),
+                tempo_livre_minutos_semana: livre * 60,
+            }
         }),
         // com e sem aniversário; o nome de 42 caracteres é recusado e o lote inteiro sai
         1 => (0..3usize, prop::option::of((1..29i8, 1..13i8))).prop_map(|(n, aniversario)| {

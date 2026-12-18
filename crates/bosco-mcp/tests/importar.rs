@@ -13,6 +13,11 @@ const FIXTURE: &str = concat!(
     "/../bosco-nucleo/tests/fixtures/enem_medicina.json"
 );
 
+const FIXTURE_PLANO_1: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../bosco-nucleo/tests/fixtures/enem_medicina_plano1.json"
+);
+
 /// Pasta nova com um banco que já tem o plano de exemplo (o lote 1).
 fn banco_com_exemplo(nome: &str) -> Result<(PathBuf, Banco), Box<dyn Error>> {
     let pasta =
@@ -47,6 +52,33 @@ fn importar_o_enem_medicina() -> R {
     assert_eq!(estado.materias.len(), 8);
     assert_eq!(estado.filas.values().map(Vec::len).sum::<usize>(), 642);
     assert_eq!(banco.historico()?, [1, 2]);
+    drop(banco);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn importar_o_json_do_plano_1() -> R {
+    let (pasta, mut banco) = banco_com_exemplo("plano1")?;
+    let saida = Command::new(env!("CARGO_BIN_EXE_bosco-mcp"))
+        .env("XDG_DATA_HOME", &pasta)
+        .env("LOCALAPPDATA", &pasta)
+        .env("HOME", &pasta)
+        .args([
+            "--importar".as_ref(),
+            FIXTURE_PLANO_1.as_ref(),
+            pasta.join("bosco.db").as_os_str(),
+        ])
+        .output()?;
+    let texto = String::from_utf8(saida.stdout)?;
+    assert!(saida.status.success(), "{texto}{:?}", saida.stderr);
+    assert!(
+        texto.contains("8 matérias, 642 assuntos (lote 2)"),
+        "{texto}"
+    );
+    let estado = banco.recarregar()?;
+    assert_eq!(estado.blocos.len(), 3);
+    assert_eq!(estado.dias_ativos.len(), 6);
     drop(banco);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())

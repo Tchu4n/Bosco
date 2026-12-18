@@ -52,6 +52,7 @@ impl Bloco {
 
 /// O nome é escolhido pela pessoa, e o ícone e a cor também.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Materia {
     /// De 1 a 24 caracteres, sem repetir entre matérias (`Operacao::CriarMateria`).
     pub nome: String,
@@ -90,6 +91,7 @@ pub struct Assunto {
 
 /// O que uma célula (dia × bloco) da grade semanal recebe.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum Conteudo {
     Materia(MateriaId),
     Revisao,
@@ -99,8 +101,11 @@ pub enum Conteudo {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Celula {
+    /// O dia da semana como número ISO 8601 (1 = segunda), como o serde o escreve.
     #[serde(with = "dia_iso")]
+    #[cfg_attr(feature = "specta", specta(type = u8))]
     pub dia_semana: Weekday,
     /// Posição do bloco no dia, a partir de 0 (Manhã).
     pub bloco: u8,
@@ -108,6 +113,7 @@ pub struct Celula {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum TipoFase {
     Conteudo,
     SoSimulados,
@@ -116,7 +122,11 @@ pub enum TipoFase {
 
 /// Trecho do plano. `grade: None` herda a grade da fase anterior.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Fase {
+    /// Como a pessoa chama a fase ("1º semestre"); vazio nas fases gravadas antes de ela ter nome.
+    #[serde(default)]
+    pub nome: String,
     pub inicio: Date,
     pub fim: Date,
     pub tipo: TipoFase,
