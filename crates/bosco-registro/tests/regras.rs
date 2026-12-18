@@ -22,18 +22,26 @@ fn so_o_codigo_do_bosco_tem_o_texto_do_panic_registrado() {
 #[test]
 fn pasta_ignora_variavel_vazia_ou_relativa() {
     let caminho = |p: &str| Some(PathBuf::from(p).join("dev.bosco.estudos").join("logs"));
+    // caminho absoluto no sistema que roda o teste ("/x" não é absoluto no Windows)
+    let a = |p: &str| {
+        if cfg!(windows) {
+            format!("C:{p}")
+        } else {
+            p.to_owned()
+        }
+    };
     // Linux: XDG_DATA_HOME vale; vazio ou relativo cai para o HOME; HOME relativo ou ausente: nada
     assert_eq!(
-        base_de_dados(false, None, Some("/xdg"), Some("/home/a")),
-        caminho("/xdg")
+        base_de_dados(false, None, Some(&a("/xdg")), Some(&a("/home/a"))),
+        caminho(&a("/xdg"))
     );
     assert_eq!(
-        base_de_dados(false, None, Some(""), Some("/home/a")),
-        caminho("/home/a/.local/share")
+        base_de_dados(false, None, Some(""), Some(&a("/home/a"))),
+        caminho(&a("/home/a/.local/share"))
     );
     assert_eq!(
-        base_de_dados(false, None, Some("rel"), Some("/home/a")),
-        caminho("/home/a/.local/share")
+        base_de_dados(false, None, Some("rel"), Some(&a("/home/a"))),
+        caminho(&a("/home/a/.local/share"))
     );
     assert_eq!(base_de_dados(false, None, None, Some("rel")), None);
     assert_eq!(base_de_dados(false, None, None, None), None);
