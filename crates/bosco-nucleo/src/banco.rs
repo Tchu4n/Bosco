@@ -10,7 +10,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 use jiff::civil::Date;
 
 use crate::exemplo;
-use crate::modelo::{AssuntoId, Estado, MateriaId, Tarefa};
+use crate::modelo::{AssuntoId, Estado, MateriaId, Plano, Tarefa};
 use crate::motor::{self, TarefaDoDia};
 use crate::operacoes::{self, Autor, Lote, Operacao};
 
@@ -164,6 +164,16 @@ impl Banco {
         self.gravar_lote(autor, |estado| {
             operacoes::criar_assuntos(estado, materia, nomes, blocos)
         })
+    }
+
+    /// Troca o que houver no banco por `plano` (matérias, assuntos, feitas, datas e fases),
+    /// num lote só, e devolve o número do lote; um desfazer volta ao estado de antes.
+    ///
+    /// # Errors
+    /// Fases fora de ordem, matéria ou assunto inválido ou repetido, ou falha do SQLite; o
+    /// estado não muda.
+    pub fn importar(&mut self, autor: Autor, plano: Plano) -> Result<u64, Erro> {
+        self.gravar_lote(autor, |estado| Ok(operacoes::importar(estado, plano)))
     }
 
     /// Grava o plano de exemplo da tela Hoje (`exemplo::operacoes`) como um lote da pessoa, só

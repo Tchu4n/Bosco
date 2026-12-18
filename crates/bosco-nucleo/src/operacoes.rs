@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::banco::Erro;
 use jiff::civil::Date;
 
-use crate::modelo::{Assunto, AssuntoId, Estado, Fase, Materia, MateriaId, Tarefa};
+use crate::modelo::{Assunto, AssuntoId, Estado, Fase, Materia, MateriaId, Plano, Tarefa};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Operacao {
@@ -191,6 +191,48 @@ impl Operacao {
         }
         Ok(())
     }
+}
+
+/// As operações que trocam `estado` por `plano`: tiram as feitas, os assuntos e as matérias
+/// de agora e põem as do plano. Num lote só, um desfazer volta ao estado de antes.
+#[must_use]
+pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
+    let tirar = estado
+        .feitas
+        .iter()
+        .map(|t| Operacao::DesmarcarFeita(*t))
+        .chain(
+            estado
+                .filas
+                .values()
+                .flatten()
+                .map(|a| Operacao::RemoverAssunto(a.id)),
+        )
+        .chain(
+            estado
+                .materias
+                .keys()
+                .map(|id| Operacao::RemoverMateria(*id)),
+        );
+    let definir = Operacao::DefinirPlano {
+        inicio: plano.inicio,
+        limite: plano.limite,
+        fases: plano.fases,
+        tempo_livre_blocos_semana: plano.tempo_livre_blocos_semana,
+    };
+    let por = plano
+        .materias
+        .into_iter()
+        .map(|(id, m)| Operacao::CriarMateria(id, m))
+        .chain(
+            plano
+                .filas
+                .into_values()
+                .flatten()
+                .map(Operacao::CriarAssunto),
+        )
+        .chain(plano.feitas.into_iter().map(Operacao::MarcarFeita));
+    tirar.chain([definir]).chain(por).collect()
 }
 
 /// O próximo id de assunto livre: um depois do maior das filas e das feitas. As feitas ficam

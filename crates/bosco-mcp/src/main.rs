@@ -1,10 +1,16 @@
 //! Conector MCP do Bosco (ADR-004): abre o banco direto e expõe à IA as operações do núcleo.
 //! Uso: `bosco-mcp <caminho do banco>`; o caminho vem só do primeiro argumento.
+//! `bosco-mcp --importar <arquivo.json> <caminho do banco>` troca o plano do banco pelo do
+//! arquivo, num passo só do histórico, e sai.
 
-use std::path::PathBuf;
+use std::error::Error;
+use std::ffi::OsString;
+use std::path::Path;
+use std::process::ExitCode;
 use std::sync::{Mutex, MutexGuard};
 
 use bosco_nucleo::banco::Banco;
+use bosco_nucleo::modelo::Plano;
 use bosco_nucleo::operacoes::Autor;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::{ServerHandler, ServiceExt, schemars, tool, tool_handler, tool_router};
@@ -72,13 +78,48 @@ impl Bosco {
 #[tool_handler]
 impl ServerHandler for Bosco {}
 
+const USO: &str =
+    "uso: bosco-mcp <caminho do banco> | bosco-mcp --importar <arquivo.json> <caminho do banco>";
+
+fn main() -> ExitCode {
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let feito = match args.as_slice() {
+        [opcao, arquivo, banco] if opcao == "--importar" => {
+            importar(Path::new(arquivo), Path::new(banco)).map(|resumo| println!("{resumo}"))
+        }
+        [opcao, ..] if opcao == "--importar" => Err(USO.into()),
+        [banco, ..] => servir(Path::new(banco)),
+        [] => Err(USO.into()),
+    };
+    match feito {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("bosco-mcp: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Lê o plano do arquivo e o grava no banco como um lote da pessoa (`Banco::importar`).
+fn importar(arquivo: &Path, caminho: &Path) -> Result<String, Box<dyn Error>> {
+    let no_arquivo = |e: &dyn std::fmt::Display| format!("{}: {e}", arquivo.display());
+    let plano: Plano = std::fs::read_to_string(arquivo)
+        .map_err(|e| no_arquivo(&e))?
+        .parse()
+        .map_err(|e| no_arquivo(&e))?;
+    let materias = plano.materias.len();
+    let assuntos: usize = plano.filas.values().map(Vec::len).sum();
+    let lote = Banco::abrir(caminho)
+        .map_err(|e| format!("{}: {e}", caminho.display()))?
+        .importar(Autor::Pessoa, plano)?;
+    Ok(format!(
+        "{materias} matérias, {assuntos} assuntos (lote {lote})"
+    ))
+}
+
 #[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let caminho: PathBuf = std::env::args_os()
-        .nth(1)
-        .ok_or("uso: bosco-mcp <caminho do banco>")?
-        .into();
-    let banco = Mutex::new(Banco::abrir(&caminho)?);
+async fn servir(caminho: &Path) -> Result<(), Box<dyn Error>> {
+    let banco = Mutex::new(Banco::abrir(caminho)?);
     Bosco { banco }
         .serve(rmcp::transport::stdio())
         .await?

@@ -100,6 +100,15 @@ pub struct Plano {
 /// então o estado é o próprio plano.
 pub type Estado = Plano;
 
+/// O plano em JSON, como o `bosco-mcp --importar` lê de um arquivo.
+impl std::str::FromStr for Plano {
+    type Err = crate::banco::Erro;
+
+    fn from_str(json: &str) -> Result<Plano, Self::Err> {
+        Ok(serde_json::from_str(json)?)
+    }
+}
+
 /// O `Weekday` do jiff não tem serde: no JSON o dia vai como número ISO 8601 (1 = segunda).
 mod dia_iso {
     use jiff::civil::Weekday;

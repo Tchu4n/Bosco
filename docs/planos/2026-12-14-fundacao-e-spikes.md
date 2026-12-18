@@ -148,12 +148,15 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
 - [x] Teste `versao_muda_com_escrita_externa`: o processo B grava e `versao_dados` do processo A muda.
 - [ ] Manual, com o dono: ligar o `bosco-mcp` ao agy e ao Claude Code; pedir "crie 10 assuntos de Física"; ver a mudança na tela em menos de **1 s**; desfazer pelo app e ver os 10 sumirem. A versão automática passa (`crates/bosco-mcp/tests/ponta_a_ponta.rs`). Passos:
   1. Compilar, na raiz do repositório: `cargo build --release -p bosco-mcp` e `cd app && pnpm tauri build --no-bundle`.
-  2. Abrir o app (`target/release/bosco-app`; no Windows, `target\release\bosco-app.exe`).
+  2. Abrir o app (`target/release/bosco-app`; no Windows, no PowerShell: `& .\target\release\bosco-app.exe`).
      - Com o banco vazio, ele grava o plano de exemplo: Manhã com Matemática, Tarde com Física (fila vazia) e Noite com Biologia.
-     - Banco no Linux: `~/.local/share/dev.bosco.estudos/bosco.db`; no Windows: `%APPDATA%\dev.bosco.estudos\bosco.db`.
-  3. Ligar o conector, uma vez em cada IA (no Windows, `bosco-mcp.exe` e o caminho do Windows):
+     - Banco no Linux: `~/.local/share/dev.bosco.estudos/bosco.db`; no Windows (PowerShell): `"$env:APPDATA\dev.bosco.estudos\bosco.db"`.
+  3. Ligar o conector, uma vez em cada IA:
      - Claude Code: `claude mcp add --scope user bosco -- ~/Documents/Projetos/Bosco/target/release/bosco-mcp ~/.local/share/dev.bosco.estudos/bosco.db`
      - agy: `agy mcp add bosco ~/Documents/Projetos/Bosco/target/release/bosco-mcp ~/.local/share/dev.bosco.estudos/bosco.db`
+     - No Windows, no PowerShell, na raiz do repositório (o PowerShell troca `$env:` e `$PWD` pelo caminho antes de gravar; com o `bosco-mcp.exe` do artefato do CI, use `"$env:USERPROFILE\Desktop\bosco-mcp.exe"` no lugar):
+       - Claude Code: `claude mcp add --scope user bosco -- "$PWD\target\release\bosco-mcp.exe" "$env:APPDATA\dev.bosco.estudos\bosco.db"`
+       - agy: `agy mcp add bosco "$PWD\target\release\bosco-mcp.exe" "$env:APPDATA\dev.bosco.estudos\bosco.db"`
   4. Com o app aberto, pedir à IA: "No Bosco, crie 10 assuntos de Física, de 1 bloco cada". O primeiro aparece no bloco da Tarde de hoje em menos de 1 s.
   5. Clicar em Desfazer (a seta no rodapé do menu): a Tarde fica vazia de novo. Repetir os passos 4 e 5 com a outra IA.
 - [x] Registrar no `spikes.md`. Se falhar, o ADR-004 volta para revisão.
@@ -180,9 +183,12 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
 - Modificar: `.github/workflows/ci.yml` (job `instalador` no `windows-latest`, com o instalador NSIS sem assinatura como artefato).
 
 - [x] O CI gera o instalador `.exe` (run 49578715536, 2026-12-15: artefato `instalador-bosco`, 5,4 MB, com o .exe do NSIS e o bosco-mcp.exe).
-- [ ] Manual, com o dono, num Windows de 4 GB (o da cliente): instalar passando pelo aviso "O Windows protegeu o computador" → "Mais informações" → "Executar assim mesmo"; abrir; gravar; fechar; reabrir. (aguarda o dono e o acesso remoto ao Windows da cliente)
-- [ ] Conferir que a WebView2 já está no Windows 11 da cliente (o app abre sem instalar nada a mais). (aguarda o dono e o acesso remoto ao Windows da cliente)
+- [x] Manual, com o dono, num Windows de 4 GB (o da cliente): instalar passando pelo aviso "O Windows protegeu o computador" → "Mais informações" → "Executar assim mesmo"; abrir; gravar; fechar; reabrir. (aguarda o dono e o acesso remoto ao Windows da cliente) Feito pelo dono em 2026-12-18 no Windows dele e no da cliente: instalou, abriu, gravou (Desfazer), fechou e reabriu. O aviso do SmartScreen não apareceu (arquivo copiado, sem marca de download); o dono decidiu não testar pelo navegador — o aviso, se aparecer, a pessoa contorna em "Mais informações" → "Executar assim mesmo".
+- [x] Conferir que a WebView2 já está no Windows 11 da cliente (o app abre sem instalar nada a mais). Confirmado pelo dono em 2026-12-18: não pediu WebView2.
 - [ ] Carregar o plano ENEM Medicina (~640 itens), usar por 10 minutos e medir a **soma de todos os processos** no Gerenciador de Tarefas: o app, os `msedgewebview2.exe` dele e o `bosco-mcp`. Esperado: **< 250 MB**; acima de 400 MB, o ADR-001 volta para revisão (A-10). (aguarda o dono e o acesso remoto ao Windows da cliente)
+  - Para carregar: copiar `bosco-mcp.exe` e `enem_medicina.json` do artefato `instalador-bosco` para a Área de Trabalho, abrir o Bosco uma vez (cria a pasta do banco) e rodar no PowerShell:
+    `& "$env:USERPROFILE\Desktop\bosco-mcp.exe" --importar "$env:USERPROFILE\Desktop\enem_medicina.json" "$env:APPDATA\dev.bosco.estudos\bosco.db"`
+    Imprime `8 matérias, 642 assuntos (lote N)`. Funciona com o app fechado ou aberto (o banco é WAL, com `busy_timeout` de 5 s); aberto, a tela relê pelo polling de 500 ms. O plano começa em 2026-12-14 (segunda), então a tela Hoje já mostra tarefas em dezembro de 2026. Troca o plano inteiro (matérias, assuntos e feitas); o Desfazer do app volta ao plano de antes.
 - [ ] Registrar no `spikes.md` (aguarda o dono e o acesso remoto ao Windows da cliente).
 
 ### Tarefa 8: fechar o Plano 1
