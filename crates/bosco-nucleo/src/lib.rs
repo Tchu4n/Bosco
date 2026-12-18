@@ -3,6 +3,7 @@ pub mod exemplo;
 pub mod modelo;
 pub mod motor;
 pub mod operacoes;
+pub mod tabelas;
 
 /// Versão do núcleo, a do `Cargo.toml`.
 #[must_use]

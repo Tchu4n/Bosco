@@ -5,7 +5,7 @@ use std::fmt;
 use std::path::Path;
 use std::time::Duration;
 
-use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use rusqlite::{Connection, TransactionBehavior, params};
 
 use jiff::civil::Date;
 
@@ -13,9 +13,10 @@ use crate::exemplo;
 use crate::modelo::{AssuntoId, Estado, MateriaId, Plano, Tarefa};
 use crate::motor::{self, TarefaDoDia};
 use crate::operacoes::{self, Autor, Lote, Operacao};
+use crate::tabelas;
 
 /// Versão do esquema que este código usa (`PRAGMA user_version`).
-const VERSAO: u32 = 2;
+const VERSAO: u32 = 3;
 
 /// Migrações em ordem; a de índice `i` leva o esquema da versão `i` à `i + 1`.
 const MIGRACOES: [&str; VERSAO as usize] = [
@@ -31,6 +32,50 @@ const MIGRACOES: [&str; VERSAO as usize] = [
      );",
     // 2: marca os lotes desfeitos, para o refazer saber o que voltar.
     "ALTER TABLE operacao ADD COLUMN desfeita INTEGER NOT NULL DEFAULT 0;",
+    // 3: o plano sai do JSON de `estado` para as tabelas do modelo; depois do SQL, o código
+    // copia o JSON antigo e apaga `estado` (`tabelas::copiar_estado_antigo`). Tabela nova do
+    // modelo é só mais SQL aqui. Sem chaves estrangeiras: o plano é regravado inteiro por lote.
+    "CREATE TABLE plano (
+         id INTEGER PRIMARY KEY CHECK (id = 1),
+         inicio TEXT NOT NULL,
+         limite TEXT NOT NULL,
+         tempo_livre_blocos_semana INTEGER NOT NULL
+     );
+     CREATE TABLE fase (
+         posicao INTEGER PRIMARY KEY,
+         inicio TEXT NOT NULL,
+         fim TEXT NOT NULL,
+         tipo TEXT NOT NULL,
+         tem_grade INTEGER NOT NULL
+     );
+     CREATE TABLE celula (
+         fase INTEGER NOT NULL,
+         ordem INTEGER NOT NULL,
+         dia_semana INTEGER NOT NULL,
+         bloco INTEGER NOT NULL,
+         tipo TEXT NOT NULL,
+         materia INTEGER,
+         texto TEXT,
+         PRIMARY KEY (fase, ordem)
+     );
+     CREATE TABLE materia (id INTEGER PRIMARY KEY, nome TEXT NOT NULL);
+     CREATE TABLE fila (materia INTEGER PRIMARY KEY);
+     CREATE TABLE assunto (
+         id INTEGER PRIMARY KEY,
+         materia INTEGER NOT NULL,
+         ordem INTEGER NOT NULL,
+         nome TEXT NOT NULL,
+         blocos INTEGER NOT NULL,
+         adiamentos INTEGER NOT NULL
+     );
+     CREATE TABLE feita (
+         ordem INTEGER NOT NULL,
+         dia TEXT NOT NULL,
+         bloco INTEGER NOT NULL,
+         assunto INTEGER NOT NULL,
+         parte INTEGER NOT NULL,
+         PRIMARY KEY (dia, bloco, assunto, parte)
+     );",
 ];
 
 #[derive(Debug)]
@@ -192,11 +237,14 @@ impl Banco {
         if versao > VERSAO {
             return Err(Erro::VersaoNova(versao));
         }
-        for sql in &MIGRACOES[versao as usize..] {
+        for (indice, sql) in MIGRACOES.iter().enumerate().skip(versao as usize) {
             tx.execute_batch(sql)?;
+            if indice == 2 {
+                tabelas::copiar_estado_antigo(&tx)?;
+            }
         }
         tx.pragma_update(None, "user_version", VERSAO)?;
-        let estado = ler(&tx)?;
+        let estado = tabelas::ler(&tx)?;
         tx.commit()?;
         Ok(Banco { conexao, estado })
     }
@@ -272,7 +320,7 @@ impl Banco {
     /// Falha do SQLite ou estado gravado ilegível.
     pub fn recarregar(&mut self) -> Result<&Estado, Erro> {
         let tx = self.conexao.transaction()?;
-        self.estado = ler(&tx)?;
+        self.estado = tabelas::ler(&tx)?;
         tx.commit()?;
         Ok(&self.estado)
     }
@@ -300,7 +348,7 @@ impl Banco {
             return Err(Erro::LoteVazio);
         }
         // outra conexão (o app ou o bosco-mcp) pode ter gravado: a base é o banco, não o cache
-        let mut estado = ler(&tx)?;
+        let mut estado = tabelas::ler(&tx)?;
         let operacoes = montar(&estado)?;
         if operacoes.is_empty() {
             return Err(Erro::LoteVazio);
@@ -330,7 +378,7 @@ impl Banco {
                 ],
             )?;
         }
-        gravar(&tx, &estado)?;
+        tabelas::gravar(&tx, &estado)?;
         tx.commit()?;
         self.estado = estado;
         Ok(natural(id)?)
@@ -391,7 +439,7 @@ impl Banco {
             .conexao
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         // outra conexão (o app ou o bosco-mcp) pode ter gravado: a base é o banco, não o cache
-        let mut estado = ler(&tx)?;
+        let mut estado = tabelas::ler(&tx)?;
         let Some(lote) = tx.query_row(qual, [], |l| l.get::<_, Option<i64>>(0))? else {
             self.estado = estado;
             return Ok(None);
@@ -406,7 +454,7 @@ impl Banco {
             "UPDATE operacao SET desfeita = ?1 WHERE lote = ?2",
             params![desfazer, lote],
         )?;
-        gravar(&tx, &estado)?;
+        tabelas::gravar(&tx, &estado)?;
         tx.commit()?;
         self.estado = estado;
         Ok(Some(natural(lote)?))
@@ -416,23 +464,4 @@ impl Banco {
 /// Os números de lote são `u64` na interface e `INTEGER` (com sinal) no SQLite.
 fn natural(v: i64) -> rusqlite::Result<u64> {
     u64::try_from(v).map_err(|_| rusqlite::Error::IntegralValueOutOfRange(0, v))
-}
-
-fn ler(tx: &Transaction<'_>) -> Result<Estado, Erro> {
-    Ok(tx
-        .query_row("SELECT dados FROM estado WHERE id = 1", [], |l| {
-            l.get::<_, String>(0)
-        })
-        .optional()?
-        .map(|json| serde_json::from_str(&json))
-        .transpose()?
-        .unwrap_or_default())
-}
-
-fn gravar(tx: &Transaction<'_>, estado: &Estado) -> Result<(), Erro> {
-    tx.execute(
-        "INSERT INTO estado (id, dados) VALUES (1, ?1) ON CONFLICT (id) DO UPDATE SET dados = excluded.dados",
-        [serde_json::to_string(estado)?],
-    )?;
-    Ok(())
 }

@@ -1,0 +1,224 @@
+//! O plano em tabelas (migração 3): ida e volta, banco antigo do Plano 1 e tempo do lote.
+
+use std::error::Error;
+use std::path::PathBuf;
+use std::time::Instant;
+
+use bosco_nucleo::banco::Banco;
+use bosco_nucleo::exemplo;
+use bosco_nucleo::modelo::{AssuntoId, Estado, Plano, Tarefa};
+use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
+use bosco_nucleo::tabelas;
+use jiff::civil::date;
+use rusqlite::{Connection, TransactionBehavior};
+
+type R = Result<(), Box<dyn Error>>;
+
+fn pasta(nome: &str) -> Result<PathBuf, Box<dyn Error>> {
+    let p = std::env::temp_dir().join(format!("bosco-tabelas-{}-{nome}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&p);
+    std::fs::create_dir_all(&p)?;
+    Ok(p)
+}
+
+fn enem() -> Result<Plano, Box<dyn Error>> {
+    Ok(include_str!("fixtures/enem_medicina.json").parse()?)
+}
+
+/// O estado do plano de exemplo, aplicando as operações a um estado vazio.
+fn exemplo_aplicado() -> Result<Estado, Box<dyn Error>> {
+    let mut estado = Estado::default();
+    for op in exemplo::operacoes() {
+        op.aplicar(&mut estado)?;
+    }
+    Ok(estado)
+}
+
+/// Grava `plano` nas tabelas de um banco recém-aberto e o lê de volta, por outra conexão.
+fn ida_e_volta(nome: &str, plano: &Plano) -> Result<Plano, Box<dyn Error>> {
+    let p = pasta(nome)?;
+    let caminho = p.join("bosco.db");
+    drop(Banco::abrir(&caminho)?);
+    let mut conexao = Connection::open(&caminho)?;
+    let tx = conexao.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    tabelas::gravar(&tx, plano)?;
+    tx.commit()?;
+    // regravar por cima também não pode deixar resto
+    let tx = conexao.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    tabelas::gravar(&tx, plano)?;
+    let lido = tabelas::ler(&tx)?;
+    tx.commit()?;
+    let _ = std::fs::remove_dir_all(&p);
+    Ok(lido)
+}
+
+#[test]
+fn gravar_e_ler_volta_igual() -> R {
+    let mut exemplo = exemplo_aplicado()?;
+    // fila vazia e matéria sem fila têm de sobreviver, e a atividade fixa leva o texto
+    assert_eq!(ida_e_volta("exemplo", &exemplo)?, exemplo);
+    exemplo.feitas.push(Tarefa {
+        dia: date(2026, 12, 14),
+        bloco: 0,
+        assunto: AssuntoId(1),
+        parte: 1,
+    });
+    assert_eq!(ida_e_volta("exemplo-feita", &exemplo)?, exemplo);
+    assert_eq!(ida_e_volta("vazio", &Estado::default())?, Estado::default());
+    let enem = enem()?;
+    assert_eq!(ida_e_volta("enem", &enem)?, enem);
+    Ok(())
+}
+
+#[test]
+fn atividade_fixa_guarda_o_texto() -> R {
+    use bosco_nucleo::modelo::{Celula, Conteudo, Fase, TipoFase};
+    use jiff::civil::Weekday;
+    let mut plano = exemplo_aplicado()?;
+    plano.fases = vec![Fase {
+        inicio: plano.inicio,
+        fim: plano.limite,
+        tipo: TipoFase::Conteudo,
+        grade: Some(vec![
+            Celula {
+                dia_semana: Weekday::Monday,
+                bloco: 0,
+                conteudo: Conteudo::AtividadeFixa("Natação, com acento".to_owned()),
+            },
+            Celula {
+                dia_semana: Weekday::Monday,
+                bloco: 1,
+                conteudo: Conteudo::Revisao,
+            },
+            Celula {
+                dia_semana: Weekday::Tuesday,
+                bloco: 0,
+                conteudo: Conteudo::Livre,
+            },
+            Celula {
+                dia_semana: Weekday::Tuesday,
+                bloco: 1,
+                conteudo: Conteudo::Simulado,
+            },
+        ]),
+    }];
+    assert_eq!(ida_e_volta("fixa", &plano)?, plano);
+    Ok(())
+}
+
+/// O banco como o Plano 1 o deixava: migrações 1 e 2, estado em JSON, lote 1 feito.
+fn banco_do_plano_1(caminho: &std::path::Path) -> Result<Estado, Box<dyn Error>> {
+    let conexao = Connection::open(caminho)?;
+    conexao.execute_batch(
+        "CREATE TABLE estado (id INTEGER PRIMARY KEY CHECK (id = 1), dados TEXT NOT NULL);
+         CREATE TABLE operacao (
+             id INTEGER PRIMARY KEY, lote INTEGER NOT NULL, autor TEXT NOT NULL,
+             quando TEXT NOT NULL, dados TEXT NOT NULL, inversa TEXT NOT NULL
+         );
+         ALTER TABLE operacao ADD COLUMN desfeita INTEGER NOT NULL DEFAULT 0;",
+    )?;
+    let mut estado = Estado::default();
+    for op in exemplo::operacoes() {
+        let inversa = op.inversa(&estado);
+        op.aplicar(&mut estado)?;
+        conexao.execute(
+            "INSERT INTO operacao (lote, autor, quando, dados, inversa) VALUES (1, 'Pessoa', '2026-12-14T10:00:00Z', ?1, ?2)",
+            [serde_json::to_string(&op)?, serde_json::to_string(&inversa)?],
+        )?;
+    }
+    conexao.execute(
+        "INSERT INTO estado (id, dados) VALUES (1, ?1)",
+        [serde_json::to_string(&estado)?],
+    )?;
+    conexao.pragma_update(None, "user_version", 2)?;
+    Ok(estado)
+}
+
+#[test]
+fn banco_v1_migra() -> R {
+    let p = pasta("v1")?;
+    let caminho = p.join("bosco.db");
+    let antes = banco_do_plano_1(&caminho)?;
+    let banco = Banco::abrir(&caminho)?;
+    assert_eq!(banco.estado(), &antes);
+    assert_eq!(banco.historico()?, [1]);
+    drop(banco);
+    {
+        let conexao = Connection::open(&caminho)?;
+        let versao: u32 = conexao.pragma_query_value(None, "user_version", |l| l.get(0))?;
+        assert_eq!(versao, 3);
+        let sobrou: bool = conexao.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'estado')",
+            [],
+            |l| l.get(0),
+        )?;
+        assert!(!sobrou, "a tabela estado some depois de copiada");
+    }
+    // reabrir não converte de novo, e o histórico antigo continua desfazendo e refazendo
+    let mut banco = Banco::abrir(&caminho)?;
+    assert_eq!(banco.estado(), &antes);
+    assert_eq!(banco.desfazer()?, Some(1));
+    assert_eq!(banco.estado(), &Estado::default());
+    assert_eq!(Banco::abrir(&caminho)?.estado(), &Estado::default());
+    assert_eq!(banco.refazer()?, Some(1));
+    assert_eq!(banco.estado(), &antes);
+    drop(banco);
+    let _ = std::fs::remove_dir_all(&p);
+    Ok(())
+}
+
+#[test]
+fn banco_novo_nasce_vazio_e_sem_estado() -> R {
+    let p = pasta("novo")?;
+    let caminho = p.join("bosco.db");
+    let banco = Banco::abrir(&caminho)?;
+    assert_eq!(banco.estado(), &Estado::default());
+    drop(banco);
+    let conexao = Connection::open(&caminho)?;
+    let tabelas: Vec<String> = conexao
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")?
+        .query_map([], |l| l.get(0))?
+        .collect::<Result<_, _>>()?;
+    for esperada in ["assunto", "celula", "fase", "feita", "materia", "plano"] {
+        assert!(tabelas.iter().any(|t| t == esperada), "falta {esperada}");
+    }
+    assert!(!tabelas.iter().any(|t| t == "estado"));
+    let _ = std::fs::remove_dir_all(&p);
+    Ok(())
+}
+
+#[test]
+fn lote_enem_mede_o_tempo() -> R {
+    let p = pasta("tempo")?;
+    let mut banco = Banco::abrir(&p.join("bosco.db"))?;
+    banco.importar(Autor::Pessoa, enem()?)?;
+    let primeiro = banco
+        .estado()
+        .filas
+        .values()
+        .flatten()
+        .map(|a| a.id)
+        .min()
+        .ok_or("fila vazia")?;
+    let mut medidas = Vec::new();
+    for bloco in 0..20_u8 {
+        let t = Tarefa {
+            dia: date(2026, 1, 5),
+            bloco,
+            assunto: primeiro,
+            parte: 1,
+        };
+        let comeco = Instant::now();
+        banco.aplicar(Lote {
+            id: 0,
+            autor: Autor::Pessoa,
+            operacoes: vec![Operacao::MarcarFeita(t)],
+        })?;
+        medidas.push(comeco.elapsed());
+    }
+    medidas.sort();
+    // sem reprovar: o disco do CI varia; o limite de 50 ms é conferido em --release
+    println!("mediana de 20 MarcarFeita no ENEM: {:?}", medidas[10]);
+    let _ = std::fs::remove_dir_all(&p);
+    Ok(())
+}
