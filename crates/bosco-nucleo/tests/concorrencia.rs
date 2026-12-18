@@ -14,7 +14,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use bosco_nucleo::banco::Banco;
-use bosco_nucleo::modelo::{Assunto, AssuntoId, Materia, MateriaId};
+use bosco_nucleo::modelo::{Assunto, AssuntoId, Materia, MateriaId, TipoAssunto};
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
 
 type R = Result<(), Box<dyn Error>>;
@@ -54,6 +54,7 @@ fn criar(id: u32) -> Lote {
             nome: format!("assunto {id}"),
             blocos: 1,
             adiamentos: 0,
+            tipo: TipoAssunto::Aula,
         })],
     }
 }
@@ -259,6 +260,7 @@ fn ids_de_assunto_nunca_repetem() -> R {
             MateriaId(1),
             Materia {
                 nome: "Física".into(),
+                ..Materia::default()
             },
         )],
     })?;

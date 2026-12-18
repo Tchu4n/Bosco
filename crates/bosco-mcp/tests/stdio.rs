@@ -29,6 +29,7 @@ fn criar_assuntos_por_stdio() -> Result<(), Box<dyn Error>> {
             MateriaId(1),
             Materia {
                 nome: "Física".into(),
+                ..Materia::default()
             },
         )],
     })?;
@@ -109,6 +110,7 @@ fn listar_assuntos_por_stdio() -> Result<(), Box<dyn Error>> {
             MateriaId(1),
             Materia {
                 nome: "Física".into(),
+                ..Materia::default()
             },
         )],
     })?;

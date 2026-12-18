@@ -111,7 +111,7 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
     // a abertura do banco (o setup) devolve só o texto sem conteúdo
     let b3 = pasta.join("b3.db");
     drop(semeado(&b3)?);
-    assert!(remendar(&b3, "\"Conteudo\"", "\"Alquimia\"")? > 0);
+    assert!(remendar(&b3, "Conteudo", "Alquimia")? > 0);
     // criar a pasta de dados: o texto devolvido e o registrado não levam o caminho
     let arquivo = pasta.join("arquivo-secreto");
     std::fs::write(&arquivo, "")?;
@@ -140,7 +140,7 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
     for (comando, tipo) in [
         ("hoje", "mutex_envenenado"),
         ("desfazer", "json"),
-        ("abrir", "json"),
+        ("abrir", "sqlite"),
     ] {
         let v = achar(comando, tipo)?;
         assert_eq!(v["level"], "ERROR");

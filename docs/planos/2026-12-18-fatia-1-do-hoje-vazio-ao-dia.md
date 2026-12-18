@@ -76,7 +76,7 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
 
 **Arquivos:**
 - Criar: `crates/bosco-nucleo/src/tabelas.rs` (ler e gravar o `Plano` nas tabelas).
-- Modificar: `crates/bosco-nucleo/src/banco.rs` (migração 2; `ler` e `gravar` passam a usar `tabelas`).
+- Modificar: `crates/bosco-nucleo/src/banco.rs` (migração 3, a nova: já havia 2 entregues; `ler` e `gravar` passam a usar `tabelas`).
 - Testar: `crates/bosco-nucleo/tests/tabelas.rs`.
 
 **Interfaces:**
@@ -84,16 +84,16 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
 - Produz:
   - `tabelas::ler(tx: &Transaction) -> Result<Plano, Erro>`;
   - `tabelas::gravar(tx: &Transaction, plano: &Plano) -> Result<(), Erro>` (apaga e regrava; comentário `shortcut:` com o limite de 50 ms);
-  - migração 2: cria `plano`, `fase`, `celula`, `materia`, `assunto`, `feita` (e, na tarefa 2, `perfil`, `bloco`, `dia_ativo`), copia o JSON de `estado` para elas e apaga a tabela `estado`.
+  - migração 3 (`user_version` 3): cria `plano`, `fase`, `celula`, `materia`, `assunto`, `feita` (e, na tarefa 2, `perfil`, `bloco`, `dia_ativo`), copia o JSON de `estado` para elas e apaga a tabela `estado`.
 
-- [ ] **Passo 1: testes que falham** em `tests/tabelas.rs`:
+- [x] **Passo 1: testes que falham** em `tests/tabelas.rs`:
   - `gravar_e_ler_volta_igual`: o plano do `exemplo` e o do `enem_medicina.json`, gravados e lidos, voltam iguais (`assert_eq!`).
-  - `banco_v1_migra`: um banco criado com o SQL da migração 1 e um estado JSON do exemplo abre com o código novo; `estado()` é igual ao de antes; `user_version` = 2; `desfazer()` do lote de antes continua funcionando.
+  - `banco_v1_migra`: um banco criado com o SQL da migração 1 e um estado JSON do exemplo abre com o código novo; `estado()` é igual ao de antes; `user_version` = 3; `desfazer()` do lote de antes continua funcionando.
   - `lote_enem_mede_o_tempo`: com o ENEM Medicina carregado, mede a mediana de 20 `MarcarFeita` e a escreve na saída do teste, sem reprovar (o disco do CI do Windows varia). O limite de 50 ms é conferido uma vez pelo implementador em `--release`, e o número vai para o relatório.
-- [ ] **Passo 2:** `cargo test -p bosco-nucleo --test tabelas` → falham (módulo não existe).
-- [ ] **Passo 3:** implementar. Chaves: `materia.id`, `assunto.id`; `assunto.ordem` guarda a posição na fila; `feita` com chave (dia, bloco, assunto, parte).
-- [ ] **Passo 4:** os testes passam, e os do Plano 1 (oplog, concorrência, importar, exemplo) continuam verdes.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0. O dono faz o commit.
+- [x] **Passo 2:** `cargo test -p bosco-nucleo --test tabelas` → falham (módulo não existe).
+- [x] **Passo 3:** implementar. Chaves: `materia.id`, `assunto.id`; `assunto.ordem` guarda a posição na fila; `feita` com chave (dia, bloco, assunto, parte).
+- [x] **Passo 4:** os testes passam, e os do Plano 1 (oplog, concorrência, importar, exemplo) continuam verdes.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0. O dono faz o commit.
 
 ### Tarefa 2: modelo ampliado e operações
 

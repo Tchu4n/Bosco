@@ -4684,5 +4684,12 @@
   ]
  },
  "feitas": [],
- "tempo_livre_blocos_semana": 1
+ "nome": "ENEM Medicina",
+ "blocos": [
+  {"nome": "Manhã", "inicio": "06:00:00", "fim": "10:50:00"},
+  {"nome": "Tarde", "inicio": "14:00:00", "fim": "18:00:00"},
+  {"nome": "Noite", "inicio": "19:00:00", "fim": "21:00:00"}
+ ],
+ "dias_ativos": [1, 2, 3, 4, 5, 6],
+ "tempo_livre_minutos_semana": 240
 }

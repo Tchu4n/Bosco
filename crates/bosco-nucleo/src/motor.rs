@@ -35,9 +35,10 @@ pub enum Aviso {
 
 /// Encaixa o próximo assunto de cada fila nos blocos da sua matéria, de `hoje` em diante.
 ///
-/// Fases Só simulados e Folga não recebem assunto. Em cada semana, os últimos
-/// `tempo_livre_blocos_semana` blocos de matéria da grade ficam livres, seja qual for a
-/// matéria. Depois da última fase, repete a grade da última fase de Conteúdo.
+/// Fases Só simulados e Folga não recebem assunto. Em cada semana, os últimos blocos de matéria
+/// da grade, do fim para o começo, ficam livres, seja qual for a matéria, até somarem pelo menos
+/// `tempo_livre_minutos_semana` minutos de duração (a de cada `Bloco`): arredonda para cima em
+/// blocos inteiros, e com 0 nenhum fica livre. Depois da última fase, repete a grade da última fase de Conteúdo.
 #[must_use]
 pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
     // Grade em vigor em cada fase: a própria ou a herdada da anterior.
@@ -91,7 +92,12 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
     }
 
     let inicio = hoje.max(plano.inicio);
-    let livre = usize::from(plano.tempo_livre_blocos_semana);
+    let livre = u32::from(plano.tempo_livre_minutos_semana);
+    let minutos: Vec<u32> = plano
+        .blocos
+        .iter()
+        .map(|b| u32::from(b.minutos()))
+        .collect();
     // shortcut: perto de Date::MIN não há segunda anterior e a semana começa no próprio dia; irrelevante fora dessa borda.
     let mut segunda = inicio
         .iso_week_date()
@@ -113,7 +119,7 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
             })
             .collect();
         celulas.sort_unstable();
-        celulas.truncate(celulas.len().saturating_sub(livre));
+        deixar_livre(&mut celulas, &minutos, livre);
 
         let mut encaixou = false;
         for (dia, bloco, m) in celulas {
@@ -145,6 +151,18 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
         tarefas,
         previsao,
         avisos,
+    }
+}
+
+/// Tira de `celulas` (em ordem de dia e bloco) as últimas, do fim para o começo, até somarem
+/// pelo menos `livre` minutos; `minutos[b]` é a duração do bloco `b` (0 se não houver).
+fn deixar_livre(celulas: &mut Vec<(Date, u8, MateriaId)>, minutos: &[u32], livre: u32) {
+    let mut liberado = 0;
+    while liberado < livre {
+        let Some((_, bloco, _)) = celulas.pop() else {
+            break;
+        };
+        liberado += minutos.get(usize::from(bloco)).copied().unwrap_or(0);
     }
 }
 

@@ -1,0 +1,233 @@
+//! O modelo ampliado da Tarefa 2 do Plano 2: perfil, blocos com horário, dias de estudo,
+//! tempo livre em minutos e operações antigas que ainda leem.
+
+use std::collections::BTreeSet;
+use std::error::Error;
+use std::path::PathBuf;
+
+use bosco_nucleo::banco::{Banco, Erro};
+use bosco_nucleo::exemplo;
+use bosco_nucleo::modelo::{
+    Aniversario, Assunto, AssuntoId, Bloco, Estado, MateriaId, Perfil, Plano, TipoAssunto,
+};
+use bosco_nucleo::motor::encaixar;
+use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
+use jiff::civil::{Time, Weekday, date, time};
+
+type R = Result<(), Box<dyn Error>>;
+
+fn pasta(nome: &str) -> Result<PathBuf, Box<dyn Error>> {
+    let p = std::env::temp_dir().join(format!("bosco-modelo-{}-{nome}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&p);
+    std::fs::create_dir_all(&p)?;
+    Ok(p)
+}
+
+fn bloco(nome: &str, inicio: Time, fim: Time) -> Bloco {
+    Bloco {
+        nome: nome.into(),
+        inicio,
+        fim,
+    }
+}
+
+fn definir(estado: &Estado, blocos: Vec<Bloco>, dias: Vec<Weekday>) -> Operacao {
+    Operacao::DefinirPlano {
+        nome: estado.nome.clone(),
+        inicio: estado.inicio,
+        limite: estado.limite,
+        fases: estado.fases.clone(),
+        blocos,
+        dias_ativos: dias,
+        tempo_livre_minutos_semana: 0,
+    }
+}
+
+/// O plano de exemplo, aplicado a um estado vazio.
+fn exemplo_aplicado() -> Result<Estado, Box<dyn Error>> {
+    let mut estado = Estado::default();
+    for op in exemplo::operacoes() {
+        op.aplicar(&mut estado)?;
+    }
+    Ok(estado)
+}
+
+#[test]
+fn perfil_nome_ate_40() -> R {
+    let estado = Estado::default();
+    let perfil = |n: usize| {
+        Operacao::DefinirPerfil(Perfil {
+            nome: "ç".repeat(n),
+            aniversario: Some(Aniversario { dia: 3, mes: 7 }),
+        })
+    };
+    perfil(40).validar(&estado)?;
+    assert!(matches!(perfil(41).validar(&estado), Err(Erro::NomeLongo)));
+    // nome vazio é permitido: o perfil é opcional
+    perfil(0).validar(&estado)?;
+    Ok(())
+}
+
+#[test]
+fn definir_perfil_tem_inversa() -> R {
+    let p = pasta("perfil")?;
+    let mut banco = Banco::abrir(&p.join("bosco.db"))?;
+    let perfil = Perfil {
+        nome: "Ana".into(),
+        aniversario: Some(Aniversario { dia: 9, mes: 12 }),
+    };
+    banco.aplicar(Lote {
+        id: 0,
+        autor: Autor::Pessoa,
+        operacoes: vec![Operacao::DefinirPerfil(perfil.clone())],
+    })?;
+    assert_eq!(banco.estado().perfil, perfil);
+    assert_eq!(Banco::abrir(&p.join("bosco.db"))?.estado().perfil, perfil);
+    assert_eq!(banco.desfazer()?, Some(1));
+    assert_eq!(banco.estado().perfil, Perfil::default());
+    assert_eq!(banco.refazer()?, Some(1));
+    assert_eq!(banco.estado().perfil, perfil);
+    let _ = std::fs::remove_dir_all(&p);
+    Ok(())
+}
+
+#[test]
+fn blocos_sem_sobreposicao() -> R {
+    let estado = exemplo_aplicado()?;
+    let dias = vec![Weekday::Monday];
+    let manha = bloco("Manhã", time(6, 0, 0, 0), time(10, 50, 0, 0));
+    let sobreposta = bloco("Tarde", time(10, 0, 0, 0), time(12, 0, 0, 0));
+    assert!(matches!(
+        definir(&estado, vec![manha.clone(), sobreposta], dias.clone()).validar(&estado),
+        Err(Erro::BlocosSobrepostos)
+    ));
+    // um começando onde o outro termina não se sobrepõe, e a ordem na lista não importa
+    let colada = bloco("Tarde", time(10, 50, 0, 0), time(12, 0, 0, 0));
+    definir(&estado, vec![colada.clone(), manha.clone()], dias.clone()).validar(&estado)?;
+    assert!(matches!(
+        definir(&estado, vec![], dias).validar(&estado),
+        Err(Erro::SemBloco)
+    ));
+    assert!(matches!(
+        definir(&estado, vec![manha, colada], vec![]).validar(&estado),
+        Err(Erro::SemDia)
+    ));
+    Ok(())
+}
+
+/// O plano de exemplo com 40 assuntos de 1 bloco em cada matéria, e o tempo livre pedido.
+fn plano_cheio(tempo_livre: u16) -> Result<Plano, Box<dyn Error>> {
+    let mut plano = exemplo_aplicado()?;
+    plano.tempo_livre_minutos_semana = tempo_livre;
+    plano.filas.clear();
+    let mut id = 0;
+    for m in 1..=3 {
+        let fila = (0..40)
+            .map(|_| {
+                id += 1;
+                Assunto {
+                    id: AssuntoId(id),
+                    materia: MateriaId(m),
+                    nome: format!("assunto {id}"),
+                    blocos: 1,
+                    adiamentos: 0,
+                    tipo: TipoAssunto::Aula,
+                }
+            })
+            .collect();
+        plano.filas.insert(MateriaId(m), fila);
+    }
+    Ok(plano)
+}
+
+/// Os (dia, bloco) encaixados na semana de segunda 2027-01-11.
+fn usados(plano: &Plano) -> BTreeSet<(i32, u8)> {
+    let segunda = date(2027, 1, 11);
+    encaixar(plano, segunda)
+        .tarefas
+        .iter()
+        .filter(|t| t.dia >= segunda && t.dia < date(2027, 1, 18))
+        .map(|t| ((t.dia - segunda).get_days(), t.bloco))
+        .collect()
+}
+
+#[test]
+fn tempo_livre_libera_ultimos_blocos() -> R {
+    // semana de 21 blocos de matéria, do fim para o começo: Noite 120 min, Tarde 240, Manhã 290
+    let todos: BTreeSet<(i32, u8)> = (0..7).flat_map(|d| (0..3).map(move |b| (d, b))).collect();
+    assert_eq!(usados(&plano_cheio(0)?), todos);
+
+    // 240 minutos: a Noite de domingo (120) não basta, a Tarde de domingo (240) completa
+    let mut esperado = todos.clone();
+    esperado.remove(&(6, 2));
+    esperado.remove(&(6, 1));
+    assert_eq!(usados(&plano_cheio(240)?), esperado);
+
+    // exatamente a duração do último bloco: só ele
+    let mut esperado = todos.clone();
+    esperado.remove(&(6, 2));
+    assert_eq!(usados(&plano_cheio(120)?), esperado);
+
+    // arredonda para cima em blocos inteiros: 121 minutos já tira dois
+    assert_eq!(usados(&plano_cheio(121)?), {
+        let mut e = todos.clone();
+        e.remove(&(6, 2));
+        e.remove(&(6, 1));
+        e
+    });
+    Ok(())
+}
+
+#[test]
+fn operacao_antiga_ainda_le() -> R {
+    let antiga = r#"{"DefinirPlano":{"inicio":"2026-12-14","limite":"2027-08-08","fases":[],"tempo_livre_blocos_semana":2}}"#;
+    let Operacao::DefinirPlano {
+        nome,
+        inicio,
+        blocos,
+        dias_ativos,
+        tempo_livre_minutos_semana,
+        ..
+    } = serde_json::from_str(antiga)?
+    else {
+        return Err("não é DefinirPlano".into());
+    };
+    assert_eq!(inicio, date(2026, 12, 14));
+    assert_eq!(nome, "");
+    assert!(blocos.is_empty() && dias_ativos.is_empty());
+    assert_eq!(tempo_livre_minutos_semana, 0);
+
+    let materia = r#"{"CriarMateria":[1,{"nome":"Física"}]}"#;
+    let Operacao::CriarMateria(id, m) = serde_json::from_str(materia)? else {
+        return Err("não é CriarMateria".into());
+    };
+    assert_eq!((id, m.nome.as_str()), (MateriaId(1), "Física"));
+    assert_eq!(m.icone, "");
+    assert_eq!(m.cor, "");
+
+    let assunto =
+        r#"{"CriarAssunto":{"id":3,"materia":1,"nome":"Óptica","blocos":1,"adiamentos":0}}"#;
+    let Operacao::CriarAssunto(a) = serde_json::from_str(assunto)? else {
+        return Err("não é CriarAssunto".into());
+    };
+    assert_eq!(a.tipo, TipoAssunto::Aula);
+
+    // o estado do Plano 1 (tempo livre em blocos) lê, com o tempo livre em 0 minutos
+    let estado = r#"{"inicio":"2026-12-14","limite":"2027-08-08","fases":[],"filas":{},"feitas":[],"tempo_livre_blocos_semana":4}"#;
+    let plano: Plano = estado.parse()?;
+    assert_eq!(plano.tempo_livre_minutos_semana, 0);
+    assert_eq!(plano.perfil, Perfil::default());
+    Ok(())
+}
+
+#[test]
+fn modelo_novo_vai_e_volta_em_json() -> R {
+    let estado = exemplo_aplicado()?;
+    assert_eq!(estado.blocos.len(), 3);
+    assert_eq!(estado.dias_ativos.len(), 6);
+    let json = serde_json::to_string(&estado)?;
+    assert!(json.contains(r#""inicio":"06:00:00""#), "{json}");
+    assert!(json.contains(r#""dias_ativos":[1,2,3,4,5,6]"#), "{json}");
+    assert_eq!(serde_json::from_str::<Plano>(&json)?, estado);
+    Ok(())
+}

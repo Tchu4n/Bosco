@@ -3,9 +3,11 @@
 use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
-use jiff::civil::Date;
+use jiff::civil::{Date, Weekday};
 
-use crate::modelo::{Assunto, AssuntoId, Estado, Fase, Materia, MateriaId, Plano, Tarefa};
+use crate::modelo::{
+    Assunto, AssuntoId, Bloco, Estado, Fase, Materia, MateriaId, Perfil, Plano, Tarefa, TipoAssunto,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Operacao {
@@ -17,17 +19,30 @@ pub enum Operacao {
     CriarMateria(MateriaId, Materia),
     /// Os assuntos da matéria ficam; o que fazer com eles é decisão da tela que remover.
     RemoverMateria(MateriaId),
-    /// Datas, fases (com a grade) e tempo livre do plano; a inversa é o valor de antes.
+    /// Nome, datas, blocos, dias de estudo, fases (com a grade) e tempo livre do plano; a
+    /// inversa é o valor de antes. Os campos que o Plano 1 não tinha leem com o padrão.
     DefinirPlano {
+        #[serde(default)]
+        nome: String,
         inicio: Date,
         limite: Date,
         fases: Vec<Fase>,
-        tempo_livre_blocos_semana: u8,
+        #[serde(default)]
+        blocos: Vec<Bloco>,
+        #[serde(default, with = "crate::modelo::dias_iso")]
+        dias_ativos: Vec<Weekday>,
+        #[serde(default)]
+        tempo_livre_minutos_semana: u16,
     },
+    /// Nome e aniversário da pessoa; a inversa é o perfil de antes.
+    DefinirPerfil(Perfil),
 }
 
 /// Limite do nome da matéria, em caracteres (`docs/sistema/modelo-de-dados.md`).
 const NOME_MATERIA: usize = 24;
+
+/// Limite do nome da pessoa, em caracteres.
+const NOME_PESSOA: usize = 40;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Autor {
@@ -65,11 +80,15 @@ impl Operacao {
                 .get(id)
                 .map_or_else(|| self.clone(), |m| Operacao::CriarMateria(*id, m.clone())),
             Operacao::DefinirPlano { .. } => Operacao::DefinirPlano {
+                nome: antes.nome.clone(),
                 inicio: antes.inicio,
                 limite: antes.limite,
                 fases: antes.fases.clone(),
-                tempo_livre_blocos_semana: antes.tempo_livre_blocos_semana,
+                blocos: antes.blocos.clone(),
+                dias_ativos: antes.dias_ativos.clone(),
+                tempo_livre_minutos_semana: antes.tempo_livre_minutos_semana,
             },
+            Operacao::DefinirPerfil(_) => Operacao::DefinirPerfil(antes.perfil.clone()),
         }
     }
 
@@ -77,7 +96,9 @@ impl Operacao {
     /// Desfazer e refazer não validam: dado gravado antes de uma regra existir tem que voltar.
     ///
     /// # Errors
-    /// Assunto sem nome ou com 0 blocos; nome de matéria vazio, longo ou repetido.
+    /// Assunto sem nome ou com 0 blocos; nome de matéria vazio, longo ou repetido; nome da
+    /// pessoa com mais de 40 caracteres; plano sem bloco, sem dia de estudo ou com blocos que
+    /// se sobrepõem, ou com fases fora de ordem.
     pub fn validar(&self, estado: &Estado) -> Result<(), Erro> {
         match self {
             Operacao::CriarAssunto(a) => {
@@ -96,12 +117,31 @@ impl Operacao {
                     return Err(Erro::NomeDeMateriaRepetido(m.nome.clone()));
                 }
             }
+            Operacao::DefinirPerfil(perfil) => {
+                if perfil.nome.chars().count() > NOME_PESSOA {
+                    return Err(Erro::NomeLongo);
+                }
+            }
             Operacao::DefinirPlano {
                 inicio,
                 limite,
                 fases,
+                blocos,
+                dias_ativos,
                 ..
             } => {
+                if blocos.is_empty() {
+                    return Err(Erro::SemBloco);
+                }
+                if dias_ativos.is_empty() {
+                    return Err(Erro::SemDia);
+                }
+                // em ordem de horário, cada bloco começa depois de o anterior terminar
+                let mut por_horario: Vec<&Bloco> = blocos.iter().collect();
+                por_horario.sort_by_key(|b| (b.inicio, b.fim));
+                if por_horario.windows(2).any(|par| par[1].inicio < par[0].fim) {
+                    return Err(Erro::BlocosSobrepostos);
+                }
                 // cada fase com início antes do fim, e as fases em ordem, sem sobreposição
                 let em_ordem = fases.iter().all(|f| f.inicio <= f.fim)
                     && fases.windows(2).all(|par| par[0].fim < par[1].inicio);
@@ -178,16 +218,23 @@ impl Operacao {
                     .ok_or(Erro::MateriaInexistente(*id))?;
             }
             Operacao::DefinirPlano {
+                nome,
                 inicio,
                 limite,
                 fases,
-                tempo_livre_blocos_semana,
+                blocos,
+                dias_ativos,
+                tempo_livre_minutos_semana,
             } => {
+                estado.nome.clone_from(nome);
                 estado.inicio = *inicio;
                 estado.limite = *limite;
                 estado.fases.clone_from(fases);
-                estado.tempo_livre_blocos_semana = *tempo_livre_blocos_semana;
+                estado.blocos.clone_from(blocos);
+                estado.dias_ativos.clone_from(dias_ativos);
+                estado.tempo_livre_minutos_semana = *tempo_livre_minutos_semana;
             }
+            Operacao::DefinirPerfil(perfil) => estado.perfil.clone_from(perfil),
         }
         Ok(())
     }
@@ -215,11 +262,15 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
                 .map(|id| Operacao::RemoverMateria(*id)),
         );
     let definir = Operacao::DefinirPlano {
+        nome: plano.nome,
         inicio: plano.inicio,
         limite: plano.limite,
         fases: plano.fases,
-        tempo_livre_blocos_semana: plano.tempo_livre_blocos_semana,
+        blocos: plano.blocos,
+        dias_ativos: plano.dias_ativos,
+        tempo_livre_minutos_semana: plano.tempo_livre_minutos_semana,
     };
+    let perfil = Operacao::DefinirPerfil(plano.perfil);
     let por = plano
         .materias
         .into_iter()
@@ -232,7 +283,7 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
                 .map(Operacao::CriarAssunto),
         )
         .chain(plano.feitas.into_iter().map(Operacao::MarcarFeita));
-    tirar.chain([definir]).chain(por).collect()
+    tirar.chain([definir, perfil]).chain(por).collect()
 }
 
 /// O próximo id de assunto livre: um depois do maior das filas e das feitas. As feitas ficam
@@ -299,6 +350,7 @@ pub fn criar_assuntos(
                 nome,
                 blocos,
                 adiamentos: 0,
+                tipo: TipoAssunto::Aula,
             })
         })
         .collect())

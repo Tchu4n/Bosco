@@ -18,9 +18,14 @@ use crate::tabelas;
 /// Versão do esquema que este código usa (`PRAGMA user_version`).
 const VERSAO: u32 = 3;
 
+/// Índice, em `MIGRACOES`, da migração que leva o plano do JSON de `estado` para as tabelas:
+/// depois do SQL dela, `tabelas::copiar_estado_antigo` converte o que o banco já tinha.
+const MIGRACAO_DAS_TABELAS: usize = 2;
+
 /// Migrações em ordem; a de índice `i` leva o esquema da versão `i` à `i + 1`.
 const MIGRACOES: [&str; VERSAO as usize] = [
-    // shortcut: o estado vai inteiro em JSON numa linha; tabelas do modelo quando o Plano 2 as definir.
+    // 1: o estado do plano ia inteiro em JSON numa linha (`estado`); a migração 3 o levou para as
+    // tabelas do modelo.
     "CREATE TABLE estado (id INTEGER PRIMARY KEY CHECK (id = 1), dados TEXT NOT NULL);
      CREATE TABLE operacao (
          id INTEGER PRIMARY KEY,
@@ -37,9 +42,26 @@ const MIGRACOES: [&str; VERSAO as usize] = [
     // modelo é só mais SQL aqui. Sem chaves estrangeiras: o plano é regravado inteiro por lote.
     "CREATE TABLE plano (
          id INTEGER PRIMARY KEY CHECK (id = 1),
+         nome TEXT NOT NULL,
          inicio TEXT NOT NULL,
          limite TEXT NOT NULL,
-         tempo_livre_blocos_semana INTEGER NOT NULL
+         tempo_livre_minutos_semana INTEGER NOT NULL
+     );
+     CREATE TABLE perfil (
+         id INTEGER PRIMARY KEY CHECK (id = 1),
+         nome TEXT NOT NULL,
+         aniversario_dia INTEGER,
+         aniversario_mes INTEGER
+     );
+     CREATE TABLE bloco (
+         posicao INTEGER PRIMARY KEY,
+         nome TEXT NOT NULL,
+         inicio TEXT NOT NULL,
+         fim TEXT NOT NULL
+     );
+     CREATE TABLE dia_ativo (
+         ordem INTEGER PRIMARY KEY,
+         dia_semana INTEGER NOT NULL
      );
      CREATE TABLE fase (
          posicao INTEGER PRIMARY KEY,
@@ -58,7 +80,7 @@ const MIGRACOES: [&str; VERSAO as usize] = [
          texto TEXT,
          PRIMARY KEY (fase, ordem)
      );
-     CREATE TABLE materia (id INTEGER PRIMARY KEY, nome TEXT NOT NULL);
+     CREATE TABLE materia (id INTEGER PRIMARY KEY, nome TEXT NOT NULL, icone TEXT NOT NULL, cor TEXT NOT NULL);
      CREATE TABLE fila (materia INTEGER PRIMARY KEY);
      CREATE TABLE assunto (
          id INTEGER PRIMARY KEY,
@@ -66,7 +88,8 @@ const MIGRACOES: [&str; VERSAO as usize] = [
          ordem INTEGER NOT NULL,
          nome TEXT NOT NULL,
          blocos INTEGER NOT NULL,
-         adiamentos INTEGER NOT NULL
+         adiamentos INTEGER NOT NULL,
+         tipo TEXT NOT NULL
      );
      CREATE TABLE feita (
          ordem INTEGER NOT NULL,
@@ -102,6 +125,14 @@ pub enum Erro {
     MateriaNaoEncontrada(String),
     /// Início depois da data limite, ou fases fora de ordem ou sobrepostas.
     FasesInvalidas,
+    /// Nome da pessoa com mais de 40 caracteres.
+    NomeLongo,
+    /// Dois blocos do dia com horários que se cruzam.
+    BlocosSobrepostos,
+    /// Plano sem nenhum bloco.
+    SemBloco,
+    /// Plano sem nenhum dia de estudo.
+    SemDia,
 }
 
 impl fmt::Display for Erro {
@@ -133,6 +164,10 @@ impl fmt::Display for Erro {
                 f,
                 "as fases precisam estar em ordem, sem se sobrepor, e o início antes da data limite"
             ),
+            Erro::NomeLongo => write!(f, "o nome da pessoa precisa ter até 40 caracteres"),
+            Erro::BlocosSobrepostos => write!(f, "os horários dos blocos não podem se sobrepor"),
+            Erro::SemBloco => write!(f, "o plano precisa de pelo menos um bloco"),
+            Erro::SemDia => write!(f, "o plano precisa de pelo menos um dia de estudo"),
         }
     }
 }
@@ -158,6 +193,10 @@ impl Erro {
             Erro::MateriaInexistente(_) => "materia_inexistente",
             Erro::MateriaNaoEncontrada(_) => "materia_nao_encontrada",
             Erro::FasesInvalidas => "fases_invalidas",
+            Erro::NomeLongo => "nome_longo",
+            Erro::BlocosSobrepostos => "blocos_sobrepostos",
+            Erro::SemBloco => "sem_bloco",
+            Erro::SemDia => "sem_dia",
         }
     }
 
@@ -187,7 +226,11 @@ impl Erro {
             | Erro::AssuntoSemNome
             | Erro::MateriaJaExiste(_)
             | Erro::MateriaInexistente(_)
-            | Erro::FasesInvalidas => self.to_string(),
+            | Erro::FasesInvalidas
+            | Erro::NomeLongo
+            | Erro::BlocosSobrepostos
+            | Erro::SemBloco
+            | Erro::SemDia => self.to_string(),
         }
     }
 
@@ -239,7 +282,7 @@ impl Banco {
         }
         for (indice, sql) in MIGRACOES.iter().enumerate().skip(versao as usize) {
             tx.execute_batch(sql)?;
-            if indice == 2 {
+            if indice == MIGRACAO_DAS_TABELAS {
                 tabelas::copiar_estado_antigo(&tx)?;
             }
         }

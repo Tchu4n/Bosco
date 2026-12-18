@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::exemplo;
-use bosco_nucleo::modelo::{AssuntoId, Estado, Plano, Tarefa};
+use bosco_nucleo::modelo::{Aniversario, AssuntoId, Estado, Perfil, Plano, Tarefa, TipoAssunto};
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
 use bosco_nucleo::tabelas;
 use jiff::civil::date;
@@ -55,6 +55,25 @@ fn ida_e_volta(nome: &str, plano: &Plano) -> Result<Plano, Box<dyn Error>> {
 #[test]
 fn gravar_e_ler_volta_igual() -> R {
     let mut exemplo = exemplo_aplicado()?;
+    // os campos do modelo ampliado também voltam: perfil com aniversário, nome, ícone e cor
+    exemplo.nome = "Plano de teste".to_owned();
+    exemplo.perfil = Perfil {
+        nome: "Ana".to_owned(),
+        aniversario: Some(Aniversario { dia: 9, mes: 12 }),
+    };
+    exemplo.tempo_livre_minutos_semana = 240;
+    assert!(
+        exemplo
+            .materias
+            .values()
+            .all(|m| !m.icone.is_empty() && !m.cor.is_empty())
+    );
+    if let Some(a) = exemplo.filas.values_mut().flatten().next() {
+        a.tipo = TipoAssunto::Leitura;
+    }
+    if let Some(a) = exemplo.filas.values_mut().flatten().nth(1) {
+        a.tipo = TipoAssunto::Projeto;
+    }
     // fila vazia e matéria sem fila têm de sobreviver, e a atividade fixa leva o texto
     assert_eq!(ida_e_volta("exemplo", &exemplo)?, exemplo);
     exemplo.feitas.push(Tarefa {
@@ -106,7 +125,71 @@ fn atividade_fixa_guarda_o_texto() -> R {
     Ok(())
 }
 
-/// O banco como o Plano 1 o deixava: migrações 1 e 2, estado em JSON, lote 1 feito.
+/// Tira de um JSON do modelo novo o que o Plano 1 não conhecia: o que ele gravava.
+fn como_no_plano_1(json: &mut serde_json::Value) {
+    use serde_json::Value;
+    fn tirar(v: &mut Value, chaves: &[&str]) {
+        if let Value::Object(o) = v {
+            for c in chaves {
+                o.remove(*c);
+            }
+        }
+    }
+    const PLANO: [&str; 5] = [
+        "nome",
+        "perfil",
+        "blocos",
+        "dias_ativos",
+        "tempo_livre_minutos_semana",
+    ];
+    match json {
+        // o estado
+        Value::Object(o) if o.contains_key("filas") => {
+            tirar(json, &PLANO);
+            if let Value::Object(o) = json {
+                o.insert("tempo_livre_blocos_semana".into(), 0.into());
+                for m in o
+                    .get_mut("materias")
+                    .into_iter()
+                    .flat_map(|m| m.as_object_mut())
+                {
+                    m.values_mut().for_each(|m| tirar(m, &["icone", "cor"]));
+                }
+                let filas = o.get_mut("filas").and_then(Value::as_object_mut);
+                for fila in filas.into_iter().flat_map(|f| f.values_mut()) {
+                    for a in fila.as_array_mut().into_iter().flatten() {
+                        tirar(a, &["tipo"]);
+                    }
+                }
+            }
+        }
+        // as operações
+        Value::Object(o) => {
+            if let Some(p) = o.get_mut("DefinirPlano") {
+                tirar(p, &PLANO);
+                if let Value::Object(p) = p {
+                    p.insert("tempo_livre_blocos_semana".into(), 0.into());
+                }
+            }
+            if let Some(Value::Array(c)) = o.get_mut("CriarMateria") {
+                c.iter_mut().for_each(|m| tirar(m, &["icone", "cor"]));
+            }
+            if let Some(a) = o.get_mut("CriarAssunto") {
+                tirar(a, &["tipo"]);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn no_plano_1<T: serde::Serialize>(valor: &T) -> Result<String, Box<dyn Error>> {
+    let mut json = serde_json::to_value(valor)?;
+    como_no_plano_1(&mut json);
+    Ok(json.to_string())
+}
+
+/// O banco como o Plano 1 o deixava: migrações 1 e 2, estado e operações em JSON do Plano 1
+/// (sem os campos do modelo ampliado), lote 1 feito. Devolve o estado lido desse JSON.
 fn banco_do_plano_1(caminho: &std::path::Path) -> Result<Estado, Box<dyn Error>> {
     let conexao = Connection::open(caminho)?;
     conexao.execute_batch(
@@ -123,15 +206,17 @@ fn banco_do_plano_1(caminho: &std::path::Path) -> Result<Estado, Box<dyn Error>>
         op.aplicar(&mut estado)?;
         conexao.execute(
             "INSERT INTO operacao (lote, autor, quando, dados, inversa) VALUES (1, 'Pessoa', '2026-12-14T10:00:00Z', ?1, ?2)",
-            [serde_json::to_string(&op)?, serde_json::to_string(&inversa)?],
+            [no_plano_1(&op)?, no_plano_1(&inversa)?],
         )?;
     }
-    conexao.execute(
-        "INSERT INTO estado (id, dados) VALUES (1, ?1)",
-        [serde_json::to_string(&estado)?],
-    )?;
+    let antigo = no_plano_1(&estado)?;
+    conexao.execute("INSERT INTO estado (id, dados) VALUES (1, ?1)", [&antigo])?;
     conexao.pragma_update(None, "user_version", 2)?;
-    Ok(estado)
+    // o Plano 1 não conhecia os campos novos: eles chegam com os padrões
+    let lido: Estado = antigo.parse()?;
+    assert_eq!(lido.tempo_livre_minutos_semana, 0);
+    assert!(lido.blocos.is_empty() && lido.materias.values().all(|m| m.cor.is_empty()));
+    Ok(lido)
 }
 
 #[test]
@@ -179,7 +264,18 @@ fn banco_novo_nasce_vazio_e_sem_estado() -> R {
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")?
         .query_map([], |l| l.get(0))?
         .collect::<Result<_, _>>()?;
-    for esperada in ["assunto", "celula", "fase", "feita", "materia", "plano"] {
+    for esperada in [
+        "assunto",
+        "bloco",
+        "celula",
+        "dia_ativo",
+        "fase",
+        "feita",
+        "fila",
+        "materia",
+        "perfil",
+        "plano",
+    ] {
         assert!(tabelas.iter().any(|t| t == esperada), "falta {esperada}");
     }
     assert!(!tabelas.iter().any(|t| t == "estado"));

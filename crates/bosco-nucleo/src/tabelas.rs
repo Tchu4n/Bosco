@@ -3,13 +3,14 @@
 
 use std::collections::BTreeMap;
 
-use jiff::civil::{Date, Weekday};
+use jiff::civil::{Date, Time, Weekday};
 use rusqlite::types::Type;
 use rusqlite::{OptionalExtension, Transaction, params};
 
 use crate::banco::Erro;
 use crate::modelo::{
-    Assunto, AssuntoId, Celula, Conteudo, Fase, Materia, MateriaId, Plano, Tarefa, TipoFase,
+    Aniversario, Assunto, AssuntoId, Bloco, Celula, Conteudo, Fase, Materia, MateriaId, Perfil,
+    Plano, Tarefa, TipoAssunto, TipoFase,
 };
 
 /// Troca tudo o que as tabelas guardam por `plano`.
@@ -21,26 +22,59 @@ use crate::modelo::{
 /// Falha do SQLite.
 pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
     for tabela in [
-        "feita", "assunto", "fila", "materia", "celula", "fase", "plano",
+        "feita",
+        "assunto",
+        "fila",
+        "materia",
+        "celula",
+        "fase",
+        "dia_ativo",
+        "bloco",
+        "perfil",
+        "plano",
     ] {
         tx.execute(&format!("DELETE FROM {tabela}"), [])?;
     }
     tx.execute(
-        "INSERT INTO plano (id, inicio, limite, tempo_livre_blocos_semana) VALUES (1, ?1, ?2, ?3)",
+        "INSERT INTO plano (id, nome, inicio, limite, tempo_livre_minutos_semana) VALUES (1, ?1, ?2, ?3, ?4)",
         params![
+            plano.nome,
             plano.inicio.to_string(),
             plano.limite.to_string(),
-            plano.tempo_livre_blocos_semana
+            plano.tempo_livre_minutos_semana
         ],
     )?;
+    tx.execute(
+        "INSERT INTO perfil (id, nome, aniversario_dia, aniversario_mes) VALUES (1, ?1, ?2, ?3)",
+        params![
+            plano.perfil.nome,
+            plano.perfil.aniversario.map(|a| a.dia),
+            plano.perfil.aniversario.map(|a| a.mes)
+        ],
+    )?;
+    let mut bloco = tx
+        .prepare_cached("INSERT INTO bloco (posicao, nome, inicio, fim) VALUES (?1, ?2, ?3, ?4)")?;
+    for (posicao, b) in (0_u32..).zip(&plano.blocos) {
+        bloco.execute(params![
+            posicao,
+            b.nome,
+            b.inicio.to_string(),
+            b.fim.to_string()
+        ])?;
+    }
+    let mut dia = tx.prepare_cached("INSERT INTO dia_ativo (ordem, dia_semana) VALUES (?1, ?2)")?;
+    for (ordem, d) in (0_u32..).zip(&plano.dias_ativos) {
+        dia.execute(params![ordem, d.to_monday_one_offset()])?;
+    }
     gravar_fases(tx, &plano.fases)?;
-    let mut materia = tx.prepare_cached("INSERT INTO materia (id, nome) VALUES (?1, ?2)")?;
+    let mut materia =
+        tx.prepare_cached("INSERT INTO materia (id, nome, icone, cor) VALUES (?1, ?2, ?3, ?4)")?;
     for (id, m) in &plano.materias {
-        materia.execute(params![id.0, m.nome])?;
+        materia.execute(params![id.0, m.nome, m.icone, m.cor])?;
     }
     let mut fila = tx.prepare_cached("INSERT INTO fila (materia) VALUES (?1)")?;
     let mut assunto = tx.prepare_cached(
-        "INSERT INTO assunto (id, materia, ordem, nome, blocos, adiamentos) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        "INSERT INTO assunto (id, materia, ordem, nome, blocos, adiamentos, tipo) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
     )?;
     for (id, assuntos) in &plano.filas {
         fila.execute([id.0])?;
@@ -51,7 +85,8 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
                 ordem,
                 a.nome,
                 a.blocos,
-                a.adiamentos
+                a.adiamentos,
+                tipo_do_assunto(a.tipo)
             ])?;
         }
     }
@@ -114,18 +149,32 @@ fn gravar_fases(tx: &Transaction<'_>, fases: &[Fase]) -> Result<(), Erro> {
 pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
     let cabecalho = tx
         .query_row(
-            "SELECT inicio, limite, tempo_livre_blocos_semana FROM plano WHERE id = 1",
+            "SELECT nome, inicio, limite, tempo_livre_minutos_semana FROM plano WHERE id = 1",
             [],
-            |l| Ok((data(l, 0)?, data(l, 1)?, l.get::<_, u8>(2)?)),
+            |l| {
+                Ok((
+                    l.get::<_, String>(0)?,
+                    data(l, 1)?,
+                    data(l, 2)?,
+                    l.get::<_, u16>(3)?,
+                ))
+            },
         )
         .optional()?;
-    let Some((inicio, limite, tempo_livre_blocos_semana)) = cabecalho else {
+    let Some((nome, inicio, limite, tempo_livre_minutos_semana)) = cabecalho else {
         return Ok(Plano::default());
     };
     let mut materias = BTreeMap::new();
-    let mut consulta = tx.prepare_cached("SELECT id, nome FROM materia ORDER BY id")?;
+    let mut consulta = tx.prepare_cached("SELECT id, nome, icone, cor FROM materia ORDER BY id")?;
     for linha in consulta.query_map([], |l| {
-        Ok((MateriaId(l.get(0)?), Materia { nome: l.get(1)? }))
+        Ok((
+            MateriaId(l.get(0)?),
+            Materia {
+                nome: l.get(1)?,
+                icone: l.get(2)?,
+                cor: l.get(3)?,
+            },
+        ))
     })? {
         let (id, materia) = linha?;
         materias.insert(id, materia);
@@ -136,7 +185,7 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
         filas.insert(MateriaId(linha?), Vec::new());
     }
     let mut consulta = tx.prepare_cached(
-        "SELECT id, materia, nome, blocos, adiamentos FROM assunto ORDER BY materia, ordem",
+        "SELECT id, materia, nome, blocos, adiamentos, tipo FROM assunto ORDER BY materia, ordem",
     )?;
     let assuntos = consulta.query_map([], |l| {
         Ok(Assunto {
@@ -145,6 +194,7 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
             nome: l.get(2)?,
             blocos: l.get(3)?,
             adiamentos: l.get(4)?,
+            tipo: tipo_de_assunto_lido(l, 5)?,
         })
     })?;
     for linha in assuntos {
@@ -164,14 +214,58 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
         })?
         .collect::<Result<_, _>>()?;
     Ok(Plano {
+        nome,
+        perfil: ler_perfil(tx)?,
+        blocos: ler_blocos(tx)?,
+        dias_ativos: ler_dias_ativos(tx)?,
         inicio,
         limite,
         fases: ler_fases(tx)?,
         materias,
         filas,
         feitas,
-        tempo_livre_blocos_semana,
+        tempo_livre_minutos_semana,
     })
+}
+
+fn ler_perfil(tx: &Transaction<'_>) -> Result<Perfil, Erro> {
+    let perfil = tx
+        .query_row(
+            "SELECT nome, aniversario_dia, aniversario_mes FROM perfil WHERE id = 1",
+            [],
+            |l| {
+                let dia: Option<i8> = l.get(1)?;
+                let mes: Option<i8> = l.get(2)?;
+                Ok(Perfil {
+                    nome: l.get(0)?,
+                    aniversario: dia.zip(mes).map(|(dia, mes)| Aniversario { dia, mes }),
+                })
+            },
+        )
+        .optional()?;
+    Ok(perfil.unwrap_or_default())
+}
+
+fn ler_blocos(tx: &Transaction<'_>) -> Result<Vec<Bloco>, Erro> {
+    let mut consulta = tx.prepare_cached("SELECT nome, inicio, fim FROM bloco ORDER BY posicao")?;
+    let blocos = consulta
+        .query_map([], |l| {
+            Ok(Bloco {
+                nome: l.get(0)?,
+                inicio: hora(l, 1)?,
+                fim: hora(l, 2)?,
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(blocos)
+}
+
+fn ler_dias_ativos(tx: &Transaction<'_>) -> Result<Vec<Weekday>, Erro> {
+    let mut consulta = tx.prepare_cached("SELECT dia_semana FROM dia_ativo ORDER BY ordem")?;
+    let dias = consulta
+        .query_map([], |l| dia_da_semana(l.get(0)?))?
+        .collect::<Result<_, _>>()?;
+    Ok(dias)
 }
 
 fn ler_fases(tx: &Transaction<'_>) -> Result<Vec<Fase>, Erro> {
@@ -199,7 +293,7 @@ fn ler_fases(tx: &Transaction<'_>) -> Result<Vec<Fase>, Erro> {
                 Ok(Celula {
                     dia_semana: dia_da_semana(l.get(0)?)?,
                     bloco: l.get(1)?,
-                    conteudo: conteudo(l.get::<_, String>(2)?, l.get(3)?, l.get(4)?)?,
+                    conteudo: conteudo(&l.get::<_, String>(2)?, l.get(3)?, l.get(4)?)?,
                 })
             })?;
             Some(linhas.collect::<Result<_, _>>()?)
@@ -225,17 +319,38 @@ fn tipo_da_fase(tipo: TipoFase) -> &'static str {
 }
 
 /// Um dado gravado que o núcleo não conhece: erro de leitura, não pânico.
-fn invalido(coluna: usize, texto: &str) -> rusqlite::Error {
-    rusqlite::Error::FromSqlConversionFailure(
-        coluna,
-        Type::Text,
-        format!("valor desconhecido: {texto}").into(),
-    )
+fn invalido(coluna: usize) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(coluna, Type::Text, "valor desconhecido".into())
+}
+
+fn tipo_do_assunto(tipo: TipoAssunto) -> &'static str {
+    match tipo {
+        TipoAssunto::Aula => "Aula",
+        TipoAssunto::Questoes => "Questoes",
+        TipoAssunto::Leitura => "Leitura",
+        TipoAssunto::Projeto => "Projeto",
+    }
+}
+
+fn tipo_de_assunto_lido(linha: &rusqlite::Row<'_>, coluna: usize) -> rusqlite::Result<TipoAssunto> {
+    let texto: String = linha.get(coluna)?;
+    match texto.as_str() {
+        "Aula" => Ok(TipoAssunto::Aula),
+        "Questoes" => Ok(TipoAssunto::Questoes),
+        "Leitura" => Ok(TipoAssunto::Leitura),
+        "Projeto" => Ok(TipoAssunto::Projeto),
+        _ => Err(invalido(coluna)),
+    }
+}
+
+fn hora(linha: &rusqlite::Row<'_>, coluna: usize) -> rusqlite::Result<Time> {
+    let texto: String = linha.get(coluna)?;
+    texto.parse().map_err(|_| invalido(coluna))
 }
 
 fn data(linha: &rusqlite::Row<'_>, coluna: usize) -> rusqlite::Result<Date> {
     let texto: String = linha.get(coluna)?;
-    texto.parse().map_err(|_| invalido(coluna, &texto))
+    texto.parse().map_err(|_| invalido(coluna))
 }
 
 fn tipo_lido(linha: &rusqlite::Row<'_>, coluna: usize) -> rusqlite::Result<TipoFase> {
@@ -244,26 +359,22 @@ fn tipo_lido(linha: &rusqlite::Row<'_>, coluna: usize) -> rusqlite::Result<TipoF
         "Conteudo" => Ok(TipoFase::Conteudo),
         "SoSimulados" => Ok(TipoFase::SoSimulados),
         "Folga" => Ok(TipoFase::Folga),
-        _ => Err(invalido(coluna, &texto)),
+        _ => Err(invalido(coluna)),
     }
 }
 
 fn dia_da_semana(n: i8) -> rusqlite::Result<Weekday> {
-    Weekday::from_monday_one_offset(n).map_err(|_| invalido(0, &n.to_string()))
+    Weekday::from_monday_one_offset(n).map_err(|_| invalido(0))
 }
 
-fn conteudo(
-    tipo: String,
-    materia: Option<u32>,
-    texto: Option<String>,
-) -> rusqlite::Result<Conteudo> {
-    match (tipo.as_str(), materia, texto) {
+fn conteudo(tipo: &str, materia: Option<u32>, texto: Option<String>) -> rusqlite::Result<Conteudo> {
+    match (tipo, materia, texto) {
         ("Materia", Some(id), _) => Ok(Conteudo::Materia(MateriaId(id))),
         ("Revisao", ..) => Ok(Conteudo::Revisao),
         ("Simulado", ..) => Ok(Conteudo::Simulado),
         ("AtividadeFixa", _, Some(texto)) => Ok(Conteudo::AtividadeFixa(texto)),
         ("Livre", ..) => Ok(Conteudo::Livre),
-        _ => Err(invalido(2, &tipo)),
+        _ => Err(invalido(2)),
     }
 }
 
