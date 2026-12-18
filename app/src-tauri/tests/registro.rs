@@ -39,6 +39,13 @@ fn chamar(janela: &WebviewWindow<MockRuntime>, cmd: &str, args: Value) -> Result
 
 /// Troca `de` por `para` (do mesmo tamanho) nos bytes do arquivo do banco; devolve quantas vezes.
 /// Só vale com o banco fechado (sem o arquivo `-wal` pendente).
+/// O banco com o plano de exemplo, que tem nomes de matéria e assunto.
+fn semeado(caminho: &Path) -> Result<Banco, Box<dyn Error>> {
+    let mut banco = bosco_app::preparar(caminho)?;
+    banco.semear_exemplo()?;
+    Ok(banco)
+}
+
 fn remendar(arquivo: &Path, de: &str, para: &str) -> Result<usize, Box<dyn Error>> {
     assert_eq!(de.len(), para.len());
     let mut bytes = std::fs::read(arquivo)?;
@@ -63,7 +70,7 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
     tracing::dispatcher::set_global_default(dispatch)?;
 
     // o banco tem o plano de exemplo (com nomes de matéria e assunto)
-    let banco = bosco_app::preparar(&pasta.join("bosco.db"))?;
+    let banco = semeado(&pasta.join("bosco.db"))?;
     let app = mock_builder()
         .invoke_handler(bosco_app::construtor().invoke_handler())
         .manage(Mutex::new(banco))
@@ -85,7 +92,7 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
     // erro real do núcleo, cujo texto repete conteúdo: o histórico gravado tem uma operação
     // ilegível, e o serde diz "unknown variant `AlquimiaSecret`"
     let b2 = pasta.join("b2.db");
-    bosco_app::preparar(&b2)?.criar_assuntos(Autor::IaMcp, "Física", vec!["Óptica".into()], 1)?;
+    semeado(&b2)?.criar_assuntos(Autor::IaMcp, "Física", vec!["Óptica".into()], 1)?;
     assert!(remendar(&b2, "RemoverAssunto", "AlquimiaSecret")? > 0);
     let app = mock_builder()
         .invoke_handler(bosco_app::construtor().invoke_handler())
@@ -103,7 +110,7 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
 
     // a abertura do banco (o setup) devolve só o texto sem conteúdo
     let b3 = pasta.join("b3.db");
-    drop(bosco_app::preparar(&b3)?);
+    drop(semeado(&b3)?);
     assert!(remendar(&b3, "\"Conteudo\"", "\"Alquimia\"")? > 0);
     // criar a pasta de dados: o texto devolvido e o registrado não levam o caminho
     let arquivo = pasta.join("arquivo-secreto");

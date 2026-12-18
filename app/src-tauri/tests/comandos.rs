@@ -30,7 +30,8 @@ fn banco(nome: &str) -> R<(PathBuf, Banco)> {
     let _ = std::fs::remove_dir_all(&pasta);
     std::fs::create_dir_all(&pasta)?;
     let caminho = pasta.join("bosco.db");
-    let banco = bosco_app::preparar(&caminho)?;
+    let mut banco = bosco_app::preparar(&caminho)?;
+    banco.semear_exemplo()?;
     Ok((caminho, banco))
 }
 
@@ -55,6 +56,22 @@ fn invocar(janela: &WebviewWindow<MockRuntime>, cmd: &str, args: Value) -> R<Val
     };
     let resposta = get_ipc_response(janela, pedido).map_err(|e| format!("{cmd} falhou: {e:?}"))?;
     Ok(resposta.deserialize()?)
+}
+
+#[test]
+fn banco_novo_comeca_vazio() -> R {
+    let pasta = std::env::temp_dir().join(format!("bosco-app-vazio-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    std::fs::create_dir_all(&pasta)?;
+    // decisão do dono (2026-12-18): o app instalado começa sem plano nenhum
+    let (_app, janela) = app(bosco_app::preparar(&pasta.join("bosco.db"))?)?;
+    assert_eq!(
+        invocar(&janela, "hoje", json!({ "data": "2027-01-11" }))?,
+        json!([])
+    );
+    assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(false));
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
 }
 
 #[test]

@@ -149,7 +149,7 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
 - [ ] Manual, com o dono: ligar o `bosco-mcp` ao agy e ao Claude Code; pedir "crie 10 assuntos de Física"; ver a mudança na tela em menos de **1 s**; desfazer pelo app e ver os 10 sumirem. A versão automática passa (`crates/bosco-mcp/tests/ponta_a_ponta.rs`). Passos:
   1. Compilar, na raiz do repositório: `cargo build --release -p bosco-mcp` e `cd app && pnpm tauri build --no-bundle`.
   2. Abrir o app (`target/release/bosco-app`; no Windows, no PowerShell: `& .\target\release\bosco-app.exe`).
-     - Com o banco vazio, ele grava o plano de exemplo: Manhã com Matemática, Tarde com Física (fila vazia) e Noite com Biologia.
+     - Com o banco vazio, ele grava o plano de exemplo: Manhã com Matemática, Tarde com Física (fila vazia) e Noite com Biologia. (Mudou em 2026-12-18, decisão do dono: o app começa vazio; para testar rápido, `bosco-mcp --importar`.)
      - Banco no Linux: `~/.local/share/dev.bosco.estudos/bosco.db`; no Windows (PowerShell): `"$env:APPDATA\dev.bosco.estudos\bosco.db"`.
   3. Ligar o conector, uma vez em cada IA:
      - Claude Code: `claude mcp add --scope user bosco -- ~/Documents/Projetos/Bosco/target/release/bosco-mcp ~/.local/share/dev.bosco.estudos/bosco.db`

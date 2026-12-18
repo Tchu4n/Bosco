@@ -244,7 +244,7 @@ impl Banco {
     }
 
     /// Grava o plano de exemplo da tela Hoje (`exemplo::operacoes`) como um lote da pessoa, só
-    /// se o banco nunca teve operação (nem desfeita: reabrir depois de desfazer tudo não semeia); devolve o número do lote, ou `None` se já havia plano.
+    /// se o banco nunca teve operação (nem desfeita: reabrir depois de desfazer tudo não semeia); devolve o número do lote, ou `None` se já havia plano. O app não chama: só os testes, para ter um plano com nomes.
     ///
     /// # Errors
     /// Falha do SQLite ou estado gravado ilegível; o estado não muda.

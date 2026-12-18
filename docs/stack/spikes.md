@@ -99,7 +99,7 @@ Código descartável, só depois da aprovação do dono. Cada spike tem de 1 a 2
     - Entraram `versao_dados`, em texto (o specta não exporta `i64`), e `desfazer`, que diz se havia o que desfazer.
   - **Atualização da tela:** a interface consulta `versao_dados` a cada 500 ms e relê o dia quando ele muda. É o único efeito da tela.
   - **Plano de exemplo:**
-    - Com o banco vazio, o app grava o plano de exemplo de `bosco_nucleo::exemplo` num lote que dá para desfazer. Para isso entrou a operação `DefinirPlano`, com inversa: datas, fases e tempo livre.
+    - Com o banco vazio, o app grava o plano de exemplo de `bosco_nucleo::exemplo` num lote que dá para desfazer. Para isso entrou a operação `DefinirPlano`, com inversa: datas, fases e tempo livre. **Mudou em 2026-12-18 (decisão do dono):** o app instalado começa vazio; o plano de exemplo ficou só para os testes e o `exemplo.html`.
     - O teste visual abre `exemplo.html`, com os dados do FigCraft. Os nomes de matéria e assunto vêm de `app/src/telas/semente.json`, gerado do mesmo plano de exemplo.
 - **Build:** `pnpm tauri build --no-bundle` compila no Linux (release, 2 min 40 s): `target/release/bosco-app`. O instalador fica para a tarefa 7.
 - **Linhas** (sem linhas em branco e sem comentários): 1.092 no total.

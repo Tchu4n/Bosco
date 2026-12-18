@@ -106,14 +106,12 @@ pub fn construtor<R: Runtime>() -> tauri_specta::Builder<R> {
     ])
 }
 
-/// Abre o banco e, se nunca teve operação, grava o plano de exemplo da tela Hoje.
+/// Abre o banco. Um banco novo começa vazio, sem plano (decisão do dono, 2026-12-18).
 ///
 /// # Errors
-/// O banco não abriu ou não gravou.
+/// O banco não abriu.
 pub fn preparar(caminho: &Path) -> Result<Banco, Erro> {
-    let mut banco = Banco::abrir(caminho)?;
-    banco.semear_exemplo()?;
-    Ok(banco)
+    Banco::abrir(caminho)
 }
 
 /// `preparar` para o setup: registra o erro (uma vez só) e devolve só o texto sem conteúdo da

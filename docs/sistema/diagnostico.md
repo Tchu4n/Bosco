@@ -2,12 +2,12 @@
 title: Diagnóstico e registro de erros
 date: 2026-12-18
 tags: [sistema, erros, log, suporte]
-status: proposta
+status: aprovada
 ---
 
 # Diagnóstico e registro de erros
 
-**Status:** proposta de 2026-12-18, aguarda o dono. Entra no Plano 2; o prompt da parte do Rust está em [Prompt: registro de erros](../planos/2026-12-18-prompt-log-de-erros.md).
+**Status:** aprovada pelo dono em 2026-12-18. O registro em arquivo já existe (crate `bosco-registro`); a tela (Copiar relatório, modo diagnóstico) entra no Plano 2. O prompt da parte do Rust está em [Prompt: registro de erros](../planos/2026-12-18-prompt-log-de-erros.md).
 
 O Bosco não tem conta nem servidor. Quando algo dá errado na máquina da pessoa, o app guarda um registro local que ela pode mandar a quem dá suporte. Nada sai do computador sozinho.
 
@@ -31,6 +31,6 @@ O Bosco não tem conta nem servidor. Quando algo dá errado na máquina da pesso
 ## Fora daqui
 
 - Envio automático de erros: não existe (o app é local e sem conta).
-- O plano de exemplo e a página do teste visual são assunto da versão de desenvolvimento, não deste registro.
+- O plano de exemplo e a página do teste visual são assunto dos testes, não deste registro (o app instalado começa vazio).
 
 Related: [Sistema](INDEX.md) · [Operações, desfazer e IA](operacoes-desfazer-ia.md)
