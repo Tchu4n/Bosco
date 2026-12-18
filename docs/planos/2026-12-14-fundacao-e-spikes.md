@@ -146,7 +146,7 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
 - [x] Teste `duas_conexoes_gravando`: dois processos gravam 200 lotes cada, ao mesmo tempo, com transações IMMEDIATE e `busy_timeout` de 5 s → 400 lotes no banco e nenhum erro. Calibrado em 2026-12-15 (decisão do dono): em vez de "200 seguidos", cada processo grava 20 rajadas de 10 lotes com 200 ms entre elas, largando juntos pela barreira; o total e o critério não mudam.
 - [x] Teste `leitura_antes_da_escrita`: cada lote lê o estado antes de gravar (como o desfazer faz) e mesmo assim nenhum `SQLITE_BUSY` chega a quem chamou (A-09).
 - [x] Teste `versao_muda_com_escrita_externa`: o processo B grava e `versao_dados` do processo A muda.
-- [ ] Manual, com o dono: ligar o `bosco-mcp` ao agy e ao Claude Code; pedir "crie 10 assuntos de Física"; ver a mudança na tela em menos de **1 s**; desfazer pelo app e ver os 10 sumirem. A versão automática passa (`crates/bosco-mcp/tests/ponta_a_ponta.rs`). Passos:
+- [x] Manual, com o dono: ligar o `bosco-mcp` ao agy e ao Claude Code; pedir "crie 10 assuntos de Física"; ver a mudança na tela em menos de **1 s**; desfazer pelo app e ver os 10 sumirem. A versão automática passa (`crates/bosco-mcp/tests/ponta_a_ponta.rs`). Feito em 2026-12-18: pelo Claude Code no Linux (0,36 s) e pelo agente do Antigravity (o mesmo motor do agy) no Windows da cliente, que criou, listou e desfez; o dono viu a tela mudar rápido e o Refazer/Desfazer do app agir sobre o lote da IA. Passos:
   1. Compilar, na raiz do repositório: `cargo build --release -p bosco-mcp` e `cd app && pnpm tauri build --no-bundle`.
   2. Abrir o app (`target/release/bosco-app`; no Windows, no PowerShell: `& .\target\release\bosco-app.exe`).
      - Com o banco vazio, ele grava o plano de exemplo: Manhã com Matemática, Tarde com Física (fila vazia) e Noite com Biologia. (Mudou em 2026-12-18, decisão do dono: o app começa vazio; para testar rápido, `bosco-mcp --importar`.)
@@ -193,7 +193,7 @@ Fixture mínima dos testes (salvo o de desempenho): plano de 2 semanas a partir 
 
 ### Tarefa 8: fechar o Plano 1
 
-- [ ] Atualizar cada ADR com o resultado do spike dele (confirmado ou de volta para o dono).
+- [x] Atualizar cada ADR com o resultado do spike dele (confirmado ou de volta para o dono).
 - [ ] Se tudo passar: escrever o Plano 2 (o núcleo de verdade: o modelo de dados completo, as fatias do [workflow](../workflow.md) e as telas na ordem de valor).
 
 Related: [Planos](../INDEX.md) · [Spikes](../stack/spikes.md) · [Stack](../decisoes/2026-12-14-stack.md)

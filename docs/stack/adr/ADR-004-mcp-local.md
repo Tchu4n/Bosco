@@ -7,7 +7,7 @@ status: aceita
 
 # ADR-004: servidor MCP local
 
-**Status:** Aceita em 2026-12-14 pelo dono. **Confirmada** pelo spike 3 nos testes automáticos; falta o teste manual com a IA.
+**Status:** Aceita em 2026-12-14 pelo dono. **Confirmada** pelo spike 3: testes automáticos e teste manual com duas IAs (2026-12-18).
 
 ## Contexto
 A IA da pessoa (Antigravity ou Claude, em app ou terminal) liga ao Bosco por conector MCP local ([spec da IA](../../specs/2026-12-14-assistente-ia-design.md)). A IA abre o conector como outro processo, que pode rodar com o app aberto ou fechado.
@@ -30,6 +30,7 @@ Um binário `bosco-mcp` em Rust usando o rmcp, o SDK Rust oficial (stdio). As fe
 ## Resultado dos spikes
 - **Spike 3 (2026-12-15):** dois processos de verdade gravando no mesmo banco, sem `database is locked` e sem escrita perdida, no Linux e no Windows (CI). O `bosco-mcp` cria 10 assuntos e a tela os vê pelo `data_version`.
 - **Limite conhecido:** um processo que segure o banco por mais de 5 s seguidos faz o outro desistir. No Windows cada gravação leva cerca de 20 ms (10 vezes o Linux); com rajadas realistas, a maior espera foi 0,32 s. O `bosco-mcp` grava um pedido de cada vez e recebe listas numa chamada só (decisão do dono, 2026-12-15).
-- **Teste manual (2026-12-18, Linux):** pelo Claude Code, a tela mostrou os 10 assuntos 0,36 s depois da gravação, e o Desfazer do app os tirou. Falta repetir pelo agy.
+- **Teste manual (2026-12-18, Linux):** pelo Claude Code, a tela mostrou os 10 assuntos 0,36 s depois da gravação, e o Desfazer do app os tirou.
+- **Teste manual (2026-12-18, Windows da cliente):** o agente do Antigravity (o mesmo motor do agy, que não está instalado lá) ligou o `bosco-mcp` pela configuração de MCP dele, criou Teste 1 a Teste 10 em Física numa chamada só, listou e desfez. O dono viu a tela do Bosco mudar rápido, sem cronômetro, a cada passo. Cada chamada ao conector levou 8 a 21 ms, e abrir o conector levou 1,1 s.
 
 Related: [ADRs](INDEX.md) · [Brainstorm](../BRAINSTORM.md)
