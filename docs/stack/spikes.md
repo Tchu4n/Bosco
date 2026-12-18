@@ -116,6 +116,13 @@ Código descartável, só depois da aprovação do dono. Cada spike tem de 1 a 2
   - O app buildado abriu no Linux (WebKitGTK) com estilos, fonte e ícones. O IPC sob a CSP não foi exercitado, porque a tela ainda não chama o `hoje`.
 - **Leitura honesta:** os dois critérios passaram no Linux: fidelidade (< 2%) e ajustes forçados (1, longe do limite de 10). Pelo critério, o ADR-006 (Mantine) se sustenta. Falta o número no Windows.
 
+## Spike 5: instalar e rodar no Windows da cliente (2026-12-18)
+- **Instalação:** o instalador sem assinatura do CI instalou, abriu, gravou e reabriu no Windows do dono e no da cliente. Não pediu WebView2. O aviso do Windows não apareceu, porque o arquivo não veio pelo navegador; o dono decidiu não testar por esse caminho.
+- **Memória:** Windows 11 da cliente (4 GB), instalador do run 50339765283, plano ENEM Medicina importado (`bosco-mcp --importar`), conector ligado, ~10 min de uso.
+  - **138 MB** de memória privada (`WorkingSetPrivate`, a coluna Memória do Gerenciador de Tarefas) em 8 processos: o app, os `msedgewebview2.exe` filhos dele e o `bosco-mcp`.
+  - O conjunto de trabalho inteiro (`WorkingSet64`) deu 442 MB. Ele conta uma vez por processo as bibliotecas que a WebView2 compartilha, por isso não é a medida do critério.
+- **Leitura honesta:** passou na meta de < 250 MB, com folga. O ADR-001 (Tauri) se sustenta. Foi uma medida só, num momento só, sem acompanhar o pico durante os 10 minutos.
+
 ## Respondido pelo dono (2026-12-14)
 Computador da cliente: Ryzen 3, 4 GB, Windows. Prioridade: código confiável gerado pelo Claude Code, sem precisar auditar. Prazo de janeiro: não importa. Backup: arquivo exportado. Instalador: sem assinatura.
 
