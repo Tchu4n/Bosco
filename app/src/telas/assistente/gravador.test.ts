@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { Gravador } from './gravador';
+import { esperarAntesDeFechar, Gravador } from './gravador';
 
-const ok = { erros: [], avisos: [] };
+const ok = { erros: [], avisos: [], materias_com_erro: [] };
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -21,10 +21,10 @@ describe('Gravador', () => {
   });
 
   it('descarregar grava na hora o que estava esperando e devolve a conferência', async () => {
-    const gravar = vi.fn().mockResolvedValue({ erros: ['sem_materia'], avisos: [] });
+    const gravar = vi.fn().mockResolvedValue({ erros: ['sem_materia'], avisos: [], materias_com_erro: [] });
     const g = new Gravador<string>(gravar, vi.fn(), vi.fn(), 300);
     g.agendar('x');
-    expect(await g.descarregar()).toEqual({ erros: ['sem_materia'], avisos: [] });
+    expect(await g.descarregar()).toEqual({ erros: ['sem_materia'], avisos: [], materias_com_erro: [] });
     expect(gravar).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1000);
     expect(gravar).toHaveBeenCalledTimes(1);
@@ -44,7 +44,7 @@ describe('Gravador', () => {
     g.agendar('2');
     void g.descarregar();
     await vi.advanceTimersByTimeAsync(0);
-    respostas[0]({ erros: ['velho'], avisos: [] } as never);
+    respostas[0]({ erros: ['velho'], avisos: [], materias_com_erro: [] } as never);
     await vi.advanceTimersByTimeAsync(0);
     respostas[1](ok);
     await vi.advanceTimersByTimeAsync(0);
@@ -94,5 +94,52 @@ describe('Gravador', () => {
     g.agendar('2');
     await g.descarregar();
     expect(gravar).toHaveBeenCalledTimes(2);
+  });
+
+  it('na falha o valor volta a esperar e a próxima tentativa grava o mesmo valor', async () => {
+    const gravar = vi.fn().mockRejectedValueOnce('io').mockResolvedValue(ok);
+    const g = new Gravador<string>(gravar, vi.fn(), vi.fn(), 300);
+    g.agendar('resposta');
+    await g.descarregar();
+    expect(await g.descarregar()).toEqual(ok);
+    expect(gravar.mock.calls.map((c) => c[0])).toEqual(['resposta', 'resposta']);
+  });
+
+  it('na falha, um valor mais novo não é trocado pelo velho', async () => {
+    let falhar: (e: unknown) => void = () => undefined;
+    const gravar = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((_, rejeitar) => (falhar = rejeitar)))
+      .mockResolvedValue(ok);
+    const g = new Gravador<string>(gravar, vi.fn(), vi.fn(), 300);
+    g.agendar('velha');
+    void g.descarregar();
+    await vi.advanceTimersByTimeAsync(0);
+    g.agendar('nova');
+    falhar('io');
+    await g.descarregar();
+    expect(gravar.mock.calls.map((c) => c[0])).toEqual(['velha', 'nova']);
+  });
+});
+
+describe('esperarAntesDeFechar', () => {
+  it('espera a gravação terminar antes de liberar', async () => {
+    let fim: () => void = () => undefined;
+    const liberou = vi.fn();
+    void esperarAntesDeFechar(() => new Promise<void>((r) => (fim = r)), 1500).then(liberou);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(liberou).not.toHaveBeenCalled();
+    fim();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(liberou).toHaveBeenCalled();
+  });
+
+  it('não prende a janela: passado o tempo máximo, libera', async () => {
+    const liberou = vi.fn();
+    void esperarAntesDeFechar(() => new Promise<void>(() => undefined), 1500).then(liberou);
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(liberou).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2);
+    expect(liberou).toHaveBeenCalled();
   });
 });

@@ -44,7 +44,7 @@ function Formulario({ inicial, aoFechar, aoSalvar }: Omit<Props, 'aberto' | 'tit
         </div>
         <div className={e.opcoes} role="group" aria-labelledby="rotulo-cor">
           {CORES_DE_MATERIA.map((cor, i) => (
-            <button key={cor} type="button" className={e.amostra} aria-label={NOMES_DAS_CORES[i]} aria-pressed={v.cor === cor} style={{ background: coresDaMateria(cor).fundo }} onClick={() => setV({ ...v, cor })} />
+            <button key={cor} type="button" className={`${e.amostra} foco`} aria-label={NOMES_DAS_CORES[i]} aria-pressed={v.cor === cor} style={{ background: coresDaMateria(cor).fundo }} onClick={() => setV({ ...v, cor })} />
           ))}
         </div>
       </div>
@@ -56,7 +56,7 @@ function Formulario({ inicial, aoFechar, aoSalvar }: Omit<Props, 'aberto' | 'tit
           {ICONES_DE_MATERIA.map((icone, i) => {
             const Icone = iconeDaMateria(icone);
             return (
-              <button key={icone} type="button" className={e.iconeOpcao} aria-label={NOMES_DOS_ICONES[i]} aria-pressed={v.icone === icone} onClick={() => setV({ ...v, icone })}>
+              <button key={icone} type="button" className={`${e.iconeOpcao} foco`} aria-label={NOMES_DOS_ICONES[i]} aria-pressed={v.icone === icone} onClick={() => setV({ ...v, icone })}>
                 <Icone size={18} />
               </button>
             );

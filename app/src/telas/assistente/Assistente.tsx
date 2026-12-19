@@ -1,4 +1,5 @@
 import { Alert, Text, Title } from '@mantine/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { CaretLeftIcon, CaretRightIcon, CheckIcon, XIcon } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -8,7 +9,7 @@ import c from './Assistente.module.css';
 import { Assuntos } from './Assuntos';
 import { Datas } from './Datas';
 import { Dia } from './Dia';
-import { Gravador } from './gravador';
+import { esperarAntesDeFechar, Gravador } from './gravador';
 import { Materias } from './Materias';
 import type { PropsPasso } from './passo';
 import { Perfil } from './Perfil';
@@ -50,6 +51,7 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
   const falhaAtual = useRef<string | undefined>(undefined);
   const [invalidos, setInvalidos] = useState<ReadonlySet<string>>(new Set());
   const [previa, setPrevia] = useState<Previa_Serialize>();
+  const [falhaPrevia, setFalhaPrevia] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [erroDoComecar, setErroDoComecar] = useState<string>();
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -81,7 +83,27 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
     void gravador.descarregar();
     const fechar = () => void gravador.descarregar();
     window.addEventListener('pagehide', fechar);
-    return () => window.removeEventListener('pagehide', fechar);
+    // fechar a janela espera a gravação terminar (no máximo 1,5 s); fora do Tauri não há janela para vigiar
+    let soltar: (() => void) | undefined;
+    let vivo = true;
+    try {
+      const janela = getCurrentWindow();
+      void janela
+        .onCloseRequested(async (e) => {
+          e.preventDefault();
+          await esperarAntesDeFechar(() => gravador.descarregar(), 1500);
+          await janela.destroy();
+        })
+        .then((f) => (vivo ? (soltar = f) : f()))
+        .catch(() => undefined);
+    } catch {
+      /* sem janela do Tauri */
+    }
+    return () => {
+      vivo = false;
+      soltar?.();
+      window.removeEventListener('pagehide', fechar);
+    };
   }, [gravador]);
 
   const mudar = useCallback(
@@ -100,8 +122,12 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
     primeiraPrevia.current = false;
     const espera = setTimeout(() => {
       commands.previa(r).then(
-        (p) => atual && setPrevia(p),
-        () => undefined, // fica a prévia anterior; a gravação é que avisa de falha
+        (p) => {
+          if (!atual) return;
+          setPrevia(p);
+          setFalhaPrevia(false);
+        },
+        () => atual && setFalhaPrevia(true), // fica a prévia anterior
       );
     }, atraso);
     return () => {
@@ -163,8 +189,9 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
   const passo = Math.min(Math.max(r.passo, 1), RESUMO);
   const resumo = passo === RESUMO;
   const erros = conferencia?.erros ?? [];
-  const podeContinuar = conferencia !== undefined && erros.length === 0 && invalidos.size === 0 && falha === undefined;
-  const propsDoPasso: PropsPasso = { r, mudar, erros, avisos: conferencia?.avisos ?? [], marcar };
+  // com falha de gravação o botão fica ligado: é a nova tentativa (a resposta continua esperando para ser gravada)
+  const podeContinuar = invalidos.size === 0 && (falha !== undefined || (conferencia !== undefined && erros.length === 0));
+  const propsDoPasso: PropsPasso = { r, mudar, erros, avisos: conferencia?.avisos ?? [], marcar, previa, materiasComErro: conferencia?.materias_com_erro ?? [] };
   const Corpo = resumo ? undefined : PASSOS[passo - 1].Corpo;
 
   return (
@@ -183,7 +210,7 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
               {passo} de 5
             </div>
           )}
-          <button type="button" className={c.sair} aria-label="Sair do assistente" onClick={() => void sair()}>
+          <button type="button" className={`${c.sair} foco`} aria-label="Sair do assistente" onClick={() => void sair()}>
             <XIcon size={16} weight="bold" />
           </button>
         </header>
@@ -199,9 +226,15 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
           </Alert>
         )}
 
+        {falhaPrevia && (
+          <Alert className={c.aviso} title="Algo deu errado">
+            Não deu para montar a prévia do plano agora. Suas respostas continuam guardadas.
+          </Alert>
+        )}
+
         <div className={c.corpo}>
           {Corpo && <Corpo key={passo} {...propsDoPasso} />}
-          {resumo && <Resumo r={r} previa={previa} aoAjustar={irPara} />}
+          {resumo && <Resumo r={r} previa={previa} erros={erros} aoAjustar={irPara} />}
           {erroDoComecar && (
             <Alert className={c.aviso} title="Não deu para começar">
               {erroDoComecar}

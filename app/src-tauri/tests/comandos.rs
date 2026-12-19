@@ -336,3 +336,17 @@ fn linhas_da_lista_devolve_as_linhas_limpas_sem_gravar() -> R {
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }
+
+#[test]
+fn comandos_de_padroes_do_assistente() -> R {
+    let (pasta, banco) = banco_vazio("padroes")?;
+    let (_app, janela) = app(banco, &pasta)?;
+    let s = invocar(&janela, "sugestao_de_materia", json!({ "posicao": 1 }))?;
+    assert_eq!(s, json!({ "icone": "atom", "cor": "materia/fis" }));
+    let b = invocar(&janela, "bloco_novo", json!({ "blocos": [{ "nome": "Manhã", "inicio": "06:00:00", "fim": "10:50:00" }] }))?;
+    assert_eq!(b, json!({ "nome": "Bloco 2", "inicio": "10:50:00", "fim": "11:50:00" }));
+    let d = invocar(&janela, "data_da_reta_final", json!({ "limite": "2027-11-07", "semanas": 8 }))?;
+    assert_eq!(d, json!("2027-09-12"));
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}

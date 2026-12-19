@@ -26,6 +26,12 @@ export const commands = {
 	novoRascunho: (modelo: Modelo, hoje: string, options?: InvokeOptions) => __TAURI_INVOKE<Rascunho_Serialize>("novo_rascunho", { modelo, hoje }, options),
 	/** O retrato do plano que o rascunho `r` daria; não grava. */
 	previa: (r: Rascunho_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Previa_Serialize>("previa", { r }, options),
+	/** O ícone e a cor sugeridos para a matéria que entra na `posicao` da lista (a partir de 0). */
+	sugestaoDeMateria: (posicao: number, options?: InvokeOptions) => __TAURI_INVOKE<SugestaoDeMateria>("sugestao_de_materia", { posicao }, options),
+	/** O bloco que "+ Bloco" acrescenta depois dos `blocos` de agora. */
+	blocoNovo: (blocos: Bloco[], options?: InvokeOptions) => __TAURI_INVOKE<Bloco>("bloco_novo", { blocos }, options),
+	/** O dia em que a reta final começa se for `semanas` semanas antes da data `limite`. */
+	dataDaRetaFinal: (limite: string, semanas: number, options?: InvokeOptions) => __TAURI_INVOKE<string>("data_da_reta_final", { limite, semanas }, options),
 	/**
 	 * Grava o rascunho (mesmo com erros: Voltar não apaga nada) e devolve a conferência do passo
 	 * em que a pessoa está.
@@ -206,6 +212,11 @@ export type Conferencia_Deserialize = {
 	erros: string[],
 	/**  O que só se avisa: não impede. */
 	avisos: AvisoRascunho[],
+	/**
+	 *  As matérias (posição em `Rascunho::materias`) com erro de nome e o código do erro
+	 *  (`nome_de_materia_invalido` ou `nome_de_materia_repetido`), para a tela apontar a linha.
+	 */
+	materias_com_erro: ([number, string])[],
 };
 
 /**
@@ -217,6 +228,11 @@ export type Conferencia_Serialize = {
 	erros: string[],
 	/**  O que só se avisa: não impede. */
 	avisos: AvisoRascunho[],
+	/**
+	 *  As matérias (posição em `Rascunho::materias`) com erro de nome e o código do erro
+	 *  (`nome_de_materia_invalido` ou `nome_de_materia_repetido`), para a tela apontar a linha.
+	 */
+	materias_com_erro: ([number, string])[],
 };
 
 /**  O que uma célula (dia × bloco) da grade semanal recebe. */
@@ -317,6 +333,10 @@ export type Previa_Deserialize = {
 	semana: Celula_Deserialize[],
 	/**  Nome e quantidade de assuntos de cada matéria marcada, na mesma ordem. */
 	assuntos_por_materia: ([string, number])[],
+	/**  Meses inteiros do início à data limite; 0 sem data limite válida. */
+	meses: number,
+	/**  Semanas da reta final que vale até a data limite, se for um número exato. */
+	semanas_da_reta_final?: number | null,
 };
 
 /**
@@ -337,6 +357,10 @@ export type Previa_Serialize = {
 	semana: Celula_Serialize[],
 	/**  Nome e quantidade de assuntos de cada matéria marcada, na mesma ordem. */
 	assuntos_por_materia: ([string, number])[],
+	/**  Meses inteiros do início à data limite; 0 sem data limite válida. */
+	meses: number,
+	/**  Semanas da reta final que vale até a data limite, se for um número exato. */
+	semanas_da_reta_final: number | null,
 };
 
 /**
@@ -408,6 +432,12 @@ export type Situacao =
 "SemPlano" | "AntesDoInicio" | "DiaDeEstudo" | 
 /**  Dia fora dos `dias_ativos`, ou numa fase de Folga. */
 "DiaLivre" | "DepoisDoLimite";
+
+/**  Ícone e cor sugeridos para uma matéria nova. */
+export type SugestaoDeMateria = {
+	icone: string,
+	cor: string,
+};
 
 /**  Um assunto (ou uma parte dele) encaixado num bloco de um dia. */
 export type Tarefa = {

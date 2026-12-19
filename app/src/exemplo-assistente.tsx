@@ -80,7 +80,18 @@ function conferir(r: Rascunho_Serialize): Conferencia_Serialize {
     if (r.blocos.length === 0) erros.push('sem_bloco');
     if (r.dias_ativos.length === 0) erros.push('sem_dia');
   }
-  return { erros, avisos };
+  const materiasComErro: [number, string][] = [];
+  if (todos || r.passo === 3) {
+    const vistos = new Set<string>();
+    r.materias.forEach((m, i) => {
+      if (!m.marcada) return;
+      const n = m.nome.trim();
+      if (n === '' || n.length > 24) materiasComErro.push([i, 'nome_de_materia_invalido']);
+      else if (vistos.has(n)) materiasComErro.push([i, 'nome_de_materia_repetido']);
+      vistos.add(n);
+    });
+  }
+  return { erros, avisos, materias_com_erro: materiasComErro };
 }
 
 const GRADE = ['11111S', '23R46S', '54235.'];
@@ -102,7 +113,11 @@ function previa(r: Rascunho_Serialize): Previa_Serialize {
       semana.push({ dia_semana: dia, bloco, conteudo: letra === 'S' ? 'Simulado' : letra === 'R' ? 'Revisao' : n >= 1 && n <= marcadas.length ? { Materia: n } : 'Livre' });
     }),
   );
+  const reta = fases.find((f) => f.tipo === 'SoSimulados');
+  const dias = reta && r.limite ? (Date.parse(r.limite) - Date.parse(reta.inicio)) / 86_400_000 : 0;
   return {
+    meses: valido && r.limite ? Math.floor((Date.parse(r.limite) - Date.parse(r.inicio)) / (86_400_000 * 30.4)) : 0,
+    semanas_da_reta_final: dias > 0 && dias % 7 === 0 ? dias / 7 : null,
     saudacao: r.perfil.nome === '' ? 'Bom dia' : `Bom dia, ${r.perfil.nome}`,
     fases,
     materias: marcadas,
@@ -115,10 +130,26 @@ mockIPC(async (cmd, args) => {
   janela.__chamadas.push({ cmd, args: args as Record<string, unknown> });
   const r = (args as { r?: Rascunho_Serialize }).r;
   if (cmd === 'salvar_rascunho' && r) {
-    if (consulta.has('falha-salvar')) throw 'io';
+    if (consulta.has('falha-salvar') && (window as unknown as { __falhaSalvar?: boolean }).__falhaSalvar !== false) throw 'io';
     return conferir(r);
   }
-  if (cmd === 'previa' && r) return previa(r);
+  if (cmd === 'previa' && r) {
+    if (consulta.has('falha-previa')) throw 'io';
+    return previa(r);
+  }
+  if (cmd === 'sugestao_de_materia') {
+    const i = Number((args as { posicao: number }).posicao) % 7;
+    return { icone: ['sigma', 'atom', 'flask', 'dna', 'book-open-text', 'globe', 'leaf'][i], cor: ['mat', 'fis', 'qui', 'bio', 'lin', 'hum', 'nat'].map((c) => `materia/${c}`)[i] };
+  }
+  if (cmd === 'bloco_novo') {
+    const blocos = (args as { blocos: { fim: string }[] }).blocos;
+    const inicio = blocos.at(-1)?.fim ?? '08:00:00';
+    return { nome: `Bloco ${blocos.length + 1}`, inicio, fim: `${String(Number(inicio.slice(0, 2)) + 1).padStart(2, '0')}${inicio.slice(2)}` };
+  }
+  if (cmd === 'data_da_reta_final') {
+    const { limite, semanas } = args as { limite: string; semanas: number };
+    return new Date(Date.parse(limite) - semanas * 7 * 86_400_000).toISOString().slice(0, 10);
+  }
   if (cmd === 'comecar') {
     if (consulta.has('falha-comecar')) throw 'sem_materia';
     return null;

@@ -497,3 +497,50 @@ fn grade_do_enem_vem_do_nome_da_materia() {
     };
     assert_eq!(nomes(&normal), nomes(&trocado));
 }
+
+#[test]
+fn previa_traz_meses_e_semanas_da_reta_final() {
+    let mut r = Rascunho::novo(Modelo::Enem, d(2026, 12, 18));
+    r.inicio = d(2027, 1, 4);
+    r.limite = Some(d(2027, 11, 7));
+    let p = r.previa();
+    assert_eq!(p.meses, 10);
+    assert_eq!(p.semanas_da_reta_final, Some(9));
+    r.reta_final = RetaFinal::Personalizada(d(2027, 9, 12));
+    assert_eq!(r.previa().semanas_da_reta_final, Some(8));
+    r.reta_final = RetaFinal::Personalizada(d(2027, 9, 13));
+    assert_eq!(r.previa().semanas_da_reta_final, None);
+    r.reta_final = RetaFinal::Sem;
+    assert_eq!(r.previa().semanas_da_reta_final, None);
+    // plano curto: o Padrão vira Sem e não há reta final para mostrar
+    r.limite = Some(d(2027, 2, 1));
+    r.reta_final = RetaFinal::Padrao;
+    let curto = r.previa();
+    assert_eq!((curto.meses, curto.semanas_da_reta_final), (0, None));
+    r.limite = None;
+    assert_eq!(r.previa().meses, 0);
+}
+
+#[test]
+fn conferencia_aponta_a_materia_com_erro() {
+    let mut r = Rascunho::novo(Modelo::DoZero, d(2026, 12, 18));
+    let m = |nome: &str| MateriaDoRascunho {
+        nome: nome.into(),
+        icone: "atom".into(),
+        cor: "materia/fis".into(),
+        marcada: true,
+        assuntos: vec![],
+    };
+    let mut desmarcada = m("Física");
+    desmarcada.marcada = false;
+    r.materias = vec![m("Física"), desmarcada, m("Física"), m(""), m("Química")];
+    let c = r.conferir(3);
+    assert_eq!(
+        c.materias_com_erro,
+        vec![
+            (2, "nome_de_materia_repetido".to_owned()),
+            (3, "nome_de_materia_invalido".to_owned())
+        ]
+    );
+    assert!(r.conferir(2).materias_com_erro.is_empty());
+}

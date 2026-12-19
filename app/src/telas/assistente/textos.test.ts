@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MateriaDoRascunho } from '../../bindings';
-import { erroDaMateria, mensagemDoErro } from './textos';
-
-const m = (nome: string, marcada = true): MateriaDoRascunho => ({ nome, icone: 'atom', cor: 'materia/fis', marcada, assuntos: [] });
+import { mensagemDoErro, passoDoErro } from './textos';
 
 describe('mensagens de erro', () => {
   it('traduz cada código fixo para uma frase', () => {
@@ -17,9 +14,16 @@ describe('mensagens de erro', () => {
   });
 });
 
-describe('erro de cada matéria', () => {
-  it('acha a matéria repetida (a segunda) e a de nome inválido', () => {
-    const lista = [m('Física'), m('Química'), m(' Física '), m(''), m('x'.repeat(25)), m('Física', false)];
-    expect(lista.map((_, i) => erroDaMateria(lista, i))).toEqual([undefined, undefined, 'repetido', 'invalido', 'invalido', undefined]);
+describe('passo de cada erro', () => {
+  it('leva o Ajustar do Resumo ao passo certo', () => {
+    expect(passoDoErro('nome_longo')).toBe(1);
+    expect(passoDoErro('aniversario_invalido')).toBe(1);
+    expect(passoDoErro('sem_data_limite')).toBe(2);
+    expect(passoDoErro('limite_antes_do_inicio')).toBe(2);
+    expect(passoDoErro('sem_materia')).toBe(3);
+    expect(passoDoErro('nome_de_materia_repetido')).toBe(3);
+    expect(passoDoErro('blocos_sobrepostos')).toBe(4);
+    expect(passoDoErro('sem_dia')).toBe(4);
+    expect(passoDoErro('algo_novo')).toBeUndefined();
   });
 });

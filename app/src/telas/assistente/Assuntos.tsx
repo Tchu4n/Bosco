@@ -8,19 +8,18 @@ import { ColarLista } from '../modais/ColarLista';
 import { NovoAssunto } from '../modais/NovoAssunto';
 import { rotuloAssuntos } from '../modais/formulario';
 import c from './Assistente.module.css';
-import { mesesDoPlano } from './datas';
 import { acrescentarAssuntos, limparAssuntos } from './edicao';
 import type { PropsPasso } from './passo';
 
 type Como = 'importar' | 'digitar';
 
 /** Passo 5: de onde vêm os assuntos? Por matéria: Importar cronograma (lista colada), Digitar ou Depois. */
-export function Assuntos({ r, mudar }: PropsPasso) {
+export function Assuntos({ r, mudar, previa }: PropsPasso) {
   const [aberto, setAberto] = useState<{ como: Como; i: number }>();
   const [ultimo, setUltimo] = useState<Record<number, Como>>({});
   // os modais pedem um id por matéria: o da lista são as posições no rascunho
   const marcadas = r.materias.flatMap((m, i) => (m.marcada ? [{ id: i, nome: m.nome }] : []));
-  const meses = mesesDoPlano(r.inicio, r.limite);
+  const meses = previa?.meses ?? 0; // contados pelo núcleo
   const longo = meses >= 6;
 
   const fechar = () => setAberto(undefined);

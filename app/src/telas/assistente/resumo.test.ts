@@ -24,6 +24,8 @@ const previa: Previa_Serialize = {
     { dia_semana: 6, bloco: 0, conteudo: 'Simulado' },
   ],
   assuntos_por_materia: [],
+  meses: 10,
+  semanas_da_reta_final: 9,
 };
 
 describe('textos do Resumo', () => {

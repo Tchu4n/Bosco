@@ -1,5 +1,5 @@
 import { TextInput } from '@mantine/core';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { lerData, lerDiaMes, lerHora, mascara, mascaraHora } from './datas';
 
@@ -26,6 +26,17 @@ type Config<T> = { mascarar: (t: string) => string; completo: (t: string) => boo
  *  rascunho; o que ainda não vale fica só aqui, marcado, e a tela espera. */
 function CampoMascarado<T>({ valor, erro, descricao, marcar, id, rotulo, placeholder, className, aoLer, opcional, config, 'aria-label': ariaLabel }: Base & Lido<T> & { config: Config<T> }) {
   const [texto, setTexto] = useState(valor);
+  const atual = useRef(texto);
+  atual.current = texto;
+  // o rascunho mudou por fora (outra linha, outro campo): o campo segue; o que a pessoa digita e vale já é igual
+  useEffect(() => {
+    if (valor !== atual.current) {
+      setTexto(valor);
+      marcar(id, false);
+    }
+  }, [valor, id, marcar]);
+  // campo que some (bloco tirado, passo trocado) não deixa marca de inválido para trás
+  useEffect(() => () => marcar(id, false), [id, marcar]);
   const [saiu, setSaiu] = useState(false);
   const cheio = config.completo(texto);
   const lido = cheio ? config.ler(texto) : undefined;

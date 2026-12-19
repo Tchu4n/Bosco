@@ -1,5 +1,3 @@
-import type { MateriaDoRascunho } from '../../bindings';
-
 // Apresentação, não regra: cada código fixo de `Conferencia.erros` (e de erro de comando) vira uma frase.
 const MENSAGENS: Record<string, string> = {
   sem_data_limite: 'Escolha a data limite do plano.',
@@ -19,11 +17,11 @@ const MENSAGENS: Record<string, string> = {
 
 export const mensagemDoErro = (codigo: string) => MENSAGENS[codigo] ?? 'Não deu para conferir esta etapa.';
 
-/** O que há de errado com a matéria `i`: nome fora de 1 a 24, ou igual ao de uma marcada antes. */
-export function erroDaMateria(materias: MateriaDoRascunho[], i: number): 'invalido' | 'repetido' | undefined {
-  const m = materias[i];
-  if (!m?.marcada) return undefined;
-  const nome = m.nome.trim();
-  if (nome === '' || [...nome].length > 24) return 'invalido';
-  return materias.slice(0, i).some((outra) => outra.marcada && outra.nome.trim() === nome) ? 'repetido' : undefined;
+/** O passo do assistente onde se conserta cada erro (o Ajustar do Resumo). */
+export function passoDoErro(codigo: string): number | undefined {
+  if (['nome_longo', 'aniversario_invalido'].includes(codigo)) return 1;
+  if (['sem_data_limite', 'limite_antes_do_inicio'].includes(codigo)) return 2;
+  if (['sem_materia', 'nome_de_materia_invalido', 'nome_de_materia_repetido'].includes(codigo)) return 3;
+  if (['sem_bloco', 'sem_dia', 'bloco_invalido', 'blocos_sobrepostos'].includes(codigo)) return 4;
+  return undefined;
 }

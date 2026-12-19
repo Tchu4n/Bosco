@@ -1,4 +1,5 @@
 import { NumberInput, Text, TextInput } from '@mantine/core';
+import { useRef, useState } from 'react';
 import { MoonStarsIcon, PlusIcon, SunHorizonIcon, SunIcon, TrashIcon, ClockIcon } from '@phosphor-icons/react';
 
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
@@ -6,7 +7,8 @@ import { Selo } from '../../componentes/Selo';
 import c from './Assistente.module.css';
 import { CampoHora } from './Campos';
 import { textoDaHora } from './datas';
-import { alternarDia, blocoNovo, mudarBloco, tirarBloco } from './edicao';
+import { commands } from '../../bindings';
+import { acrescentarBloco, alternarDia, mudarBloco, tirarBloco } from './edicao';
 import type { PropsPasso } from './passo';
 import { mensagemDoErro } from './textos';
 
@@ -20,6 +22,9 @@ const ERROS_DOS_BLOCOS = ['sem_bloco', 'bloco_invalido', 'blocos_sobrepostos'];
 
 /** Passo 4: como é o seu dia de estudo? Blocos, dias e tempo livre. */
 export function Dia({ r, mudar, erros, marcar }: PropsPasso) {
+  // cada bloco tem um id só da tela: tirar o do meio não passa o nome e as horas dele para o de baixo
+  const [ids, setIds] = useState(() => r.blocos.map((_, i) => i));
+  const proximoId = useRef(r.blocos.length);
   const erroDosBlocos = ERROS_DOS_BLOCOS.find((e) => erros.includes(e));
   return (
     <div className={c.campos}>
@@ -27,12 +32,15 @@ export function Dia({ r, mudar, erros, marcar }: PropsPasso) {
         {r.blocos.map((b, i) => {
           const { Icone, cor } = SELOS[i] ?? { Icone: ClockIcon, cor: 'var(--fundo-superficie)' };
           return (
-            <div key={i} className={c.bloco} role="group" aria-label={`Bloco ${i + 1}`}>
+            <div key={ids[i] ?? i} className={c.bloco} role="group" aria-label={`Bloco ${i + 1}`}>
               <Selo Icone={Icone} cor={cor} tamanho={28} />
               <TextInput label="Nome" aria-label={`Nome do bloco ${i + 1}`} value={b.nome} onChange={(e) => { const nome = e.currentTarget.value; mudar((x) => mudarBloco(x, i, { nome })); }} />
-              <CampoHora id={`inicio-${i}`} rotulo="Início" aria-label={`Início do bloco ${i + 1}`} valor={textoDaHora(b.inicio)} marcar={marcar} aoLer={(h) => h && mudar((x) => mudarBloco(x, i, { inicio: h }))} />
-              <CampoHora id={`fim-${i}`} rotulo="Fim" valor={textoDaHora(b.fim)} marcar={marcar} aoLer={(h) => h && mudar((x) => mudarBloco(x, i, { fim: h }))} />
-              <button type="button" className={c.lixeira} aria-label={`Tirar bloco ${i + 1}`} onClick={() => mudar((x) => tirarBloco(x, i))}>
+              <CampoHora id={`inicio-${ids[i]}`} rotulo="Início" aria-label={`Início do bloco ${i + 1}`} valor={textoDaHora(b.inicio)} marcar={marcar} aoLer={(h) => h && mudar((x) => mudarBloco(x, i, { inicio: h }))} />
+              <CampoHora id={`fim-${ids[i]}`} rotulo="Fim" aria-label={`Fim do bloco ${i + 1}`} valor={textoDaHora(b.fim)} marcar={marcar} aoLer={(h) => h && mudar((x) => mudarBloco(x, i, { fim: h }))} />
+              <button type="button" className={`${c.lixeira} foco`} aria-label={`Tirar bloco ${i + 1}`} onClick={() => {
+                  setIds((v) => v.filter((_, j) => j !== i));
+                  mudar((x) => tirarBloco(x, i));
+                }}>
                 <TrashIcon size={18} />
               </button>
             </div>
@@ -40,7 +48,15 @@ export function Dia({ r, mudar, erros, marcar }: PropsPasso) {
         })}
       </div>
       <div>
-        <BotaoAdesivo type="button" Icone={PlusIcon} onClick={() => mudar(blocoNovo)}>
+        <BotaoAdesivo type="button" Icone={PlusIcon} onClick={() =>
+            void commands.blocoNovo(r.blocos).then(
+              (b) => {
+                setIds((v) => [...v, proximoId.current++]);
+                mudar((x) => acrescentarBloco(x, b));
+              },
+              () => undefined,
+            )
+          }>
           Bloco
         </BotaoAdesivo>
       </div>

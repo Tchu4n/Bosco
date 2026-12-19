@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dataDeSemanasAntes, lerData, lerDiaMes, lerHora, mascara, mesesDoPlano, rotuloCurto, semanasAntes, textoDaData, textoDaHora, tituloDoDia } from './datas';
+import { lerData, lerDiaMes, lerHora, mascara, rotuloCurto, textoDaData, textoDaHora, tituloDoDia } from './datas';
 
 describe('máscara de data', () => {
   it('põe as barras e ignora o que não é dígito', () => {
@@ -49,16 +49,4 @@ describe('textos de data', () => {
     expect(tituloDoDia('2027-01-04')).toBe('Segunda, 4 de janeiro');
   });
 
-  it('semanas antes da data limite, nos dois sentidos', () => {
-    expect(dataDeSemanasAntes('2027-11-07', 8)).toBe('2027-09-12');
-    expect(semanasAntes('2027-11-07', '2027-09-12')).toBe(8);
-    expect(semanasAntes('2027-11-07', '2027-09-13')).toBeUndefined();
-  });
-
-  it('meses inteiros entre o início e a data limite', () => {
-    expect(mesesDoPlano('2027-01-04', '2027-11-07')).toBe(10);
-    expect(mesesDoPlano('2027-01-04', '2027-06-30')).toBe(5);
-    expect(mesesDoPlano('2027-01-04', '2027-07-04')).toBe(6);
-    expect(mesesDoPlano('2027-01-04', null)).toBe(0);
-  });
 });

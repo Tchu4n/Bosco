@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // Plano 2, tarefa 8: o assistente com os comandos trocados por um falso (exemplo-assistente.html).
-type Chamada = { cmd: string; args: { r?: { passo: number; perfil: { nome: string }; materias: { nome: string; marcada: boolean; assuntos: string[] }[] } } };
+type Chamada = { cmd: string; args: { r?: { passo: number; limite: string | null; reta_final: unknown; blocos: { nome: string; inicio: string; fim: string }[]; perfil: { nome: string }; materias: { nome: string; marcada: boolean; assuntos: string[] }[] } } };
 const chamadas = (page: Page, cmd?: string) =>
   page.evaluate((c) => (window as unknown as { __chamadas: Chamada[] }).__chamadas.filter((x) => c === undefined || x.cmd === c), cmd);
 const saidas = (page: Page) => page.evaluate(() => (window as unknown as { __saidas: { perfil: { nome: string } }[] }).__saidas);
@@ -55,7 +55,11 @@ test('data que não existe fica marcada e não é gravada', async ({ page }) => 
   await page.getByRole('textbox', { name: 'Data limite' }).fill('31022027');
   await expect(page.getByText('Essa data não existe.')).toBeVisible();
   await expect(continuar(page)).toBeDisabled();
-  expect((await chamadas(page, 'salvar_rascunho')).filter((c) => c.args.r?.passo === 2)).toHaveLength(1); // só a gravação de abrir o passo
+  await page.getByRole('textbox', { name: 'Início' }).click(); // sair do campo grava na hora
+  await page.waitForTimeout(500); // mais que os 300 ms do Gravador
+  const gravacoes = await chamadas(page, 'salvar_rascunho');
+  expect(gravacoes.length).toBeGreaterThan(0);
+  expect(gravacoes.every((c) => c.args.r?.limite === '2027-11-07')).toBe(true);
 });
 
 test('plano com menos de 4 semanas mostra o aviso e deixa seguir', async ({ page }) => {
@@ -189,5 +193,88 @@ test.describe('Resumo', () => {
     await expect(page.getByRole('alert')).toContainText('Escolha pelo menos uma matéria.');
     expect(await comecou(page)).toBe(0);
     await expect(page.getByRole('button', { name: 'Começar' })).toBeEnabled();
+  });
+});
+
+test('Personalizada: semanas antes da data limite vêm do núcleo e a data acompanha', async ({ page }) => {
+  await abrir(page, 'passo=2');
+  await page.getByRole('radio', { name: 'Personalizada' }).click();
+  const semanas = page.getByRole('textbox', { name: 'Ou semanas antes da data limite' });
+  await semanas.fill('8');
+  await expect(page.getByRole('textbox', { name: 'Começa em' })).toHaveValue('12 / 09 / 2027');
+  expect((await chamadas(page, 'data_da_reta_final')).length).toBeGreaterThan(0);
+});
+
+test('o aviso da reta final Padrão lê a data da prévia', async ({ page }) => {
+  await abrir(page, 'passo=2');
+  await expect(page.getByText('começa 9 semanas antes da data limite (1º set)', { exact: false })).toBeVisible();
+});
+
+test('tirar o bloco do meio mantém nome e horas certos nas outras linhas', async ({ page }) => {
+  await abrir(page, 'passo=4');
+  await page.getByRole('button', { name: 'Tirar bloco 2' }).click();
+  await expect(page.getByRole('textbox', { name: 'Nome do bloco 1' })).toHaveValue('Manhã');
+  await expect(page.getByRole('textbox', { name: 'Nome do bloco 2' })).toHaveValue('Noite');
+  await expect(page.getByRole('textbox', { name: 'Início do bloco 2' })).toHaveValue('19:00');
+  await expect(page.getByRole('textbox', { name: 'Fim do bloco 2' })).toHaveValue('21:00');
+  await expect(page.getByRole('textbox', { name: 'Início do bloco 1' })).toHaveValue('06:00');
+});
+
+test('hora inválida some junto com o bloco e não trava Continuar', async ({ page }) => {
+  await abrir(page, 'passo=4');
+  await page.getByRole('textbox', { name: 'Início do bloco 2' }).fill('25');
+  await expect(continuar(page)).toBeDisabled();
+  await page.getByRole('button', { name: 'Tirar bloco 2' }).click();
+  await expect(continuar(page)).toBeEnabled();
+});
+
+test('+ Bloco e + Matéria usam os padrões do núcleo', async ({ page }) => {
+  await abrir(page, 'passo=4');
+  await page.getByRole('button', { name: 'Bloco', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Nome do bloco 4' })).toHaveValue('Bloco 4');
+  await expect(page.getByRole('textbox', { name: 'Início do bloco 4' })).toHaveValue('21:00');
+  expect((await chamadas(page, 'bloco_novo')).length).toBe(1);
+  await abrir(page, 'modelo=DoZero&passo=3');
+  await page.getByRole('button', { name: 'Matéria', exact: true }).click();
+  expect((await chamadas(page, 'sugestao_de_materia')).map((c) => c.args)).toEqual([{ posicao: 0 }]);
+});
+
+test('cartão de IA usa os meses da prévia', async ({ page }) => {
+  await abrir(page, 'passo=5');
+  await expect(page.getByText('Seu plano tem 10 meses.', { exact: false })).toBeVisible();
+  expect((await chamadas(page, 'previa')).length).toBeGreaterThan(0);
+});
+
+test('falha de gravação: o X e o Continuar tentam de novo, sem perder a resposta', async ({ page }) => {
+  await abrir(page, 'passo=1&falha-salvar');
+  await expect(page.getByRole('alert')).toContainText('Não deu para guardar suas respostas');
+  await page.getByRole('textbox', { name: 'Nome', exact: true }).fill('Fulana');
+  await page.getByRole('button', { name: 'Sair do assistente' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  expect(await saidas(page)).toHaveLength(0);
+  await expect(continuar(page)).toBeEnabled();
+  await page.evaluate(() => ((window as unknown as { __falhaSalvar: boolean }).__falhaSalvar = false));
+  await page.getByRole('button', { name: 'Sair do assistente' }).click();
+  await expect.poll(async () => (await saidas(page)).length).toBe(1);
+  expect((await saidas(page))[0].perfil.nome).toBe('Fulana');
+});
+
+test('falha da prévia aparece na tela', async ({ page }) => {
+  await abrir(page, 'passo=1&falha-previa');
+  await expect(page.getByRole('alert')).toContainText('prévia');
+});
+
+test.describe('Resumo com erro', () => {
+  test('mostra o erro, desabilita Começar e o Ajustar leva ao passo do erro', async ({ page }) => {
+    await abrir(page, `passo=6&nome=${'x'.repeat(41)}`);
+    await expect(page.getByText('O nome pode ter até 40 caracteres.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Começar' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Ajustar: O nome pode ter até 40 caracteres.' }).click();
+    await expect(page.getByText('1 de 5', { exact: true })).toBeVisible();
+  });
+
+  test('não mostra o item Revisões (o núcleo ainda não agenda revisões)', async ({ page }) => {
+    await abrir(page, 'passo=6');
+    await expect(page.getByText('Revisões', { exact: true })).toHaveCount(0);
   });
 });

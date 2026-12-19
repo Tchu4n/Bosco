@@ -5,8 +5,8 @@ import { useState } from 'react';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import c from './Assistente.module.css';
 import { CampoData } from './Campos';
-import { dataDeSemanasAntes, rotuloCurto, semanasAntes, textoDaData } from './datas';
-import { trocarReta } from './edicao';
+import { commands } from '../../bindings';
+import { rotuloCurto, textoDaData } from './datas';
 import type { PropsPasso } from './passo';
 import { mensagemDoErro } from './textos';
 
@@ -20,13 +20,24 @@ const tipoDaReta = (r: PropsPasso['r']) => (typeof r.reta_final === 'string' ? r
 const primeiro = (iso: string) => rotuloCurto(iso).replace(/^1 /, '1º ');
 
 /** Passo 2: para quando é o plano? Nome, início, data limite e reta final. */
-export function Datas({ r, mudar, erros, avisos, marcar }: PropsPasso) {
+export function Datas({ r, mudar, erros, avisos, marcar, previa }: PropsPasso) {
   const tipo = tipoDaReta(r);
   // a data da reta personalizada é remontada só quando vem do campo de semanas (senão perde o foco ao digitar)
   const [versaoReta, setVersaoReta] = useState(0);
   const comeca = typeof r.reta_final === 'object' ? r.reta_final.Personalizada : undefined;
+  // o início da reta final que vale (o núcleo troca Padrão por Sem num plano curto) vem da prévia
+  const reta = previa?.fases.find((f) => f.tipo === 'SoSimulados');
+  const semanasDaReta = previa?.semanas_da_reta_final;
   const aviso = avisos.find((a) => 'PlanoCurto' in a);
   const erroLimite = erros.includes('sem_data_limite') ? 'sem_data_limite' : erros.includes('limite_antes_do_inicio') ? 'limite_antes_do_inicio' : undefined;
+
+  function escolherReta(t: 'Sem' | 'Padrao' | 'Personalizada') {
+    if (t !== 'Personalizada') return mudar((x) => ({ ...x, reta_final: t }));
+    // abre onde a reta final está agora; sem reta, no último dia do plano (a pessoa escolhe a data)
+    const dia = reta?.inicio ?? r.limite ?? r.inicio;
+    mudar((x) => ({ ...x, reta_final: { Personalizada: dia } }));
+    setVersaoReta((v) => v + 1);
+  }
 
   return (
     <div className={c.campos}>
@@ -55,7 +66,7 @@ export function Datas({ r, mudar, erros, avisos, marcar }: PropsPasso) {
         </div>
         <div className={c.opcoes} role="radiogroup" aria-labelledby="rotulo-reta">
           {RETAS.map(({ tipo: t, rotulo, Icone }) => (
-            <BotaoAdesivo key={t} type="button" role="radio" aria-checked={tipo === t} tipo={tipo === t ? 'ligado' : 'normal'} Icone={Icone} onClick={() => mudar((x) => trocarReta(x, t))}>
+            <BotaoAdesivo key={t} type="button" role="radio" aria-checked={tipo === t} tipo={tipo === t ? 'ligado' : 'normal'} Icone={Icone} onClick={() => escolherReta(t)}>
               {rotulo}
             </BotaoAdesivo>
           ))}
@@ -79,18 +90,21 @@ export function Datas({ r, mudar, erros, avisos, marcar }: PropsPasso) {
             min={1}
             allowDecimal={false}
             allowNegative={false}
-            value={r.limite ? (semanasAntes(r.limite, comeca) ?? '') : ''}
+            value={semanasDaReta ?? ''}
             onChange={(n) => {
-              if (typeof n !== 'number' || !r.limite) return;
-              setVersaoReta((v) => v + 1);
-              mudar((x) => (x.limite ? { ...x, reta_final: { Personalizada: dataDeSemanasAntes(x.limite, n) } } : x));
+              const limite = r.limite;
+              if (typeof n !== 'number' || !limite) return;
+              void commands.dataDaRetaFinal(limite, n).then((dia) => {
+                setVersaoReta((v) => v + 1);
+                mudar((x) => ({ ...x, reta_final: { Personalizada: dia } }));
+              });
             }}
           />
         </div>
       )}
       <Text className={c.dica}>
         {tipo === 'Sem' && 'Sem reta final: o plano todo é de conteúdo, até a data limite. Dá para criar depois, em Planejamento → Fases.'}
-        {tipo === 'Padrao' && `Só simulados, sem assunto novo. Padrão: começa 9 semanas antes da data limite${r.limite ? ` (${primeiro(dataDeSemanasAntes(r.limite, 9))})` : ''} e acompanha a data se ela mudar.`}
+        {tipo === 'Padrao' && `Só simulados, sem assunto novo. Padrão: começa 9 semanas antes da data limite${reta ? ` (${primeiro(reta.inicio)})` : ''} e acompanha a data se ela mudar.`}
         {tipo === 'Personalizada' && `Escolha a data de início ou quantas semanas antes da data limite. ${r.modelo === 'Enem' ? 'O 2º semestre encolhe para caber.' : 'O conteúdo encolhe para caber.'}`}
       </Text>
 

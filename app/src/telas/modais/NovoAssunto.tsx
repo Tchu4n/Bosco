@@ -71,6 +71,9 @@ function Formulario({ materias, materia, aoFechar, aoSalvar }: Omit<Props, 'aber
         />
         <Text className={c.dica}>Vem da fila de onde você abriu. Troque se o assunto é de outra matéria.</Text>
       </div>
+      {/* No modo rascunho o assistente só guarda o nome do assunto: tipo e blocos ficam escondidos. */}
+      {!aoSalvar && (
+      <>
       <div>
         <div className={c.rotulo} id="rotulo-tipo">
           Tipo
@@ -84,6 +87,8 @@ function Formulario({ materias, materia, aoFechar, aoSalvar }: Omit<Props, 'aber
         </div>
       </div>
       <NumberInput label="Quantos blocos" min={1} max={maxBlocos} allowDecimal={false} allowNegative={false} clampBehavior="strict" value={v.blocos} onChange={(n) => setV({ ...v, blocos: typeof n === 'number' ? n : Number.NaN })} />
+      </>
+      )}
       {erro !== null && (
         <Text className={c.erro} role="alert">
           {erro}

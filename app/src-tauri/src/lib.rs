@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use bosco_nucleo::banco::{Banco, Erro};
-use bosco_nucleo::modelo::{MateriaId, Tarefa, TipoAssunto};
-use bosco_nucleo::modelos::Modelo;
+use bosco_nucleo::modelo::{Bloco, MateriaId, Tarefa, TipoAssunto};
+use bosco_nucleo::modelos::{self, Modelo, SugestaoDeMateria};
 use bosco_nucleo::motor::Hoje;
 use bosco_nucleo::operacoes::{self, Autor, Lote, Operacao};
 use bosco_nucleo::rascunho::{self, Conferencia, Leitura, Previa, Rascunho};
@@ -110,6 +110,25 @@ fn novo_rascunho(modelo: Modelo, hoje: Date) -> Rascunho {
 #[allow(clippy::needless_pass_by_value)] // o Tauri entrega os argumentos por valor
 fn previa(r: Rascunho) -> Previa {
     r.previa()
+}
+
+/// O ícone e a cor sugeridos para a matéria que entra na `posicao` da lista (a partir de 0).
+#[tauri::command]
+fn sugestao_de_materia(posicao: u32) -> SugestaoDeMateria {
+    modelos::sugestao_de_materia(usize::try_from(posicao).unwrap_or(0))
+}
+
+/// O bloco que "+ Bloco" acrescenta depois dos `blocos` de agora.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri entrega os argumentos por valor
+fn bloco_novo(blocos: Vec<Bloco>) -> Bloco {
+    modelos::bloco_novo(&blocos)
+}
+
+/// O dia em que a reta final começa se for `semanas` semanas antes da data `limite`.
+#[tauri::command]
+fn data_da_reta_final(limite: Date, semanas: u32) -> Date {
+    modelos::data_da_reta_final(limite, semanas)
 }
 
 /// Grava o rascunho (mesmo com erros: Voltar não apaga nada) e devolve a conferência do passo
@@ -271,6 +290,9 @@ pub fn construtor<R: Runtime>() -> tauri_specta::Builder<R> {
         rascunho,
         novo_rascunho,
         previa,
+        sugestao_de_materia,
+        bloco_novo,
+        data_da_reta_final,
         salvar_rascunho,
         comecar,
         marcar_feita,

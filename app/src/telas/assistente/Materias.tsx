@@ -5,16 +5,29 @@ import { useState } from 'react';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { PilulaMateria } from '../../componentes/PilulaMateria';
 import c from './Assistente.module.css';
-import { acrescentarMateria, sugerirMateria, trocarMateria } from './edicao';
+import { commands } from '../../bindings';
+import { acrescentarMateria, trocarMateria } from './edicao';
 import { EditarMateria } from './EditarMateria';
 import type { PropsPasso } from './passo';
-import { erroDaMateria, mensagemDoErro } from './textos';
+import { mensagemDoErro } from './textos';
 
 /** Passo 3: o que você vai estudar? A lista de matérias, marcáveis e editáveis. */
-export function Materias({ r, mudar, erros }: PropsPasso) {
+export function Materias({ r, mudar, erros, materiasComErro }: PropsPasso) {
   // -1 = matéria nova; um número = a matéria que o lápis abriu
   const [editando, setEditando] = useState<number>();
-  const aberta = editando === undefined ? undefined : editando === -1 ? { ...sugerirMateria(r), nome: '' } : r.materias[editando];
+  // a sugestão de cor e ícone da matéria nova vem do núcleo
+  const [sugestao, setSugestao] = useState({ icone: '', cor: '' });
+  const aberta = editando === undefined ? undefined : editando === -1 ? { ...sugestao, nome: '' } : r.materias[editando];
+
+  function nova() {
+    commands.sugestaoDeMateria(r.materias.length).then(
+      (s) => {
+        setSugestao(s);
+        setEditando(-1);
+      },
+      () => undefined,
+    );
+  }
 
   return (
     <div className={c.campos}>
@@ -25,7 +38,7 @@ export function Materias({ r, mudar, erros }: PropsPasso) {
       </Text>
       <div className={c.lista}>
         {r.materias.map((m, i) => {
-          const problema = erroDaMateria(r.materias, i);
+          const problema = materiasComErro.find(([k]) => k === i)?.[1];
           return (
             <div key={i} className={c.linhaDeMateria} role="group" aria-label={m.nome}>
               <Checkbox
@@ -43,9 +56,9 @@ export function Materias({ r, mudar, erros }: PropsPasso) {
               />
               <PilulaMateria nome={m.nome} icone={m.icone} cor={m.cor} esmaecida={!m.marcada} />
               {problema && (
-                <Text className={c.erroDaLinha}>{mensagemDoErro(problema === 'repetido' ? 'nome_de_materia_repetido' : 'nome_de_materia_invalido')}</Text>
+                <Text className={c.erroDaLinha}>{mensagemDoErro(problema)}</Text>
               )}
-              <button type="button" className={c.lapis} aria-label={`Editar ${m.nome}`} onClick={() => setEditando(i)}>
+              <button type="button" className={`${c.lapis} foco`} aria-label={`Editar ${m.nome}`} onClick={() => setEditando(i)}>
                 <PencilSimpleIcon size={18} />
               </button>
             </div>
@@ -53,7 +66,7 @@ export function Materias({ r, mudar, erros }: PropsPasso) {
         })}
       </div>
       <div>
-        <BotaoAdesivo type="button" tamanhoSelo={22} Icone={PlusIcon} onClick={() => setEditando(-1)}>
+        <BotaoAdesivo type="button" tamanhoSelo={22} Icone={PlusIcon} onClick={nova}>
           Matéria
         </BotaoAdesivo>
       </div>

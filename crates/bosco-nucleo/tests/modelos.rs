@@ -624,3 +624,35 @@ fn linhas_da_lista_limpa_como_o_colar() {
     assert_eq!(operacoes::linhas_da_lista(" \n\t\n"), Vec::<String>::new());
     assert_eq!(operacoes::linhas_da_lista(""), Vec::<String>::new());
 }
+
+#[test]
+fn sugestao_de_materia_segue_a_posicao_e_da_a_volta() {
+    let a = modelos::sugestao_de_materia(0);
+    assert_eq!((a.icone.as_str(), a.cor.as_str()), ("sigma", "materia/mat"));
+    let c = modelos::sugestao_de_materia(2);
+    assert_eq!((c.icone.as_str(), c.cor.as_str()), ("flask", "materia/qui"));
+    assert_eq!(modelos::sugestao_de_materia(7), a);
+}
+
+#[test]
+fn bloco_novo_comeca_onde_o_ultimo_termina_e_dura_1_hora() {
+    use jiff::civil::time;
+    let blocos = modelos::blocos_padrao();
+    let b = modelos::bloco_novo(&blocos);
+    assert_eq!(
+        (b.nome.as_str(), b.inicio, b.fim),
+        ("Bloco 4", time(21, 0, 0, 0), time(22, 0, 0, 0))
+    );
+    let tarde = [bosco_nucleo::modelo::Bloco {
+        nome: "Noite".into(),
+        inicio: time(22, 0, 0, 0),
+        fim: time(23, 30, 0, 0),
+    }];
+    assert_eq!(modelos::bloco_novo(&tarde).fim, time(23, 59, 0, 0));
+    assert_eq!(modelos::bloco_novo(&[]).inicio, time(8, 0, 0, 0));
+}
+
+#[test]
+fn data_da_reta_final_conta_semanas_para_tras() {
+    assert_eq!(modelos::data_da_reta_final(d(2027, 11, 7), 8), d(2027, 9, 12));
+}

@@ -42,6 +42,8 @@ export class Gravador<R> {
         this.aoConferir(c);
         return c;
       } catch (e) {
+        // a resposta não se perde: volta a esperar, a menos que já haja uma mais nova
+        this.pendente ??= p;
         this.aoFalhar(e);
         return undefined;
       }
@@ -55,4 +57,9 @@ export class Gravador<R> {
     clearTimeout(this.temporizador);
     this.pendente = undefined;
   }
+}
+
+/** Ao fechar a janela: espera a gravação terminar, mas no máximo `limiteMs`, para não prender o app. */
+export function esperarAntesDeFechar(descarregar: () => Promise<unknown>, limiteMs: number): Promise<void> {
+  return Promise.race([descarregar().then(() => undefined, () => undefined), new Promise<void>((r) => setTimeout(r, limiteMs))]);
 }

@@ -72,6 +72,29 @@ test.describe('Novo assunto', () => {
   });
 });
 
+test.describe('modo rascunho esconde o que o rascunho não guarda', () => {
+  test('Novo assunto sem Tipo nem Blocos; no modo Hoje eles aparecem', async ({ page }) => {
+    await page.goto('/exemplo-modais.html?rascunho');
+    await page.getByRole('button', { name: 'Abrir Novo assunto' }).click();
+    const modal = page.getByRole('dialog', { name: 'Novo assunto' });
+    await expect(modal.getByRole('textbox', { name: 'Assunto' })).toBeVisible();
+    await expect(modal.getByRole('button', { name: 'Questões' })).toHaveCount(0);
+    await expect(modal.getByRole('textbox', { name: 'Quantos blocos' })).toHaveCount(0);
+    await page.goto('/exemplo-modais.html');
+    await page.getByRole('button', { name: 'Abrir Novo assunto' }).click();
+    await expect(page.getByRole('dialog', { name: 'Novo assunto' }).getByRole('button', { name: 'Questões' })).toBeVisible();
+  });
+
+  test('Colar lista sem Blocos por assunto; no modo Hoje ele aparece', async ({ page }) => {
+    await page.goto('/exemplo-modais.html?rascunho');
+    await page.getByRole('button', { name: 'Abrir Colar lista' }).click();
+    await expect(page.getByRole('dialog', { name: 'Colar lista' }).getByRole('textbox', { name: 'Blocos por assunto' })).toHaveCount(0);
+    await page.goto('/exemplo-modais.html');
+    await page.getByRole('button', { name: 'Abrir Colar lista' }).click();
+    await expect(page.getByRole('dialog', { name: 'Colar lista' }).getByRole('textbox', { name: 'Blocos por assunto' })).toBeVisible();
+  });
+});
+
 test.describe('Colar lista', () => {
   const lista = '  Cinemática \n\n   \nDinâmica\nDinâmica\n';
 
@@ -108,10 +131,9 @@ test.describe('Colar lista', () => {
     await page.getByRole('button', { name: 'Abrir Colar lista' }).click();
     const modal = page.getByRole('dialog', { name: 'Colar lista' });
     await modal.getByRole('textbox', { name: 'Lista de assuntos' }).fill(lista);
-    await modal.getByRole('textbox', { name: 'Blocos por assunto' }).fill('2');
     await modal.getByRole('button', { name: 'Importar 3 assuntos' }).click();
     await expect(modal).toBeHidden();
-    expect(await salvos(page)).toEqual([{ linhas: ['Cinemática', 'Dinâmica', 'Dinâmica'], blocos: 2 }]);
+    expect(await salvos(page)).toEqual([{ linhas: ['Cinemática', 'Dinâmica', 'Dinâmica'], blocos: 1 }]);
     expect((await chamadas(page)).filter((c) => c.cmd === 'colar_assuntos' || c.cmd === 'criar_assunto')).toEqual([]);
   });
 

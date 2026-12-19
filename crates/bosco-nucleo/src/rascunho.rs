@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::banco::Erro;
 use crate::modelo::{
     Assunto, AssuntoId, Bloco, Celula, Estado, Fase, Materia, MateriaId, Perfil, TipoAssunto,
+    TipoFase,
 };
 use crate::modelos::{self, Modelo, RetaFinal};
 use crate::operacoes::{self, NOME_MATERIA, Operacao};
@@ -80,6 +81,9 @@ pub struct Conferencia {
     pub erros: Vec<Erro>,
     /// O que só se avisa: não impede.
     pub avisos: Vec<AvisoRascunho>,
+    /// As matérias (posição em `Rascunho::materias`) com erro de nome e o código do erro
+    /// (`nome_de_materia_invalido` ou `nome_de_materia_repetido`), para a tela apontar a linha.
+    pub materias_com_erro: Vec<(u32, String)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -109,6 +113,10 @@ pub struct Previa {
     pub semana: Vec<Celula>,
     /// Nome e quantidade de assuntos de cada matéria marcada, na mesma ordem.
     pub assuntos_por_materia: Vec<(String, u32)>,
+    /// Meses inteiros do início à data limite; 0 sem data limite válida.
+    pub meses: u32,
+    /// Semanas da reta final que vale até a data limite, se for um número exato.
+    pub semanas_da_reta_final: Option<u32>,
 }
 
 /// O que `ler_com_motivo` achou na pasta.
@@ -213,14 +221,19 @@ impl Rascunho {
     fn conferir_materias(&self, c: &mut Conferencia) {
         let mut vistos = BTreeSet::new();
         let mut marcadas = 0_usize;
-        for m in self.materias.iter().filter(|m| m.marcada) {
+        for (i, m) in self.materias.iter().enumerate().filter(|(_, m)| m.marcada) {
             marcadas += 1;
             let nome = m.nome.trim();
-            if nome.is_empty() || nome.chars().count() > NOME_MATERIA {
-                c.erros.push(Erro::NomeDeMateriaInvalido(m.nome.clone()));
+            let erro = if nome.is_empty() || nome.chars().count() > NOME_MATERIA {
+                Erro::NomeDeMateriaInvalido(m.nome.clone())
             } else if !vistos.insert(nome) {
-                c.erros.push(Erro::NomeDeMateriaRepetido(nome.to_owned()));
-            }
+                Erro::NomeDeMateriaRepetido(nome.to_owned())
+            } else {
+                continue;
+            };
+            c.materias_com_erro
+                .push((u32::try_from(i).unwrap_or(u32::MAX), erro.tipo().to_owned()));
+            c.erros.push(erro);
         }
         if marcadas == 0 {
             c.erros.push(Erro::SemMateria);
@@ -293,6 +306,16 @@ impl Rascunho {
         fases
     }
 
+    /// Meses inteiros do início à data limite (0 sem data limite depois do início).
+    fn meses(&self) -> u32 {
+        let Some(limite) = self.limite.filter(|l| *l > self.inicio) else {
+            return 0;
+        };
+        self.inicio
+            .until((jiff::Unit::Month, limite))
+            .map_or(0, |s| u32::try_from(s.get_months()).unwrap_or(0))
+    }
+
     /// O retrato do plano com o que há até agora; não grava nada.
     #[must_use]
     pub fn previa(&self) -> Previa {
@@ -300,13 +323,20 @@ impl Rascunho {
         let marcadas: Vec<&MateriaDoRascunho> =
             self.materias.iter().filter(|m| m.marcada).collect();
         let nome = self.perfil.nome.trim();
+        let fases = self.fases_com_grade(&ids);
         Previa {
             saudacao: if nome.is_empty() {
                 "Bom dia".to_owned()
             } else {
                 format!("Bom dia, {nome}")
             },
-            fases: self.fases_com_grade(&ids),
+            meses: self.meses(),
+            semanas_da_reta_final: self.limite.and_then(|limite| {
+                let reta = fases.iter().find(|f| f.tipo == TipoFase::SoSimulados)?;
+                let dias = (limite - reta.inicio).get_days();
+                (dias > 0 && dias % 7 == 0).then(|| u32::try_from(dias / 7).unwrap_or(0))
+            }),
+            fases,
             materias: marcadas.iter().map(|m| (*m).clone()).collect(),
             semana: self.grade(&ids),
             assuntos_por_materia: marcadas

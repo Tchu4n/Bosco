@@ -106,7 +106,7 @@ function Formulario({ materia, aoFechar, aoSalvar }: Omit<Props, 'aberto'>) {
         </ol>
       )}
       {linhas.length > naPrevia && <Text className={c.dica}>… e mais {linhas.length - naPrevia}</Text>}
-      <NumberInput label="Blocos por assunto" min={1} max={maxBlocos} allowDecimal={false} allowNegative={false} clampBehavior="strict" value={blocos} onChange={(n) => setBlocos(typeof n === 'number' ? n : Number.NaN)} />
+      {!aoSalvar && <NumberInput label="Blocos por assunto" min={1} max={maxBlocos} allowDecimal={false} allowNegative={false} clampBehavior="strict" value={blocos} onChange={(n) => setBlocos(typeof n === 'number' ? n : Number.NaN)} />}
       {(erro !== null || erroLista) && (
         <Text className={c.erro} role="alert">
           {erro ?? 'Não deu para ler a lista. Tente de novo.'}

@@ -58,6 +58,59 @@ pub enum RetaFinal {
     Personalizada(Date),
 }
 
+/// Ícone e cor sugeridos para uma matéria nova.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SugestaoDeMateria {
+    pub icone: String,
+    pub cor: String,
+}
+
+/// Os ícones e cores sugeridos, em rodízio, por posição na lista de matérias (os do tema).
+const SUGESTOES: [(&str, &str); 7] = [
+    ("sigma", "materia/mat"),
+    ("atom", "materia/fis"),
+    ("flask", "materia/qui"),
+    ("dna", "materia/bio"),
+    ("book-open-text", "materia/lin"),
+    ("globe", "materia/hum"),
+    ("leaf", "materia/nat"),
+];
+
+/// A sugestão para a matéria que entra na `posicao` (a partir de 0); dá a volta depois de 7.
+#[must_use]
+pub fn sugestao_de_materia(posicao: usize) -> SugestaoDeMateria {
+    let (icone, cor) = SUGESTOES[posicao % SUGESTOES.len()];
+    SugestaoDeMateria {
+        icone: icone.into(),
+        cor: cor.into(),
+    }
+}
+
+/// O bloco que "+ Bloco" acrescenta: começa onde o último termina (08:00 se não há bloco), dura
+/// 1 hora e não passa de 23:59.
+#[must_use]
+pub fn bloco_novo(blocos: &[Bloco]) -> Bloco {
+    let inicio = blocos.last().map_or(time(8, 0, 0, 0), |b| b.fim);
+    let fim = if inicio.hour() >= 23 {
+        time(23, 59, 0, 0)
+    } else {
+        time(inicio.hour() + 1, inicio.minute(), 0, 0)
+    };
+    Bloco {
+        nome: format!("Bloco {}", blocos.len() + 1),
+        inicio,
+        fim,
+    }
+}
+
+/// O dia em que a reta final começa se for `semanas` semanas antes da data limite.
+#[must_use]
+pub fn data_da_reta_final(limite: Date, semanas: u32) -> Date {
+    let dias = i64::from(semanas).saturating_mul(7);
+    limite.saturating_sub(dias.days())
+}
+
 /// Dias da reta final padrão, contados para trás a partir da data limite.
 const DIAS_DA_RETA_FINAL: i32 = 63;
 
