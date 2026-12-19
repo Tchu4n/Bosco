@@ -1,0 +1,70 @@
+.rotulo {
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 700;
+  color: var(--texto-primario);
+}
+
+.campos {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.linha {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.tipos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dica {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--texto-secundario);
+}
+
+.rodape {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.previa {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.previaLinha {
+  display: flex;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--fundo-superficie);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.previaNumero {
+  font-weight: 800;
+  min-width: 2ch;
+}
+
+.contagem {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--texto-secundario);
+}
+
+.erro {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--alerta-cor);
+}

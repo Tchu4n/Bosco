@@ -621,6 +621,6 @@ fn fases_enem_com_inicio_depois_de_30_de_junho_e_plano_curto() {
 fn linhas_da_lista_limpa_como_o_colar() {
     let texto = "  Um  \n\n\t\nDois\r\n   \n  Um  \n";
     assert_eq!(operacoes::linhas_da_lista(texto), vec!["Um", "Dois", "Um"]);
-    assert!(operacoes::linhas_da_lista(" \n\t\n").is_empty());
-    assert!(operacoes::linhas_da_lista("").is_empty());
+    assert_eq!(operacoes::linhas_da_lista(" \n\t\n"), Vec::<String>::new());
+    assert_eq!(operacoes::linhas_da_lista(""), Vec::<String>::new());
 }

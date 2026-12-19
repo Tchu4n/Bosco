@@ -302,14 +302,14 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
 - Consome: `criar_assunto`, `colar_assuntos`.
 - Produz: `NovoAssunto({ materias, materia, aoFechar })` e `ColarLista({ materia, aoFechar })`, usados pelo assistente (tarefa 8) e pelo Hoje (tarefa 9).
 
-- [ ] **Passo 1: testes que falham** (Vitest):
+- [x] **Passo 1: testes que falham** (Vitest):
   - Novo assunto tem o seletor de matéria já preenchido com a matéria da linha, o tipo (Aula como padrão) e os blocos (1 como padrão); nome vazio desabilita Salvar.
   - Colar lista mostra "N assuntos" contando só as linhas não vazias; Salvar chama `colar_assuntos` uma vez só.
   - Esc fecha, e o foco volta para quem abriu.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar como `Modal` do Mantine, seguindo "Configuração — novo assunto" e "Configuração — importar cronograma" só na parte da lista colada (D6).
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar como `Modal` do Mantine, seguindo "Configuração — novo assunto" e "Configuração — importar cronograma" só na parte da lista colada (D6).
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 11: fechar a fatia
 

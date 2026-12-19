@@ -12,7 +12,7 @@ test.describe('Novo assunto', () => {
     const modal = page.getByRole('dialog', { name: 'Novo assunto' });
     await expect(modal).toBeVisible();
     await expect(modal.getByRole('textbox', { name: 'Assunto' })).toBeFocused();
-    await expect(modal.getByRole('textbox', { name: 'Matéria' })).toHaveValue('Química');
+    await expect(modal.getByRole('combobox', { name: 'Matéria' })).toHaveValue('Química');
     await expect(modal.getByRole('button', { name: 'Aula', pressed: true })).toBeVisible();
     for (const tipo of ['Questões', 'Leitura', 'Projeto']) await expect(modal.getByRole('button', { name: tipo, pressed: false })).toBeVisible();
     await expect(modal.getByRole('textbox', { name: 'Quantos blocos' })).toHaveValue('1');
@@ -29,7 +29,7 @@ test.describe('Novo assunto', () => {
     await page.getByRole('button', { name: 'Abrir Novo assunto' }).click();
     const modal = page.getByRole('dialog', { name: 'Novo assunto' });
     await modal.getByRole('textbox', { name: 'Assunto' }).fill('Equilíbrio químico');
-    await modal.getByRole('textbox', { name: 'Matéria' }).click();
+    await modal.getByRole('combobox', { name: 'Matéria' }).click();
     await page.getByRole('option', { name: 'Física' }).click();
     await modal.getByRole('button', { name: 'Questões' }).click();
     await modal.getByRole('textbox', { name: 'Quantos blocos' }).fill('3');
@@ -83,7 +83,7 @@ test.describe('Colar lista', () => {
     const importar = modal.getByRole('button', { name: /^Importar/ });
     await expect(importar).toBeDisabled();
     await modal.getByRole('textbox', { name: 'Lista de assuntos' }).fill(lista);
-    await expect(modal.getByText('3 assuntos')).toBeVisible();
+    await expect(modal.getByText('3 assuntos', { exact: true })).toBeVisible();
     await expect(importar).toHaveText('Importar 3 assuntos');
     await importar.click();
     await expect(modal).toBeHidden();
@@ -99,7 +99,7 @@ test.describe('Colar lista', () => {
     await area.fill('Só um');
     await expect(modal.getByText('1 assunto', { exact: true })).toBeVisible();
     await area.fill(' \n  \n');
-    await expect(modal.getByText('0 assuntos')).toBeVisible();
+    await expect(modal.getByText('0 assuntos', { exact: true })).toBeVisible();
     await expect(modal.getByRole('button', { name: /^Importar/ })).toBeDisabled();
   });
 
@@ -123,5 +123,28 @@ test.describe('Colar lista', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Colar lista' })).toBeHidden();
     await expect(abrir).toBeFocused();
+  });
+
+  test('linhas_da_lista falha: a mensagem aparece e Importar fica desabilitado', async ({ page }) => {
+    await page.goto('/exemplo-modais.html?falha-lista');
+    await page.getByRole('button', { name: 'Abrir Colar lista' }).click();
+    const modal = page.getByRole('dialog', { name: 'Colar lista' });
+    await modal.getByRole('textbox', { name: 'Lista de assuntos' }).fill(lista);
+    await expect(modal.getByRole('alert')).toHaveText('Não deu para ler a lista. Tente de novo.');
+    await expect(modal.getByRole('button', { name: /^Importar/ })).toBeDisabled();
+  });
+
+  test('modo rascunho: digitar e clicar em Importar em seguida entrega todas as linhas', async ({ page }) => {
+    await page.goto('/exemplo-modais.html?rascunho&lento');
+    await page.getByRole('button', { name: 'Abrir Colar lista' }).click();
+    const modal = page.getByRole('dialog', { name: 'Colar lista' });
+    const area = modal.getByRole('textbox', { name: 'Lista de assuntos' });
+    await area.fill('Um\nDois');
+    await expect(modal.getByRole('button', { name: 'Importar 2 assuntos' })).toBeEnabled({ timeout: 5000 });
+    // a resposta do falso demora; o texto muda e o clique vem antes da resposta nova
+    await area.fill('Um\nDois\nTrês');
+    await modal.getByRole('button', { name: /^Importar/ }).click({ noWaitAfter: true });
+    await expect(modal).toBeHidden();
+    expect(await salvos(page)).toEqual([{ linhas: ['Um', 'Dois', 'Três'], blocos: 1 }]);
   });
 });

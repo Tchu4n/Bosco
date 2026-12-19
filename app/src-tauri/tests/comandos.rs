@@ -322,9 +322,16 @@ fn linhas_da_lista_devolve_as_linhas_limpas_sem_gravar() -> R {
     let pasta = caminho.parent().ok_or("sem pasta")?.to_path_buf();
     let antes = Banco::abrir(&caminho)?.historico()?.len();
     let (_app, janela) = app(banco, &pasta)?;
-    let r = invocar(&janela, "linhas_da_lista", json!({ "texto": "  A  \n\n B\n   \n" }))?;
+    let r = invocar(
+        &janela,
+        "linhas_da_lista",
+        json!({ "texto": "  A  \n\n B\n   \n" }),
+    )?;
     assert_eq!(r, json!(["A", "B"]));
-    assert_eq!(invocar(&janela, "linhas_da_lista", json!({ "texto": " \n" }))?, json!([]));
+    assert_eq!(
+        invocar(&janela, "linhas_da_lista", json!({ "texto": " \n" }))?,
+        json!([])
+    );
     assert_eq!(Banco::abrir(&caminho)?.historico()?.len(), antes);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
