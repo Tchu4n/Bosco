@@ -15,6 +15,7 @@ type Base = {
   id: string;
   placeholder?: string;
   className?: string;
+  'aria-label'?: string;
 };
 
 type Lido<T> = { aoLer: (v: T | null) => void; opcional?: boolean };
@@ -23,7 +24,7 @@ type Config<T> = { mascarar: (t: string) => string; completo: (t: string) => boo
 
 /** Campo de texto com máscara (D7: sem calendário, sem dependência nova). O que vale vai ao
  *  rascunho; o que ainda não vale fica só aqui, marcado, e a tela espera. */
-function CampoMascarado<T>({ valor, erro, descricao, marcar, id, rotulo, placeholder, className, aoLer, opcional, config }: Base & Lido<T> & { config: Config<T> }) {
+function CampoMascarado<T>({ valor, erro, descricao, marcar, id, rotulo, placeholder, className, aoLer, opcional, config, 'aria-label': ariaLabel }: Base & Lido<T> & { config: Config<T> }) {
   const [texto, setTexto] = useState(valor);
   const [saiu, setSaiu] = useState(false);
   const cheio = config.completo(texto);
@@ -34,6 +35,7 @@ function CampoMascarado<T>({ valor, erro, descricao, marcar, id, rotulo, placeho
     <TextInput
       className={className}
       label={rotulo}
+      aria-label={ariaLabel}
       description={descricao}
       placeholder={placeholder}
       inputMode="numeric"

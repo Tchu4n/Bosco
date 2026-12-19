@@ -132,14 +132,14 @@ test.describe('Assuntos (passo 5)', () => {
     const modal = page.getByRole('dialog', { name: 'Novo assunto' });
     await modal.getByRole('textbox', { name: 'Assunto' }).fill('Ondas');
     await modal.getByRole('button', { name: 'Adicionar assunto' }).click();
-    await expect(fisica.getByText('1 assunto', { exact: true })).toBeVisible();
+    await expect(fisica.getByText('1 assunto digitado', { exact: true })).toBeVisible();
 
     const quimica = page.getByRole('group', { name: 'Química' });
     await quimica.getByRole('button', { name: 'Importar cronograma' }).click();
     const lista = page.getByRole('dialog', { name: 'Colar lista' });
     await lista.getByRole('textbox', { name: 'Lista de assuntos' }).fill('Ligações\n\n  Soluções  ');
     await lista.getByRole('button', { name: 'Importar 2 assuntos' }).click();
-    await expect(quimica.getByText('2 assuntos', { exact: true })).toBeVisible();
+    await expect(quimica.getByText('2 assuntos importados', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Sair do assistente' }).click();
     await expect(async () => expect(await saidas(page)).toHaveLength(1)).toPass();

@@ -13,8 +13,8 @@ export function PilulaMateria({ nome, icone, cor, esmaecida }: Props) {
     <Badge
       className={c.pilula}
       data-esmaecida={esmaecida || undefined}
-      leftSection={<Icone size={14} />}
-      vars={() => ({ root: { '--badge-bg': fundo, '--badge-color': texto, '--badge-bd': '0 solid transparent', '--badge-section-margin': '5px' } })}
+      leftSection={<Icone size={16} />}
+      vars={() => ({ root: { '--badge-bg': fundo, '--badge-color': texto, '--badge-bd': '0 solid transparent', '--badge-section-margin': '6px' } })}
     >
       {nome}
     </Badge>

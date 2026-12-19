@@ -1,5 +1,5 @@
 import { Checkbox, Text } from '@mantine/core';
-import { PencilSimpleIcon, PlusIcon } from '@phosphor-icons/react';
+import { CheckIcon, PencilSimpleIcon, PlusIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
@@ -30,9 +30,11 @@ export function Materias({ r, mudar, erros }: PropsPasso) {
             <div key={i} className={c.linhaDeMateria} role="group" aria-label={m.nome}>
               <Checkbox
                 aria-label={m.nome}
+                size="24px"
                 checked={m.marcada}
                 color="var(--ligado)"
                 iconColor="var(--contorno)"
+                icon={({ className }) => <CheckIcon className={className} weight="light" />}
                 classNames={{ input: c.caixa }}
                 onChange={(e) => {
                   const marcada = e.currentTarget.checked;
@@ -51,7 +53,7 @@ export function Materias({ r, mudar, erros }: PropsPasso) {
         })}
       </div>
       <div>
-        <BotaoAdesivo type="button" Icone={PlusIcon} onClick={() => setEditando(-1)}>
+        <BotaoAdesivo type="button" tamanhoSelo={22} Icone={PlusIcon} onClick={() => setEditando(-1)}>
           Matéria
         </BotaoAdesivo>
       </div>

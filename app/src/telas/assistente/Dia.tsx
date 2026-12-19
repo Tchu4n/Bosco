@@ -1,0 +1,86 @@
+import { NumberInput, Text, TextInput } from '@mantine/core';
+import { MoonStarsIcon, PlusIcon, SunHorizonIcon, SunIcon, TrashIcon, ClockIcon } from '@phosphor-icons/react';
+
+import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
+import { Selo } from '../../componentes/Selo';
+import c from './Assistente.module.css';
+import { CampoHora } from './Campos';
+import { textoDaHora } from './datas';
+import { alternarDia, blocoNovo, mudarBloco, tirarBloco } from './edicao';
+import type { PropsPasso } from './passo';
+import { mensagemDoErro } from './textos';
+
+const SELOS = [
+  { Icone: SunIcon, cor: 'var(--selo-manha)' },
+  { Icone: SunHorizonIcon, cor: 'var(--selo-tarde)' },
+  { Icone: MoonStarsIcon, cor: 'var(--selo-noite)' },
+];
+const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+const ERROS_DOS_BLOCOS = ['sem_bloco', 'bloco_invalido', 'blocos_sobrepostos'];
+
+/** Passo 4: como é o seu dia de estudo? Blocos, dias e tempo livre. */
+export function Dia({ r, mudar, erros, marcar }: PropsPasso) {
+  const erroDosBlocos = ERROS_DOS_BLOCOS.find((e) => erros.includes(e));
+  return (
+    <div className={c.campos}>
+      <div className={c.blocos}>
+        {r.blocos.map((b, i) => {
+          const { Icone, cor } = SELOS[i] ?? { Icone: ClockIcon, cor: 'var(--fundo-superficie)' };
+          return (
+            <div key={i} className={c.bloco} role="group" aria-label={`Bloco ${i + 1}`}>
+              <Selo Icone={Icone} cor={cor} tamanho={28} />
+              <TextInput label="Nome" aria-label={`Nome do bloco ${i + 1}`} value={b.nome} onChange={(e) => { const nome = e.currentTarget.value; mudar((x) => mudarBloco(x, i, { nome })); }} />
+              <CampoHora id={`inicio-${i}`} rotulo="Início" aria-label={`Início do bloco ${i + 1}`} valor={textoDaHora(b.inicio)} marcar={marcar} aoLer={(h) => h && mudar((x) => mudarBloco(x, i, { inicio: h }))} />
+              <CampoHora id={`fim-${i}`} rotulo="Fim" valor={textoDaHora(b.fim)} marcar={marcar} aoLer={(h) => h && mudar((x) => mudarBloco(x, i, { fim: h }))} />
+              <button type="button" className={c.lixeira} aria-label={`Tirar bloco ${i + 1}`} onClick={() => mudar((x) => tirarBloco(x, i))}>
+                <TrashIcon size={18} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <div>
+        <BotaoAdesivo type="button" Icone={PlusIcon} onClick={() => mudar(blocoNovo)}>
+          Bloco
+        </BotaoAdesivo>
+      </div>
+      {erroDosBlocos && <Text className={c.erro}>{mensagemDoErro(erroDosBlocos)}</Text>}
+
+      <div>
+        <div className={c.rotuloDeCampo} id="rotulo-dias">
+          Dias de estudo
+        </div>
+        <div className={c.opcoes} role="group" aria-labelledby="rotulo-dias">
+          {DIAS.map((nome, i) => {
+            const ligado = r.dias_ativos.includes(i + 1);
+            return (
+              <BotaoAdesivo key={nome} type="button" aria-pressed={ligado} tipo={ligado ? 'ligado' : 'normal'} onClick={() => mudar((x) => alternarDia(x, i + 1))}>
+                {nome}
+              </BotaoAdesivo>
+            );
+          })}
+        </div>
+        {erros.includes('sem_dia') && <Text className={c.erro}>{mensagemDoErro('sem_dia')}</Text>}
+      </div>
+
+      <div>
+        <div className={c.rotuloDeCampo}>Tempo livre planejado</div>
+        <div className={c.tempoLivre}>
+          <NumberInput
+            label="Quanto (horas)"
+            className={c.campoCurto}
+            min={0}
+            max={168}
+            step={0.5}
+            decimalScale={1}
+            allowNegative={false}
+            value={r.tempo_livre_minutos_semana / 60}
+            onChange={(n) => typeof n === 'number' && mudar((x) => ({ ...x, tempo_livre_minutos_semana: Math.round(n * 60) }))}
+          />
+          <TextInput label="Por" className={c.campoCurto} value="semana" readOnly />
+          <Text className={c.dica}>Folga que o Bosco não enche. Se algo atrasa, entra aqui antes de empurrar a fila.</Text>
+        </div>
+      </div>
+    </div>
+  );
+}

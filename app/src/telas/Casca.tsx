@@ -77,7 +77,7 @@ type Props = {
   aoRefazer?: () => void;
   /** Erro de leitura ou gravação, mostrado no topo da coluna. */
   aviso?: string;
-  children: ReactNode;
+  children?: ReactNode;
 };
 
 /** A casca das telas: menu lateral, barra superior e a coluna central de 920. */

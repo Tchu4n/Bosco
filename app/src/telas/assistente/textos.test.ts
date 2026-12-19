@@ -20,6 +20,6 @@ describe('mensagens de erro', () => {
 describe('erro de cada matéria', () => {
   it('acha a matéria repetida (a segunda) e a de nome inválido', () => {
     const lista = [m('Física'), m('Química'), m(' Física '), m(''), m('x'.repeat(25)), m('Física', false)];
-    expect(lista.map((x, i) => erroDaMateria(lista, i))).toEqual([undefined, undefined, 'repetido', 'invalido', 'invalido', undefined]);
+    expect(lista.map((_, i) => erroDaMateria(lista, i))).toEqual([undefined, undefined, 'repetido', 'invalido', 'invalido', undefined]);
   });
 });

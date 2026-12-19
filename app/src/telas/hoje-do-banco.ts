@@ -111,5 +111,5 @@ export function usarHoje() {
   const desfazer = useCallback(() => voltar(commands.desfazer), [voltar]);
   const refazer = useCallback(() => voltar(commands.refazer), [voltar]);
 
-  return { hoje, carregado, erro, desfazer, refazer };
+  return { hoje, carregado, erro, desfazer, refazer, reler };
 }

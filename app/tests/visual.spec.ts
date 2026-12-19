@@ -23,6 +23,7 @@ for (const [nome, consulta] of [
 // Plano 2, tarefa 8 (D8): o assistente no passo "3 Matérias", a tela mais cheia.
 test('Assistente — 3 Matérias fica fiel ao FigCraft', async ({ page }) => {
   await page.goto('/exemplo-assistente.html?passo=3&nome=Fulana');
+  await expect(page.getByText('6 matérias', { exact: true })).toBeVisible(); // a prévia chega por comando
   await page.evaluate(() => document.fonts.ready);
   await expect(page).toHaveScreenshot('assistente-materias.png', { maxDiffPixelRatio: 0.02 });
 });

@@ -32,7 +32,11 @@ describe('Gravador', () => {
 
   it('só a resposta da última gravação vai para a tela', async () => {
     const respostas: ((c: typeof ok) => void)[] = [];
-    const gravar = vi.fn(() => new Promise<typeof ok>((r) => respostas.push(r)));
+    const enviados: string[] = [];
+    const gravar = (r: string) => {
+      enviados.push(r);
+      return new Promise<typeof ok>((resolve) => respostas.push(resolve));
+    };
     const aoConferir = vi.fn();
     const g = new Gravador<string>(gravar, aoConferir, vi.fn(), 300);
     g.agendar('1');
@@ -46,7 +50,7 @@ describe('Gravador', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(aoConferir).toHaveBeenCalledTimes(1);
     expect(aoConferir).toHaveBeenCalledWith(ok);
-    expect(gravar.mock.calls.map((c) => c[0])).toEqual(['1', '2']);
+    expect(enviados).toEqual(['1', '2']);
   });
 
   it('as gravações saem em fila, nunca duas ao mesmo tempo', async () => {
