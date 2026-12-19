@@ -231,7 +231,7 @@
 }
 
 .lixeira {
-  align-self: flex-end;
+  margin-top: 25px;
   border-radius: 99px;
   background: var(--botao-cancelar);
 }
@@ -252,12 +252,12 @@
 .bloco {
   display: grid;
   grid-template-columns: 28px 1fr 1fr 1fr 34px;
-  align-items: end;
+  align-items: start; /* uma mensagem de erro embaixo de um campo não empurra os botões */
   gap: 10px;
 }
 
 .bloco > :first-child {
-  margin-bottom: 7px;
+  margin-top: 28px;
 }
 
 .tempoLivre {

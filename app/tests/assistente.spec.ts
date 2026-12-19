@@ -124,7 +124,10 @@ test('digitar não faz uma gravação por tecla, e a última resposta é gravada
 test('falha ao gravar: a tela avisa e Continuar espera', async ({ page }) => {
   await abrir(page, 'passo=1&falha-salvar');
   await expect(page.getByRole('alert')).toContainText('Não deu para guardar suas respostas');
-  await expect(continuar(page)).toBeDisabled();
+  // com a gravação falhando, Continuar é a nova tentativa: não deixa seguir e não perde a resposta
+  await expect(continuar(page)).toBeEnabled();
+  await continuar(page).click();
+  await expect(page.getByText('1 de 5', { exact: true })).toBeVisible();
 });
 
 test.describe('Assuntos (passo 5)', () => {

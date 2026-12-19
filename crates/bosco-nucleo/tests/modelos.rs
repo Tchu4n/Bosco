@@ -654,5 +654,8 @@ fn bloco_novo_comeca_onde_o_ultimo_termina_e_dura_1_hora() {
 
 #[test]
 fn data_da_reta_final_conta_semanas_para_tras() {
-    assert_eq!(modelos::data_da_reta_final(d(2027, 11, 7), 8), d(2027, 9, 12));
+    assert_eq!(
+        modelos::data_da_reta_final(d(2027, 11, 7), 8),
+        d(2027, 9, 12)
+    );
 }

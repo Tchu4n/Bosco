@@ -542,5 +542,5 @@ fn conferencia_aponta_a_materia_com_erro() {
             (3, "nome_de_materia_invalido".to_owned())
         ]
     );
-    assert!(r.conferir(2).materias_com_erro.is_empty());
+    assert_eq!(r.conferir(2).materias_com_erro.len(), 0);
 }
