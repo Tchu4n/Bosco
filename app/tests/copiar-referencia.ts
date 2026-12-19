@@ -8,6 +8,7 @@ export default function copiarReferencia() {
     ['Hoje.png', 'Hoje.png'],
     ['Hoje — vazio.png', 'vazio.png'],
     ['Hoje — vazio, configuração pela metade.png', 'vazio-rascunho.png'],
+    ['Assistente — 3 Matérias.png', 'assistente-materias.png'],
   ]) {
     copyFileSync(new URL(`../../docs/design/telas/${origem}`, import.meta.url), new URL(nome, destino));
   }

@@ -1,0 +1,94 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { Gravador } from './gravador';
+
+const ok = { erros: [], avisos: [] };
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+describe('Gravador', () => {
+  it('junta várias mudanças numa gravação só, com a última', async () => {
+    const gravar = vi.fn().mockResolvedValue(ok);
+    const g = new Gravador<string>(gravar, vi.fn(), vi.fn(), 300);
+    g.agendar('a');
+    g.agendar('ab');
+    g.agendar('abc');
+    expect(gravar).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(gravar).toHaveBeenCalledTimes(1);
+    expect(gravar).toHaveBeenCalledWith('abc');
+  });
+
+  it('descarregar grava na hora o que estava esperando e devolve a conferência', async () => {
+    const gravar = vi.fn().mockResolvedValue({ erros: ['sem_materia'], avisos: [] });
+    const g = new Gravador<string>(gravar, vi.fn(), vi.fn(), 300);
+    g.agendar('x');
+    expect(await g.descarregar()).toEqual({ erros: ['sem_materia'], avisos: [] });
+    expect(gravar).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(gravar).toHaveBeenCalledTimes(1);
+  });
+
+  it('só a resposta da última gravação vai para a tela', async () => {
+    const respostas: ((c: typeof ok) => void)[] = [];
+    const gravar = vi.fn(() => new Promise<typeof ok>((r) => respostas.push(r)));
+    const aoConferir = vi.fn();
+    const g = new Gravador<string>(gravar, aoConferir, vi.fn(), 300);
+    g.agendar('1');
+    void g.descarregar();
+    g.agendar('2');
+    void g.descarregar();
+    await vi.advanceTimersByTimeAsync(0);
+    respostas[0]({ erros: ['velho'], avisos: [] } as never);
+    await vi.advanceTimersByTimeAsync(0);
+    respostas[1](ok);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aoConferir).toHaveBeenCalledTimes(1);
+    expect(aoConferir).toHaveBeenCalledWith(ok);
+    expect(gravar.mock.calls.map((c) => c[0])).toEqual(['1', '2']);
+  });
+
+  it('as gravações saem em fila, nunca duas ao mesmo tempo', async () => {
+    let emAndamento = 0;
+    let maximo = 0;
+    const gravar = vi.fn(async () => {
+      emAndamento += 1;
+      maximo = Math.max(maximo, emAndamento);
+      await new Promise((r) => setTimeout(r, 50));
+      emAndamento -= 1;
+      return ok;
+    });
+    const g = new Gravador<string>(gravar, vi.fn(), vi.fn(), 300);
+    g.agendar('1');
+    const a = g.descarregar();
+    g.agendar('2');
+    const b = g.descarregar();
+    await vi.advanceTimersByTimeAsync(200);
+    await Promise.all([a, b]);
+    expect(maximo).toBe(1);
+  });
+
+  it('depois de encerrar, nada é gravado: nem o que estava esperando, nem o que vier', async () => {
+    const gravar = vi.fn().mockResolvedValue(ok);
+    const g = new Gravador<string>(gravar, vi.fn(), vi.fn(), 300);
+    g.agendar('atrasada');
+    g.encerrar();
+    g.agendar('outra');
+    await vi.advanceTimersByTimeAsync(1000);
+    await g.descarregar();
+    expect(gravar).not.toHaveBeenCalled();
+  });
+
+  it('falha de gravação vai para aoFalhar e a próxima gravação segue', async () => {
+    const gravar = vi.fn().mockRejectedValueOnce('io').mockResolvedValue(ok);
+    const aoFalhar = vi.fn();
+    const g = new Gravador<string>(gravar, vi.fn(), aoFalhar, 300);
+    g.agendar('1');
+    await g.descarregar();
+    expect(aoFalhar).toHaveBeenCalledWith('io');
+    g.agendar('2');
+    await g.descarregar();
+    expect(gravar).toHaveBeenCalledTimes(2);
+  });
+});

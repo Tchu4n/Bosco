@@ -1,0 +1,153 @@
+// Página de exemplo (exemplo-assistente.html): o assistente com os comandos trocados por um falso
+// (mockIPC), para o teste de interação e o teste visual do Playwright. Fica fora do app.
+// Parâmetros: modelo=Enem|DoZero, passo=1..6, nome=, limite=AAAA-MM-DD|nenhum, falha-comecar,
+// falha-salvar, sem-materias.
+import '@mantine/core/styles.css';
+import './tema/variaveis.css';
+import './global.css';
+
+import { MantineProvider } from '@mantine/core';
+import { mockIPC } from '@tauri-apps/api/mocks';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+
+import type { Celula_Serialize, Conferencia_Serialize, Fase_Serialize, MateriaDoRascunho, Previa_Serialize, Rascunho_Serialize } from './bindings';
+import { tema, variaveisMantine } from './tema/mantine';
+import { Assistente } from './telas/assistente/Assistente';
+
+type Chamada = { cmd: string; args: Record<string, unknown> };
+const janela = window as unknown as { __chamadas: Chamada[]; __saidas: Rascunho_Serialize[]; __comecou: number };
+janela.__chamadas = [];
+janela.__saidas = [];
+janela.__comecou = 0;
+
+const consulta = new URLSearchParams(window.location.search);
+const modelo = consulta.get('modelo') === 'DoZero' ? 'DoZero' : 'Enem';
+const enem: MateriaDoRascunho[] = [
+  ['Matemática', 'sigma', 'materia/mat'],
+  ['Física', 'atom', 'materia/fis'],
+  ['Química', 'flask', 'materia/qui'],
+  ['Biologia', 'dna', 'materia/bio'],
+  ['Linguagens', 'book-open-text', 'materia/lin'],
+  ['Humanas', 'globe', 'materia/hum'],
+].map(([nome, icone, cor]) => ({ nome, icone, cor, marcada: true, assuntos: [] }));
+
+const inicial: Rascunho_Serialize = {
+  versao: 1,
+  modelo,
+  passo: Number(consulta.get('passo') ?? 1),
+  perfil: { nome: consulta.get('nome') ?? '', aniversario: null },
+  nome_plano: modelo === 'Enem' ? 'ENEM 2027' : '',
+  inicio: '2027-01-04',
+  limite: consulta.get('limite') === 'nenhum' ? null : (consulta.get('limite') ?? (modelo === 'Enem' ? '2027-11-07' : null)),
+  reta_final: modelo === 'Enem' ? 'Padrao' : 'Sem',
+  materias: modelo === 'Enem' && !consulta.has('sem-materias') ? enem : [],
+  blocos: [
+    { nome: 'Manhã', inicio: '06:00:00', fim: '10:50:00' },
+    { nome: 'Tarde', inicio: '14:00:00', fim: '18:00:00' },
+    { nome: 'Noite', inicio: '19:00:00', fim: '21:00:00' },
+  ],
+  dias_ativos: [1, 2, 3, 4, 5, 6],
+  tempo_livre_minutos_semana: modelo === 'Enem' ? 240 : 0,
+};
+
+// O falso do núcleo: só as regras que o teste precisa, na forma que o núcleo devolve.
+function conferir(r: Rascunho_Serialize): Conferencia_Serialize {
+  const erros: string[] = [];
+  const avisos: Conferencia_Serialize['avisos'] = [];
+  const todos = r.passo < 1 || r.passo > 5;
+  if ((todos || r.passo === 1) && r.perfil.nome.length > 40) erros.push('nome_longo');
+  if (todos || r.passo === 2) {
+    if (!r.limite) erros.push('sem_data_limite');
+    else if (r.limite <= r.inicio) erros.push('limite_antes_do_inicio');
+    else {
+      const dias = (Date.parse(r.limite) - Date.parse(r.inicio)) / 86_400_000;
+      if (Math.floor(dias / 7) < 4) avisos.push({ PlanoCurto: { semanas: Math.floor(dias / 7) } });
+    }
+  }
+  if (todos || r.passo === 3) {
+    const marcadas = r.materias.filter((m) => m.marcada);
+    if (marcadas.length === 0) erros.push('sem_materia');
+    const vistos = new Set<string>();
+    for (const m of marcadas) {
+      const n = m.nome.trim();
+      if (n === '' || n.length > 24) erros.push('nome_de_materia_invalido');
+      else if (vistos.has(n)) erros.push('nome_de_materia_repetido');
+      vistos.add(n);
+    }
+  }
+  if (todos || r.passo === 4) {
+    if (r.blocos.length === 0) erros.push('sem_bloco');
+    if (r.dias_ativos.length === 0) erros.push('sem_dia');
+  }
+  return { erros, avisos };
+}
+
+const GRADE = ['11111S', '23R46S', '54235.'];
+function previa(r: Rascunho_Serialize): Previa_Serialize {
+  const marcadas = r.materias.filter((m) => m.marcada);
+  const valido = r.limite !== null && r.limite > r.inicio;
+  const fase = (nome: string, inicio: string, fim: string, tipo: Fase_Serialize['tipo']): Fase_Serialize => ({ nome, inicio, fim, tipo, grade: null });
+  const longo = r.limite === '2027-11-07';
+  const fases: Fase_Serialize[] = !valido
+    ? []
+    : r.modelo === 'Enem' && longo
+      ? [fase('1º semestre', '2027-01-04', '2027-06-30', 'Conteudo'), fase('2º semestre', '2027-07-01', '2027-08-31', 'Conteudo'), fase('Reta final', '2027-09-01', '2027-11-07', 'SoSimulados')]
+      : [fase('Conteúdo', r.inicio, r.limite ?? r.inicio, 'Conteudo')];
+  const semana: Celula_Serialize[] = [];
+  r.dias_ativos.forEach((dia) =>
+    r.blocos.forEach((_, bloco) => {
+      const letra = GRADE[bloco]?.[dia - 1] ?? '.';
+      const n = Number(letra);
+      semana.push({ dia_semana: dia, bloco, conteudo: letra === 'S' ? 'Simulado' : letra === 'R' ? 'Revisao' : n >= 1 && n <= marcadas.length ? { Materia: n } : 'Livre' });
+    }),
+  );
+  return {
+    saudacao: r.perfil.nome === '' ? 'Bom dia' : `Bom dia, ${r.perfil.nome}`,
+    fases,
+    materias: marcadas,
+    semana,
+    assuntos_por_materia: marcadas.map((m) => [m.nome, m.assuntos.length]),
+  };
+}
+
+mockIPC(async (cmd, args) => {
+  janela.__chamadas.push({ cmd, args: args as Record<string, unknown> });
+  const r = (args as { r?: Rascunho_Serialize }).r;
+  if (cmd === 'salvar_rascunho' && r) {
+    if (consulta.has('falha-salvar')) throw 'io';
+    return conferir(r);
+  }
+  if (cmd === 'previa' && r) return previa(r);
+  if (cmd === 'comecar') {
+    if (consulta.has('falha-comecar')) throw 'sem_materia';
+    return null;
+  }
+  if (cmd === 'linhas_da_lista') {
+    return String((args as { texto: string }).texto)
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l !== '');
+  }
+  return null;
+});
+
+const raiz = document.getElementById('root');
+if (raiz) {
+  createRoot(raiz).render(
+    <StrictMode>
+      <MantineProvider theme={tema} cssVariablesResolver={variaveisMantine} forceColorScheme="light">
+        <Assistente
+          rascunho={inicial}
+          hora={9}
+          aoSair={(r) => {
+            janela.__saidas.push(r);
+          }}
+          aoComecar={() => {
+            janela.__comecou += 1;
+          }}
+        />
+      </MantineProvider>
+    </StrictMode>,
+  );
+}

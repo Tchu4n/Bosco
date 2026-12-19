@@ -1,0 +1,70 @@
+import { Checkbox, Text } from '@mantine/core';
+import { PencilSimpleIcon, PlusIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
+import { PilulaMateria } from '../../componentes/PilulaMateria';
+import c from './Assistente.module.css';
+import { acrescentarMateria, sugerirMateria, trocarMateria } from './edicao';
+import { EditarMateria } from './EditarMateria';
+import type { PropsPasso } from './passo';
+import { erroDaMateria, mensagemDoErro } from './textos';
+
+/** Passo 3: o que você vai estudar? A lista de matérias, marcáveis e editáveis. */
+export function Materias({ r, mudar, erros }: PropsPasso) {
+  // -1 = matéria nova; um número = a matéria que o lápis abriu
+  const [editando, setEditando] = useState<number>();
+  const aberta = editando === undefined ? undefined : editando === -1 ? { ...sugerirMateria(r), nome: '' } : r.materias[editando];
+
+  return (
+    <div className={c.campos}>
+      <Text className={c.dica}>
+        {r.modelo === 'Enem'
+          ? 'Modelo ENEM: as matérias já vêm marcadas, com ícone e cor sugeridos. Desmarque o que não for estudar; o lápis troca ícone e cor.'
+          : 'Do zero: escreva o nome de cada matéria. O ícone e a cor vêm sugeridos; o lápis troca.'}
+      </Text>
+      <div className={c.lista}>
+        {r.materias.map((m, i) => {
+          const problema = erroDaMateria(r.materias, i);
+          return (
+            <div key={i} className={c.linhaDeMateria} role="group" aria-label={m.nome}>
+              <Checkbox
+                aria-label={m.nome}
+                checked={m.marcada}
+                color="var(--ligado)"
+                iconColor="var(--contorno)"
+                classNames={{ input: c.caixa }}
+                onChange={(e) => {
+                  const marcada = e.currentTarget.checked;
+                  mudar((x) => trocarMateria(x, i, { marcada }));
+                }}
+              />
+              <PilulaMateria nome={m.nome} icone={m.icone} cor={m.cor} esmaecida={!m.marcada} />
+              {problema && (
+                <Text className={c.erroDaLinha}>{mensagemDoErro(problema === 'repetido' ? 'nome_de_materia_repetido' : 'nome_de_materia_invalido')}</Text>
+              )}
+              <button type="button" className={c.lapis} aria-label={`Editar ${m.nome}`} onClick={() => setEditando(i)}>
+                <PencilSimpleIcon size={18} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <div>
+        <BotaoAdesivo type="button" Icone={PlusIcon} onClick={() => setEditando(-1)}>
+          Matéria
+        </BotaoAdesivo>
+      </div>
+      {erros.includes('sem_materia') && <Text className={c.erro}>{mensagemDoErro('sem_materia')}</Text>}
+      {aberta && (
+        <EditarMateria
+          aberto
+          titulo={editando === -1 ? 'Nova matéria' : 'Editar matéria'}
+          inicial={{ nome: aberta.nome, icone: aberta.icone, cor: aberta.cor }}
+          aoFechar={() => setEditando(undefined)}
+          aoSalvar={(d) => mudar((x) => (editando === -1 ? acrescentarMateria(x, d) : trocarMateria(x, editando ?? 0, d)))}
+        />
+      )}
+    </div>
+  );
+}
