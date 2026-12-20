@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Previa_Serialize, Rascunho_Serialize } from '../../bindings';
-import { resumoDosBlocos, resumoDaSemana, resumoDasFases, rotuloDias } from './resumo';
+import { resumoDosBlocos, resumoDaSemana, resumoDasFases, rotuloDias } from './itens-do-resumo';
 
 const blocos = [
   { nome: 'Manhã', inicio: '06:00:00', fim: '10:50:00' },

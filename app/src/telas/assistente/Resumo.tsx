@@ -6,7 +6,7 @@ import type { Previa_Serialize, Rascunho_Serialize } from '../../bindings';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import c from './Assistente.module.css';
 import { mensagemDoErro, passoDoErro } from './textos';
-import { resumoDaSemana, resumoDasFases, resumoDosBlocos } from './resumo';
+import { resumoDaSemana, resumoDasFases, resumoDosBlocos } from './itens-do-resumo';
 
 type Props = { r: Rascunho_Serialize; previa?: Previa_Serialize; /** Os erros da conferência de todos os passos. */ erros: string[]; aoAjustar: (passo: number) => void };
 

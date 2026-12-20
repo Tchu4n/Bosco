@@ -6,7 +6,7 @@ import { coresDaMateria } from '../../componentes/materia';
 import { PilulaMateria } from '../../componentes/PilulaMateria';
 import c from './Previa.module.css';
 import { diasEntre, mesDoRotulo, rotuloCurto, tituloDoDia } from './formato-data';
-import { horas, idDaMateria, lista, rotuloDias } from './resumo';
+import { horas, idDaMateria, lista, rotuloDias } from './itens-do-resumo';
 
 const INICIAIS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 
