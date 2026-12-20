@@ -1,6 +1,6 @@
 // Os textos do Resumo, montados da prévia e do rascunho (nada é calculado aqui além da frase).
 import type { Conteudo, Previa_Serialize, Rascunho_Serialize } from '../../bindings';
-import { rotuloCurto, textoDaHora } from './datas';
+import { rotuloCurto, textoDaHora } from './formato-data';
 
 /** O id da matéria da célula, se ela é de uma matéria. */
 export const idDaMateria = (c: Conteudo): number | undefined => (typeof c === 'object' && 'Materia' in c ? c.Materia : undefined);

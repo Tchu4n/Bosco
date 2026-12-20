@@ -5,7 +5,7 @@ import type { Fase_Serialize, Previa_Serialize, Rascunho_Serialize } from '../..
 import { coresDaMateria } from '../../componentes/materia';
 import { PilulaMateria } from '../../componentes/PilulaMateria';
 import c from './Previa.module.css';
-import { diasEntre, mesDoRotulo, rotuloCurto, tituloDoDia } from './datas';
+import { diasEntre, mesDoRotulo, rotuloCurto, tituloDoDia } from './formato-data';
 import { horas, idDaMateria, lista, rotuloDias } from './resumo';
 
 const INICIAIS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];

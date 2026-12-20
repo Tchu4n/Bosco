@@ -6,7 +6,7 @@ import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { Selo } from '../../componentes/Selo';
 import c from './Assistente.module.css';
 import { CampoHora } from './Campos';
-import { textoDaHora } from './datas';
+import { textoDaHora } from './formato-data';
 import { commands } from '../../bindings';
 import { acrescentarBloco, alternarDia, mudarBloco, tirarBloco } from './edicao';
 import type { PropsPasso } from './passo';

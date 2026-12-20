@@ -2,7 +2,7 @@ import { TextInput } from '@mantine/core';
 
 import c from './Assistente.module.css';
 import { CampoDiaMes } from './Campos';
-import { textoDiaMes } from './datas';
+import { textoDiaMes } from './formato-data';
 import type { PropsPasso } from './passo';
 import { mensagemDoErro } from './textos';
 

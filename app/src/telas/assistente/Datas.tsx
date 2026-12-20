@@ -6,7 +6,7 @@ import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import c from './Assistente.module.css';
 import { CampoData } from './Campos';
 import { commands } from '../../bindings';
-import { rotuloCurto, textoDaData } from './datas';
+import { rotuloCurto, textoDaData } from './formato-data';
 import type { PropsPasso } from './passo';
 import { mensagemDoErro } from './textos';
 

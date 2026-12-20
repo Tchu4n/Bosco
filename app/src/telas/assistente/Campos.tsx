@@ -1,7 +1,7 @@
 import { TextInput } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 
-import { lerData, lerDiaMes, lerHora, mascara, mascaraHora } from './datas';
+import { lerData, lerDiaMes, lerHora, mascara, mascaraHora } from './formato-data';
 
 type Base = {
   rotulo: string;

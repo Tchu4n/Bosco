@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { lerData, lerDiaMes, lerHora, mascara, rotuloCurto, textoDaData, textoDaHora, tituloDoDia } from './datas';
+import { lerData, lerDiaMes, lerHora, mascara, rotuloCurto, textoDaData, textoDaHora, tituloDoDia } from './formato-data';
 
 describe('máscara de data', () => {
   it('põe as barras e ignora o que não é dígito', () => {
