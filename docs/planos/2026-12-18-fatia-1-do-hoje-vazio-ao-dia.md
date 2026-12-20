@@ -314,7 +314,7 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
 ### Tarefa 11: fechar a fatia
 
 - [x] Revisão final da branch inteira (subagent-driven-development, `references/final-review.md`), com `ponytail:ponytail-review` e `security-review`.
-- [ ] O CI verde no Ubuntu e no Windows, e o instalador gerado.
+- [x] O CI verde no Ubuntu e no Windows, e o instalador gerado (run 50635505798, 2026-12-20, artefato `instalador-bosco` de 6,5 MB).
 - [ ] O dono confere a olho as telas sem teste visual, no Linux, contra as imagens.
 - [ ] Na máquina da cliente:
   - instalar por cima da versão anterior; o banco de teste dela migra (tarefa 1), e o app tem que abrir;
