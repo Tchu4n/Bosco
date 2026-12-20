@@ -5,9 +5,8 @@ use std::path::PathBuf;
 
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::modelo::Estado;
-use bosco_nucleo::motor;
 use bosco_nucleo::operacoes::Autor;
-use jiff::civil::date;
+use jiff::civil::datetime;
 
 type R = Result<(), Box<dyn Error>>;
 
@@ -63,13 +62,14 @@ fn dia_do_exemplo_tem_matematica_e_biologia_sem_fisica() -> R {
     let p = pasta("dia")?;
     let mut banco = Banco::abrir(&p.join("bosco.db"))?;
     banco.semear_exemplo()?;
-    let dia = motor::dia(banco.estado(), date(2027, 1, 11));
-    let vistas: Vec<_> = dia
+    let dia = banco.hoje(datetime(2027, 1, 11, 7, 0, 0, 0))?;
+    let tarefas: Vec<_> = dia.blocos.iter().flat_map(|b| &b.tarefas).collect();
+    let vistas: Vec<_> = tarefas
         .iter()
         .map(|t| (t.bloco, t.materia.as_str(), t.feita))
         .collect();
     assert_eq!(vistas, [(0, "Matemática", false), (2, "Biologia", false)]);
-    assert_eq!(dia[0].nome, "Razão e proporção — aulas 1 a 4");
+    assert_eq!(tarefas[0].nome, "Razão e proporção — aulas 1 a 4");
     let _ = std::fs::remove_dir_all(&p);
     Ok(())
 }

@@ -6,8 +6,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::modelo::{
-    Assunto, AssuntoId, Celula, Conteudo, Estado, Fase, Materia, MateriaId, Tarefa, TipoFase,
+    Aniversario, Assunto, AssuntoId, Celula, Conteudo, Estado, Fase, Materia, MateriaId, Perfil,
+    Tarefa, TipoAssunto, TipoFase,
 };
+use bosco_nucleo::modelos;
 use bosco_nucleo::motor::encaixar;
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
 use jiff::civil::{Weekday, date as d};
@@ -53,6 +55,7 @@ fn assunto(id: u32, materia: u32) -> Assunto {
         nome: format!("assunto {id}"),
         blocos: 1,
         adiamentos: 0,
+        tipo: TipoAssunto::Aula,
     }
 }
 
@@ -66,7 +69,13 @@ fn tarefa(assunto: u32) -> Tarefa {
 }
 
 fn materia(id: u32, nome: &str) -> Operacao {
-    Operacao::CriarMateria(MateriaId(id), Materia { nome: nome.into() })
+    Operacao::CriarMateria(
+        MateriaId(id),
+        Materia {
+            nome: nome.into(),
+            ..Materia::default()
+        },
+    )
 }
 
 fn lote(operacoes: Vec<Operacao>) -> Lote {
@@ -180,7 +189,8 @@ fn criar_e_remover_materia_desfaz_igual() -> R {
     assert_eq!(
         com_fisica.materias.get(&MateriaId(1)),
         Some(&Materia {
-            nome: "Física".into()
+            nome: "Física".into(),
+            ..Materia::default()
         })
     );
     banco.aplicar(lote(vec![Operacao::RemoverMateria(MateriaId(1))]))?;
@@ -283,6 +293,7 @@ fn id_de_assunto_apagado_nao_volta() -> R {
     plano.inicio = d(2027, 2, 1);
     plano.limite = d(2027, 2, 28);
     plano.fases = vec![Fase {
+        nome: String::new(),
         inicio: d(2027, 2, 1),
         fim: d(2027, 2, 28),
         tipo: TipoFase::Conteudo,
@@ -333,10 +344,10 @@ fn assunto_sem_nome_ou_sem_blocos_da_erro() -> R {
 /// Grava o estado direto no banco, sem passar pelas operações: dado de antes das regras.
 fn gravar_antigo(caminho: &Path, estado: &Estado) -> R {
     drop(abrir(caminho)?);
-    rusqlite::Connection::open(caminho)?.execute(
-        "INSERT INTO estado (id, dados) VALUES (1, ?1)",
-        [serde_json::to_string(estado)?],
-    )?;
+    let mut conexao = rusqlite::Connection::open(caminho)?;
+    let tx = conexao.transaction()?;
+    bosco_nucleo::tabelas::gravar(&tx, estado)?;
+    tx.commit()?;
     Ok(())
 }
 
@@ -369,7 +380,13 @@ fn desfazer_volta_materia_antiga_de_nome_invalido() -> R {
         (2, "Física".into()),
         (3, "Física".into()),
     ] {
-        antigo.materias.insert(MateriaId(id), Materia { nome });
+        antigo.materias.insert(
+            MateriaId(id),
+            Materia {
+                nome,
+                ..Materia::default()
+            },
+        );
     }
     gravar_antigo(&pasta.banco(), &antigo)?;
 
@@ -431,7 +448,7 @@ fn migracao_v1_para_v2() -> R {
 
     let v2 = rusqlite::Connection::open(pasta.banco())?;
     let versao: i64 = v2.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 2);
+    assert_eq!(versao, 3);
     Ok(())
 }
 
@@ -446,11 +463,23 @@ fn operacao() -> impl Strategy<Value = Operacao> {
             .prop_map(|(id, fisica)| materia(id, if fisica { "Física" } else { "Química" })),
         1 => (1..4u32).prop_map(|id| Operacao::RemoverMateria(MateriaId(id))),
         // início em 3 de janeiro passa do limite e é recusado: o lote inteiro sai
-        1 => (0..3i8, 0..3u8).prop_map(|(dia, livre)| Operacao::DefinirPlano {
-            inicio: d(2027, 1, 1 + dia),
-            limite: d(2027, 1, 2),
-            fases: Vec::new(),
-            tempo_livre_blocos_semana: livre,
+        1 => (0..3i8, 0..3u16, 0..3usize, 1..7usize).prop_map(|(dia, livre, blocos, dias)| {
+            Operacao::DefinirPlano {
+                nome: format!("plano {livre}"),
+                inicio: d(2027, 1, 1 + dia),
+                limite: d(2027, 1, 2),
+                fases: Vec::new(),
+                blocos: modelos::blocos_padrao()[..=blocos].to_vec(),
+                dias_ativos: modelos::dias_padrao()[..dias].to_vec(),
+                tempo_livre_minutos_semana: livre * 60,
+            }
+        }),
+        // com e sem aniversário; o nome de 42 caracteres é recusado e o lote inteiro sai
+        1 => (0..3usize, prop::option::of((1..29i8, 1..13i8))).prop_map(|(n, aniversario)| {
+            Operacao::DefinirPerfil(Perfil {
+                nome: "a".repeat(n * 21),
+                aniversario: aniversario.map(|(dia, mes)| Aniversario { dia, mes }),
+            })
         }),
     ]
 }

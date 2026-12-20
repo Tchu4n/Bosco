@@ -1,20 +1,37 @@
 //! A ponte entre a interface e o núcleo: comandos que só convertem e chamam `bosco_nucleo`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use bosco_nucleo::banco::{Banco, Erro};
-use bosco_nucleo::motor::TarefaDoDia;
-use jiff::civil::Date;
+use bosco_nucleo::modelo::{Bloco, MateriaId, Tarefa, TipoAssunto};
+use bosco_nucleo::modelos::{self, Modelo, SugestaoDeMateria};
+use bosco_nucleo::motor::Hoje;
+use bosco_nucleo::operacoes::{self, Autor, Lote, Operacao};
+use bosco_nucleo::rascunho::{self, Conferencia, Leitura, Previa, Rascunho};
+use jiff::civil::{Date, DateTime};
 use tauri::{Manager, Runtime, State};
 
 const TRAVADO: &str = "Não deu para ler o plano. Feche e abra o Bosco de novo.";
 
-fn travar<'a>(
-    comando: &str,
-    banco: &'a State<'_, Mutex<Banco>>,
-) -> Result<MutexGuard<'a, Banco>, String> {
-    banco.lock().map_err(|_| {
+/// O que o app guarda: o banco e a pasta dele, onde mora também o `rascunho.json`.
+pub struct Dados {
+    pub banco: Mutex<Banco>,
+    pub pasta: PathBuf,
+}
+
+impl Dados {
+    #[must_use]
+    pub fn novo(banco: Banco, pasta: PathBuf) -> Dados {
+        Dados {
+            banco: Mutex::new(banco),
+            pasta,
+        }
+    }
+}
+
+fn travar<'a>(comando: &str, dados: &'a State<'_, Dados>) -> Result<MutexGuard<'a, Banco>, String> {
+    dados.banco.lock().map_err(|_| {
         tracing::error!(
             comando,
             tipo = "mutex_envenenado",
@@ -39,20 +56,197 @@ fn registrar(comando: &str, o_que: &str, e: &Erro) -> String {
     e.to_string()
 }
 
+/// Como `registrar`, mas devolve o código fixo (`Erro::tipo`) que a tela do assistente traduz em
+/// frase (`mensagemDoErro`), e não o texto do `Display`.
+fn registrar_codigo(comando: &str, o_que: &str, e: &Erro) -> String {
+    registrar(comando, o_que, e);
+    e.tipo().to_owned()
+}
+
 // Os comandos não são `pub` porque o Tauri não aceita comando público no `lib.rs`, e levam
 // `State` por valor porque o Tauri só entrega assim (`needless_pass_by_value`). O
-// tauri-specta 2.0.0-rc.30 lê a assinatura do próprio `#[tauri::command]`.
+// tauri-specta 2.0.0-rc.30 lê a assinatura do próprio `#[tauri::command]`. Os que gravam
+// devolvem `()`: o número do lote é `u64`, que o specta não exporta sem perda; a tela relê
+// o dia quando `versao_dados` muda.
 
-/// As tarefas de `data`, relidas do banco (A-14).
+/// O dia de `agora`, relido do banco: a situação e, num dia de estudo, os blocos com as tarefas.
 ///
 /// # Errors
 /// O banco não pôde ser lido.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
-fn hoje(data: Date, banco: State<'_, Mutex<Banco>>) -> Result<Vec<TarefaDoDia>, String> {
-    travar("hoje", &banco)?
-        .dia(data)
+fn hoje(agora: DateTime, dados: State<'_, Dados>) -> Result<Hoje, String> {
+    travar("hoje", &dados)?
+        .hoje(agora)
         .map_err(|e| registrar("hoje", "ler o dia", &e))
+}
+
+/// O rascunho do assistente que ficou gravado, se houver. Um arquivo que não abre (corrompido, ou
+/// de outra versão) não derruba nada: vira um aviso no registro, sem o conteúdo nem o caminho, e
+/// `None`.
+///
+/// # Errors
+/// Nunca falha hoje; o `Result` fica para uma falha futura de leitura.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn rascunho(dados: State<'_, Dados>) -> Result<Option<Rascunho>, String> {
+    match rascunho::ler_com_motivo(&dados.pasta)
+        .map_err(|e| registrar_codigo("rascunho", "ler o rascunho", &e))?
+    {
+        Leitura::Rascunho(r) => Ok(Some(*r)),
+        Leitura::Ausente => Ok(None),
+        Leitura::Ilegivel => {
+            tracing::warn!(
+                comando = "rascunho",
+                tipo = "rascunho_ilegivel",
+                "o rascunho não abriu e foi ignorado"
+            );
+            Ok(None)
+        }
+    }
+}
+
+/// O rascunho de quem acabou de escolher o `modelo`, com os padrões; não grava.
+#[tauri::command]
+fn novo_rascunho(modelo: Modelo, hoje: Date) -> Rascunho {
+    Rascunho::novo(modelo, hoje)
+}
+
+/// O retrato do plano que o rascunho `r` daria; não grava.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri entrega os argumentos por valor
+fn previa(r: Rascunho) -> Previa {
+    r.previa()
+}
+
+/// O ícone e a cor sugeridos para a matéria que entra na `posicao` da lista (a partir de 0).
+#[tauri::command]
+fn sugestao_de_materia(posicao: u32) -> SugestaoDeMateria {
+    modelos::sugestao_de_materia(usize::try_from(posicao).unwrap_or(0))
+}
+
+/// O bloco que "+ Bloco" acrescenta depois dos `blocos` de agora.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri entrega os argumentos por valor
+fn bloco_novo(blocos: Vec<Bloco>) -> Bloco {
+    modelos::bloco_novo(&blocos)
+}
+
+/// O dia em que a reta final começa se for `semanas` semanas antes da data `limite`.
+#[tauri::command]
+fn data_da_reta_final(limite: Date, semanas: u32) -> Date {
+    modelos::data_da_reta_final(limite, semanas)
+}
+
+/// Grava o rascunho (mesmo com erros: Voltar não apaga nada) e devolve a conferência do passo
+/// em que a pessoa está.
+///
+/// # Errors
+/// O arquivo não pôde ser gravado.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn salvar_rascunho(r: Rascunho, dados: State<'_, Dados>) -> Result<Conferencia, String> {
+    rascunho::gravar(&dados.pasta, &r)
+        .map_err(|e| registrar_codigo("salvar_rascunho", "gravar o rascunho", &e))?;
+    Ok(r.conferir(r.passo))
+}
+
+/// Cria o plano do rascunho e, só se deu certo, apaga o `rascunho.json`. Se apagar falhar o plano
+/// já existe e a tela escolhe pelo `hoje`: o arquivo que sobra é inofensivo, então só se registra.
+///
+/// # Errors
+/// O rascunho tem erro de conferência, já existe plano ou o banco não gravou; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn comecar(r: Rascunho, dados: State<'_, Dados>) -> Result<(), String> {
+    travar("comecar", &dados)?
+        .criar_plano(&r)
+        .map_err(|e| registrar_codigo("comecar", "criar o plano", &e))?;
+    if let Err(e) = rascunho::apagar(&dados.pasta) {
+        registrar("comecar", "apagar o rascunho depois do Começar", &e);
+    }
+    Ok(())
+}
+
+fn lote_da_pessoa(operacao: Operacao) -> Lote {
+    Lote {
+        id: 0,
+        autor: Autor::Pessoa,
+        operacoes: vec![operacao],
+    }
+}
+
+/// Marca a tarefa como feita, num lote da pessoa.
+///
+/// # Errors
+/// Tarefa já feita, assunto que não existe ou o banco não gravou; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn marcar_feita(t: Tarefa, dados: State<'_, Dados>) -> Result<(), String> {
+    travar("marcar_feita", &dados)?
+        .aplicar(lote_da_pessoa(Operacao::MarcarFeita(t)))
+        .map(|_| ())
+        .map_err(|e| registrar("marcar_feita", "marcar a tarefa como feita", &e))
+}
+
+/// Desmarca a tarefa feita, num lote da pessoa.
+///
+/// # Errors
+/// A tarefa não estava feita ou o banco não gravou; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn desmarcar_feita(t: Tarefa, dados: State<'_, Dados>) -> Result<(), String> {
+    travar("desmarcar_feita", &dados)?
+        .aplicar(lote_da_pessoa(Operacao::DesmarcarFeita(t)))
+        .map(|_| ())
+        .map_err(|e| registrar("desmarcar_feita", "desmarcar a tarefa", &e))
+}
+
+/// Cria um assunto no fim da fila da matéria.
+///
+/// # Errors
+/// Matéria que não existe, nome vazio, 0 blocos ou o banco não gravou; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn criar_assunto(
+    materia: MateriaId,
+    nome: String,
+    tipo: TipoAssunto,
+    blocos: u8,
+    dados: State<'_, Dados>,
+) -> Result<(), String> {
+    travar("criar_assunto", &dados)?
+        .criar_assunto(Autor::Pessoa, materia, &nome, tipo, blocos)
+        .map(|_| ())
+        .map_err(|e| registrar("criar_assunto", "criar o assunto", &e))
+}
+
+/// Cria os assuntos de uma lista colada, um por linha, num lote só.
+///
+/// # Errors
+/// Matéria que não existe, lista sem nenhuma linha com texto, 0 blocos ou o banco não gravou;
+/// nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn colar_assuntos(
+    materia: MateriaId,
+    texto: String,
+    tipo: TipoAssunto,
+    blocos: u8,
+    dados: State<'_, Dados>,
+) -> Result<(), String> {
+    travar("colar_assuntos", &dados)?
+        .colar_assuntos(Autor::Pessoa, materia, &texto, tipo, blocos)
+        .map(|_| ())
+        .map_err(|e| registrar("colar_assuntos", "colar os assuntos", &e))
+}
+
+/// As linhas de uma lista colada que virariam assuntos (vazias fora, pontas cortadas), para a
+/// interface contar e mostrar antes de salvar. Só lê; não grava nada.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn linhas_da_lista(texto: String) -> Vec<String> {
+    operacoes::linhas_da_lista(&texto)
 }
 
 /// Muda quando outra conexão (a IA pelo `bosco-mcp`) grava; a interface consulta a cada 500 ms
@@ -62,8 +256,8 @@ fn hoje(data: Date, banco: State<'_, Mutex<Banco>>) -> Result<Vec<TarefaDoDia>, 
 /// O banco não pôde ser lido.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
-fn versao_dados(banco: State<'_, Mutex<Banco>>) -> Result<String, String> {
-    travar("versao_dados", &banco)?
+fn versao_dados(dados: State<'_, Dados>) -> Result<String, String> {
+    travar("versao_dados", &dados)?
         .versao_dados()
         .map(|v| v.to_string())
         .map_err(|e| registrar("versao_dados", "ler a versão dos dados", &e))
@@ -75,8 +269,8 @@ fn versao_dados(banco: State<'_, Mutex<Banco>>) -> Result<String, String> {
 /// O banco não pôde gravar; nada muda.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
-fn desfazer(banco: State<'_, Mutex<Banco>>) -> Result<bool, String> {
-    Ok(travar("desfazer", &banco)?
+fn desfazer(dados: State<'_, Dados>) -> Result<bool, String> {
+    Ok(travar("desfazer", &dados)?
         .desfazer()
         .map_err(|e| registrar("desfazer", "desfazer o último passo", &e))?
         .is_some())
@@ -88,8 +282,8 @@ fn desfazer(banco: State<'_, Mutex<Banco>>) -> Result<bool, String> {
 /// O banco não pôde gravar; nada muda.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
-fn refazer(banco: State<'_, Mutex<Banco>>) -> Result<bool, String> {
-    Ok(travar("refazer", &banco)?
+fn refazer(dados: State<'_, Dados>) -> Result<bool, String> {
+    Ok(travar("refazer", &dados)?
         .refazer()
         .map_err(|e| registrar("refazer", "refazer o último passo", &e))?
         .is_some())
@@ -100,6 +294,19 @@ fn refazer(banco: State<'_, Mutex<Banco>>) -> Result<bool, String> {
 pub fn construtor<R: Runtime>() -> tauri_specta::Builder<R> {
     tauri_specta::Builder::<R>::new().commands(tauri_specta::collect_commands![
         hoje,
+        rascunho,
+        novo_rascunho,
+        previa,
+        sugestao_de_materia,
+        bloco_novo,
+        data_da_reta_final,
+        salvar_rascunho,
+        comecar,
+        marcar_feita,
+        desmarcar_feita,
+        criar_assunto,
+        colar_assuntos,
+        linhas_da_lista,
         versao_dados,
         desfazer,
         refazer
@@ -163,7 +370,8 @@ pub fn rodar() -> Result<(), Box<dyn std::error::Error>> {
                 "sem pasta de dados do app".to_owned()
             })?;
             criar_pasta(&pasta)?;
-            app.manage(Mutex::new(abrir(&pasta.join("bosco.db"))?));
+            let banco = abrir(&pasta.join("bosco.db"))?;
+            app.manage(Dados::novo(banco, pasta));
             Ok(())
         })
         .run(tauri::generate_context!())?;

@@ -1,0 +1,186 @@
+/* Medidas de "Assistente — 3 Matérias" (1440 × 900): a prévia começa em x = 861, com 36 de margem. */
+.previa {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 37px 36px 36px;
+  background: var(--fundo-superficie);
+  box-shadow: inset 1px 0 0 var(--contorno);
+}
+
+.cabeca {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 1px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--texto-secundario);
+}
+
+/* O trecho do passo atual ganha o cartão; os outros ficam sem moldura. */
+.secao {
+  position: relative;
+  border-radius: 22px;
+  padding: 0 14px;
+}
+
+.secao[data-destaque] {
+  padding: 16px 14px;
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+}
+
+.titulo {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--texto-secundario);
+}
+
+.saudacao {
+  margin-top: 9px;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 24px;
+  color: var(--texto-primario);
+}
+
+.data {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--texto-secundario);
+}
+
+.fases {
+  display: flex;
+  gap: 5px;
+  margin: 9px 4px 0 0;
+}
+
+.fase {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  box-sizing: border-box;
+  flex-basis: 0;
+  min-width: 0;
+  height: 47px;
+  padding-inline: 11px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+  background: var(--fundo-superficie);
+  color: var(--texto-primario);
+}
+
+.faseIcone {
+  flex: none;
+}
+
+.faseTexto {
+  min-width: 0;
+}
+
+.faseNome,
+.faseDatas {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.faseNome {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 14px;
+}
+
+.faseDatas {
+  font-size: 11px;
+  line-height: 13px;
+  color: var(--texto-secundario);
+}
+
+@container (max-width: 77px) {
+  .faseTexto {
+    display: none;
+  }
+}
+
+.meses {
+  position: relative;
+  height: 16px;
+  margin: 7px 4px 0 0;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 16px;
+  color: var(--texto-primario);
+}
+
+.meses span {
+  position: absolute;
+  top: 0;
+}
+
+.pilulas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px 8px;
+  margin-top: 9px;
+}
+
+.semana {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.coluna {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.letra {
+  margin-bottom: 1px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  color: var(--texto-secundario);
+}
+
+.traco {
+  height: 12px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+}
+
+.assuntos {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 9px;
+}
+
+.linhaDeAssunto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.contagem {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--texto-primario);
+}
+
+.depois {
+  font-size: 13px;
+  color: var(--texto-secundario);
+}

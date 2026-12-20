@@ -230,3 +230,9 @@
   flex-direction: column;
   gap: 30px;
 }
+
+.frase {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--texto-secundario);
+}

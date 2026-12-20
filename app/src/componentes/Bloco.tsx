@@ -1,8 +1,9 @@
 import { Paper, Pill, Text } from '@mantine/core';
-import { MoonIcon, SunHorizonIcon, SunIcon, WarningIcon, XIcon } from '@phosphor-icons/react';
+import { MoonIcon, PlusIcon, SunHorizonIcon, SunIcon, WarningIcon, XIcon } from '@phosphor-icons/react';
 
 import type { DadosBloco, Periodo } from '../telas/tipos';
 import a from './adesivo.module.css';
+import { BotaoAdesivo } from './BotaoAdesivo';
 import c from './Bloco.module.css';
 import { Selo } from './Selo';
 import { Tarefa } from './Tarefa';
@@ -14,7 +15,7 @@ const selo: Record<Periodo, { Icone: typeof SunIcon; cor: string }> = {
 };
 
 /** Bloco do dia: card com a Etiqueta saindo da borda, as tarefas, a revisão sugerida e o rodapé. */
-export function Bloco({ periodo, nome, agora, tarefas, revisoes, rodape }: DadosBloco) {
+export function Bloco({ periodo, nome, agora, tarefas, revisoes, rodape, semAssuntos = [], aoAdicionarAssuntos }: DadosBloco) {
   const rotulo = agora ? `${nome} · agora` : nome;
   return (
     <Paper component="section" className={c.bloco} data-agora={agora || undefined} aria-label={agora ? `${nome}, agora` : nome}>
@@ -23,8 +24,18 @@ export function Bloco({ periodo, nome, agora, tarefas, revisoes, rodape }: Dados
         {rotulo}
       </div>
       <div className={c.tarefas}>
-        {tarefas.map((t) => (
-          <Tarefa key={t.titulo} {...t} />
+        {tarefas.map((t, i) => (
+          <Tarefa key={t.chave ?? `${i}-${t.titulo}`} {...t} />
+        ))}
+        {semAssuntos.map((m) => (
+          <div key={m.id} className={c.semAssuntos}>
+            <Text className={c.semAssuntosTexto}>{m.nome} · sem assuntos ainda</Text>
+            {aoAdicionarAssuntos && (
+              <BotaoAdesivo type="button" Icone={PlusIcon} onClick={() => aoAdicionarAssuntos(m)} aria-label={`Adicionar assuntos de ${m.nome}`}>
+                Adicionar assuntos
+              </BotaoAdesivo>
+            )}
+          </div>
         ))}
       </div>
       {revisoes.length > 0 && (
@@ -47,9 +58,13 @@ export function Bloco({ periodo, nome, agora, tarefas, revisoes, rodape }: Dados
       {rodape && (
         <Text className={c.rodape}>
           {rodape.horario}
-          <span className={c.separador}>·</span>
-          {rodape.excesso && <WarningIcon className={c.aviso} size={16} aria-label="Passou do planejado" />}
-          <span className={rodape.excesso ? c.excesso : undefined}>{rodape.planejado}</span>
+          {rodape.planejado && (
+            <>
+              <span className={c.separador}>·</span>
+              {rodape.excesso && <WarningIcon className={c.aviso} size={16} aria-label="Passou do planejado" />}
+              <span className={rodape.excesso ? c.excesso : undefined}>{rodape.planejado}</span>
+            </>
+          )}
         </Text>
       )}
     </Paper>

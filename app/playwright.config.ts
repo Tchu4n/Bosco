@@ -15,5 +15,5 @@ export default defineConfig({
     // e o FigCraft; com hinting ele arredonda cada avanço e a linha encolhe até 2%.
     launchOptions: { args: ['--font-render-hinting=none'] },
   },
-  webServer: { command: 'pnpm build && pnpm preview --port 4173 --strictPort', url: 'http://localhost:4173', reuseExistingServer: false },
+  webServer: { command: 'pnpm build:teste && pnpm preview --port 4173 --strictPort', url: 'http://localhost:4173', reuseExistingServer: false },
 });

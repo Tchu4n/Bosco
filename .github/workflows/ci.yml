@@ -41,6 +41,10 @@ jobs:
       - if: runner.os == 'Windows'
         run: pnpm exec playwright install chromium
         working-directory: app
+      # O build de produção (o que o Tauri empacota) não leva as páginas exemplo-*.html; o
+      # `pnpm visual` as constrói sozinho com `pnpm build:teste`.
+      - run: pnpm build && test -f dist/index.html && ! ls dist/exemplo*.html
+        working-directory: app
       - run: pnpm visual
         working-directory: app
 

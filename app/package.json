@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:teste": "vite build --mode teste",
     "preview": "vite preview",
     "tema": "node scripts/gerar-tema.ts",
     "visual": "playwright test",

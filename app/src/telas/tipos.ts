@@ -13,6 +13,10 @@ export type DadosTarefa = {
   estado: EstadoTarefa;
   /** Só na Atual: "0:32 de 1h10". */
   cronometro?: string;
+  /** A caixa de marcar: sem ela, a tarefa só é mostrada. */
+  aoAlternar?: () => void;
+  /** Identidade estável (bloco, assunto, parte) para a chave da lista. */
+  chave?: string;
 };
 
 export type Periodo = 'manha' | 'tarde' | 'noite';
@@ -23,7 +27,11 @@ export type DadosBloco = {
   agora: boolean;
   tarefas: DadosTarefa[];
   revisoes: string[];
-  rodape?: { horario: string; planejado: string; excesso?: boolean };
+  rodape?: { horario: string; planejado?: string; excesso?: boolean };
+  /** Matérias que a grade põe neste bloco e que não têm assunto na fila. */
+  semAssuntos?: { id: number; nome: string }[];
+  /** "Adicionar assuntos" da matéria; sem ele, o botão não aparece. */
+  aoAdicionarAssuntos?: (materia: { id: number; nome: string }) => void;
 };
 
 /** O que vem só do design (pílulas, saudação, citação, relógio) é opcional: o modelo ainda não
@@ -37,4 +45,6 @@ export type DadosHoje = {
   citacao?: { texto: string; autor: string };
   relogio?: string;
   blocos: DadosBloco[];
+  /** Dia sem blocos (livre, antes do início, depois do limite): a frase no lugar deles. */
+  frase?: string;
 };

@@ -5,21 +5,28 @@ use std::fmt;
 use std::path::Path;
 use std::time::Duration;
 
-use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use rusqlite::{Connection, TransactionBehavior, params};
 
-use jiff::civil::Date;
+use jiff::civil::DateTime;
 
 use crate::exemplo;
-use crate::modelo::{AssuntoId, Estado, MateriaId, Plano, Tarefa};
-use crate::motor::{self, TarefaDoDia};
+use crate::modelo::{AssuntoId, Estado, MateriaId, Plano, Tarefa, TipoAssunto};
+use crate::motor::{self, Hoje};
 use crate::operacoes::{self, Autor, Lote, Operacao};
+use crate::rascunho::Rascunho;
+use crate::tabelas;
 
 /// Versão do esquema que este código usa (`PRAGMA user_version`).
-const VERSAO: u32 = 2;
+const VERSAO: u32 = 3;
+
+/// Índice, em `MIGRACOES`, da migração que leva o plano do JSON de `estado` para as tabelas:
+/// depois do SQL dela, `tabelas::copiar_estado_antigo` converte o que o banco já tinha.
+const MIGRACAO_DAS_TABELAS: usize = 2;
 
 /// Migrações em ordem; a de índice `i` leva o esquema da versão `i` à `i + 1`.
 const MIGRACOES: [&str; VERSAO as usize] = [
-    // shortcut: o estado vai inteiro em JSON numa linha; tabelas do modelo quando o Plano 2 as definir.
+    // 1: o estado do plano ia inteiro em JSON numa linha (`estado`); a migração 3 o levou para as
+    // tabelas do modelo.
     "CREATE TABLE estado (id INTEGER PRIMARY KEY CHECK (id = 1), dados TEXT NOT NULL);
      CREATE TABLE operacao (
          id INTEGER PRIMARY KEY,
@@ -31,6 +38,69 @@ const MIGRACOES: [&str; VERSAO as usize] = [
      );",
     // 2: marca os lotes desfeitos, para o refazer saber o que voltar.
     "ALTER TABLE operacao ADD COLUMN desfeita INTEGER NOT NULL DEFAULT 0;",
+    // 3: o plano sai do JSON de `estado` para as tabelas do modelo; depois do SQL, o código
+    // copia o JSON antigo e apaga `estado` (`tabelas::copiar_estado_antigo`). Tabela nova do
+    // modelo é só mais SQL aqui. Sem chaves estrangeiras: o plano é regravado inteiro por lote.
+    "CREATE TABLE plano (
+         id INTEGER PRIMARY KEY CHECK (id = 1),
+         nome TEXT NOT NULL,
+         inicio TEXT NOT NULL,
+         limite TEXT NOT NULL,
+         tempo_livre_minutos_semana INTEGER NOT NULL
+     );
+     CREATE TABLE perfil (
+         id INTEGER PRIMARY KEY CHECK (id = 1),
+         nome TEXT NOT NULL,
+         aniversario_dia INTEGER,
+         aniversario_mes INTEGER
+     );
+     CREATE TABLE bloco (
+         posicao INTEGER PRIMARY KEY,
+         nome TEXT NOT NULL,
+         inicio TEXT NOT NULL,
+         fim TEXT NOT NULL
+     );
+     CREATE TABLE dia_ativo (
+         ordem INTEGER PRIMARY KEY,
+         dia_semana INTEGER NOT NULL
+     );
+     CREATE TABLE fase (
+         posicao INTEGER PRIMARY KEY,
+         nome TEXT NOT NULL,
+         inicio TEXT NOT NULL,
+         fim TEXT NOT NULL,
+         tipo TEXT NOT NULL,
+         tem_grade INTEGER NOT NULL
+     );
+     CREATE TABLE celula (
+         fase INTEGER NOT NULL,
+         ordem INTEGER NOT NULL,
+         dia_semana INTEGER NOT NULL,
+         bloco INTEGER NOT NULL,
+         tipo TEXT NOT NULL,
+         materia INTEGER,
+         texto TEXT,
+         PRIMARY KEY (fase, ordem)
+     );
+     CREATE TABLE materia (id INTEGER PRIMARY KEY, nome TEXT NOT NULL, icone TEXT NOT NULL, cor TEXT NOT NULL);
+     CREATE TABLE fila (materia INTEGER PRIMARY KEY);
+     CREATE TABLE assunto (
+         id INTEGER PRIMARY KEY,
+         materia INTEGER NOT NULL,
+         ordem INTEGER NOT NULL,
+         nome TEXT NOT NULL,
+         blocos INTEGER NOT NULL,
+         adiamentos INTEGER NOT NULL,
+         tipo TEXT NOT NULL
+     );
+     CREATE TABLE feita (
+         ordem INTEGER NOT NULL,
+         dia TEXT NOT NULL,
+         bloco INTEGER NOT NULL,
+         assunto INTEGER NOT NULL,
+         parte INTEGER NOT NULL,
+         PRIMARY KEY (dia, bloco, assunto, parte)
+     );",
 ];
 
 #[derive(Debug)]
@@ -57,6 +127,28 @@ pub enum Erro {
     MateriaNaoEncontrada(String),
     /// Início depois da data limite, ou fases fora de ordem ou sobrepostas.
     FasesInvalidas,
+    /// Nome da pessoa com mais de 40 caracteres.
+    NomeLongo,
+    /// Dois blocos do dia com horários que se cruzam.
+    BlocosSobrepostos,
+    /// Plano sem nenhum bloco.
+    SemBloco,
+    /// Plano sem nenhum dia de estudo.
+    SemDia,
+    /// Bloco que termina no horário em que começa, ou antes.
+    BlocoInvalido,
+    /// Aniversário com dia ou mês que não existe.
+    AniversarioInvalido,
+    /// A data limite é o dia do início ou antes dele.
+    LimiteAntesDoInicio,
+    /// O assistente não tem data limite.
+    SemDataLimite,
+    /// O assistente não tem nenhuma matéria marcada.
+    SemMateria,
+    /// Já existe um plano: o Começar do assistente só cria o primeiro.
+    JaTemPlano,
+    /// Falha ao ler ou gravar um arquivo ao lado do banco (o rascunho do assistente).
+    Io(std::io::Error),
 }
 
 impl fmt::Display for Erro {
@@ -88,6 +180,19 @@ impl fmt::Display for Erro {
                 f,
                 "as fases precisam estar em ordem, sem se sobrepor, e o início antes da data limite"
             ),
+            Erro::NomeLongo => write!(f, "o nome da pessoa precisa ter até 40 caracteres"),
+            Erro::BlocosSobrepostos => write!(f, "os horários dos blocos não podem se sobrepor"),
+            Erro::SemBloco => write!(f, "o plano precisa de pelo menos um bloco"),
+            Erro::SemDia => write!(f, "o plano precisa de pelo menos um dia de estudo"),
+            Erro::BlocoInvalido => write!(f, "cada bloco precisa terminar depois de começar"),
+            Erro::AniversarioInvalido => write!(f, "o aniversário precisa ser um dia que existe"),
+            Erro::LimiteAntesDoInicio => {
+                write!(f, "a data limite precisa ser depois do início do plano")
+            }
+            Erro::SemDataLimite => write!(f, "o plano precisa de uma data limite"),
+            Erro::SemMateria => write!(f, "o plano precisa de pelo menos uma matéria"),
+            Erro::JaTemPlano => write!(f, "já existe um plano"),
+            Erro::Io(e) => write!(f, "arquivo: {}", e.kind()),
         }
     }
 }
@@ -113,6 +218,17 @@ impl Erro {
             Erro::MateriaInexistente(_) => "materia_inexistente",
             Erro::MateriaNaoEncontrada(_) => "materia_nao_encontrada",
             Erro::FasesInvalidas => "fases_invalidas",
+            Erro::NomeLongo => "nome_longo",
+            Erro::BlocosSobrepostos => "blocos_sobrepostos",
+            Erro::SemBloco => "sem_bloco",
+            Erro::SemDia => "sem_dia",
+            Erro::BlocoInvalido => "bloco_invalido",
+            Erro::AniversarioInvalido => "aniversario_invalido",
+            Erro::LimiteAntesDoInicio => "limite_antes_do_inicio",
+            Erro::SemDataLimite => "sem_data_limite",
+            Erro::SemMateria => "sem_materia",
+            Erro::JaTemPlano => "ja_tem_plano",
+            Erro::Io(_) => "io",
         }
     }
 
@@ -142,7 +258,20 @@ impl Erro {
             | Erro::AssuntoSemNome
             | Erro::MateriaJaExiste(_)
             | Erro::MateriaInexistente(_)
-            | Erro::FasesInvalidas => self.to_string(),
+            | Erro::FasesInvalidas
+            | Erro::NomeLongo
+            | Erro::BlocosSobrepostos
+            | Erro::SemBloco
+            | Erro::SemDia
+            | Erro::BlocoInvalido
+            | Erro::AniversarioInvalido
+            | Erro::LimiteAntesDoInicio
+            | Erro::SemDataLimite
+            | Erro::SemMateria
+            | Erro::JaTemPlano => self.to_string(),
+            // o `io::Error` do std não cita o caminho, mas quem monta mensagem por cima dele pode: por
+            // precaução vai só o tipo do erro
+            Erro::Io(e) => format!("arquivo: {}", e.kind()),
         }
     }
 
@@ -164,6 +293,12 @@ impl std::error::Error for Erro {}
 impl From<rusqlite::Error> for Erro {
     fn from(e: rusqlite::Error) -> Self {
         Erro::Sqlite(e)
+    }
+}
+
+impl From<std::io::Error> for Erro {
+    fn from(e: std::io::Error) -> Self {
+        Erro::Io(e)
     }
 }
 
@@ -192,11 +327,14 @@ impl Banco {
         if versao > VERSAO {
             return Err(Erro::VersaoNova(versao));
         }
-        for sql in &MIGRACOES[versao as usize..] {
+        for (indice, sql) in MIGRACOES.iter().enumerate().skip(versao as usize) {
             tx.execute_batch(sql)?;
+            if indice == MIGRACAO_DAS_TABELAS {
+                tabelas::copiar_estado_antigo(&tx)?;
+            }
         }
         tx.pragma_update(None, "user_version", VERSAO)?;
-        let estado = ler(&tx)?;
+        let estado = tabelas::ler(&tx)?;
         tx.commit()?;
         Ok(Banco { conexao, estado })
     }
@@ -233,6 +371,43 @@ impl Banco {
         })
     }
 
+    /// Cria um assunto no fim da fila da matéria `materia`, num lote só. Quebras de linha no
+    /// nome viram espaço (um assunto é uma linha só).
+    ///
+    /// # Errors
+    /// Matéria inexistente, nome vazio (`LoteVazio`), 0 blocos ou falha do SQLite; o estado não
+    /// muda.
+    pub fn criar_assunto(
+        &mut self,
+        autor: Autor,
+        materia: MateriaId,
+        nome: &str,
+        tipo: TipoAssunto,
+        blocos: u8,
+    ) -> Result<u64, Erro> {
+        let linha = nome.replace(['\r', '\n'], " ");
+        self.colar_assuntos(autor, materia, &linha, tipo, blocos)
+    }
+
+    /// Cria os assuntos de uma lista colada (um por linha) no fim da fila da matéria `materia`,
+    /// num lote só (`operacoes::assuntos_colados`).
+    ///
+    /// # Errors
+    /// Matéria inexistente, lista sem linha com texto (`LoteVazio`), 0 blocos ou falha do
+    /// SQLite; o estado não muda.
+    pub fn colar_assuntos(
+        &mut self,
+        autor: Autor,
+        materia: MateriaId,
+        texto: &str,
+        tipo: TipoAssunto,
+        blocos: u8,
+    ) -> Result<u64, Erro> {
+        self.gravar_lote(autor, |estado| {
+            operacoes::assuntos_colados(estado, materia, texto, tipo, blocos)
+        })
+    }
+
     /// Troca o que houver no banco por `plano` (matérias, assuntos, feitas, datas e fases),
     /// num lote só, e devolve o número do lote; um desfazer volta ao estado de antes.
     ///
@@ -241,6 +416,27 @@ impl Banco {
     /// estado não muda.
     pub fn importar(&mut self, autor: Autor, plano: Plano) -> Result<u64, Erro> {
         self.gravar_lote(autor, |estado| Ok(operacoes::importar(estado, plano)))
+    }
+
+    /// O Começar do assistente: grava o rascunho como o plano de verdade (perfil, plano com as
+    /// fases e a grade, matérias marcadas e assuntos), num lote só da pessoa, e devolve o número
+    /// do lote. Um Desfazer logo depois volta ao Hoje vazio. Quem chama apaga o arquivo do
+    /// rascunho (`rascunho::apagar`) depois.
+    ///
+    /// A conferência de que não há plano (nenhuma fase) e a do rascunho (`Rascunho::conferir`)
+    /// ficam dentro da transação `IMMEDIATE`: a IA não importa um plano entre a conferência e a
+    /// gravação.
+    ///
+    /// # Errors
+    /// `JaTemPlano`; o primeiro erro de `Rascunho::conferir` (como `SemMateria` ou `SemBloco`);
+    /// ou falha do SQLite. O estado não muda.
+    pub fn criar_plano(&mut self, r: &Rascunho) -> Result<u64, Erro> {
+        self.gravar_lote_em(Autor::Pessoa, false, |estado| {
+            if !estado.fases.is_empty() {
+                return Err(Erro::JaTemPlano);
+            }
+            r.operacoes(estado)
+        })
     }
 
     /// Grava o plano de exemplo da tela Hoje (`exemplo::operacoes`) como um lote da pessoa, só
@@ -258,12 +454,12 @@ impl Banco {
         }
     }
 
-    /// As tarefas de `data`, relidas do banco (com o que outra conexão gravou).
+    /// O dia de `agora` com blocos e estados, a partir do estado relido do banco.
     ///
     /// # Errors
     /// Falha do SQLite ou estado gravado ilegível.
-    pub fn dia(&mut self, data: Date) -> Result<Vec<TarefaDoDia>, Erro> {
-        Ok(motor::dia(self.recarregar()?, data))
+    pub fn hoje(&mut self, agora: DateTime) -> Result<Hoje, Erro> {
+        Ok(motor::hoje(self.recarregar()?, agora))
     }
 
     /// Relê o estado do banco, com o que outra conexão gravou.
@@ -272,7 +468,7 @@ impl Banco {
     /// Falha do SQLite ou estado gravado ilegível.
     pub fn recarregar(&mut self) -> Result<&Estado, Erro> {
         let tx = self.conexao.transaction()?;
-        self.estado = ler(&tx)?;
+        self.estado = tabelas::ler(&tx)?;
         tx.commit()?;
         Ok(&self.estado)
     }
@@ -300,7 +496,7 @@ impl Banco {
             return Err(Erro::LoteVazio);
         }
         // outra conexão (o app ou o bosco-mcp) pode ter gravado: a base é o banco, não o cache
-        let mut estado = ler(&tx)?;
+        let mut estado = tabelas::ler(&tx)?;
         let operacoes = montar(&estado)?;
         if operacoes.is_empty() {
             return Err(Erro::LoteVazio);
@@ -330,7 +526,7 @@ impl Banco {
                 ],
             )?;
         }
-        gravar(&tx, &estado)?;
+        tabelas::gravar(&tx, &estado)?;
         tx.commit()?;
         self.estado = estado;
         Ok(natural(id)?)
@@ -391,7 +587,7 @@ impl Banco {
             .conexao
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         // outra conexão (o app ou o bosco-mcp) pode ter gravado: a base é o banco, não o cache
-        let mut estado = ler(&tx)?;
+        let mut estado = tabelas::ler(&tx)?;
         let Some(lote) = tx.query_row(qual, [], |l| l.get::<_, Option<i64>>(0))? else {
             self.estado = estado;
             return Ok(None);
@@ -406,7 +602,7 @@ impl Banco {
             "UPDATE operacao SET desfeita = ?1 WHERE lote = ?2",
             params![desfazer, lote],
         )?;
-        gravar(&tx, &estado)?;
+        tabelas::gravar(&tx, &estado)?;
         tx.commit()?;
         self.estado = estado;
         Ok(Some(natural(lote)?))
@@ -416,23 +612,4 @@ impl Banco {
 /// Os números de lote são `u64` na interface e `INTEGER` (com sinal) no SQLite.
 fn natural(v: i64) -> rusqlite::Result<u64> {
     u64::try_from(v).map_err(|_| rusqlite::Error::IntegralValueOutOfRange(0, v))
-}
-
-fn ler(tx: &Transaction<'_>) -> Result<Estado, Erro> {
-    Ok(tx
-        .query_row("SELECT dados FROM estado WHERE id = 1", [], |l| {
-            l.get::<_, String>(0)
-        })
-        .optional()?
-        .map(|json| serde_json::from_str(&json))
-        .transpose()?
-        .unwrap_or_default())
-}
-
-fn gravar(tx: &Transaction<'_>, estado: &Estado) -> Result<(), Erro> {
-    tx.execute(
-        "INSERT INTO estado (id, dados) VALUES (1, ?1) ON CONFLICT (id) DO UPDATE SET dados = excluded.dados",
-        [serde_json::to_string(estado)?],
-    )?;
-    Ok(())
 }

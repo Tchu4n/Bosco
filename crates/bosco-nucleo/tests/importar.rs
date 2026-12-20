@@ -3,7 +3,8 @@
 use std::error::Error;
 
 use bosco_nucleo::banco::Banco;
-use bosco_nucleo::modelo::{AssuntoId, Plano, Tarefa};
+use bosco_nucleo::modelo::{Aniversario, AssuntoId, Perfil, Plano, Tarefa};
+use bosco_nucleo::modelos;
 use bosco_nucleo::motor::encaixar;
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
 use jiff::civil::date;
@@ -54,6 +55,37 @@ fn importar_enem_por_cima_do_exemplo_e_desfazer() -> Result<(), Box<dyn Error>> 
     assert_eq!(banco.desfazer()?, Some(3));
     assert_eq!(banco.estado(), &antes);
     assert_eq!(Banco::abrir(&pasta.join("bosco.db"))?.estado(), &antes);
+    drop(banco);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+/// O `enem_medicina.json` do Plano 1 (sem perfil, blocos nem dias, com o tempo livre em blocos)
+/// ainda importa: entram os blocos e os dias padrão, e o perfil da pessoa fica como estava.
+#[test]
+fn importar_o_json_do_plano_1() -> Result<(), Box<dyn Error>> {
+    let pasta = std::env::temp_dir().join(format!("bosco-importar-p1-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    std::fs::create_dir_all(&pasta)?;
+    let mut banco = Banco::abrir(&pasta.join("bosco.db"))?;
+    let perfil = Perfil {
+        nome: "Ana".into(),
+        aniversario: Some(Aniversario { dia: 9, mes: 12 }),
+    };
+    banco.aplicar(Lote {
+        id: 0,
+        autor: Autor::Pessoa,
+        operacoes: vec![Operacao::DefinirPerfil(perfil.clone())],
+    })?;
+    let plano: Plano = include_str!("fixtures/enem_medicina_plano1.json").parse()?;
+    assert!(plano.blocos.is_empty() && plano.dias_ativos.is_empty());
+    banco.importar(Autor::Pessoa, plano)?;
+    let depois = banco.recarregar()?.clone();
+    assert_eq!(depois.blocos, modelos::blocos_padrao());
+    assert_eq!(depois.dias_ativos, modelos::dias_padrao());
+    assert_eq!(depois.perfil, perfil);
+    assert_eq!(depois.filas.values().map(Vec::len).sum::<usize>(), 642);
+    assert_eq!(encaixar(&depois, depois.inicio).tarefas.len(), 642);
     drop(banco);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())

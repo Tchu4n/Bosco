@@ -1,0 +1,13 @@
+.pilula {
+  flex: none;
+  height: 26px;
+  padding-inline: 9px 12px;
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: none;
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+}
+
+.pilula[data-esmaecida] {
+  opacity: 0.45;
+}

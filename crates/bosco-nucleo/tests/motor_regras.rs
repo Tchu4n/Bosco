@@ -3,11 +3,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use bosco_nucleo::modelo::{
-    Assunto, AssuntoId, Celula, Conteudo, Fase, MateriaId, Plano, Tarefa, TipoFase,
+    Assunto, AssuntoId, Bloco, Celula, Conteudo, Fase, MateriaId, Plano, Tarefa, TipoAssunto,
+    TipoFase,
 };
 use bosco_nucleo::motor::{Aviso, Encaixe, encaixar};
 use jiff::ToSpan;
-use jiff::civil::{Date, Weekday, date as d};
+use jiff::civil::{Date, Weekday, date as d, time};
 use proptest::prelude::*;
 
 const MAT: MateriaId = MateriaId(1);
@@ -30,6 +31,7 @@ fn assunto(id: u32, materia: MateriaId, blocos: u8) -> Assunto {
         nome: format!("assunto {id}"),
         blocos,
         adiamentos: 0,
+        tipo: TipoAssunto::Aula,
     }
 }
 
@@ -64,6 +66,7 @@ fn plano_base() -> Plano {
         inicio: d(2027, 1, 4),
         limite: d(2027, 1, 17),
         fases: vec![Fase {
+            nome: String::new(),
             inicio: d(2027, 1, 4),
             fim: d(2027, 1, 17),
             tipo: TipoFase::Conteudo,
@@ -78,8 +81,21 @@ fn plano_base() -> Plano {
             (QUI, vec![assunto(11, QUI, 1), assunto(12, QUI, 1)]),
         ]),
         feitas: Vec::new(),
-        tempo_livre_blocos_semana: 0,
+        blocos: blocos_de_uma_hora(2),
+        dias_ativos: SEMANA_UTIL.to_vec(),
+        ..Plano::default()
     }
+}
+
+/// `n` blocos de 1 hora, para o tempo livre em minutos contar 60 por bloco.
+fn blocos_de_uma_hora(n: i8) -> Vec<Bloco> {
+    (0..n)
+        .map(|i| Bloco {
+            nome: format!("bloco {i}"),
+            inicio: time(8 + i, 0, 0, 0),
+            fim: time(9 + i, 0, 0, 0),
+        })
+        .collect()
 }
 
 /// Dia e bloco da parte de um assunto, se encaixada.
@@ -185,12 +201,14 @@ fn so_simulados_nao_recebe_assunto() {
     let mut plano = plano_base();
     plano.fases = vec![
         Fase {
+            nome: String::new(),
             inicio: d(2027, 1, 4),
             fim: d(2027, 1, 10),
             tipo: TipoFase::Conteudo,
             grade: Some(grade()),
         },
         Fase {
+            nome: String::new(),
             inicio: d(2027, 1, 11),
             fim: d(2027, 1, 15),
             tipo: TipoFase::SoSimulados,
@@ -212,7 +230,7 @@ fn so_simulados_nao_recebe_assunto() {
 #[test]
 fn tempo_livre_fica_nos_ultimos_blocos() {
     let mut plano = plano_base();
-    plano.tempo_livre_blocos_semana = 1;
+    plano.tempo_livre_minutos_semana = 60;
     plano.filas.insert(MAT, fila(MAT, 21..=26));
     plano.filas.insert(QUI, fila(QUI, 31..=36));
     let enc = encaixar(&plano, d(2027, 1, 4));
@@ -316,6 +334,7 @@ fn plano_gerado() -> impl Strategy<Value = Plano> {
                 inicio,
                 limite: fim,
                 fases: vec![Fase {
+                    nome: String::new(),
                     inicio,
                     fim,
                     tipo: TipoFase::Conteudo,
@@ -324,7 +343,10 @@ fn plano_gerado() -> impl Strategy<Value = Plano> {
                 materias: BTreeMap::new(),
                 filas,
                 feitas: Vec::new(),
-                tempo_livre_blocos_semana: tempo_livre,
+                blocos: blocos_de_uma_hora(3),
+                dias_ativos: SEMANA_UTIL.to_vec(),
+                tempo_livre_minutos_semana: u16::from(tempo_livre) * 60,
+                ..Plano::default()
             }
         })
 }

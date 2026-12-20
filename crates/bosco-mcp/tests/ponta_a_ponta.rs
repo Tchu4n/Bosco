@@ -11,13 +11,15 @@ use serde_json::json;
 type R<T = ()> = Result<T, Box<dyn Error>>;
 
 /// Uma segunda-feira dentro da fase do plano de exemplo.
-const DIA: &str = "2027-01-11";
+const AGORA: &str = "2027-01-11T07:00:00";
 
-/// Os nomes de Física no dia, como o comando `hoje` do app os lê (`Banco::dia`).
+/// Os nomes de Física no dia, como o comando `hoje` do app os lê (`Banco::hoje`).
 fn fisica_hoje(banco: &mut Banco) -> R<Vec<String>> {
     Ok(banco
-        .dia(DIA.parse()?)?
+        .hoje(AGORA.parse()?)?
+        .blocos
         .into_iter()
+        .flat_map(|b| b.tarefas)
         .filter(|t| t.materia == "Física")
         .map(|t| t.nome)
         .collect())

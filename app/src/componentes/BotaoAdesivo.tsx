@@ -23,10 +23,12 @@ type Props = Omit<ButtonProps, 'variant' | 'leftSection'> &
     Icone?: Icon;
     selo?: ReactNode;
     corSelo?: string;
+    /** Diâmetro do selo do ícone (padrão 26; as telas do assistente usam 22). */
+    tamanhoSelo?: number;
   };
 
 /** Botão adesivo (DESIGN.md): Tipo × Estado; o estado vem do navegador (hover, :active, foco, disabled). */
-export function BotaoAdesivo({ tipo = 'normal', Icone, selo, corSelo = 'var(--fundo-superficie)', className, ...props }: Props) {
+export function BotaoAdesivo({ tipo = 'normal', Icone, selo, corSelo = 'var(--fundo-superficie)', tamanhoSelo, className, ...props }: Props) {
   const texto = tipo === 'perigo' ? 'var(--texto-invertido)' : 'var(--texto-primario)';
   return (
     <Button
@@ -35,7 +37,7 @@ export function BotaoAdesivo({ tipo = 'normal', Icone, selo, corSelo = 'var(--fu
       data-tipo={tipo}
       className={[a.adesivo, c.botao, className].filter(Boolean).join(' ')}
       classNames={{ section: c.selo }}
-      leftSection={selo ?? (Icone ? <Selo Icone={Icone} cor={corSelo} /> : undefined)}
+      leftSection={selo ?? (Icone ? <Selo Icone={Icone} cor={corSelo} tamanho={tamanhoSelo} /> : undefined)}
       vars={() => ({
         root: {
           '--button-bg': fundo[tipo],

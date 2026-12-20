@@ -7,12 +7,81 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	/**
-	 * As tarefas de `data`, relidas do banco (A-14).
+	 * O dia de `agora`, relido do banco: a situação e, num dia de estudo, os blocos com as tarefas.
 	 * 
 	 * # Errors
 	 * O banco não pôde ser lido.
 	 */
-	hoje: (data: string, options?: InvokeOptions) => __TAURI_INVOKE<TarefaDoDia[]>("hoje", { data }, options),
+	hoje: (agora: string, options?: InvokeOptions) => __TAURI_INVOKE<Hoje_Serialize>("hoje", { agora }, options),
+	/**
+	 * O rascunho do assistente que ficou gravado, se houver. Um arquivo que não abre (corrompido, ou
+	 * de outra versão) não derruba nada: vira um aviso no registro, sem o conteúdo nem o caminho, e
+	 * `None`.
+	 * 
+	 * # Errors
+	 * Nunca falha hoje; o `Result` fica para uma falha futura de leitura.
+	 */
+	rascunho: (options?: InvokeOptions) => __TAURI_INVOKE<Rascunho_Serialize | null>("rascunho", undefined, options),
+	/** O rascunho de quem acabou de escolher o `modelo`, com os padrões; não grava. */
+	novoRascunho: (modelo: Modelo, hoje: string, options?: InvokeOptions) => __TAURI_INVOKE<Rascunho_Serialize>("novo_rascunho", { modelo, hoje }, options),
+	/** O retrato do plano que o rascunho `r` daria; não grava. */
+	previa: (r: Rascunho_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Previa_Serialize>("previa", { r }, options),
+	/** O ícone e a cor sugeridos para a matéria que entra na `posicao` da lista (a partir de 0). */
+	sugestaoDeMateria: (posicao: number, options?: InvokeOptions) => __TAURI_INVOKE<SugestaoDeMateria>("sugestao_de_materia", { posicao }, options),
+	/** O bloco que "+ Bloco" acrescenta depois dos `blocos` de agora. */
+	blocoNovo: (blocos: Bloco[], options?: InvokeOptions) => __TAURI_INVOKE<Bloco>("bloco_novo", { blocos }, options),
+	/** O dia em que a reta final começa se for `semanas` semanas antes da data `limite`. */
+	dataDaRetaFinal: (limite: string, semanas: number, options?: InvokeOptions) => __TAURI_INVOKE<string>("data_da_reta_final", { limite, semanas }, options),
+	/**
+	 * Grava o rascunho (mesmo com erros: Voltar não apaga nada) e devolve a conferência do passo
+	 * em que a pessoa está.
+	 * 
+	 * # Errors
+	 * O arquivo não pôde ser gravado.
+	 */
+	salvarRascunho: (r: Rascunho_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Conferencia_Serialize>("salvar_rascunho", { r }, options),
+	/**
+	 * Cria o plano do rascunho e, só se deu certo, apaga o `rascunho.json`. Se apagar falhar o plano
+	 * já existe e a tela escolhe pelo `hoje`: o arquivo que sobra é inofensivo, então só se registra.
+	 * 
+	 * # Errors
+	 * O rascunho tem erro de conferência, já existe plano ou o banco não gravou; nada muda.
+	 */
+	comecar: (r: Rascunho_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("comecar", { r }, options),
+	/**
+	 * Marca a tarefa como feita, num lote da pessoa.
+	 * 
+	 * # Errors
+	 * Tarefa já feita, assunto que não existe ou o banco não gravou; nada muda.
+	 */
+	marcarFeita: (t: Tarefa, options?: InvokeOptions) => __TAURI_INVOKE<null>("marcar_feita", { t }, options),
+	/**
+	 * Desmarca a tarefa feita, num lote da pessoa.
+	 * 
+	 * # Errors
+	 * A tarefa não estava feita ou o banco não gravou; nada muda.
+	 */
+	desmarcarFeita: (t: Tarefa, options?: InvokeOptions) => __TAURI_INVOKE<null>("desmarcar_feita", { t }, options),
+	/**
+	 * Cria um assunto no fim da fila da matéria.
+	 * 
+	 * # Errors
+	 * Matéria que não existe, nome vazio, 0 blocos ou o banco não gravou; nada muda.
+	 */
+	criarAssunto: (materia: MateriaId, nome: string, tipo: TipoAssunto, blocos: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("criar_assunto", { materia, nome, tipo, blocos }, options),
+	/**
+	 * Cria os assuntos de uma lista colada, um por linha, num lote só.
+	 * 
+	 * # Errors
+	 * Matéria que não existe, lista sem nenhuma linha com texto, 0 blocos ou o banco não gravou;
+	 * nada muda.
+	 */
+	colarAssuntos: (materia: MateriaId, texto: string, tipo: TipoAssunto, blocos: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("colar_assuntos", { materia, texto, tipo, blocos }, options),
+	/**
+	 * As linhas de uma lista colada que virariam assuntos (vazias fora, pontas cortadas), para a
+	 * interface contar e mostrar antes de salvar. Só lê; não grava nada.
+	 */
+	linhasDaLista: (texto: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("linhas_da_lista", { texto }, options),
 	/**
 	 * Muda quando outra conexão (a IA pelo `bosco-mcp`) grava; a interface consulta a cada 500 ms
 	 * e só compara. Vai como texto porque o specta não exporta `i64` sem perda.
@@ -74,19 +143,389 @@ export const tauriEvents = {
 };
 
 /* Types */
+/**  Dia e mês, sem ano. */
+export type Aniversario = {
+	dia: number,
+	mes: number,
+};
+
 export type AssuntoId = number;
 
-/**  Uma tarefa de um dia, com os nomes que a tela mostra. */
-export type TarefaDoDia = {
+export type AvisoRascunho = 
+/**  O plano tem menos de 4 semanas (arredondado para baixo). */
+{ PlanoCurto: {
+	semanas: number,
+} };
+
+/**
+ *  Um período do dia com horário (Manhã, Tarde, Noite). A posição na lista `Plano::blocos`
+ *  é o número do bloco que as `Celula`s e as `Tarefa`s usam.
+ */
+export type Bloco = {
+	nome: string,
+	inicio: string,
+	fim: string,
+};
+
+/**  Um bloco do dia, com as tarefas que o motor pôs nele. */
+export type BlocoDoDia = {
+	nome: string,
+	inicio: string,
+	fim: string,
+	/**  A hora de `agora` está dentro de [início, fim). */
+	agora: boolean,
+	tarefas: TarefaDeHoje[],
+	/**  As matérias que a grade põe neste bloco hoje e que não têm nada a encaixar. */
+	sem_assuntos: MateriaSemAssuntos[],
+};
+
+export type Celula = Celula_Serialize | Celula_Deserialize;
+
+export type Celula_Deserialize = {
+	/**  O dia da semana como número ISO 8601 (1 = segunda), como o serde o escreve. */
+	dia_semana: number,
+	/**  Posição do bloco no dia, a partir de 0 (Manhã). */
+	bloco: number,
+	conteudo: Conteudo,
+};
+
+export type Celula_Serialize = {
+	/**  O dia da semana como número ISO 8601 (1 = segunda), como o serde o escreve. */
+	dia_semana: number,
+	/**  Posição do bloco no dia, a partir de 0 (Manhã). */
+	bloco: number,
+	conteudo: Conteudo,
+};
+
+/**
+ *  O que a conferência de um passo achou. Na interface, cada erro vai como o `Erro::tipo()` (texto
+ *  fixo, sem o conteúdo da pessoa).
+ */
+export type Conferencia = Conferencia_Serialize | Conferencia_Deserialize;
+
+/**
+ *  O que a conferência de um passo achou. Na interface, cada erro vai como o `Erro::tipo()` (texto
+ *  fixo, sem o conteúdo da pessoa).
+ */
+export type Conferencia_Deserialize = {
+	/**  O que a spec diz que é obrigatório e falta ou está errado: impede de continuar. */
+	erros: string[],
+	/**  O que só se avisa: não impede. */
+	avisos: AvisoRascunho[],
+	/**
+	 *  As matérias (posição em `Rascunho::materias`) com erro de nome e o código do erro
+	 *  (`nome_de_materia_invalido` ou `nome_de_materia_repetido`), para a tela apontar a linha.
+	 */
+	materias_com_erro: ([number, string])[],
+};
+
+/**
+ *  O que a conferência de um passo achou. Na interface, cada erro vai como o `Erro::tipo()` (texto
+ *  fixo, sem o conteúdo da pessoa).
+ */
+export type Conferencia_Serialize = {
+	/**  O que a spec diz que é obrigatório e falta ou está errado: impede de continuar. */
+	erros: string[],
+	/**  O que só se avisa: não impede. */
+	avisos: AvisoRascunho[],
+	/**
+	 *  As matérias (posição em `Rascunho::materias`) com erro de nome e o código do erro
+	 *  (`nome_de_materia_invalido` ou `nome_de_materia_repetido`), para a tela apontar a linha.
+	 */
+	materias_com_erro: ([number, string])[],
+};
+
+/**  O que uma célula (dia × bloco) da grade semanal recebe. */
+export type Conteudo = ({ Materia: MateriaId }) & { AtividadeFixa?: never } | "Revisao" | "Simulado" | ({ AtividadeFixa: string }) & { Materia?: never } | "Livre";
+
+/**  Nesta fatia só estes três; Atrasada, arrasto e cronômetro ficam para a fatia 2 (D6). */
+export type EstadoTarefa = "Pendente" | 
+/**  A primeira não feita do bloco em que `agora` está. */
+"Atual" | "Feita";
+
+/**  Trecho do plano. `grade: None` herda a grade da fase anterior. */
+export type Fase = Fase_Serialize | Fase_Deserialize;
+
+/**  Trecho do plano. `grade: None` herda a grade da fase anterior. */
+export type Fase_Deserialize = {
+	/**  Como a pessoa chama a fase ("1º semestre"); vazio nas fases gravadas antes de ela ter nome. */
+	nome?: string,
+	inicio: string,
+	fim: string,
+	tipo: TipoFase,
+	grade?: Celula_Deserialize[] | null,
+};
+
+/**  Trecho do plano. `grade: None` herda a grade da fase anterior. */
+export type Fase_Serialize = {
+	/**  Como a pessoa chama a fase ("1º semestre"); vazio nas fases gravadas antes de ela ter nome. */
+	nome: string,
+	inicio: string,
+	fim: string,
+	tipo: TipoFase,
+	grade: Celula_Serialize[] | null,
+};
+
+export type Hoje = Hoje_Serialize | Hoje_Deserialize;
+
+export type Hoje_Deserialize = {
+	situacao: Situacao,
+	/**  Vazio fora de `DiaDeEstudo`. */
+	blocos: BlocoDoDia[],
+	/**  O primeiro dia do plano; `None` sem plano. */
+	inicio_do_plano?: string | null,
+};
+
+export type Hoje_Serialize = {
+	situacao: Situacao,
+	/**  Vazio fora de `DiaDeEstudo`. */
+	blocos: BlocoDoDia[],
+	/**  O primeiro dia do plano; `None` sem plano. */
+	inicio_do_plano: string | null,
+};
+
+/**
+ *  Uma matéria do passo 3, com os assuntos que a pessoa digitou ou colou no passo 5 (dentro da
+ *  matéria, para que renomeá-la não os perca). `marcada` é falso para a matéria do modelo que a
+ *  pessoa desmarcou.
+ */
+export type MateriaDoRascunho = MateriaDoRascunho_Serialize | MateriaDoRascunho_Deserialize;
+
+/**
+ *  Uma matéria do passo 3, com os assuntos que a pessoa digitou ou colou no passo 5 (dentro da
+ *  matéria, para que renomeá-la não os perca). `marcada` é falso para a matéria do modelo que a
+ *  pessoa desmarcou.
+ */
+export type MateriaDoRascunho_Deserialize = {
+	nome: string,
+	icone: string,
+	/**  O token de cor do tema, como `materia/mat`. */
+	cor: string,
+	marcada: boolean,
+	/**
+	 *  A posição da matéria em `modelos::materias_enem()` se ela veio do modelo ENEM (a grade
+	 *  acha a matéria por aqui, então renomear não a tira da grade); `None` nas acrescentadas.
+	 */
+	modelo?: number | null,
+	/**  Um assunto por item; os vazios (só espaços) são ignorados na prévia e no Começar. */
+	assuntos: string[],
+};
+
+/**
+ *  Uma matéria do passo 3, com os assuntos que a pessoa digitou ou colou no passo 5 (dentro da
+ *  matéria, para que renomeá-la não os perca). `marcada` é falso para a matéria do modelo que a
+ *  pessoa desmarcou.
+ */
+export type MateriaDoRascunho_Serialize = {
+	nome: string,
+	icone: string,
+	/**  O token de cor do tema, como `materia/mat`. */
+	cor: string,
+	marcada: boolean,
+	/**
+	 *  A posição da matéria em `modelos::materias_enem()` se ela veio do modelo ENEM (a grade
+	 *  acha a matéria por aqui, então renomear não a tira da grade); `None` nas acrescentadas.
+	 */
+	modelo: number | null,
+	/**  Um assunto por item; os vazios (só espaços) são ignorados na prévia e no Começar. */
+	assuntos: string[],
+};
+
+export type MateriaId = number;
+
+/**  Uma matéria sem assunto a encaixar; o `id` é o que os comandos de criar assunto pedem. */
+export type MateriaSemAssuntos = {
+	id: MateriaId,
+	nome: string,
+};
+
+/**  Com o que o plano começa: a grade, as fases e as matérias do ENEM, ou nada. */
+export type Modelo = "Enem" | "DoZero";
+
+/**  Quem estuda: o nome e, se a pessoa quiser, o aniversário (`docs/sistema/modelo-de-dados.md`). */
+export type Perfil = Perfil_Serialize | Perfil_Deserialize;
+
+/**  Quem estuda: o nome e, se a pessoa quiser, o aniversário (`docs/sistema/modelo-de-dados.md`). */
+export type Perfil_Deserialize = {
+	/**  Até 40 caracteres (`Operacao::DefinirPerfil`); vazio enquanto a pessoa não disse. */
+	nome: string,
+	aniversario?: Aniversario | null,
+};
+
+/**  Quem estuda: o nome e, se a pessoa quiser, o aniversário (`docs/sistema/modelo-de-dados.md`). */
+export type Perfil_Serialize = {
+	/**  Até 40 caracteres (`Operacao::DefinirPerfil`); vazio enquanto a pessoa não disse. */
+	nome: string,
+	aniversario: Aniversario | null,
+};
+
+/**
+ *  O retrato do plano que a coluna da direita do assistente mostra; nada nele é calculado na
+ *  interface.
+ */
+export type Previa = Previa_Serialize | Previa_Deserialize;
+
+/**
+ *  O retrato do plano que a coluna da direita do assistente mostra; nada nele é calculado na
+ *  interface.
+ */
+export type Previa_Deserialize = {
+	/**  "Bom dia, <nome>", ou "Bom dia" sem nome. A hora do dia (boa tarde, boa noite) é da tela. */
+	saudacao: string,
+	/**  As fases do modelo, com a grade gerada na primeira; vazio enquanto as datas não valem. */
+	fases: Fase_Deserialize[],
+	/**  As matérias marcadas, em ordem. */
+	materias: MateriaDoRascunho_Deserialize[],
+	/**
+	 *  A semana: uma célula por dia de estudo e bloco. Os ids de matéria são provisórios, de 1 a
+	 *  n, na ordem das matérias marcadas (os mesmos do Começar num banco sem matérias).
+	 */
+	semana: Celula_Deserialize[],
+	/**  Nome e quantidade de assuntos de cada matéria marcada, na mesma ordem. */
+	assuntos_por_materia: ([string, number])[],
+	/**  Meses inteiros do início à data limite; 0 sem data limite válida. */
+	meses: number,
+	/**  O plano tem 6 meses ou mais (a tela põe o cartão de IA em destaque). */
+	plano_longo: boolean,
+	/**  Semanas da reta final que vale até a data limite, se for um número exato. */
+	semanas_da_reta_final?: number | null,
+};
+
+/**
+ *  O retrato do plano que a coluna da direita do assistente mostra; nada nele é calculado na
+ *  interface.
+ */
+export type Previa_Serialize = {
+	/**  "Bom dia, <nome>", ou "Bom dia" sem nome. A hora do dia (boa tarde, boa noite) é da tela. */
+	saudacao: string,
+	/**  As fases do modelo, com a grade gerada na primeira; vazio enquanto as datas não valem. */
+	fases: Fase_Serialize[],
+	/**  As matérias marcadas, em ordem. */
+	materias: MateriaDoRascunho_Serialize[],
+	/**
+	 *  A semana: uma célula por dia de estudo e bloco. Os ids de matéria são provisórios, de 1 a
+	 *  n, na ordem das matérias marcadas (os mesmos do Começar num banco sem matérias).
+	 */
+	semana: Celula_Serialize[],
+	/**  Nome e quantidade de assuntos de cada matéria marcada, na mesma ordem. */
+	assuntos_por_materia: ([string, number])[],
+	/**  Meses inteiros do início à data limite; 0 sem data limite válida. */
+	meses: number,
+	/**  O plano tem 6 meses ou mais (a tela põe o cartão de IA em destaque). */
+	plano_longo: boolean,
+	/**  Semanas da reta final que vale até a data limite, se for um número exato. */
+	semanas_da_reta_final: number | null,
+};
+
+/**
+ *  Tudo o que a pessoa respondeu no assistente, e o passo em que parou.
+ * 
+ *  No modelo ENEM, as 6 primeiras `materias` são as do modelo, na ordem de
+ *  `modelos::materias_enem()`; as que a pessoa acrescenta vêm depois.
+ */
+export type Rascunho = Rascunho_Serialize | Rascunho_Deserialize;
+
+/**
+ *  Tudo o que a pessoa respondeu no assistente, e o passo em que parou.
+ * 
+ *  No modelo ENEM, as 6 primeiras `materias` são as do modelo, na ordem de
+ *  `modelos::materias_enem()`; as que a pessoa acrescenta vêm depois.
+ */
+export type Rascunho_Deserialize = {
+	versao: number,
+	modelo: Modelo,
+	/**  O passo em que a pessoa está, de 1 (Perfil) a 5 (Assuntos); 6 é o Resumo. */
+	passo: number,
+	perfil: Perfil_Deserialize,
+	nome_plano: string,
+	inicio: string,
+	/**  `None` enquanto a pessoa não escolheu (do zero). */
+	limite?: string | null,
+	reta_final: RetaFinal,
+	materias: MateriaDoRascunho_Deserialize[],
+	blocos: Bloco[],
+	dias_ativos: number[],
+	tempo_livre_minutos_semana: number,
+};
+
+/**
+ *  Tudo o que a pessoa respondeu no assistente, e o passo em que parou.
+ * 
+ *  No modelo ENEM, as 6 primeiras `materias` são as do modelo, na ordem de
+ *  `modelos::materias_enem()`; as que a pessoa acrescenta vêm depois.
+ */
+export type Rascunho_Serialize = {
+	versao: number,
+	modelo: Modelo,
+	/**  O passo em que a pessoa está, de 1 (Perfil) a 5 (Assuntos); 6 é o Resumo. */
+	passo: number,
+	perfil: Perfil_Serialize,
+	nome_plano: string,
+	inicio: string,
+	/**  `None` enquanto a pessoa não escolheu (do zero). */
+	limite: string | null,
+	reta_final: RetaFinal,
+	materias: MateriaDoRascunho_Serialize[],
+	blocos: Bloco[],
+	dias_ativos: number[],
+	tempo_livre_minutos_semana: number,
+};
+
+/**  Quando começa a reta final (fase de só simulados). */
+export type RetaFinal = 
+/**  Sem reta final: o conteúdo vai até a data limite. */
+"Sem" | 
+/**  9 semanas (63 dias) antes da data limite. */
+"Padrao" | 
+/**  Começa neste dia. */
+{ Personalizada: string };
+
+/**  Como o dia de hoje se apresenta. */
+export type Situacao = 
+/**  Plano sem fases: nada começou, ou o Começar foi desfeito. */
+"SemPlano" | "AntesDoInicio" | "DiaDeEstudo" | 
+/**  Dia fora dos `dias_ativos`, ou numa fase de Folga. */
+"DiaLivre" | "DepoisDoLimite" | 
+/**  Dia de uma fase Só simulados (a reta final): sem assunto novo e sem blocos. */
+"SoSimulados";
+
+/**  Ícone e cor sugeridos para uma matéria nova. */
+export type SugestaoDeMateria = {
+	icone: string,
+	cor: string,
+};
+
+/**  Um assunto (ou uma parte dele) encaixado num bloco de um dia. */
+export type Tarefa = {
+	dia: string,
+	bloco: number,
+	assunto: AssuntoId,
+	/**  Parte do assunto, de 1 a `blocos`. */
+	parte: number,
+};
+
+/**  Uma tarefa de hoje, com o que a tela precisa para desenhá-la. */
+export type TarefaDeHoje = {
 	bloco: number,
 	assunto: AssuntoId,
 	nome: string,
 	materia: string,
+	/**  Token de cor do tema da matéria, como `materia/mat`; vazio em matéria antiga. */
+	materia_cor: string,
+	/**  Nome do ícone da matéria; vazio em matéria antiga. */
+	materia_icone: string,
+	tipo: TipoAssunto,
 	/**  Parte do assunto, de 1 a `blocos`. */
 	parte: number,
 	blocos: number,
 	feita: boolean,
+	estado: EstadoTarefa,
 };
+
+/**  O que o assunto pede da pessoa; Aula é o padrão. */
+export type TipoAssunto = "Aula" | "Questoes" | "Leitura" | "Projeto";
+
+export type TipoFase = "Conteudo" | "SoSimulados" | "Folga";
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

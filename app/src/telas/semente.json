@@ -1,8 +1,39 @@
 {
+  "nome": "Plano de exemplo",
+  "perfil": {
+    "nome": "",
+    "aniversario": null
+  },
+  "blocos": [
+    {
+      "nome": "Manhã",
+      "inicio": "06:00:00",
+      "fim": "10:50:00"
+    },
+    {
+      "nome": "Tarde",
+      "inicio": "14:00:00",
+      "fim": "18:00:00"
+    },
+    {
+      "nome": "Noite",
+      "inicio": "19:00:00",
+      "fim": "21:00:00"
+    }
+  ],
+  "dias_ativos": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
   "inicio": "2026-12-14",
   "limite": "2027-08-08",
   "fases": [
     {
+      "nome": "",
       "inicio": "2026-12-14",
       "fim": "2027-08-08",
       "tipo": "Conteudo",
@@ -159,13 +190,19 @@
   ],
   "materias": {
     "1": {
-      "nome": "Matemática"
+      "nome": "Matemática",
+      "icone": "sigma",
+      "cor": "materia/mat"
     },
     "2": {
-      "nome": "Física"
+      "nome": "Física",
+      "icone": "atom",
+      "cor": "materia/fis"
     },
     "3": {
-      "nome": "Biologia"
+      "nome": "Biologia",
+      "icone": "dna",
+      "cor": "materia/bio"
     }
   },
   "filas": {
@@ -175,28 +212,32 @@
         "materia": 1,
         "nome": "Razão e proporção — aulas 1 a 4",
         "blocos": 1,
-        "adiamentos": 0
+        "adiamentos": 0,
+        "tipo": "Aula"
       },
       {
         "id": 2,
         "materia": 1,
         "nome": "Razão e proporção — 15 questões",
         "blocos": 1,
-        "adiamentos": 0
+        "adiamentos": 0,
+        "tipo": "Aula"
       },
       {
         "id": 3,
         "materia": 1,
         "nome": "Cálculo mental",
         "blocos": 1,
-        "adiamentos": 0
+        "adiamentos": 0,
+        "tipo": "Aula"
       },
       {
         "id": 4,
         "materia": 1,
         "nome": "Treinamento ENEM — lista 3",
         "blocos": 1,
-        "adiamentos": 0
+        "adiamentos": 0,
+        "tipo": "Aula"
       }
     ],
     "3": [
@@ -205,10 +246,11 @@
         "materia": 3,
         "nome": "Membrana celular — função",
         "blocos": 1,
-        "adiamentos": 0
+        "adiamentos": 0,
+        "tipo": "Aula"
       }
     ]
   },
   "feitas": [],
-  "tempo_livre_blocos_semana": 0
+  "tempo_livre_minutos_semana": 0
 }

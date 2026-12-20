@@ -3,7 +3,10 @@
 
 use jiff::civil::{Weekday, date};
 
-use crate::modelo::{Assunto, AssuntoId, Celula, Conteudo, Fase, Materia, MateriaId, TipoFase};
+use crate::modelo::{
+    Assunto, AssuntoId, Celula, Conteudo, Fase, Materia, MateriaId, TipoAssunto, TipoFase,
+};
+use crate::modelos;
 use crate::operacoes::Operacao;
 
 const MATEMATICA: MateriaId = MateriaId(1);
@@ -39,22 +42,33 @@ pub fn operacoes() -> Vec<Operacao> {
         })
         .collect();
     let mut ops = vec![Operacao::DefinirPlano {
+        nome: "Plano de exemplo".into(),
         inicio: date(2026, 12, 14),
         limite: date(2027, 8, 8),
         fases: vec![Fase {
+            nome: String::new(),
             inicio: date(2026, 12, 14),
             fim: date(2027, 8, 8),
             tipo: TipoFase::Conteudo,
             grade: Some(grade),
         }],
-        tempo_livre_blocos_semana: 0,
+        blocos: modelos::blocos_padrao(),
+        dias_ativos: modelos::dias_padrao(),
+        tempo_livre_minutos_semana: 0,
     }];
-    for (id, nome) in [
-        (MATEMATICA, "Matemática"),
-        (FISICA, "Física"),
-        (BIOLOGIA, "Biologia"),
+    for (id, nome, icone, cor) in [
+        (MATEMATICA, "Matemática", "sigma", "materia/mat"),
+        (FISICA, "Física", "atom", "materia/fis"),
+        (BIOLOGIA, "Biologia", "dna", "materia/bio"),
     ] {
-        ops.push(Operacao::CriarMateria(id, Materia { nome: nome.into() }));
+        ops.push(Operacao::CriarMateria(
+            id,
+            Materia {
+                nome: nome.into(),
+                icone: icone.into(),
+                cor: cor.into(),
+            },
+        ));
     }
     let assuntos = [
         (MATEMATICA, "Razão e proporção — aulas 1 a 4"),
@@ -70,6 +84,7 @@ pub fn operacoes() -> Vec<Operacao> {
             nome: nome.into(),
             blocos: 1,
             adiamentos: 0,
+            tipo: TipoAssunto::Aula,
         }));
     }
     ops

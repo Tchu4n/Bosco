@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use jiff::civil::{Date, Weekday};
+use jiff::civil::{Date, Time, Weekday};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -13,12 +13,66 @@ pub struct MateriaId(pub u32);
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct AssuntoId(pub u32);
 
-/// O nome é escolhido pela pessoa; ícone e cor (`docs/sistema/modelo-de-dados.md`) entram
-/// quando a tela precisar.
+/// Quem estuda: o nome e, se a pessoa quiser, o aniversário (`docs/sistema/modelo-de-dados.md`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Perfil {
+    /// Até 40 caracteres (`Operacao::DefinirPerfil`); vazio enquanto a pessoa não disse.
+    pub nome: String,
+    pub aniversario: Option<Aniversario>,
+}
+
+/// Dia e mês, sem ano.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Aniversario {
+    pub dia: i8,
+    pub mes: i8,
+}
+
+/// Um período do dia com horário (Manhã, Tarde, Noite). A posição na lista `Plano::blocos`
+/// é o número do bloco que as `Celula`s e as `Tarefa`s usam.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Bloco {
+    pub nome: String,
+    pub inicio: Time,
+    pub fim: Time,
+}
+
+impl Bloco {
+    /// A duração, em minutos; 0 se o fim não for depois do início.
+    #[must_use]
+    pub fn minutos(&self) -> u16 {
+        let dif = self.fim - self.inicio;
+        let minutos = i64::from(dif.get_hours()) * 60 + dif.get_minutes();
+        u16::try_from(minutos).unwrap_or(0)
+    }
+}
+
+/// O nome é escolhido pela pessoa, e o ícone e a cor também.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Materia {
     /// De 1 a 24 caracteres, sem repetir entre matérias (`Operacao::CriarMateria`).
     pub nome: String,
+    /// Nome do ícone Phosphor; vazio nas matérias gravadas antes de o ícone existir.
+    #[serde(default)]
+    pub icone: String,
+    /// Nome do token de cor do tema, como `materia/mat` (decisão D3 do plano 2).
+    #[serde(default)]
+    pub cor: String,
+}
+
+/// O que o assunto pede da pessoa; Aula é o padrão.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum TipoAssunto {
+    #[default]
+    Aula,
+    Questoes,
+    Leitura,
+    Projeto,
 }
 
 /// Unidade de conteúdo da fila de uma matéria.
@@ -31,10 +85,13 @@ pub struct Assunto {
     pub blocos: u8,
     /// Vezes seguidas que foi adiado (regra 7).
     pub adiamentos: u8,
+    #[serde(default)]
+    pub tipo: TipoAssunto,
 }
 
 /// O que uma célula (dia × bloco) da grade semanal recebe.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum Conteudo {
     Materia(MateriaId),
     Revisao,
@@ -44,8 +101,11 @@ pub enum Conteudo {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Celula {
+    /// O dia da semana como número ISO 8601 (1 = segunda), como o serde o escreve.
     #[serde(with = "dia_iso")]
+    #[cfg_attr(feature = "specta", specta(type = u8))]
     pub dia_semana: Weekday,
     /// Posição do bloco no dia, a partir de 0 (Manhã).
     pub bloco: u8,
@@ -53,6 +113,7 @@ pub struct Celula {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum TipoFase {
     Conteudo,
     SoSimulados,
@@ -61,7 +122,11 @@ pub enum TipoFase {
 
 /// Trecho do plano. `grade: None` herda a grade da fase anterior.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Fase {
+    /// Como a pessoa chama a fase ("1º semestre"); vazio nas fases gravadas antes de ela ter nome.
+    #[serde(default)]
+    pub nome: String,
     pub inicio: Date,
     pub fim: Date,
     pub tipo: TipoFase,
@@ -81,6 +146,17 @@ pub struct Tarefa {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Plano {
+    /// Como a pessoa chama o plano; vazio nos estados gravados antes de o nome existir.
+    #[serde(default)]
+    pub nome: String,
+    #[serde(default)]
+    pub perfil: Perfil,
+    /// Os blocos do dia, em ordem de bloco (o índice é o número do bloco), sem se sobrepor.
+    #[serde(default)]
+    pub blocos: Vec<Bloco>,
+    /// Os dias da semana em que a pessoa estuda.
+    #[serde(default, with = "dias_iso")]
+    pub dias_ativos: Vec<Weekday>,
     pub inicio: Date,
     /// Data limite: o evento que fecha o plano.
     pub limite: Date,
@@ -92,8 +168,11 @@ pub struct Plano {
     pub filas: BTreeMap<MateriaId, Vec<Assunto>>,
     /// Tarefas feitas; ficam na data em que foram feitas (regra 2).
     pub feitas: Vec<Tarefa>,
-    /// Tempo livre planejado: total de blocos por semana que o motor não enche.
-    pub tempo_livre_blocos_semana: u8,
+    /// Tempo livre planejado, em minutos por semana: o motor deixa sem assunto os últimos
+    /// blocos de matéria da semana até somar esse tempo. O JSON do Plano 1 tinha
+    /// `tempo_livre_blocos_semana`, que é ignorado: vira 0 (decisão D2 do plano 2).
+    #[serde(default)]
+    pub tempo_livre_minutos_semana: u16,
 }
 
 /// O estado que o motor recebe e as operações alteram. As `feitas` já vivem no `Plano`,
@@ -121,5 +200,26 @@ mod dia_iso {
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Weekday, D::Error> {
         Weekday::from_monday_one_offset(i8::deserialize(d)?).map_err(D::Error::custom)
+    }
+}
+
+/// Uma lista de dias da semana, cada um como número ISO 8601.
+pub(crate) mod dias_iso {
+    use jiff::civil::Weekday;
+    use serde::{Deserialize, Deserializer, Serializer, de::Error, ser::SerializeSeq};
+
+    pub fn serialize<S: Serializer>(dias: &[Weekday], s: S) -> Result<S::Ok, S::Error> {
+        let mut seq = s.serialize_seq(Some(dias.len()))?;
+        for dia in dias {
+            seq.serialize_element(&dia.to_monday_one_offset())?;
+        }
+        seq.end()
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Weekday>, D::Error> {
+        Vec::<i8>::deserialize(d)?
+            .into_iter()
+            .map(|n| Weekday::from_monday_one_offset(n).map_err(D::Error::custom))
+            .collect()
     }
 }

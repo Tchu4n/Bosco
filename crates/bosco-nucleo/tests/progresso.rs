@@ -1,6 +1,6 @@
 //! Quantas partes de um assunto já foram feitas: partes distintas, não marcações.
 
-use bosco_nucleo::modelo::{Assunto, AssuntoId, Estado, MateriaId, Tarefa};
+use bosco_nucleo::modelo::{Assunto, AssuntoId, Estado, MateriaId, Tarefa, TipoAssunto};
 use bosco_nucleo::operacoes::partes_feitas;
 use jiff::civil::date;
 
@@ -20,6 +20,7 @@ fn assunto(id: u32, blocos: u8) -> Assunto {
         nome: String::new(),
         blocos,
         adiamentos: 0,
+        tipo: TipoAssunto::Aula,
     }
 }
 

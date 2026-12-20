@@ -1,0 +1,422 @@
+/* Medidas de "Assistente — 3 Matérias" (1440 × 900): perguntas em 860, margem de 64, prévia no resto. */
+.tela {
+  display: grid;
+  grid-template-columns: 860px minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--fundo-app);
+}
+
+.perguntas {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  padding: 35px 64px 35px;
+}
+
+.topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+}
+
+.indicador {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--texto-secundario);
+}
+
+.barras {
+  display: flex;
+  gap: 6px;
+}
+
+.barra {
+  width: 28px;
+  height: 6px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+  background: var(--fundo-superficie);
+}
+
+.barra[data-feito] {
+  background: var(--ligado);
+}
+
+.sair {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: var(--fundo-superficie);
+  color: var(--contorno);
+  cursor: pointer;
+  --sombra: 2px;
+  box-shadow:
+    inset 0 0 0 1.5px var(--contorno),
+    var(--sombra) var(--sombra) 0 0 var(--contorno);
+  transition:
+    transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sair:active {
+  --sombra: 0px;
+  transform: translate(2px, 2px);
+}
+
+.titulo {
+  margin-top: 38px;
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 46px;
+  color: var(--texto-primario);
+  outline: none;
+}
+
+.para {
+  margin-top: 7px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--texto-secundario);
+}
+
+.corpo {
+  flex: 1;
+  margin-top: 22px;
+}
+
+.campos {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.linhaDeCampos {
+  display: flex;
+  gap: 12px;
+}
+
+.campoMeio {
+  flex: 1;
+  min-width: 0;
+}
+
+.campoCurto {
+  width: 140px;
+}
+
+.corpo .dica {
+  max-width: 700px;
+}
+
+.dica {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--texto-secundario);
+}
+
+.rotuloDeCampo {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--texto-primario);
+}
+
+.opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.erro {
+  font-size: 13px;
+  color: var(--alerta-cor);
+}
+
+.aviso {
+  margin-top: 12px;
+  border: 1.5px solid var(--alerta-cor);
+  border-radius: 16px;
+  background: var(--alerta-fundo);
+  color: var(--texto-primario);
+}
+
+.aviso :global(.mantine-Alert-title),
+.aviso :global(.mantine-Alert-icon) {
+  color: var(--alerta-cor);
+}
+
+.rodape {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.espaco {
+  flex: 1;
+}
+
+/* Passo 3: uma linha por matéria */
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.linhaDeMateria {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 17px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--contorno);
+  background: var(--fundo-superficie);
+}
+
+.caixa {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 1.5px var(--contorno),
+    2px 2px 0 0 var(--contorno);
+  background-color: var(--fundo-superficie);
+  cursor: pointer;
+}
+
+.caixa:checked {
+  background-color: var(--ligado);
+}
+
+.erroDaLinha {
+  margin-left: 8px;
+  font-size: 13px;
+  color: var(--alerta-cor);
+}
+
+.lapis,
+.lixeira {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fundo-superficie);
+  color: var(--contorno);
+  cursor: pointer;
+  box-shadow:
+    inset 0 0 0 1.5px var(--contorno),
+    2px 2px 0 0 var(--contorno);
+}
+
+.lapis {
+  margin-left: auto;
+}
+
+.lixeira {
+  margin-top: 25px;
+  border-radius: 99px;
+  background: var(--botao-cancelar);
+}
+
+.lapis:active,
+.lixeira:active {
+  transform: translate(2px, 2px);
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+}
+
+/* Passo 4: blocos e tempo livre */
+.blocos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bloco {
+  display: grid;
+  grid-template-columns: 28px 1fr 1fr 1fr 34px;
+  align-items: start; /* uma mensagem de erro embaixo de um campo não empurra os botões */
+  gap: 10px;
+}
+
+.bloco > :first-child {
+  margin-top: 28px;
+}
+
+.tempoLivre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.tempoLivre .dica {
+  flex: 1;
+  min-width: 220px;
+  padding-bottom: 4px;
+}
+
+/* Passo 5: uma linha por matéria, o cartão de IA embaixo */
+.assuntos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.linhaDeAssuntos {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.materiaDaLinha {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.cartaoIA {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+  background: var(--fundo-superficie);
+}
+
+.cartaoIA[data-destaque] {
+  background: var(--ligado-claro);
+}
+
+.iconeIA {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+  background: var(--fundo-superficie);
+}
+
+.tituloIA {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.textoIA {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--texto-secundario);
+}
+
+/* Resumo */
+.itemDoResumo {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--contorno);
+  background: var(--fundo-superficie);
+}
+
+.textoDoResumo {
+  flex: 1;
+}
+
+.tituloDoResumo {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* Nova matéria */
+.amostra,
+.iconeOpcao {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: var(--fundo-superficie);
+  color: var(--contorno);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+}
+
+.amostra[aria-pressed='true'],
+.iconeOpcao[aria-pressed='true'] {
+  box-shadow:
+    inset 0 0 0 1.5px var(--contorno),
+    0 0 0 3px var(--fundo-superficie),
+    0 0 0 4.5px var(--contorno);
+}
+
+.iconeOpcao[aria-pressed='true'] {
+  background: var(--ligado);
+}
+
+/* Campos (folha de componentes, seção 6): pílula com contorno navy; o rótulo em cima, em negrito. */
+.perguntas :global(.mantine-Input-input) {
+  height: 43px;
+  border: 0;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+  background: var(--fundo-superficie);
+  font-size: 15px;
+  color: var(--texto-primario);
+}
+
+.perguntas :global(.mantine-InputWrapper-label) {
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--texto-primario);
+}
+
+.perguntas :global(.mantine-InputWrapper-error) {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--alerta-cor);
+}
+
+.erroDoResumo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1.5px var(--alerta-cor);
+  background: var(--alerta-fundo);
+}
+
+.acoesDosBlocos {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}

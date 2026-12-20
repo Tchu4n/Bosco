@@ -41,3 +41,20 @@ fn erro_do_sqlite_nao_leva_o_caminho_do_banco() {
     assert_eq!(e.detalhe(), "banco: CannotOpen");
     let _ = std::fs::remove_dir_all(pasta);
 }
+
+#[test]
+fn erros_do_modelo_ampliado_tem_tipo_e_texto_proprios() {
+    for (e, tipo) in [
+        (Erro::NomeLongo, "nome_longo"),
+        (Erro::BlocosSobrepostos, "blocos_sobrepostos"),
+        (Erro::SemBloco, "sem_bloco"),
+        (Erro::SemDia, "sem_dia"),
+        (Erro::BlocoInvalido, "bloco_invalido"),
+        (Erro::AniversarioInvalido, "aniversario_invalido"),
+        (Erro::LimiteAntesDoInicio, "limite_antes_do_inicio"),
+    ] {
+        assert_eq!(e.tipo(), tipo);
+        assert_eq!(e.detalhe(), e.to_string());
+        assert_eq!(e.detalhe_debug(), e.to_string());
+    }
+}

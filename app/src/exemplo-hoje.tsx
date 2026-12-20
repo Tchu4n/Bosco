@@ -1,0 +1,123 @@
+// Página de exemplo (exemplo-hoje.html): o Hoje do banco com os comandos trocados por um falso
+// (mockIPC), para o teste de interação do Playwright. Fica fora do app.
+// `?situacao=DiaLivre` (ou AntesDoInicio, DepoisDoLimite, SoSimulados) mostra o dia sem blocos.
+import '@mantine/core/styles.css';
+import './tema/variaveis.css';
+import './global.css';
+
+import { MantineProvider } from '@mantine/core';
+import { mockIPC } from '@tauri-apps/api/mocks';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+
+import type { BlocoDoDia, Hoje, Situacao, TarefaDeHoje } from './bindings';
+import { tema, variaveisMantine } from './tema/mantine';
+import { HojeDoBanco } from './telas/HojeDoBanco';
+import { usarHoje } from './telas/hoje-do-banco';
+
+type Chamada = { cmd: string; args: Record<string, unknown> };
+const janela = window as unknown as { __chamadas: Chamada[] };
+janela.__chamadas = [];
+
+// O falso do núcleo: a tarefa 1 (Manhã) começa feita; marcar/desmarcar grava num histórico que
+// `desfazer` e `refazer` percorrem, como o de verdade.
+const situacao = (new URLSearchParams(window.location.search).get('situacao') ?? 'DiaDeEstudo') as Situacao;
+const feitas = new Set<number>([1]);
+let versao = 0;
+// `?lento` atrasa a gravação; `__gravarFora()` imita a IA gravando de outra conexão (a versão muda).
+const lento = new URLSearchParams(window.location.search).has('lento');
+(window as unknown as { __gravarFora: () => void }).__gravarFora = () => void versao++;
+// Os assuntos de Física que a pessoa criou ou colou; como no núcleo, gravar não muda `versao_dados`.
+const novos: string[] = [];
+const desfeitos: [number, boolean][] = [];
+const historico: [number, boolean][] = [];
+
+const t = (assunto: number, nome: string, materia: string, cor: string): TarefaDeHoje => ({
+  bloco: 0, assunto, nome, materia, materia_cor: cor, materia_icone: 'sigma', tipo: 'Aula', parte: 1, blocos: 1,
+  feita: feitas.has(assunto), estado: feitas.has(assunto) ? 'Feita' : 'Pendente',
+});
+const dia = (): Hoje => {
+  if (situacao !== 'DiaDeEstudo') return { situacao, blocos: [], inicio_do_plano: situacao === 'AntesDoInicio' ? '2026-12-21' : null };
+  const manha = [t(1, 'Razão e proporção', 'Matemática', 'materia/mat'), t(2, 'Porcentagem', 'Matemática', 'materia/mat'), t(3, 'Leitura livre', 'Antiga', '')];
+  const atual = manha.find((x) => !x.feita);
+  if (atual) atual.estado = 'Atual';
+  const bloco = (nome: string, inicio: string, fim: string, extra: Partial<BlocoDoDia> = {}): BlocoDoDia => ({ nome, inicio, fim, agora: false, tarefas: [], sem_assuntos: [], ...extra });
+  return {
+    situacao,
+    inicio_do_plano: null,
+    blocos: [
+      bloco('Manhã', '06:00:00', '10:50:00', { agora: true, tarefas: manha }),
+      bloco('Tarde', '14:00:00', '18:00:00', {
+        tarefas: novos.map((nome, i) => ({ ...t(100 + i, nome, 'Física', 'materia/fis'), bloco: 1 })),
+        sem_assuntos: novos.length > 0 ? [] : [{ id: 7, nome: 'Física' }],
+      }),
+      bloco('Noite', '19:00:00', '21:00:00'),
+      bloco('Madrugada', '22:00:00', '23:30:00'),
+    ],
+  };
+};
+const gravar = (assunto: number, feita: boolean) => {
+  if (feita) feitas.add(assunto);
+  else feitas.delete(assunto);
+  historico.push([assunto, feita]);
+  desfeitos.length = 0;
+};
+const passo = ([assunto, feita]: [number, boolean]) => (feita ? feitas.add(assunto) : feitas.delete(assunto));
+
+mockIPC(async (cmd, args) => {
+  const a = (args ?? {}) as Record<string, unknown>;
+  janela.__chamadas.push({ cmd, args: a });
+  const alvo = (a.t as { assunto: number } | undefined)?.assunto ?? 0;
+  switch (cmd) {
+    case 'hoje':
+      return dia();
+    case 'versao_dados':
+      return String(versao);
+    case 'marcar_feita':
+      if (lento) await new Promise((r) => setTimeout(r, 500));
+      if (feitas.has(alvo)) throw 'TarefaJaFeita'; // como o núcleo
+      return gravar(alvo, true) ?? null;
+    case 'desmarcar_feita':
+      return gravar(alvo, false) ?? null;
+    case 'desfazer': {
+      const p = historico.pop();
+      if (!p) return false;
+      desfeitos.push(p);
+      passo([p[0], !p[1]]);
+      return true;
+    }
+    case 'refazer': {
+      const p = desfeitos.pop();
+      if (!p) return false;
+      historico.push(p);
+      passo(p);
+      return true;
+    }
+    case 'colar_assuntos':
+      novos.push(...String(a.texto).split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== ''));
+      return null;
+    case 'criar_assunto':
+      novos.push(String(a.nome));
+      return null;
+    case 'linhas_da_lista':
+      return String(a.texto).split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '');
+    default:
+      return null;
+  }
+});
+
+function Pagina() {
+  const estado = usarHoje();
+  return <HojeDoBanco estado={estado} />;
+}
+
+const raiz = document.getElementById('root');
+if (raiz) {
+  createRoot(raiz).render(
+    <StrictMode>
+      <MantineProvider theme={tema} cssVariablesResolver={variaveisMantine} forceColorScheme="light">
+        <Pagina />
+      </MantineProvider>
+    </StrictMode>,
+  );
+}

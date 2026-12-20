@@ -3,5 +3,13 @@ import { copyFileSync, mkdirSync } from 'node:fs';
 export default function copiarReferencia() {
   const destino = new URL('./.referencia/', import.meta.url);
   mkdirSync(destino, { recursive: true });
-  copyFileSync(new URL('../../docs/design/telas/Hoje.png', import.meta.url), new URL('Hoje.png', destino));
+  // o Playwright troca espaços e travessões do nome do snapshot por hífens: a cópia leva um nome simples.
+  for (const [origem, nome] of [
+    ['Hoje.png', 'Hoje.png'],
+    ['Hoje — vazio.png', 'vazio.png'],
+    ['Hoje — vazio, configuração pela metade.png', 'vazio-rascunho.png'],
+    ['Assistente — 3 Matérias.png', 'assistente-materias.png'],
+  ]) {
+    copyFileSync(new URL(`../../docs/design/telas/${origem}`, import.meta.url), new URL(nome, destino));
+  }
 }
