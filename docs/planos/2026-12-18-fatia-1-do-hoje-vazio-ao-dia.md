@@ -313,7 +313,7 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
 
 ### Tarefa 11: fechar a fatia
 
-- [ ] Revisão final da branch inteira (subagent-driven-development, `references/final-review.md`), com `ponytail:ponytail-review` e `security-review`.
+- [x] Revisão final da branch inteira (subagent-driven-development, `references/final-review.md`), com `ponytail:ponytail-review` e `security-review`.
 - [ ] O CI verde no Ubuntu e no Windows, e o instalador gerado.
 - [ ] O dono confere a olho as telas sem teste visual, no Linux, contra as imagens.
 - [ ] Na máquina da cliente:
@@ -321,6 +321,6 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
   - trocar o `bosco-mcp.exe` da Área de Trabalho pelo do pacote novo, porque o Antigravity dela aponta para essa cópia, e a antiga recusa o banco da versão 2;
   - com o ok dela, apagar o banco de teste (`%APPDATA%\dev.bosco.estudos\bosco.db` e os arquivos `-wal` e `-shm`), para o app abrir no Hoje vazio;
   - criar um plano pelo modelo ENEM, colar uma lista, marcar feita, desfazer e refazer, fechar no meio do assistente e reabrir.
-- [ ] Atualizar `docs/sistema/` com o que esta fatia decidiu (D2 em [motor](../sistema/motor.md), D3 e D4 em [modelo de dados](../sistema/modelo-de-dados.md), D5 em [assistente inicial](../sistema/assistente-inicial.md)) e marcar o ADR-003 como "tabelas entregues".
+- [x] Atualizar `docs/sistema/` com o que esta fatia decidiu (D2 em [motor](../sistema/motor.md), D3 e D4 em [modelo de dados](../sistema/modelo-de-dados.md), D5 em [assistente inicial](../sistema/assistente-inicial.md)) e marcar o ADR-003 como "tabelas entregues".
 
 Related: [Plano 1](2026-12-14-fundacao-e-spikes.md) · [Workflow](../workflow.md) · [Sistema](../sistema/INDEX.md) · [Handoff](../design/HANDOFF.md)

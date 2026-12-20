@@ -24,7 +24,7 @@ flowchart LR
 
 - Tela cheia, sem menu: perguntas à esquerda, **prévia do plano** à direita, que cresce a cada passo. Nada na prévia é clicável.
 - Pulam-se o Perfil, o Dia e os Assuntos; ficam os padrões. Datas e Matérias são obrigatórias.
-- **Datas:** nome do plano, início e data limite (depois do início). Plano com menos de 4 semanas ganha aviso, sem bloquear. **Reta final:** Sem · Padrão (9 semanas antes da data limite, acompanha a data) · Personalizada (data ou N semanas antes). ENEM vem com Padrão; do zero e plano curto, com Sem.
+- **Datas:** nome do plano, início e data limite (depois do início). Plano com menos de 4 semanas ganha aviso, sem bloquear. **Reta final:** Sem · Padrão (9 semanas antes da data limite, acompanha a data) · Personalizada (data ou N semanas antes). ENEM vem com Padrão; do zero e plano curto, com Sem. Padrão em plano curto demais (a reta ocuparia o plano todo) vira Sem. **Modelo ENEM (D5, 2026-12-18):** data limite no primeiro domingo de novembro pelo menos 4 semanas depois do início; reta final Padrão = data limite − 63 dias; fases "1º semestre" até 30/jun do ano da prova, "2º semestre" até a véspera da reta final e "Reta final" (Só simulados).
 - **Matérias:** ENEM já marcadas; do zero, a pessoa escreve. Ícone e cor sugeridos, trocáveis. Pelo menos uma.
 - **Dia:** blocos, dias de estudo e **tempo livre planejado** (quanto e por período; ver [Motor](motor.md#tempo-livre-planejado)).
 - **Assuntos:** por matéria, Importar cronograma, Digitar (janela Novo assunto, com seletor de matéria) ou Depois (padrão). Cartão "Planejar com a sua IA" sempre visível; em destaque com plano de 6 meses ou mais.

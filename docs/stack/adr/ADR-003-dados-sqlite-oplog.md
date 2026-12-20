@@ -28,6 +28,7 @@ Desfazer universal, lote como um passo, recálculo fora do histórico, históric
 
 ## Resultado dos spikes
 - **Spike 2 (2026-12-15):** importar 44 assuntos, fechar, reabrir e desfazer volta ao estado idêntico; 1.000 lotes desfeitos voltam ao vazio; o teste de propriedade confere cada desfazer e refazer.
-- **Atalho do spike:** o estado vai inteiro em JSON numa linha, gravado na mesma transação do lote. As tabelas do modelo vêm no Plano 2.
+- **Atalho do spike:** o estado ia inteiro em JSON numa linha, gravado na mesma transação do lote.
+- **Plano 2 (2026-12-18): tabelas entregues.** A migração 3 copia o JSON antigo para as tabelas do modelo e apaga a tabela `estado`, numa transação só. Cada lote regrava as tabelas do plano (atalho medido: 0,75 ms por lote com o ENEM Medicina em release; troca por escrita por operação só se passar de 50 ms).
 
 Related: [ADRs](INDEX.md) · [Brainstorm](../BRAINSTORM.md)

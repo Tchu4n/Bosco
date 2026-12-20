@@ -43,7 +43,7 @@ erDiagram
 | **Evento** | nome, data, ícone, escopo (plano todo ou uma matéria). A **data limite** é o evento obrigatório que fecha o plano |
 | **Bloco** | nome, início e fim (ex.: Manhã 06:00–10:50). Os dias ativos e os dias livres por semana ficam junto |
 | **Grade semanal** | o que cada célula (dia × bloco) recebe: uma matéria, atividade fixa, revisão, simulado ou livre |
-| **Matéria** | nome (até 24 caracteres), ícone, cor |
+| **Matéria** | nome (até 24 caracteres), ícone, cor. A cor sugerida fica guardada como nome do token do tema (`materia/mat`), e a tela a lê como variável do tema (D3, 2026-12-18) |
 | **Fila** | os assuntos de uma matéria, em ordem; vem de um curso importado ou é montada à mão |
 | **Assunto** | nome, tipo (Aula, Questões, Leitura, Projeto), quantos blocos ocupa, material ou link, prazo opcional |
 | **Dia** | data e tipo (normal, simulado, folga) |
@@ -52,5 +52,7 @@ erDiagram
 | **Pendência** | lembrete com categoria, data limite, recorrência, link ou anexo, matéria opcional |
 | **Categoria de simulado** | nome, nível, partes da prova, forma de nota, dias de prova, meta de tempo |
 | **Operação** | cada mudança registrada no histórico, para desfazer |
+
+O estado fica em tabelas SQLite (`plano`, `fase`, `celula`, `fila`, `materia`, `assunto`, `feita`, `perfil`, `bloco`, `dia_ativo`), regravadas na mesma transação de cada lote; o histórico fica em `operacao`. O rascunho do assistente não entra no banco: fica em `rascunho.json`, ao lado dele, e some no Começar (D4, 2026-12-18).
 
 Related: [Sistema](INDEX.md) · [Plano, fases e eventos](plano-fases-eventos.md) · [Motor](motor.md)
