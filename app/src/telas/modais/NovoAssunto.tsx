@@ -15,20 +15,22 @@ type Props = {
   aoFechar: () => void;
   /** Modo rascunho (assistente, antes do Começar): devolve o assunto e não grava nada.
    *  Sem ele, grava pelo comando `criar_assunto` (Hoje). */
+  /** Depois de gravar pelo núcleo (sem `aoSalvar`): o Hoje relê o dia na hora. */
+  aoGravado?: () => void | Promise<void>;
   aoSalvar?: (assunto: AssuntoNovo) => void;
 };
 
 /** Novo assunto (docs/design/telas/Configuração — novo assunto.png). Só desenha; o núcleo grava. */
-export function NovoAssunto({ aberto, materias, materia, aoFechar, aoSalvar }: Props) {
+export function NovoAssunto({ aberto, materias, materia, aoFechar, aoSalvar, aoGravado }: Props) {
   return (
     <Modal opened={aberto} onClose={aoFechar} title="Novo assunto" centered closeButtonProps={{ 'aria-label': 'Fechar' }}>
       {/* O conteúdo só existe com o modal aberto: o formulário recomeça limpo a cada abertura. */}
-      <Formulario materias={materias} materia={materia} aoFechar={aoFechar} aoSalvar={aoSalvar} />
+      <Formulario materias={materias} materia={materia} aoFechar={aoFechar} aoSalvar={aoSalvar} aoGravado={aoGravado} />
     </Modal>
   );
 }
 
-function Formulario({ materias, materia, aoFechar, aoSalvar }: Omit<Props, 'aberto'>) {
+function Formulario({ materias, materia, aoFechar, aoSalvar, aoGravado }: Omit<Props, 'aberto'>) {
   const [v, setV] = useState(() => valoresIniciais(materias, materia));
   const [erro, setErro] = useState<string | null>(null);
   const [gravando, setGravando] = useState(false);
@@ -45,6 +47,7 @@ function Formulario({ materias, materia, aoFechar, aoSalvar }: Omit<Props, 'aber
     setGravando(true);
     try {
       await commands.criarAssunto(assunto.materia, assunto.nome, assunto.tipo, assunto.blocos);
+      await aoGravado?.();
       aoFechar();
     } catch (e) {
       setErro(typeof e === 'string' ? e : 'Não deu para criar o assunto.');

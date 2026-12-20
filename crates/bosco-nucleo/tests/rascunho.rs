@@ -172,6 +172,7 @@ fn materia(nome: String, marcada: bool) -> MateriaDoRascunho {
         icone: "book".into(),
         cor: "materia/mat".into(),
         marcada,
+        modelo: None,
         assuntos: Vec::new(),
     }
 }
@@ -457,20 +458,18 @@ fn criar_plano_com_plano_importado_por_outra_conexao() -> R {
 }
 
 #[test]
-fn enem_curto_com_reta_final_padrao_vira_sem() {
+fn enem_curto_com_reta_final_padrao_vira_sem() -> R {
     // 5 semanas: o início da reta final padrão (63 dias antes) cairia antes do início
     let mut r = enem();
     r.limite = Some(r.inicio.saturating_add(35.days()));
     let p = r.previa();
     assert_eq!(p.fases.len(), 1);
     assert_eq!(p.fases[0].tipo, TipoFase::Conteudo);
-    let pasta = Pasta::nova("curto");
-    let Ok(pasta) = pasta else { return };
-    let Ok(mut banco) = Banco::abrir(&pasta.banco()) else {
-        return;
-    };
-    assert!(banco.criar_plano(&r).is_ok());
+    let pasta = Pasta::nova("curto")?;
+    let mut banco = Banco::abrir(&pasta.banco())?;
+    banco.criar_plano(&r)?;
     assert_eq!(banco.estado().fases, p.fases);
+    Ok(())
 }
 
 #[test]
@@ -479,23 +478,7 @@ fn grade_do_enem_vem_do_nome_da_materia() {
     let mut trocado = enem();
     trocado.materias.swap(0, 1);
     // mesma grade: Matemática e Física mantêm o lugar na semana, só os ids provisórios mudam
-    let nomes = |r: &Rascunho| {
-        let p = r.previa();
-        let ids: Vec<_> = r
-            .materias
-            .iter()
-            .filter(|m| m.marcada)
-            .map(|m| m.nome.clone())
-            .collect();
-        p.semana
-            .iter()
-            .map(|c| match &c.conteudo {
-                Conteudo::Materia(id) => ids[usize::try_from(id.0).unwrap_or(1) - 1].clone(),
-                outro => format!("{outro:?}"),
-            })
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(nomes(&normal), nomes(&trocado));
+    assert_eq!(grade_por_nome(&normal), grade_por_nome(&trocado));
 }
 
 #[test]
@@ -523,7 +506,6 @@ fn previa_traz_meses_e_semanas_da_reta_final() {
     assert!(!r.previa().plano_longo); // 5 meses
     r.limite = Some(d(2027, 7, 4));
     assert!(r.previa().plano_longo); // 6 meses
-    r.limite = Some(d(2027, 2, 1));
     r.limite = None;
     assert_eq!(r.previa().meses, 0);
 }
@@ -536,6 +518,7 @@ fn conferencia_aponta_a_materia_com_erro() {
         icone: "atom".into(),
         cor: "materia/fis".into(),
         marcada: true,
+        modelo: None,
         assuntos: vec![],
     };
     let mut desmarcada = m("Física");
@@ -550,4 +533,64 @@ fn conferencia_aponta_a_materia_com_erro() {
         ]
     );
     assert_eq!(r.conferir(2).materias_com_erro.len(), 0);
+}
+
+/// A grade da prévia, com o nome da matéria no lugar do id provisório (1 a n, nas marcadas).
+fn grade_por_nome(r: &Rascunho) -> Vec<String> {
+    let nomes: Vec<_> = r
+        .materias
+        .iter()
+        .filter(|m| m.marcada)
+        .map(|m| m.nome.clone())
+        .collect();
+    r.previa()
+        .semana
+        .iter()
+        .map(|c| match &c.conteudo {
+            Conteudo::Materia(id) => usize::try_from(id.0)
+                .ok()
+                .and_then(|n| nomes.get(n.checked_sub(1)?))
+                .cloned()
+                .unwrap_or_else(|| format!("sem nome para {}", id.0)), // falha a comparação
+            outro => format!("{outro:?}"),
+        })
+        .collect()
+}
+
+#[test]
+fn renomear_materia_do_enem_mantem_as_celulas() {
+    let normal = grade_por_nome(&enem());
+    let mut r = enem();
+    assert_eq!(r.materias[4].nome, "Linguagens");
+    r.materias[4].nome = "Português".into();
+    let esperada: Vec<_> = normal
+        .iter()
+        .map(|n| {
+            if n == "Linguagens" {
+                "Português".to_owned()
+            } else {
+                n.clone()
+            }
+        })
+        .collect();
+    assert!(esperada.iter().any(|n| n == "Português"));
+    assert_eq!(grade_por_nome(&r), esperada);
+}
+
+#[test]
+fn apagar_materia_do_meio_nao_desloca_as_outras() {
+    let normal = grade_por_nome(&enem());
+    let mut r = enem();
+    r.materias.remove(2); // Química
+    let esperada: Vec<_> = normal
+        .iter()
+        .map(|n| {
+            if n == "Química" {
+                "Livre".to_owned()
+            } else {
+                n.clone()
+            }
+        })
+        .collect();
+    assert_eq!(grade_por_nome(&r), esperada);
 }

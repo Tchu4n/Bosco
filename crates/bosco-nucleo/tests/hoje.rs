@@ -166,13 +166,25 @@ fn folga_e_dia_livre() -> R {
 }
 
 #[test]
-fn so_simulados_mostra_blocos_sem_tarefas() -> R {
+fn so_simulados_tem_situacao_propria_sem_tarefas() -> R {
     let mut plano = exemplo_pronto()?;
     plano.fases[0].tipo = TipoFase::SoSimulados;
     let h = motor::hoje(&plano, datetime(2026, 12, 15, 9, 0, 0, 0));
+    assert_eq!(h.situacao, Situacao::SoSimulados);
+    assert_eq!(h.blocos.len(), 0);
+    Ok(())
+}
+
+#[test]
+fn plano_sem_blocos_gravados_usa_os_padrao() -> R {
+    // banco migrado do Plano 1: o JSON antigo não tinha `blocos`
+    let mut plano = exemplo_pronto()?;
+    plano.blocos.clear();
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 7, 0, 0, 0));
     assert_eq!(h.situacao, Situacao::DiaDeEstudo);
-    assert_eq!(h.blocos.len(), 3);
-    assert!(h.blocos.iter().all(|b| b.tarefas.is_empty()));
+    let nomes: Vec<_> = h.blocos.iter().map(|b| b.nome.as_str()).collect();
+    assert_eq!(nomes, ["Manhã", "Tarde", "Noite"]);
+    assert_eq!(h.blocos[0].tarefas.len(), 1);
     Ok(())
 }
 

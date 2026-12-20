@@ -1,5 +1,5 @@
 // Mudanças pequenas e puras do rascunho, para os passos chamarem. Nenhuma regra: o núcleo confere.
-import type { Bloco, MateriaDoRascunho, Rascunho_Serialize } from '../../bindings';
+import type { Bloco, MateriaDoRascunho_Serialize as MateriaDoRascunho, Rascunho_Serialize } from '../../bindings';
 
 type R = Rascunho_Serialize;
 
@@ -9,7 +9,7 @@ export const ICONES_DE_MATERIA = ['sigma', 'atom', 'flask', 'dna', 'book-open-te
 
 const trocar = <T>(lista: T[], i: number, f: (x: T) => T) => lista.map((x, j) => (j === i ? f(x) : x));
 
-export const acrescentarMateria = (r: R, m: Pick<MateriaDoRascunho, 'nome' | 'icone' | 'cor'>): R => ({ ...r, materias: [...r.materias, { ...m, marcada: true, assuntos: [] }] });
+export const acrescentarMateria = (r: R, m: Pick<MateriaDoRascunho, 'nome' | 'icone' | 'cor'>): R => ({ ...r, materias: [...r.materias, { ...m, marcada: true, modelo: null, assuntos: [] }] });
 export const trocarMateria = (r: R, i: number, patch: Partial<MateriaDoRascunho>): R => ({ ...r, materias: trocar(r.materias, i, (m) => ({ ...m, ...patch })) });
 export const acrescentarAssuntos = (r: R, i: number, nomes: string[]): R => trocarMateria(r, i, { assuntos: [...(r.materias[i]?.assuntos ?? []), ...nomes] });
 export const limparAssuntos = (r: R, i: number): R => trocarMateria(r, i, { assuntos: [] });

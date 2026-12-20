@@ -75,6 +75,33 @@ test('Adicionar assuntos escolhe entre Digitar e Colar lista, com a matéria, e 
   expect((await argumentos(page, 'colar_assuntos')).materia).toBe(7);
 });
 
+test('o assunto colado aparece no bloco na hora, sem esperar o minuto virar', async ({ page }) => {
+  // o relógio parado: nem a virada do minuto nem o tempo real releem o dia; só o `aoGravado`
+  await page.clock.install({ time: new Date(2027, 0, 11, 9, 30, 10) });
+  await page.goto('/exemplo-hoje.html');
+  await expect(page.getByText('Física · sem assuntos ainda')).toBeVisible();
+  await page.getByRole('button', { name: 'Adicionar assuntos' }).click();
+  await page.getByRole('button', { name: 'Colar lista' }).click();
+  const lista = page.getByRole('dialog', { name: 'Colar lista' });
+  await lista.getByRole('textbox').first().fill('Ondas');
+  await lista.getByRole('button', { name: 'Importar 1 assunto' }).click();
+  await expect(lista).toBeHidden();
+  await expect(caixa(page, 'Ondas')).toBeVisible();
+  await expect(page.getByText('Física · sem assuntos ainda')).toBeHidden();
+});
+
+test('o assunto digitado aparece no bloco na hora', async ({ page }) => {
+  await page.clock.install({ time: new Date(2027, 0, 11, 9, 30, 10) });
+  await page.goto('/exemplo-hoje.html');
+  await page.getByRole('button', { name: 'Adicionar assuntos' }).click();
+  await page.getByRole('button', { name: 'Digitar' }).click();
+  const modal = page.getByRole('dialog', { name: 'Novo assunto' });
+  await modal.getByRole('textbox', { name: 'Assunto' }).fill('Ondas');
+  await modal.getByRole('button', { name: 'Adicionar assunto' }).click();
+  await expect(modal).toBeHidden();
+  await expect(caixa(page, 'Ondas')).toBeVisible();
+});
+
 test('Adicionar assuntos > Digitar grava criar_assunto com o id da matéria do bloco', async ({ page }) => {
   await page.goto('/exemplo-hoje.html');
   await page.getByRole('button', { name: 'Adicionar assuntos' }).click();
@@ -91,6 +118,7 @@ for (const [situacao, frase] of [
   ['DiaLivre', 'Hoje é dia livre'],
   ['AntesDoInicio', 'ainda não começou'],
   ['DepoisDoLimite', 'data limite'],
+  ['SoSimulados', 'hoje é dia de simulados'],
 ] as const) {
   test(`${situacao}: uma frase e nenhum bloco`, async ({ page }) => {
     await page.goto(`/exemplo-hoje.html?situacao=${situacao}`);

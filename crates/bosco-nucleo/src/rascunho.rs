@@ -44,6 +44,10 @@ pub struct MateriaDoRascunho {
     /// O token de cor do tema, como `materia/mat`.
     pub cor: String,
     pub marcada: bool,
+    /// A posição da matéria em `modelos::materias_enem()` se ela veio do modelo ENEM (a grade
+    /// acha a matéria por aqui, então renomear não a tira da grade); `None` nas acrescentadas.
+    #[serde(default)]
+    pub modelo: Option<u8>,
     /// Um assunto por item; os vazios (só espaços) são ignorados na prévia e no Começar.
     pub assuntos: Vec<String>,
 }
@@ -153,11 +157,13 @@ impl Rascunho {
                     RetaFinal::Padrao,
                     modelos::materias_enem()
                         .into_iter()
-                        .map(|m| MateriaDoRascunho {
+                        .zip(0_u8..)
+                        .map(|(m, posicao)| MateriaDoRascunho {
                             nome: m.nome,
                             icone: m.icone,
                             cor: m.cor,
                             marcada: true,
+                            modelo: Some(posicao),
                             assuntos: Vec::new(),
                         })
                         .collect(),
@@ -262,33 +268,37 @@ impl Rascunho {
     }
 
     fn grade(&self, ids: &[Option<MateriaId>]) -> Vec<Celula> {
-        // no ENEM a grade tem uma posição por matéria do modelo, achada pelo nome; as matérias
-        // acrescentadas pela pessoa ficam sem célula
-        let por_nome: Vec<Option<MateriaId>>;
+        // no ENEM a grade tem uma posição por matéria do modelo, achada pelo campo `modelo`; as
+        // matérias acrescentadas pela pessoa ficam sem célula
+        let do_modelo: Vec<Option<MateriaId>>;
         let posicoes = match self.modelo {
             Modelo::Enem => {
-                por_nome = modelos::materias_enem()
-                    .iter()
-                    .map(|do_modelo| {
+                do_modelo = (0_u8..)
+                    .take(modelos::materias_enem().len())
+                    .map(|posicao| {
                         self.materias
                             .iter()
                             .zip(ids)
-                            .find(|(m, _)| m.marcada && m.nome.trim() == do_modelo.nome)
+                            .find(|(m, _)| m.marcada && m.modelo == Some(posicao))
                             .and_then(|(_, id)| *id)
                     })
                     .collect();
-                &por_nome[..]
+                &do_modelo[..]
             }
             Modelo::DoZero => ids,
         };
         modelos::grade(self.modelo, posicoes, self.blocos.len(), &self.dias_ativos)
     }
 
-    /// A reta final que vale: a Padrão (63 dias antes do limite) que cairia no início do plano
+    /// A reta final que vale: a Padrão (`DIAS_DA_RETA_FINAL` dias antes do limite) que cairia no início do plano
     /// ou antes dele vira Sem, porque plano curto começa sem reta final (spec do assistente).
     fn reta_final_efetiva(&self, limite: Date) -> RetaFinal {
         match self.reta_final {
-            RetaFinal::Padrao if limite.saturating_sub(63.days()) <= self.inicio => RetaFinal::Sem,
+            RetaFinal::Padrao
+                if limite.saturating_sub(modelos::DIAS_DA_RETA_FINAL.days()) <= self.inicio =>
+            {
+                RetaFinal::Sem
+            }
             outra => outra,
         }
     }

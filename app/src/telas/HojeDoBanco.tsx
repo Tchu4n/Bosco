@@ -14,7 +14,7 @@ type Props = {
 
 /** O Hoje de verdade: o dia do núcleo, marcar tarefa com aviso e Desfazer, atalhos e modais. */
 export function HojeDoBanco({ estado }: Props) {
-  const { hoje, dia, erro, aviso, fecharAviso, alternarTarefa, desfazer, refazer } = estado;
+  const { hoje, dia, erro, aviso, fecharAviso, alternarTarefa, desfazer, refazer, reler } = estado;
   const [adicionando, setAdicionando] = useState<OpcaoMateria>();
   const desfazerSemEspera = useCallback(() => void desfazer(), [desfazer]);
   const refazerSemEspera = useCallback(() => void refazer(), [refazer]);
@@ -29,7 +29,7 @@ export function HojeDoBanco({ estado }: Props) {
     <>
       <Hoje dados={dados} aoDesfazer={desfazerSemEspera} aoRefazer={refazerSemEspera} aviso={erro} />
       <Aviso aviso={dadosDoAviso} aoFechar={fecharAviso} />
-      <AdicionarAssuntos materia={adicionando} aoFechar={() => setAdicionando(undefined)} />
+      <AdicionarAssuntos materia={adicionando} aoFechar={() => setAdicionando(undefined)} aoGravado={reler} />
     </>
   );
 }

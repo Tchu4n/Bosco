@@ -7,7 +7,7 @@ const blocos = [
   { nome: 'Manhã', inicio: '06:00:00', fim: '10:50:00' },
   { nome: 'Tarde', inicio: '14:00:00', fim: '18:00:00' },
 ];
-const m = (nome: string) => ({ nome, icone: 'atom', cor: 'materia/fis', marcada: true, assuntos: [] });
+const m = (nome: string) => ({ nome, icone: 'atom', cor: 'materia/fis', marcada: true, modelo: null, assuntos: [] });
 const previa: Previa_Serialize = {
   saudacao: 'Bom dia',
   fases: [

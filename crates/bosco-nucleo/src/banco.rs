@@ -7,11 +7,11 @@ use std::time::Duration;
 
 use rusqlite::{Connection, TransactionBehavior, params};
 
-use jiff::civil::{Date, DateTime};
+use jiff::civil::DateTime;
 
 use crate::exemplo;
 use crate::modelo::{AssuntoId, Estado, MateriaId, Plano, Tarefa, TipoAssunto};
-use crate::motor::{self, Hoje, TarefaDoDia};
+use crate::motor::{self, Hoje};
 use crate::operacoes::{self, Autor, Lote, Operacao};
 use crate::rascunho::Rascunho;
 use crate::tabelas;
@@ -452,14 +452,6 @@ impl Banco {
             Err(Erro::LoteVazio) => Ok(None),
             Err(e) => Err(e),
         }
-    }
-
-    /// As tarefas de `data`, relidas do banco (com o que outra conexão gravou).
-    ///
-    /// # Errors
-    /// Falha do SQLite ou estado gravado ilegível.
-    pub fn dia(&mut self, data: Date) -> Result<Vec<TarefaDoDia>, Erro> {
-        Ok(motor::dia(self.recarregar()?, data))
     }
 
     /// O dia de `agora` com blocos e estados, a partir do estado relido do banco.

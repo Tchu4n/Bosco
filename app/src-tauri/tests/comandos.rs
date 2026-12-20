@@ -210,6 +210,11 @@ fn fluxo_do_assistente() -> R {
     assert_eq!(invocar(&janela, "rascunho", json!({}))?, r);
 
     assert_eq!(invocar(&janela, "comecar", json!({ "r": r }))?, Value::Null);
+    let de_novo = invocar(&janela, "comecar", json!({ "r": r }));
+    assert!(
+        de_novo.is_err_and(|e| e.to_string().contains(r#""ja_tem_plano""#)),
+        "o segundo Começar devia devolver o código ja_tem_plano"
+    );
     let hoje = invocar(&janela, "hoje", json!({ "agora": "2026-12-21T09:00:00" }))?;
     assert_eq!(hoje["situacao"], "DiaDeEstudo");
     assert_eq!(invocar(&janela, "rascunho", json!({}))?, Value::Null);
@@ -242,7 +247,11 @@ fn salvar_rascunho_devolve_erros() -> R {
     assert_eq!(invocar(&janela, "rascunho", json!({}))?, r);
     // e o Começar com erro é recusado, sem plano e sem apagar o arquivo
     let recusa = invocar(&janela, "comecar", json!({ "r": r }));
-    assert!(recusa.is_err());
+    // o erro vai como o código fixo, que a tela traduz (`mensagemDoErro`), não como o `Display`
+    assert!(
+        recusa.is_err_and(|e| e.to_string().contains(r#""sem_materia""#)),
+        "o Começar recusado devia devolver o código sem_materia"
+    );
     assert!(pasta.join("rascunho.json").exists());
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())

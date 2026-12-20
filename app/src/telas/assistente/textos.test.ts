@@ -10,6 +10,9 @@ describe('mensagens de erro', () => {
   });
 
   it('código desconhecido vira uma frase genérica, sem mostrar o código', () => {
+    // os códigos que os comandos do assistente devolvem (`Erro::tipo`), que antes caíam na frase padrão
+    expect(mensagemDoErro('ja_tem_plano')).toBe('Já existe um plano criado.');
+    expect(mensagemDoErro('io')).toBe('Não deu para guardar suas respostas neste computador.');
     expect(mensagemDoErro('algo_novo')).toBe('Não deu para conferir esta etapa.');
   });
 });

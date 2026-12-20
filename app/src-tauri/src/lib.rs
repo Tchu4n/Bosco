@@ -56,6 +56,13 @@ fn registrar(comando: &str, o_que: &str, e: &Erro) -> String {
     e.to_string()
 }
 
+/// Como `registrar`, mas devolve o código fixo (`Erro::tipo`) que a tela do assistente traduz em
+/// frase (`mensagemDoErro`), e não o texto do `Display`.
+fn registrar_codigo(comando: &str, o_que: &str, e: &Erro) -> String {
+    registrar(comando, o_que, e);
+    e.tipo().to_owned()
+}
+
 // Os comandos não são `pub` porque o Tauri não aceita comando público no `lib.rs`, e levam
 // `State` por valor porque o Tauri só entrega assim (`needless_pass_by_value`). O
 // tauri-specta 2.0.0-rc.30 lê a assinatura do próprio `#[tauri::command]`. Os que gravam
@@ -84,7 +91,7 @@ fn hoje(agora: DateTime, dados: State<'_, Dados>) -> Result<Hoje, String> {
 #[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
 fn rascunho(dados: State<'_, Dados>) -> Result<Option<Rascunho>, String> {
     match rascunho::ler_com_motivo(&dados.pasta)
-        .map_err(|e| registrar("rascunho", "ler o rascunho", &e))?
+        .map_err(|e| registrar_codigo("rascunho", "ler o rascunho", &e))?
     {
         Leitura::Rascunho(r) => Ok(Some(*r)),
         Leitura::Ausente => Ok(None),
@@ -140,7 +147,7 @@ fn data_da_reta_final(limite: Date, semanas: u32) -> Date {
 #[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
 fn salvar_rascunho(r: Rascunho, dados: State<'_, Dados>) -> Result<Conferencia, String> {
     rascunho::gravar(&dados.pasta, &r)
-        .map_err(|e| registrar("salvar_rascunho", "gravar o rascunho", &e))?;
+        .map_err(|e| registrar_codigo("salvar_rascunho", "gravar o rascunho", &e))?;
     Ok(r.conferir(r.passo))
 }
 
@@ -154,7 +161,7 @@ fn salvar_rascunho(r: Rascunho, dados: State<'_, Dados>) -> Result<Conferencia, 
 fn comecar(r: Rascunho, dados: State<'_, Dados>) -> Result<(), String> {
     travar("comecar", &dados)?
         .criar_plano(&r)
-        .map_err(|e| registrar("comecar", "criar o plano", &e))?;
+        .map_err(|e| registrar_codigo("comecar", "criar o plano", &e))?;
     if let Err(e) = rascunho::apagar(&dados.pasta) {
         registrar("comecar", "apagar o rascunho depois do Começar", &e);
     }

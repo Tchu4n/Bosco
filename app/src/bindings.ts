@@ -277,12 +277,44 @@ export type Hoje = {
  *  matéria, para que renomeá-la não os perca). `marcada` é falso para a matéria do modelo que a
  *  pessoa desmarcou.
  */
-export type MateriaDoRascunho = {
+export type MateriaDoRascunho = MateriaDoRascunho_Serialize | MateriaDoRascunho_Deserialize;
+
+/**
+ *  Uma matéria do passo 3, com os assuntos que a pessoa digitou ou colou no passo 5 (dentro da
+ *  matéria, para que renomeá-la não os perca). `marcada` é falso para a matéria do modelo que a
+ *  pessoa desmarcou.
+ */
+export type MateriaDoRascunho_Deserialize = {
 	nome: string,
 	icone: string,
 	/**  O token de cor do tema, como `materia/mat`. */
 	cor: string,
 	marcada: boolean,
+	/**
+	 *  A posição da matéria em `modelos::materias_enem()` se ela veio do modelo ENEM (a grade
+	 *  acha a matéria por aqui, então renomear não a tira da grade); `None` nas acrescentadas.
+	 */
+	modelo?: number | null,
+	/**  Um assunto por item; os vazios (só espaços) são ignorados na prévia e no Começar. */
+	assuntos: string[],
+};
+
+/**
+ *  Uma matéria do passo 3, com os assuntos que a pessoa digitou ou colou no passo 5 (dentro da
+ *  matéria, para que renomeá-la não os perca). `marcada` é falso para a matéria do modelo que a
+ *  pessoa desmarcou.
+ */
+export type MateriaDoRascunho_Serialize = {
+	nome: string,
+	icone: string,
+	/**  O token de cor do tema, como `materia/mat`. */
+	cor: string,
+	marcada: boolean,
+	/**
+	 *  A posição da matéria em `modelos::materias_enem()` se ela veio do modelo ENEM (a grade
+	 *  acha a matéria por aqui, então renomear não a tira da grade); `None` nas acrescentadas.
+	 */
+	modelo: number | null,
 	/**  Um assunto por item; os vazios (só espaços) são ignorados na prévia e no Começar. */
 	assuntos: string[],
 };
@@ -331,7 +363,7 @@ export type Previa_Deserialize = {
 	/**  As fases do modelo, com a grade gerada na primeira; vazio enquanto as datas não valem. */
 	fases: Fase_Deserialize[],
 	/**  As matérias marcadas, em ordem. */
-	materias: MateriaDoRascunho[],
+	materias: MateriaDoRascunho_Deserialize[],
 	/**
 	 *  A semana: uma célula por dia de estudo e bloco. Os ids de matéria são provisórios, de 1 a
 	 *  n, na ordem das matérias marcadas (os mesmos do Começar num banco sem matérias).
@@ -357,7 +389,7 @@ export type Previa_Serialize = {
 	/**  As fases do modelo, com a grade gerada na primeira; vazio enquanto as datas não valem. */
 	fases: Fase_Serialize[],
 	/**  As matérias marcadas, em ordem. */
-	materias: MateriaDoRascunho[],
+	materias: MateriaDoRascunho_Serialize[],
 	/**
 	 *  A semana: uma célula por dia de estudo e bloco. Os ids de matéria são provisórios, de 1 a
 	 *  n, na ordem das matérias marcadas (os mesmos do Começar num banco sem matérias).
@@ -398,7 +430,7 @@ export type Rascunho_Deserialize = {
 	/**  `None` enquanto a pessoa não escolheu (do zero). */
 	limite?: string | null,
 	reta_final: RetaFinal,
-	materias: MateriaDoRascunho[],
+	materias: MateriaDoRascunho_Deserialize[],
 	blocos: Bloco[],
 	dias_ativos: number[],
 	tempo_livre_minutos_semana: number,
@@ -421,7 +453,7 @@ export type Rascunho_Serialize = {
 	/**  `None` enquanto a pessoa não escolheu (do zero). */
 	limite: string | null,
 	reta_final: RetaFinal,
-	materias: MateriaDoRascunho[],
+	materias: MateriaDoRascunho_Serialize[],
 	blocos: Bloco[],
 	dias_ativos: number[],
 	tempo_livre_minutos_semana: number,
@@ -441,7 +473,9 @@ export type Situacao =
 /**  Plano sem fases: nada começou, ou o Começar foi desfeito. */
 "SemPlano" | "AntesDoInicio" | "DiaDeEstudo" | 
 /**  Dia fora dos `dias_ativos`, ou numa fase de Folga. */
-"DiaLivre" | "DepoisDoLimite";
+"DiaLivre" | "DepoisDoLimite" | 
+/**  Dia de uma fase Só simulados (a reta final): sem assunto novo e sem blocos. */
+"SoSimulados";
 
 /**  Ícone e cor sugeridos para uma matéria nova. */
 export type SugestaoDeMateria = {

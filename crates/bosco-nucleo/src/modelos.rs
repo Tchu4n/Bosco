@@ -112,7 +112,7 @@ pub fn data_da_reta_final(limite: Date, semanas: u32) -> Date {
 }
 
 /// Dias da reta final padrão, contados para trás a partir da data limite.
-const DIAS_DA_RETA_FINAL: i32 = 63;
+pub const DIAS_DA_RETA_FINAL: i32 = 63;
 
 /// Dias mínimos entre o início e a data limite do ENEM (4 semanas).
 const DIAS_ATE_A_PROVA: i32 = 28;

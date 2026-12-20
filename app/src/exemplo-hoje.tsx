@@ -1,6 +1,6 @@
 // Página de exemplo (exemplo-hoje.html): o Hoje do banco com os comandos trocados por um falso
 // (mockIPC), para o teste de interação do Playwright. Fica fora do app.
-// `?situacao=DiaLivre` (ou AntesDoInicio, DepoisDoLimite) mostra o dia sem blocos.
+// `?situacao=DiaLivre` (ou AntesDoInicio, DepoisDoLimite, SoSimulados) mostra o dia sem blocos.
 import '@mantine/core/styles.css';
 import './tema/variaveis.css';
 import './global.css';
@@ -27,6 +27,8 @@ let versao = 0;
 // `?lento` atrasa a gravação; `__gravarFora()` imita a IA gravando de outra conexão (a versão muda).
 const lento = new URLSearchParams(window.location.search).has('lento');
 (window as unknown as { __gravarFora: () => void }).__gravarFora = () => void versao++;
+// Os assuntos de Física que a pessoa criou ou colou; como no núcleo, gravar não muda `versao_dados`.
+const novos: string[] = [];
 const desfeitos: [number, boolean][] = [];
 const historico: [number, boolean][] = [];
 
@@ -44,7 +46,10 @@ const dia = (): Hoje => {
     situacao,
     blocos: [
       bloco('Manhã', '06:00:00', '10:50:00', { agora: true, tarefas: manha }),
-      bloco('Tarde', '14:00:00', '18:00:00', { sem_assuntos: [{ id: 7, nome: 'Física' }] }),
+      bloco('Tarde', '14:00:00', '18:00:00', {
+        tarefas: novos.map((nome, i) => ({ ...t(100 + i, nome, 'Física', 'materia/fis'), bloco: 1 })),
+        sem_assuntos: novos.length > 0 ? [] : [{ id: 7, nome: 'Física' }],
+      }),
       bloco('Noite', '19:00:00', '21:00:00'),
       bloco('Madrugada', '22:00:00', '23:30:00'),
     ],
@@ -87,6 +92,12 @@ mockIPC(async (cmd, args) => {
       passo(p);
       return true;
     }
+    case 'colar_assuntos':
+      novos.push(...String(a.texto).split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== ''));
+      return null;
+    case 'criar_assunto':
+      novos.push(String(a.nome));
+      return null;
     case 'linhas_da_lista':
       return String(a.texto).split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '');
     default:

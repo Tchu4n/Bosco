@@ -76,6 +76,7 @@ describe('dadosDoDia', () => {
 
   it.each([
     ['DiaLivre', 'Hoje é dia livre'],
+    ['SoSimulados', 'dia de simulados'],
     ['AntesDoInicio', 'ainda não começou'],
     ['DepoisDoLimite', 'data limite'],
   ] as const)('%s: uma frase e nenhum bloco', (situacao, trecho) => {

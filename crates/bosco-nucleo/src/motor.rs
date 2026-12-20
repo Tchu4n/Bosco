@@ -1,5 +1,6 @@
 //! Motor de encaixe (`docs/sistema/motor.md`). Puro: o estado e o `hoje` entram por parâmetro.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use jiff::ToSpan;
@@ -10,6 +11,7 @@ use crate::modelo::{
     Assunto, AssuntoId, Bloco, Celula, Conteudo, Fase, MateriaId, Plano, Tarefa, TipoAssunto,
     TipoFase,
 };
+use crate::modelos;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -77,6 +79,7 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
 
     let inicio = hoje.max(plano.inicio);
     let livre = u32::from(plano.tempo_livre_minutos_semana);
+    let blocos = blocos_do_plano(plano);
     // shortcut: perto de Date::MIN não há segunda anterior e a semana começa no próprio dia; irrelevante fora dessa borda.
     let mut segunda = inicio
         .iso_week_date()
@@ -100,7 +103,7 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
             })
             .collect();
         celulas.sort_unstable();
-        deixar_livre(&mut celulas, &plano.blocos, livre);
+        deixar_livre(&mut celulas, &blocos, livre);
 
         let mut encaixou = false;
         for (dia, bloco, m) in celulas {
@@ -159,6 +162,15 @@ fn grades_do_plano(plano: &Plano) -> (Vec<Option<&[Celula]>>, Option<&[Celula]>,
     (grades, repetida, fim_do_plano)
 }
 
+/// Os blocos do plano; sem nenhum gravado (banco do Plano 1), os padrão, como nos dias ativos.
+fn blocos_do_plano(plano: &Plano) -> Cow<'_, [Bloco]> {
+    if plano.blocos.is_empty() {
+        Cow::Owned(modelos::blocos_padrao())
+    } else {
+        Cow::Borrowed(&plano.blocos)
+    }
+}
+
 /// Dia em que a pessoa estuda. Sem `dias_ativos` (estado gravado antes de eles existirem), todos.
 fn dia_ativo(plano: &Plano, dia: Date) -> bool {
     plano.dias_ativos.is_empty() || plano.dias_ativos.contains(&dia.weekday())
@@ -176,48 +188,6 @@ fn deixar_livre(celulas: &mut Vec<(Date, u8, MateriaId)>, blocos: &[Bloco], livr
             .get(usize::from(bloco))
             .map_or(0, |b| u32::from(b.minutos()));
     }
-}
-
-/// Uma tarefa de um dia, com os nomes que a tela mostra.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
-pub struct TarefaDoDia {
-    pub bloco: u8,
-    pub assunto: AssuntoId,
-    pub nome: String,
-    pub materia: String,
-    /// Parte do assunto, de 1 a `blocos`.
-    pub parte: u8,
-    pub blocos: u8,
-    pub feita: bool,
-}
-
-/// As tarefas de `data`, em ordem de bloco: as feitas nesse dia e as encaixadas pelo motor
-/// (com `hoje = data`). Feita de assunto que já saiu da fila não aparece: não tem mais nome.
-#[must_use]
-pub fn dia(plano: &Plano, data: Date) -> Vec<TarefaDoDia> {
-    let assuntos: BTreeMap<AssuntoId, &Assunto> =
-        plano.filas.values().flatten().map(|a| (a.id, a)).collect();
-    encaixar(plano, data)
-        .tarefas
-        .into_iter()
-        .filter(|t| t.dia == data)
-        .filter_map(|t| {
-            let a = assuntos.get(&t.assunto)?;
-            Some(TarefaDoDia {
-                bloco: t.bloco,
-                assunto: t.assunto,
-                nome: a.nome.clone(),
-                materia: plano
-                    .materias
-                    .get(&a.materia)
-                    .map_or_else(String::new, |m| m.nome.clone()),
-                parte: t.parte,
-                blocos: a.blocos,
-                feita: plano.feitas.contains(&t),
-            })
-        })
-        .collect()
 }
 
 /// Assuntos adiados e matérias que passam do limite. Tira da previsão a matéria cuja fila
@@ -283,6 +253,8 @@ pub enum Situacao {
     /// Dia fora dos `dias_ativos`, ou numa fase de Folga.
     DiaLivre,
     DepoisDoLimite,
+    /// Dia de uma fase Só simulados (a reta final): sem assunto novo e sem blocos.
+    SoSimulados,
 }
 
 /// Nesta fatia só estes três; Atrasada, arrasto e cronômetro ficam para a fatia 2 (D6).
@@ -345,28 +317,36 @@ pub struct Hoje {
     pub blocos: Vec<BlocoDoDia>,
 }
 
-/// O dia de `agora`: a situação e, num dia de estudo, os blocos com as tarefas e o estado de cada
-/// uma. Fase Só simulados é dia de estudo, com os blocos e sem tarefas de assunto.
-#[must_use]
-pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
-    let data = agora.date();
-    let situacao = if plano.fases.is_empty() {
+/// A situação do `data` no `plano`.
+fn situacao_do_dia(plano: &Plano, data: Date) -> Situacao {
+    if plano.fases.is_empty() {
         Situacao::SemPlano
     } else if data < plano.inicio {
         Situacao::AntesDoInicio
     } else if data > plano.limite {
         Situacao::DepoisDoLimite
-    } else if !dia_ativo(plano, data)
-        || plano
+    } else {
+        let fase = plano
             .fases
             .iter()
-            .find(|f| f.inicio <= data && data <= f.fim)
-            .is_some_and(|f| f.tipo == TipoFase::Folga)
-    {
-        Situacao::DiaLivre
-    } else {
-        Situacao::DiaDeEstudo
-    };
+            .find(|f| f.inicio <= data && data <= f.fim);
+        if !dia_ativo(plano, data) || fase.is_some_and(|f| f.tipo == TipoFase::Folga) {
+            Situacao::DiaLivre
+        } else if fase.is_some_and(|f| f.tipo == TipoFase::SoSimulados) {
+            Situacao::SoSimulados
+        } else {
+            Situacao::DiaDeEstudo
+        }
+    }
+}
+
+/// O dia de `agora`: a situação e, num dia de estudo, os blocos com as tarefas e o estado de cada
+/// uma. Fase Só simulados tem situação própria, sem blocos nem tarefas de assunto. Sem blocos
+/// gravados no plano, valem os padrão.
+#[must_use]
+pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
+    let data = agora.date();
+    let situacao = situacao_do_dia(plano, data);
     if situacao != Situacao::DiaDeEstudo {
         return Hoje {
             situacao,
@@ -382,9 +362,9 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
     let feitas: BTreeSet<(AssuntoId, u8)> =
         plano.feitas.iter().map(|t| (t.assunto, t.parte)).collect();
     let hora = agora.time();
+    let blocos = blocos_do_plano(plano);
 
-    let blocos = plano
-        .blocos
+    let blocos = blocos
         .iter()
         .zip(0u8..)
         .map(|(b, numero)| {

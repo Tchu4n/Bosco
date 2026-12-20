@@ -12,10 +12,12 @@ type Props = {
   /** A matéria de onde a pessoa abriu; sem ela, nada aparece. */
   materia?: OpcaoMateria;
   aoFechar: () => void;
+  /** Chamado depois de gravar: o Hoje relê o dia na hora (a gravação desta conexão não muda `versao_dados`). */
+  aoGravado: () => void | Promise<void>;
 };
 
 /** "Adicionar assuntos" do Hoje: escolhe entre Digitar e Colar lista; os dois gravam pelo núcleo. */
-export function AdicionarAssuntos({ materia, aoFechar }: Props) {
+export function AdicionarAssuntos({ materia, aoFechar, aoGravado }: Props) {
   const [modo, setModo] = useState<'escolha' | 'digitar' | 'colar'>('escolha');
   const fechar = () => {
     setModo('escolha');
@@ -33,8 +35,8 @@ export function AdicionarAssuntos({ materia, aoFechar }: Props) {
           </BotaoAdesivo>
         </div>
       </Modal>
-      {materia && <NovoAssunto aberto={modo === 'digitar'} materias={[materia]} materia={materia.id} aoFechar={fechar} />}
-      {materia && <ColarLista aberto={modo === 'colar'} materia={materia} aoFechar={fechar} />}
+      {materia && <NovoAssunto aberto={modo === 'digitar'} materias={[materia]} materia={materia.id} aoFechar={fechar} aoGravado={aoGravado} />}
+      {materia && <ColarLista aberto={modo === 'colar'} materia={materia} aoFechar={fechar} aoGravado={aoGravado} />}
     </>
   );
 }

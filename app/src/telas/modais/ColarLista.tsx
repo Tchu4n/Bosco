@@ -13,6 +13,8 @@ type Props = {
   aoFechar: () => void;
   /** Modo rascunho (assistente, antes do Começar): devolve as linhas já limpas e os blocos e
    *  não grava nada. Sem ele, grava pelo comando `colar_assuntos` (Hoje). */
+  /** Depois de gravar pelo núcleo (sem `aoSalvar`): o Hoje relê o dia na hora. */
+  aoGravado?: () => void | Promise<void>;
   aoSalvar?: (linhas: string[], blocos: number) => void;
 };
 
@@ -20,15 +22,15 @@ const naPrevia = 6;
 
 /** Colar lista (docs/design/telas/Configuração — importar cronograma.png, só a lista colada).
  *  Quem limpa a lista é o núcleo (`linhas_da_lista`, a mesma regra do `colar_assuntos`). */
-export function ColarLista({ aberto, materia, aoFechar, aoSalvar }: Props) {
+export function ColarLista({ aberto, materia, aoFechar, aoSalvar, aoGravado }: Props) {
   return (
     <Modal opened={aberto} onClose={aoFechar} title="Colar lista" centered closeButtonProps={{ 'aria-label': 'Fechar' }}>
-      <Formulario materia={materia} aoFechar={aoFechar} aoSalvar={aoSalvar} />
+      <Formulario materia={materia} aoFechar={aoFechar} aoSalvar={aoSalvar} aoGravado={aoGravado} />
     </Modal>
   );
 }
 
-function Formulario({ materia, aoFechar, aoSalvar }: Omit<Props, 'aberto'>) {
+function Formulario({ materia, aoFechar, aoSalvar, aoGravado }: Omit<Props, 'aberto'>) {
   const [texto, setTexto] = useState('');
   const [blocos, setBlocos] = useState(1);
   const [linhas, setLinhas] = useState<string[]>([]);
@@ -70,6 +72,7 @@ function Formulario({ materia, aoFechar, aoSalvar }: Omit<Props, 'aberto'>) {
         return;
       }
       await commands.colarAssuntos(materia.id, texto, 'Aula', blocos);
+      await aoGravado?.();
       aoFechar();
     } catch (e) {
       setErro(typeof e === 'string' ? e : 'Não deu para colar os assuntos.');

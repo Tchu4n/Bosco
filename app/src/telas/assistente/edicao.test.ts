@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MateriaDoRascunho, Rascunho_Serialize } from '../../bindings';
+import type { MateriaDoRascunho_Serialize as MateriaDoRascunho, Rascunho_Serialize } from '../../bindings';
 import { acrescentarAssuntos, acrescentarMateria, alternarDia, limparAssuntos, mudarBloco, tirarBloco } from './edicao';
 
-const mat = (nome: string): MateriaDoRascunho => ({ nome, icone: 'atom', cor: 'materia/fis', marcada: true, assuntos: [] });
+const mat = (nome: string): MateriaDoRascunho => ({ nome, icone: 'atom', cor: 'materia/fis', marcada: true, modelo: null, assuntos: [] });
 const base: Rascunho_Serialize = {
   versao: 1,
   modelo: 'DoZero',
@@ -26,7 +26,7 @@ describe('edição do rascunho', () => {
   it('acrescenta a matéria no fim, marcada e sem assuntos', () => {
     const r = acrescentarMateria(base, { nome: 'C', icone: 'flask', cor: 'materia/qui' });
     expect(r.materias.map((m) => m.nome)).toEqual(['A', 'B', 'C']);
-    expect(r.materias[2]).toMatchObject({ marcada: true, assuntos: [] });
+    expect(r.materias[2]).toMatchObject({ marcada: true, modelo: null, assuntos: [] });
   });
 
   it('acrescenta assuntos sem mexer nos que já estavam, e limpa', () => {

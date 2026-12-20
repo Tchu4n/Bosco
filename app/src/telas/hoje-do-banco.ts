@@ -31,6 +31,7 @@ const FRASES: Partial<Record<Situacao, string>> = {
   DiaLivre: 'Hoje é dia livre: nada planejado. Aproveite para descansar.',
   AntesDoInicio: 'Seu plano ainda não começou.',
   DepoisDoLimite: 'A data limite do plano já passou.',
+  SoSimulados: 'Reta final: hoje é dia de simulados.',
 };
 
 // shortcut: o selo (sol, pôr do sol, lua) usa cortes fixos 12h e 18h; trocar quando o plano tiver blocos de horário incomum.

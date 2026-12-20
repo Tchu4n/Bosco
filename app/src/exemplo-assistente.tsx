@@ -11,7 +11,7 @@ import { mockIPC } from '@tauri-apps/api/mocks';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import type { Celula_Serialize, Conferencia_Serialize, Fase_Serialize, MateriaDoRascunho, Previa_Serialize, Rascunho_Serialize } from './bindings';
+import type { Celula_Serialize, Conferencia_Serialize, Fase_Serialize, MateriaDoRascunho_Serialize, Previa_Serialize, Rascunho_Serialize } from './bindings';
 import { tema, variaveisMantine } from './tema/mantine';
 import { Assistente } from './telas/assistente/Assistente';
 
@@ -23,14 +23,14 @@ janela.__comecou = 0;
 
 const consulta = new URLSearchParams(window.location.search);
 const modelo = consulta.get('modelo') === 'DoZero' ? 'DoZero' : 'Enem';
-const enem: MateriaDoRascunho[] = [
+const enem: MateriaDoRascunho_Serialize[] = [
   ['Matemática', 'sigma', 'materia/mat'],
   ['Física', 'atom', 'materia/fis'],
   ['Química', 'flask', 'materia/qui'],
   ['Biologia', 'dna', 'materia/bio'],
   ['Linguagens', 'book-open-text', 'materia/lin'],
   ['Humanas', 'globe', 'materia/hum'],
-].map(([nome, icone, cor]) => ({ nome, icone, cor, marcada: true, assuntos: [] }));
+].map(([nome, icone, cor], modelo) => ({ nome, icone, cor, marcada: true, modelo, assuntos: [] }));
 
 const inicial: Rascunho_Serialize = {
   versao: 1,
@@ -42,7 +42,7 @@ const inicial: Rascunho_Serialize = {
   limite: consulta.get('limite') === 'nenhum' ? null : (consulta.get('limite') ?? (modelo === 'Enem' ? '2027-11-07' : null)),
   reta_final: modelo === 'Enem' ? 'Padrao' : 'Sem',
   materias: consulta.has('materias')
-    ? (consulta.get('materias') ?? '').split(',').map((nome) => ({ nome, icone: 'atom', cor: 'materia/fis', marcada: true, assuntos: [] }))
+    ? (consulta.get('materias') ?? '').split(',').map((nome) => ({ nome, icone: 'atom', cor: 'materia/fis', marcada: true, modelo: null, assuntos: [] }))
     : modelo === 'Enem' && !consulta.has('sem-materias')
       ? enem
       : [],
