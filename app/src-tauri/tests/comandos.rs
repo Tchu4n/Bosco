@@ -65,7 +65,10 @@ fn banco_novo_comeca_vazio() -> R {
     // decisão do dono (2026-12-18): o app instalado começa sem plano nenhum
     let (_app, janela) = app(bosco_app::preparar(&pasta.join("bosco.db"))?, &pasta)?;
     let hoje = invocar(&janela, "hoje", json!({ "agora": "2027-01-11T09:00:00" }))?;
-    assert_eq!(hoje, json!({ "situacao": "SemPlano", "blocos": [] }));
+    assert_eq!(
+        hoje,
+        json!({ "situacao": "SemPlano", "blocos": [], "inicio_do_plano": null })
+    );
     assert_eq!(invocar(&janela, "rascunho", json!({}))?, Value::Null);
     assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(false));
     let _ = std::fs::remove_dir_all(&pasta);

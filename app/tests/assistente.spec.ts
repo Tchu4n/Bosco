@@ -321,3 +321,15 @@ test.describe('Rodada 2', () => {
     await expect(page.getByRole('textbox', { name: 'Começa em' })).toHaveValue('15 / 08 / 2027');
   });
 });
+
+test('passo 4: o "?" dos blocos mostra a ajuda e Esc fecha', async ({ page }) => {
+  await abrir(page, 'passo=4');
+  const ajuda = page.getByRole('button', { name: 'Ajuda sobre os blocos' });
+  const texto = page.getByText('Cada bloco recebe uma matéria por vez.');
+  await expect(texto).toHaveCount(0);
+  await ajuda.click();
+  await expect(texto).toBeVisible();
+  await expect(page.getByText('Tarde 1 (14:00–16:00) e Tarde 2 (16:00–18:00)')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(texto).toHaveCount(0);
+});

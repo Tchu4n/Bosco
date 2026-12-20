@@ -73,6 +73,7 @@ fn sem_plano() {
     let h = motor::hoje(&Plano::default(), datetime(2026, 12, 14, 7, 0, 0, 0));
     assert_eq!(h.situacao, Situacao::SemPlano);
     assert_eq!(h.blocos.len(), 0);
+    assert_eq!(h.inicio_do_plano, None);
 }
 
 #[test]
@@ -194,6 +195,17 @@ fn antes_do_inicio() -> R {
     assert_eq!(h.situacao, Situacao::AntesDoInicio);
     assert!(h.blocos.iter().all(|b| b.tarefas.is_empty()));
     Ok(())
+}
+
+#[test]
+fn antes_do_inicio_informa_quando_o_plano_comeca() {
+    let plano = Plano {
+        inicio: date(2027, 1, 4),
+        ..plano_sem_assuntos()
+    };
+    let h = motor::hoje(&plano, datetime(2027, 1, 3, 9, 0, 0, 0));
+    assert_eq!(h.situacao, Situacao::AntesDoInicio);
+    assert_eq!(h.inicio_do_plano, Some(date(2027, 1, 4)));
 }
 
 #[test]

@@ -315,6 +315,8 @@ pub struct Hoje {
     pub situacao: Situacao,
     /// Vazio fora de `DiaDeEstudo`.
     pub blocos: Vec<BlocoDoDia>,
+    /// O primeiro dia do plano; `None` sem plano.
+    pub inicio_do_plano: Option<Date>,
 }
 
 /// A situação do `data` no `plano`.
@@ -347,10 +349,12 @@ fn situacao_do_dia(plano: &Plano, data: Date) -> Situacao {
 pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
     let data = agora.date();
     let situacao = situacao_do_dia(plano, data);
+    let inicio_do_plano = (!plano.fases.is_empty()).then_some(plano.inicio);
     if situacao != Situacao::DiaDeEstudo {
         return Hoje {
             situacao,
             blocos: Vec::new(),
+            inicio_do_plano,
         };
     }
 
@@ -429,5 +433,9 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
             }
         })
         .collect();
-    Hoje { situacao, blocos }
+    Hoje {
+        situacao,
+        blocos,
+        inicio_do_plano,
+    }
 }

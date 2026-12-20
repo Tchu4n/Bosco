@@ -1,6 +1,6 @@
-import { NumberInput, Text, TextInput } from '@mantine/core';
+import { ActionIcon, NumberInput, Popover, Text, TextInput } from '@mantine/core';
 import { useRef, useState } from 'react';
-import { MoonStarsIcon, PlusIcon, SunHorizonIcon, SunIcon, TrashIcon, ClockIcon } from '@phosphor-icons/react';
+import { MoonStarsIcon, PlusIcon, QuestionIcon, SunHorizonIcon, SunIcon, TrashIcon, ClockIcon } from '@phosphor-icons/react';
 
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { Selo } from '../../componentes/Selo';
@@ -48,7 +48,7 @@ export function Dia({ r, mudar, erros, marcar, avisar }: PropsPasso) {
           );
         })}
       </div>
-      <div>
+      <div className={c.acoesDosBlocos}>
 <BotaoAdesivo
           type="button"
           Icone={PlusIcon}
@@ -71,6 +71,18 @@ export function Dia({ r, mudar, erros, marcar, avisar }: PropsPasso) {
         >
           Bloco
         </BotaoAdesivo>
+        <Popover width={300} trapFocus returnFocus position="bottom-start" withArrow>
+          <Popover.Target>
+            <ActionIcon className="foco" variant="default" radius="xl" aria-label="Ajuda sobre os blocos">
+              <QuestionIcon size={18} />
+            </ActionIcon>
+          </Popover.Target>
+          <Popover.Dropdown>
+            <Text size="sm">
+              Cada bloco recebe uma matéria por vez. Para estudar duas matérias no mesmo período, crie dois blocos menores — por exemplo, Tarde 1 (14:00–16:00) e Tarde 2 (16:00–18:00) — e cada um ganha a sua matéria na grade.
+            </Text>
+          </Popover.Dropdown>
+        </Popover>
       </div>
       {erroDosBlocos && <Text className={c.erro}>{mensagemDoErro(erroDosBlocos)}</Text>}
 

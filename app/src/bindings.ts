@@ -12,7 +12,7 @@ export const commands = {
 	 * # Errors
 	 * O banco não pôde ser lido.
 	 */
-	hoje: (agora: string, options?: InvokeOptions) => __TAURI_INVOKE<Hoje>("hoje", { agora }, options),
+	hoje: (agora: string, options?: InvokeOptions) => __TAURI_INVOKE<Hoje_Serialize>("hoje", { agora }, options),
 	/**
 	 * O rascunho do assistente que ficou gravado, se houver. Um arquivo que não abre (corrompido, ou
 	 * de outra versão) não derruba nada: vira um aviso no registro, sem o conteúdo nem o caminho, e
@@ -266,10 +266,22 @@ export type Fase_Serialize = {
 	grade: Celula_Serialize[] | null,
 };
 
-export type Hoje = {
+export type Hoje = Hoje_Serialize | Hoje_Deserialize;
+
+export type Hoje_Deserialize = {
 	situacao: Situacao,
 	/**  Vazio fora de `DiaDeEstudo`. */
 	blocos: BlocoDoDia[],
+	/**  O primeiro dia do plano; `None` sem plano. */
+	inicio_do_plano?: string | null,
+};
+
+export type Hoje_Serialize = {
+	situacao: Situacao,
+	/**  Vazio fora de `DiaDeEstudo`. */
+	blocos: BlocoDoDia[],
+	/**  O primeiro dia do plano; `None` sem plano. */
+	inicio_do_plano: string | null,
 };
 
 /**

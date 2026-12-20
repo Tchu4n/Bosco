@@ -116,7 +116,7 @@ test('Adicionar assuntos > Digitar grava criar_assunto com o id da matéria do b
 
 for (const [situacao, frase] of [
   ['DiaLivre', 'Hoje é dia livre'],
-  ['AntesDoInicio', 'ainda não começou'],
+  ['AntesDoInicio', 'Seu plano começa segunda, 21 de dezembro.'],
   ['DepoisDoLimite', 'data limite'],
   ['SoSimulados', 'hoje é dia de simulados'],
 ] as const) {
