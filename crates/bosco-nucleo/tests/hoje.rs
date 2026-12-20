@@ -101,7 +101,8 @@ fn dia_de_estudo_com_atual() -> R {
             .all(|t| t.estado == EstadoTarefa::Pendente)
     );
     // Física não tem assunto: o bloco da Tarde diz isso
-    assert_eq!(h.blocos[1].sem_assuntos, ["Física"]);
+    assert_eq!(h.blocos[1].sem_assuntos.len(), 1);
+    assert_eq!(h.blocos[1].sem_assuntos[0].nome, "Física");
     assert_eq!(manha.sem_assuntos.len(), 0);
 
     // 12:00, entre a Manhã e a Tarde: ninguém é Atual
@@ -197,8 +198,15 @@ fn materia_sem_assuntos() {
     let h = motor::hoje(&plano_sem_assuntos(), datetime(2026, 12, 14, 7, 0, 0, 0));
     assert_eq!(h.situacao, Situacao::DiaDeEstudo);
     assert!(h.blocos.iter().all(|b| b.tarefas.is_empty()));
-    assert_eq!(h.blocos[0].sem_assuntos, ["Cálculo"]);
-    assert_eq!(h.blocos[1].sem_assuntos, ["Redação"]);
+    let quem = |i: usize| {
+        h.blocos[i]
+            .sem_assuntos
+            .iter()
+            .map(|m| (m.id, m.nome.as_str()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(quem(0), [(MateriaId(1), "Cálculo")]);
+    assert_eq!(quem(1), [(MateriaId(2), "Redação")]);
     assert_eq!(h.blocos[2].sem_assuntos.len(), 0);
     assert!(h.blocos[0].agora);
 }

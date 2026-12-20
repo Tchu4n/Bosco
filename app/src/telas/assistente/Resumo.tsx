@@ -21,7 +21,7 @@ export function Resumo({ r, previa, erros, aoAjustar }: Props) {
   ];
   return (
     <div className={c.lista}>
-      {erros.map((codigo) => {
+      {[...new Set(erros)].map((codigo) => {
         const passo = passoDoErro(codigo);
         return (
           <section key={codigo} className={c.erroDoResumo} aria-label="Falta acertar">

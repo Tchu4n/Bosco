@@ -56,6 +56,7 @@ export function Hoje({ dados, aoDesfazer, aoRefazer, aviso }: Props) {
           <Bloco key={b.periodo} {...b} />
         ))}
       </div>
+      {dados.frase && <Text className={c.frase}>{dados.frase}</Text>}
     </Casca>
   );
 }

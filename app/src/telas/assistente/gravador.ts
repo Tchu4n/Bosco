@@ -42,8 +42,8 @@ export class Gravador<R> {
         this.aoConferir(c);
         return c;
       } catch (e) {
-        // a resposta não se perde: volta a esperar, a menos que já haja uma mais nova
-        this.pendente ??= p;
+        // a resposta não se perde: volta a esperar, a menos que já tenha saído uma mais nova
+        if (numero === this.ultima) this.pendente ??= p;
         this.aoFalhar(e);
         return undefined;
       }

@@ -21,7 +21,8 @@ const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const ERROS_DOS_BLOCOS = ['sem_bloco', 'bloco_invalido', 'blocos_sobrepostos'];
 
 /** Passo 4: como é o seu dia de estudo? Blocos, dias e tempo livre. */
-export function Dia({ r, mudar, erros, marcar }: PropsPasso) {
+export function Dia({ r, mudar, erros, marcar, avisar }: PropsPasso) {
+  const [criando, setCriando] = useState(false); // um clique só por resposta do núcleo
   // cada bloco tem um id só da tela: tirar o do meio não passa o nome e as horas dele para o de baixo
   const [ids, setIds] = useState(() => r.blocos.map((_, i) => i));
   const proximoId = useRef(r.blocos.length);
@@ -48,15 +49,26 @@ export function Dia({ r, mudar, erros, marcar }: PropsPasso) {
         })}
       </div>
       <div>
-        <BotaoAdesivo type="button" Icone={PlusIcon} onClick={() =>
-            void commands.blocoNovo(r.blocos).then(
+<BotaoAdesivo
+          type="button"
+          Icone={PlusIcon}
+          disabled={criando}
+          onClick={() => {
+            setCriando(true);
+            commands.blocoNovo(r.blocos).then(
               (b) => {
+                avisar(undefined);
                 setIds((v) => [...v, proximoId.current++]);
                 mudar((x) => acrescentarBloco(x, b));
+                setCriando(false);
               },
-              () => undefined,
-            )
-          }>
+              () => {
+                avisar('Não deu para acrescentar o bloco. Tente de novo.');
+                setCriando(false);
+              },
+            );
+          }}
+        >
           Bloco
         </BotaoAdesivo>
       </div>

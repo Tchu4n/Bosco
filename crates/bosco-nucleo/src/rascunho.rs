@@ -27,6 +27,9 @@ const VERSAO: u8 = 1;
 /// O nome do arquivo, na pasta do banco.
 const ARQUIVO: &str = "rascunho.json";
 
+/// Planos com tantos meses ou mais são "longos".
+const MESES_DE_PLANO_LONGO: u32 = 6;
+
 /// Planos com menos semanas que isto ganham aviso.
 const SEMANAS_MINIMAS: i32 = 4;
 
@@ -115,6 +118,8 @@ pub struct Previa {
     pub assuntos_por_materia: Vec<(String, u32)>,
     /// Meses inteiros do início à data limite; 0 sem data limite válida.
     pub meses: u32,
+    /// O plano tem 6 meses ou mais (a tela põe o cartão de IA em destaque).
+    pub plano_longo: bool,
     /// Semanas da reta final que vale até a data limite, se for um número exato.
     pub semanas_da_reta_final: Option<u32>,
 }
@@ -331,6 +336,7 @@ impl Rascunho {
                 format!("Bom dia, {nome}")
             },
             meses: self.meses(),
+            plano_longo: self.meses() >= MESES_DE_PLANO_LONGO,
             semanas_da_reta_final: self.limite.and_then(|limite| {
                 let reta = fases.iter().find(|f| f.tipo == TipoFase::SoSimulados)?;
                 let dias = (limite - reta.inicio).get_days();

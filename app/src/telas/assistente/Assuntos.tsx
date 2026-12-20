@@ -20,7 +20,7 @@ export function Assuntos({ r, mudar, previa }: PropsPasso) {
   // os modais pedem um id por matéria: o da lista são as posições no rascunho
   const marcadas = r.materias.flatMap((m, i) => (m.marcada ? [{ id: i, nome: m.nome }] : []));
   const meses = previa?.meses ?? 0; // contados pelo núcleo
-  const longo = meses >= 6;
+  const longo = previa?.plano_longo ?? false; // o núcleo diz
 
   const fechar = () => setAberto(undefined);
   const guardar = (i: number, como: Como, nomes: string[]) => {

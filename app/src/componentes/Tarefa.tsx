@@ -7,7 +7,7 @@ import { Selo } from './Selo';
 import c from './Tarefa.module.css';
 
 /** Tarefa (Estado × Matéria): a matéria chega como propriedade, nunca como variante. */
-export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro }: DadosTarefa) {
+export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro, aoAlternar }: DadosTarefa) {
   const atual = estado === 'atual';
   return (
     <Paper
@@ -20,7 +20,8 @@ export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro }
         classNames={{ input: c.caixaEntrada }}
         radius="xl"
         checked={estado === 'feita'}
-        readOnly
+        onChange={aoAlternar}
+        readOnly={!aoAlternar}
         icon={({ className }) => <CheckIcon className={className} />}
         aria-label={`${titulo}, ${materia.nome}`}
         vars={() => ({
@@ -37,7 +38,7 @@ export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro }
             <span className={c.atual}>
               <Selo Icone={TimerIcon} cor="var(--selo-cronometro)" tamanho={22} />
               <span className={c.atualRotulo}>ATUAL</span>
-              <span className={c.atualTempo}>· {cronometro}</span>
+              {cronometro && <span className={c.atualTempo}>· {cronometro}</span>}
             </span>
           )}
           <Text className={c.titulo} truncate="end" title={titulo}>
@@ -63,7 +64,7 @@ export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro }
       >
         {materia.nome}
       </Badge>
-      <Text className={c.duracao}>{duracao}</Text>
+      {duracao && <Text className={c.duracao}>{duracao}</Text>}
     </Paper>
   );
 }

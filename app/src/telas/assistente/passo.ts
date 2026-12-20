@@ -16,4 +16,6 @@ export type ExtrasDoPasso = {
   previa?: Previa_Serialize;
   /** As matérias com erro de nome (posição e código), da conferência. */
   materiasComErro: [number, string][];
+  /** Mostra (ou, sem texto, limpa) o aviso de um comando que falhou. */
+  avisar: (texto?: string) => void;
 };

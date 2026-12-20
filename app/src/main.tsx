@@ -11,16 +11,15 @@ import { tema, variaveisMantine } from './tema/mantine';
 import { Assistente } from './telas/assistente/Assistente';
 import { Casca } from './telas/Casca';
 import { escolherTela } from './telas/escolher-tela';
-import { Hoje } from './telas/Hoje';
-import { dadosDoDia, dataLocal, usarHoje } from './telas/hoje-do-banco';
+import { dataLocal, usarHoje } from './telas/hoje-do-banco';
+import { HojeDoBanco } from './telas/HojeDoBanco';
 import { HojeVazio } from './telas/HojeVazio';
 
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-// shortcut: a data é a de quando o app abriu; virar o dia com o app aberto pede reabrir.
 function App() {
-  const [data] = useState(dataLocal);
-  const { hoje, carregado, erro, desfazer, refazer, reler } = usarHoje();
+  const estado = usarHoje();
+  const { hoje, carregado, erro, desfazer, refazer, reler } = estado;
   // O rascunho do assistente: `lido` espera a primeira resposta de `rascunho()` (o cartão do Hoje vazio
   // depende dele); `assistente` é o rascunho com que o assistente está aberto.
   const [rascunho, setRascunho] = useState<{ lido: boolean; valor?: Rascunho_Serialize }>({ lido: false });
@@ -87,7 +86,7 @@ function App() {
         />
       );
     case 'hoje':
-      return <Hoje dados={dadosDoDia(hoje, data)} aoDesfazer={() => void desfazer()} aoRefazer={() => void refazer()} aviso={erro} />;
+      return <HojeDoBanco estado={estado} />;
   }
 }
 

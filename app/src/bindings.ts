@@ -175,8 +175,8 @@ export type BlocoDoDia = {
 	/**  A hora de `agora` está dentro de [início, fim). */
 	agora: boolean,
 	tarefas: TarefaDeHoje[],
-	/**  Nomes das matérias que a grade põe neste bloco hoje e que não têm nada a encaixar. */
-	sem_assuntos: string[],
+	/**  As matérias que a grade põe neste bloco hoje e que não têm nada a encaixar. */
+	sem_assuntos: MateriaSemAssuntos[],
 };
 
 export type Celula = Celula_Serialize | Celula_Deserialize;
@@ -289,6 +289,12 @@ export type MateriaDoRascunho = {
 
 export type MateriaId = number;
 
+/**  Uma matéria sem assunto a encaixar; o `id` é o que os comandos de criar assunto pedem. */
+export type MateriaSemAssuntos = {
+	id: MateriaId,
+	nome: string,
+};
+
 /**  Com o que o plano começa: a grade, as fases e as matérias do ENEM, ou nada. */
 export type Modelo = "Enem" | "DoZero";
 
@@ -335,6 +341,8 @@ export type Previa_Deserialize = {
 	assuntos_por_materia: ([string, number])[],
 	/**  Meses inteiros do início à data limite; 0 sem data limite válida. */
 	meses: number,
+	/**  O plano tem 6 meses ou mais (a tela põe o cartão de IA em destaque). */
+	plano_longo: boolean,
 	/**  Semanas da reta final que vale até a data limite, se for um número exato. */
 	semanas_da_reta_final?: number | null,
 };
@@ -359,6 +367,8 @@ export type Previa_Serialize = {
 	assuntos_por_materia: ([string, number])[],
 	/**  Meses inteiros do início à data limite; 0 sem data limite válida. */
 	meses: number,
+	/**  O plano tem 6 meses ou mais (a tela põe o cartão de IA em destaque). */
+	plano_longo: boolean,
 	/**  Semanas da reta final que vale até a data limite, se for um número exato. */
 	semanas_da_reta_final: number | null,
 };

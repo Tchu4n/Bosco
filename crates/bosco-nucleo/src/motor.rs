@@ -325,8 +325,16 @@ pub struct BlocoDoDia {
     /// A hora de `agora` está dentro de [início, fim).
     pub agora: bool,
     pub tarefas: Vec<TarefaDeHoje>,
-    /// Nomes das matérias que a grade põe neste bloco hoje e que não têm nada a encaixar.
-    pub sem_assuntos: Vec<String>,
+    /// As matérias que a grade põe neste bloco hoje e que não têm nada a encaixar.
+    pub sem_assuntos: Vec<MateriaSemAssuntos>,
+}
+
+/// Uma matéria sem assunto a encaixar; o `id` é o que os comandos de criar assunto pedem.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct MateriaSemAssuntos {
+    pub id: MateriaId,
+    pub nome: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -424,7 +432,12 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
                             .any(|a| (1..=a.blocos).any(|p| !feitas.contains(&(a.id, p))))
                     })
                 })
-                .filter_map(|m| plano.materias.get(&m).map(|m| m.nome.clone()))
+                .filter_map(|id| {
+                    plano.materias.get(&id).map(|m| MateriaSemAssuntos {
+                        id,
+                        nome: m.nome.clone(),
+                    })
+                })
                 .collect();
             BlocoDoDia {
                 nome: b.nome.clone(),

@@ -281,3 +281,43 @@ test.describe('Resumo com erro', () => {
     await expect(page.getByText('Revisões', { exact: true })).toHaveCount(0);
   });
 });
+
+test.describe('Rodada 2', () => {
+  test('Resumo mostra cada erro uma vez, mesmo com várias matérias repetidas', async ({ page }) => {
+    await abrir(page, 'modelo=DoZero&passo=6&limite=2027-11-07&materias=Física,Física,Física');
+    await expect(page.getByText('Já existe uma matéria com esse nome.')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /^Ajustar: Já existe/ })).toHaveCount(1);
+  });
+
+  test('+ Matéria, + Bloco e o campo de semanas mostram a falha do comando', async ({ page }) => {
+    await abrir(page, 'modelo=DoZero&passo=3&falha-comando');
+    await page.getByRole('button', { name: 'Matéria', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('Não deu para');
+    await abrir(page, 'passo=4&falha-comando');
+    await page.getByRole('button', { name: 'Bloco', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('Não deu para');
+    await abrir(page, 'passo=2&falha-comando');
+    await page.getByRole('radio', { name: 'Personalizada' }).click();
+    await page.getByRole('textbox', { name: 'Ou semanas antes da data limite' }).fill('8');
+    await expect(page.getByRole('alert')).toContainText('Não deu para');
+  });
+
+  test('clique duplo em + Bloco cria um bloco só', async ({ page }) => {
+    await abrir(page, 'passo=4');
+    await page.getByRole('button', { name: 'Bloco', exact: true }).dblclick();
+    await expect(page.getByRole('textbox', { name: 'Nome do bloco 4' })).toBeVisible();
+    await page.waitForTimeout(600);
+    await expect(page.getByRole('textbox', { name: 'Nome do bloco 5' })).toHaveCount(0);
+  });
+
+  test('digitar 12 rápido no campo de semanas fica 12', async ({ page }) => {
+    await abrir(page, 'passo=2');
+    await page.getByRole('radio', { name: 'Personalizada' }).click();
+    const semanas = page.getByRole('textbox', { name: 'Ou semanas antes da data limite' });
+    await semanas.click();
+    await semanas.pressSequentially('12', { delay: 30 });
+    await page.waitForTimeout(700); // a prévia chega depois
+    await expect(semanas).toHaveValue('12');
+    await expect(page.getByRole('textbox', { name: 'Começa em' })).toHaveValue('15 / 08 / 2027');
+  });
+});

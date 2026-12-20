@@ -1,0 +1,130 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Plano 2, tarefa 9: o Hoje do banco, com os comandos trocados por um falso (exemplo-hoje.html).
+const chamadas = (page: Page) => page.evaluate(() => (window as unknown as { __chamadas: { cmd: string; args: Record<string, unknown> }[] }).__chamadas.map((c) => c.cmd));
+const argumentos = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as { __chamadas: { cmd: string; args: Record<string, unknown> }[] }).__chamadas.find((x) => x.cmd === c)?.args ?? {}, cmd);
+const caixa = (page: Page, nome: string) => page.getByRole('checkbox', { name: new RegExp(`^${nome}`) });
+
+test('mostra todos os blocos do núcleo, a tarefa atual e a matéria sem assuntos', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html');
+  for (const nome of ['Manhã, agora', 'Tarde', 'Noite', 'Madrugada']) await expect(page.getByRole('region', { name: nome })).toBeVisible();
+  await expect(page.locator('[data-estado="atual"]')).toContainText('Porcentagem');
+  await expect(page.getByText('Física · sem assuntos ainda')).toBeVisible();
+  await expect(caixa(page, 'Razão e proporção')).toBeChecked();
+  // matéria de banco antigo, sem cor: a tarefa aparece mesmo assim
+  await expect(caixa(page, 'Leitura livre')).toBeVisible();
+});
+
+test('marcar chama marcar_feita, avisa com Desfazer; Desfazer chama desfazer e a caixa volta', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html');
+  await caixa(page, 'Porcentagem').check();
+  await expect(caixa(page, 'Porcentagem')).toBeChecked();
+  const aviso = page.getByRole('status');
+  await expect(aviso).toHaveAttribute('aria-live', 'polite');
+  await expect(aviso).toContainText('Feita: Porcentagem');
+  await aviso.getByRole('button', { name: 'Desfazer' }).click();
+  await expect(caixa(page, 'Porcentagem')).not.toBeChecked();
+  await expect(aviso).toBeEmpty();
+  const c = await chamadas(page);
+  expect(c).toContain('marcar_feita');
+  expect(c).toContain('desfazer');
+});
+
+test('desmarcar chama desmarcar_feita', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html');
+  await caixa(page, 'Razão e proporção').uncheck();
+  await expect(caixa(page, 'Razão e proporção')).not.toBeChecked();
+  expect(await chamadas(page)).toContain('desmarcar_feita');
+  await expect(page.getByRole('status')).toContainText('Desmarcada: Razão e proporção');
+});
+
+test('Ctrl+Z desfaz e Ctrl+Shift+Z refaz', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html');
+  await caixa(page, 'Porcentagem').check();
+  await page.keyboard.press('Control+z');
+  await expect(caixa(page, 'Porcentagem')).not.toBeChecked();
+  await page.keyboard.press('Control+Shift+z');
+  await expect(caixa(page, 'Porcentagem')).toBeChecked();
+  const c = await chamadas(page);
+  expect(c).toContain('desfazer');
+  expect(c).toContain('refazer');
+});
+
+test('Ctrl+Z dentro de um campo de texto não chama desfazer', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html');
+  await page.getByRole('button', { name: 'Adicionar assuntos' }).click();
+  await page.getByRole('button', { name: 'Digitar' }).click();
+  await page.getByRole('textbox', { name: 'Assunto' }).fill('Ondas');
+  await page.keyboard.press('Control+z');
+  expect(await chamadas(page)).not.toContain('desfazer');
+});
+
+test('Adicionar assuntos escolhe entre Digitar e Colar lista, com a matéria, e grava', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html');
+  await page.getByRole('button', { name: 'Adicionar assuntos' }).click();
+  const escolha = page.getByRole('dialog', { name: 'Adicionar assuntos de Física' });
+  await expect(escolha.getByRole('button', { name: 'Digitar' })).toBeVisible();
+  await escolha.getByRole('button', { name: 'Colar lista' }).click();
+  const lista = page.getByRole('dialog', { name: 'Colar lista' });
+  await expect(lista).toBeVisible();
+  await lista.getByRole('textbox').first().fill('Ondas\n\n  Óptica  ');
+  await expect(lista.getByText('2 assuntos', { exact: true })).toBeVisible();
+  await lista.getByRole('button', { name: 'Importar 2 assuntos' }).click();
+  await expect(lista).toBeHidden();
+  expect(await chamadas(page)).toContain('colar_assuntos');
+  expect((await argumentos(page, 'colar_assuntos')).materia).toBe(7);
+});
+
+test('Adicionar assuntos > Digitar grava criar_assunto com o id da matéria do bloco', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html');
+  await page.getByRole('button', { name: 'Adicionar assuntos' }).click();
+  await page.getByRole('button', { name: 'Digitar' }).click();
+  const modal = page.getByRole('dialog', { name: 'Novo assunto' });
+  await expect(modal.getByRole('combobox', { name: 'Matéria' })).toHaveValue('Física');
+  await modal.getByRole('textbox', { name: 'Assunto' }).fill('Ondas');
+  await modal.getByRole('button', { name: 'Adicionar assunto' }).click();
+  await expect(modal).toBeHidden();
+  expect(await argumentos(page, 'criar_assunto')).toMatchObject({ materia: 7, nome: 'Ondas' });
+});
+
+for (const [situacao, frase] of [
+  ['DiaLivre', 'Hoje é dia livre'],
+  ['AntesDoInicio', 'ainda não começou'],
+  ['DepoisDoLimite', 'data limite'],
+] as const) {
+  test(`${situacao}: uma frase e nenhum bloco`, async ({ page }) => {
+    await page.goto(`/exemplo-hoje.html?situacao=${situacao}`);
+    await expect(page.getByText(frase)).toBeVisible();
+    await expect(page.locator('section')).toHaveCount(0);
+  });
+}
+
+test('depois da meia-noite o título e os blocos seguem o mesmo dia', async ({ page }) => {
+  await page.clock.install({ time: new Date(2027, 0, 11, 23, 59, 50) });
+  await page.goto('/exemplo-hoje.html');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Segunda, 11 de janeiro');
+  await page.clock.runFor(15_000);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terça, 12 de janeiro');
+  const datas = await page.evaluate(() => (window as unknown as { __chamadas: { cmd: string; args: { agora?: string } }[] }).__chamadas.filter((c) => c.cmd === 'hoje').map((c) => c.args.agora?.slice(0, 10)));
+  expect(datas.at(-1)).toBe('2027-01-12');
+});
+
+test('clique duplo rápido na caixa marca uma vez só, mantém o aviso e não mostra erro', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?lento');
+  await caixa(page, 'Porcentagem').dblclick();
+  const aviso = page.getByRole('status');
+  await expect(aviso).toContainText('Feita: Porcentagem');
+  await page.waitForTimeout(800);
+  const marcadas = await page.evaluate(() => (window as unknown as { __chamadas: { cmd: string }[] }).__chamadas.filter((c) => c.cmd === 'marcar_feita').length);
+  expect(marcadas).toBe(1);
+  await expect(aviso.getByRole('button', { name: 'Desfazer' })).toBeVisible();
+  await expect(page.getByText('Algo deu errado')).toHaveCount(0);
+});
+
+test('o aviso some quando outra conexão grava (a IA), para o Desfazer não desfazer o lote dela', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html');
+  await caixa(page, 'Porcentagem').check();
+  await expect(page.getByRole('status')).toContainText('Feita: Porcentagem');
+  await page.evaluate(() => (window as unknown as { __gravarFora: () => void }).__gravarFora());
+  await expect(page.getByRole('status')).toBeEmpty();
+});

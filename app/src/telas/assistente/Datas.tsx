@@ -1,6 +1,6 @@
 import { Alert, NumberInput, Text, TextInput } from '@mantine/core';
 import { WarningIcon, XCircleIcon, TimerIcon, PencilSimpleIcon } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import c from './Assistente.module.css';
@@ -20,7 +20,7 @@ const tipoDaReta = (r: PropsPasso['r']) => (typeof r.reta_final === 'string' ? r
 const primeiro = (iso: string) => rotuloCurto(iso).replace(/^1 /, '1º ');
 
 /** Passo 2: para quando é o plano? Nome, início, data limite e reta final. */
-export function Datas({ r, mudar, erros, avisos, marcar, previa }: PropsPasso) {
+export function Datas({ r, mudar, erros, avisos, marcar, previa, avisar }: PropsPasso) {
   const tipo = tipoDaReta(r);
   // a data da reta personalizada é remontada só quando vem do campo de semanas (senão perde o foco ao digitar)
   const [versaoReta, setVersaoReta] = useState(0);
@@ -28,6 +28,12 @@ export function Datas({ r, mudar, erros, avisos, marcar, previa }: PropsPasso) {
   // o início da reta final que vale (o núcleo troca Padrão por Sem num plano curto) vem da prévia
   const reta = previa?.fases.find((f) => f.tipo === 'SoSimulados');
   const semanasDaReta = previa?.semanas_da_reta_final;
+  // o campo de semanas guarda o que a pessoa digita; a prévia chega atrasada e só o atualiza fora da digitação
+  const [semanas, setSemanas] = useState<number | string>(semanasDaReta ?? '');
+  const digitando = useRef(false);
+  useEffect(() => {
+    if (!digitando.current) setSemanas(semanasDaReta ?? '');
+  }, [semanasDaReta]);
   const aviso = avisos.find((a) => 'PlanoCurto' in a);
   const erroLimite = erros.includes('sem_data_limite') ? 'sem_data_limite' : erros.includes('limite_antes_do_inicio') ? 'limite_antes_do_inicio' : undefined;
 
@@ -90,14 +96,24 @@ export function Datas({ r, mudar, erros, avisos, marcar, previa }: PropsPasso) {
             min={1}
             allowDecimal={false}
             allowNegative={false}
-            value={semanasDaReta ?? ''}
+            value={semanas}
+            onFocus={() => (digitando.current = true)}
+            onBlur={() => {
+              digitando.current = false;
+              setSemanas(semanasDaReta ?? '');
+            }}
             onChange={(n) => {
+              setSemanas(n);
               const limite = r.limite;
               if (typeof n !== 'number' || !limite) return;
-              void commands.dataDaRetaFinal(limite, n).then((dia) => {
-                setVersaoReta((v) => v + 1);
-                mudar((x) => ({ ...x, reta_final: { Personalizada: dia } }));
-              });
+              commands.dataDaRetaFinal(limite, n).then(
+                (dia) => {
+                  avisar(undefined);
+                  setVersaoReta((v) => v + 1);
+                  mudar((x) => ({ ...x, reta_final: { Personalizada: dia } }));
+                },
+                () => avisar('Não deu para calcular o início da reta final. Escolha a data em "Começa em".'),
+              );
             }}
           />
         </div>

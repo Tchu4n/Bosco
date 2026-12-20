@@ -505,6 +505,7 @@ fn previa_traz_meses_e_semanas_da_reta_final() {
     r.limite = Some(d(2027, 11, 7));
     let p = r.previa();
     assert_eq!(p.meses, 10);
+    assert!(p.plano_longo);
     assert_eq!(p.semanas_da_reta_final, Some(9));
     r.reta_final = RetaFinal::Personalizada(d(2027, 9, 12));
     assert_eq!(r.previa().semanas_da_reta_final, Some(8));
@@ -517,6 +518,12 @@ fn previa_traz_meses_e_semanas_da_reta_final() {
     r.reta_final = RetaFinal::Padrao;
     let curto = r.previa();
     assert_eq!((curto.meses, curto.semanas_da_reta_final), (0, None));
+    assert!(!curto.plano_longo);
+    r.limite = Some(d(2027, 6, 30));
+    assert!(!r.previa().plano_longo); // 5 meses
+    r.limite = Some(d(2027, 7, 4));
+    assert!(r.previa().plano_longo); // 6 meses
+    r.limite = Some(d(2027, 2, 1));
     r.limite = None;
     assert_eq!(r.previa().meses, 0);
 }

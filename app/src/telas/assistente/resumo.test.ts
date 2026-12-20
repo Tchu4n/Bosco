@@ -25,6 +25,7 @@ const previa: Previa_Serialize = {
   ],
   assuntos_por_materia: [],
   meses: 10,
+  plano_longo: true,
   semanas_da_reta_final: 9,
 };
 

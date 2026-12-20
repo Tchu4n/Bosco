@@ -12,7 +12,7 @@ import type { PropsPasso } from './passo';
 import { mensagemDoErro } from './textos';
 
 /** Passo 3: o que você vai estudar? A lista de matérias, marcáveis e editáveis. */
-export function Materias({ r, mudar, erros, materiasComErro }: PropsPasso) {
+export function Materias({ r, mudar, erros, materiasComErro, avisar }: PropsPasso) {
   // -1 = matéria nova; um número = a matéria que o lápis abriu
   const [editando, setEditando] = useState<number>();
   // a sugestão de cor e ícone da matéria nova vem do núcleo
@@ -22,10 +22,11 @@ export function Materias({ r, mudar, erros, materiasComErro }: PropsPasso) {
   function nova() {
     commands.sugestaoDeMateria(r.materias.length).then(
       (s) => {
+        avisar(undefined);
         setSugestao(s);
         setEditando(-1);
       },
-      () => undefined,
+      () => avisar('Não deu para sugerir ícone e cor para a matéria nova. Tente de novo.'),
     );
   }
 

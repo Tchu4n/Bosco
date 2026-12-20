@@ -1,15 +1,11 @@
 // A tela Hoje lida do banco: o dia vem do comando `hoje`, relido quando `versao_dados` muda
 // (outra conexão, como a IA pelo bosco-mcp, gravou). Nada é calculado aqui além do formato.
-import { BookOpenIcon } from '@phosphor-icons/react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { commands, type Hoje } from '../bindings';
-import type { DadosHoje, Materia, Periodo } from './tipos';
-
-// shortcut: o período (manhã, tarde, noite) vem da posição do bloco e a cor e o ícone da matéria
-// são neutros aqui; o redesenho da tela com os dados do núcleo é da Tarefa 9 do Plano 2.
-const PERIODOS: Periodo[] = ['manha', 'tarde', 'noite'];
-const materia = (nome: string): Materia => ({ nome, cor: 'var(--ligado)', corTexto: 'var(--texto-primario)', Icone: BookOpenIcon });
+import { commands, type Hoje, type Situacao, type TarefaDeHoje } from '../bindings';
+import { coresDaMateria, iconeDaMateria } from '../componentes/materia';
+import { tiposDeAssunto } from './modais/formulario';
+import type { DadosHoje, Periodo } from './tipos';
 
 const dois = (n: number) => String(n).padStart(2, '0');
 
@@ -31,38 +27,82 @@ function titulo(data: string): string {
   return `${semana.charAt(0).toUpperCase()}${semana.slice(1)}, ${d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}`;
 }
 
-/** O dia do núcleo no formato da tela. */
-export function dadosDoDia(hoje: Hoje, data: string): DadosHoje {
+const FRASES: Partial<Record<Situacao, string>> = {
+  DiaLivre: 'Hoje é dia livre: nada planejado. Aproveite para descansar.',
+  AntesDoInicio: 'Seu plano ainda não começou.',
+  DepoisDoLimite: 'A data limite do plano já passou.',
+};
+
+// shortcut: o selo (sol, pôr do sol, lua) usa cortes fixos 12h e 18h; trocar quando o plano tiver blocos de horário incomum.
+// O período (o selo do bloco) vem da hora em que o bloco começa; o nome é o que a pessoa deu.
+const periodo = (inicio: string): Periodo => (Number(inicio.slice(0, 2)) < 12 ? 'manha' : Number(inicio.slice(0, 2)) < 18 ? 'tarde' : 'noite');
+const hora = (t: string) => t.slice(0, 5);
+
+type Acoes = { alternar: (t: TarefaDeHoje) => void; adicionar?: (materia: { id: number; nome: string }) => void };
+
+/** O dia do núcleo no formato da tela; `data` é o dia (AAAA-MM-DD) em que ele foi lido. */
+export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes): DadosHoje {
   return {
     naoLidas: 0,
     data: titulo(data),
-    blocos: hoje.blocos.slice(0, PERIODOS.length).map((bloco, i) => ({
-      periodo: PERIODOS[i],
+    frase: FRASES[hoje.situacao],
+    blocos: hoje.blocos.map((bloco) => ({
+      periodo: periodo(bloco.inicio),
       nome: bloco.nome,
-      agora: false,
+      agora: bloco.agora,
       revisoes: [],
-      tarefas: bloco.tarefas.map((t) => ({
-        titulo: t.blocos > 1 ? `${t.nome} (parte ${t.parte} de ${t.blocos})` : t.nome,
-        detalhe: '',
-        materia: materia(t.materia),
-        duracao: '',
-        estado: t.feita ? 'feita' : 'pendente',
-      })),
+      rodape: { horario: `${hora(bloco.inicio)}–${hora(bloco.fim)}` },
+      semAssuntos: bloco.sem_assuntos,
+      aoAdicionarAssuntos: acoes?.adicionar,
+      tarefas: bloco.tarefas.map((t) => {
+        const cores = coresDaMateria(t.materia_cor);
+        return {
+          titulo: t.blocos > 1 ? `${t.nome} (parte ${t.parte} de ${t.blocos})` : t.nome,
+          detalhe: tiposDeAssunto.find((x) => x.valor === t.tipo)?.rotulo ?? '',
+          materia: { nome: t.materia, cor: cores.fundo, corTexto: cores.texto, Icone: iconeDaMateria(t.materia_icone) },
+          duracao: '',
+          estado: t.estado === 'Atual' ? 'atual' : t.estado === 'Feita' ? 'feita' : 'pendente',
+          chave: `${t.bloco}-${t.assunto}-${t.parte}`,
+          aoAlternar: acoes && (() => acoes.alternar(t)),
+        };
+      }),
     })),
   };
 }
+
+type Marcador = Pick<typeof commands, 'marcarFeita' | 'desmarcarFeita'>;
+
+/** Marca a tarefa, ou a desmarca se já estava feita; devolve o texto do aviso. */
+export async function alternar(c: Marcador, dia: string, t: TarefaDeHoje): Promise<string> {
+  const id = { dia, bloco: t.bloco, assunto: t.assunto, parte: t.parte };
+  if (t.feita) {
+    await c.desmarcarFeita(id);
+    return `Desmarcada: ${t.nome}`;
+  }
+  await c.marcarFeita(id);
+  return `Feita: ${t.nome}`;
+}
+
+/** Relê quando os dados mudam (`versao_dados`) ou o minuto vira (o bloco de agora, a meia-noite). */
+export const chaveDeLeitura = (versao: string, agora: string) => `${versao}|${agora.slice(0, 16)}`;
 
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** O dia de agora, sempre atual: consulta `versao_dados` a cada 500 ms (o único efeito). */
 export function usarHoje() {
-  const [hoje, setHoje] = useState<Hoje>({ situacao: 'SemPlano', blocos: [] });
+  // o dia (`dia`) é o da mesma leitura que trouxe os blocos: título e blocos nunca discordam.
+  const [lido, setLido] = useState<{ hoje: Hoje; dia: string }>({ hoje: { situacao: 'SemPlano', blocos: [] }, dia: dataLocal() });
+  const [aviso, setAviso] = useState<{ texto: string }>();
+  // a `versao_dados` logo depois da nossa gravação; se mudar, outra conexão gravou e o aviso perde o sentido
+  const versaoDoAviso = useRef<string | undefined>(undefined);
+  const ocupado = useRef(false);
   const [carregado, setCarregado] = useState(false);
   const [erro, setErro] = useState<string>();
 
   const reler = useCallback(async () => {
     try {
-      setHoje(await commands.hoje(agoraLocal()));
+      const agora = new Date();
+      setLido({ hoje: await commands.hoje(agoraLocal(agora)), dia: dataLocal(agora) });
       setCarregado(true);
       setErro(undefined);
     } catch (e) {
@@ -77,9 +117,14 @@ export function usarHoje() {
       if (ocupado) return;
       ocupado = true;
       try {
-        const agora = await commands.versaoDados();
-        if (agora !== versao) {
-          versao = agora;
+        const atual = await commands.versaoDados();
+        if (versaoDoAviso.current !== undefined && atual !== versaoDoAviso.current) {
+          versaoDoAviso.current = undefined;
+          setAviso(undefined);
+        }
+        const chave = chaveDeLeitura(atual, agoraLocal());
+        if (chave !== versao) {
+          versao = chave;
           await reler();
         }
       } catch (e) {
@@ -97,6 +142,8 @@ export function usarHoje() {
   // sobrevive à releitura (que apaga `erro`) e fica na tela.
   const voltar = useCallback(
     async (comando: () => Promise<boolean>) => {
+      setAviso(undefined);
+      versaoDoAviso.current = undefined;
       let falha: string | undefined;
       try {
         await comando();
@@ -111,5 +158,27 @@ export function usarHoje() {
   const desfazer = useCallback(() => voltar(commands.desfazer), [voltar]);
   const refazer = useCallback(() => voltar(commands.refazer), [voltar]);
 
-  return { hoje, carregado, erro, desfazer, refazer, reler };
+  const alternarTarefa = useCallback(
+    async (t: TarefaDeHoje) => {
+      if (ocupado.current) return; // clique duplo: `t.feita` é do render antigo e repetiria o comando
+      ocupado.current = true;
+      try {
+        const texto = await alternar(commands, lido.dia, t);
+        versaoDoAviso.current = await commands.versaoDados();
+        setAviso({ texto });
+      } catch (e) {
+        setAviso(undefined);
+        await reler();
+        setErro(`Não deu para marcar a tarefa: ${mensagem(e)}`);
+        return;
+      } finally {
+        ocupado.current = false;
+      }
+      await reler();
+    },
+    [lido.dia, reler],
+  );
+  const fecharAviso = useCallback(() => setAviso(undefined), []);
+
+  return { hoje: lido.hoje, dia: lido.dia, carregado, erro, aviso, fecharAviso, alternarTarefa, desfazer, refazer, reler };
 }

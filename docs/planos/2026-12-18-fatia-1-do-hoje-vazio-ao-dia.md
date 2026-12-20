@@ -256,7 +256,7 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
 - Consome: `salvar_rascunho`, `previa`, `comecar`, `criar_assunto` e `colar_assuntos` (estes dois pelos modais da tarefa 10).
 - Produz: `Assistente({ rascunho, aoSair, aoComecar })`.
 
-- [ ] **Passo 1: testes que falham:**
+- [x] **Passo 1: testes que falham:**
   - Vitest:
     - `Continuar` fica desabilitado enquanto `salvar_rascunho` devolve erro, e o erro aparece embaixo do campo;
     - `Voltar` mantém as respostas;
@@ -264,14 +264,14 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
     - o aviso de plano curto aparece e não bloqueia;
     - `Sair` chama `aoSair` com o rascunho já gravado.
   - Teste visual: "Assistente — 3 Matérias" com menos de 2% (D8).
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar.
   - Cada mudança de campo chama `salvar_rascunho`, e a prévia é a resposta de `previa`, com o trecho do passo atual em destaque.
   - O indicador mostra "N de 5".
   - O passo 5 traz Digitar e Colar lista (modais da tarefa 10) e Depois. O cartão de IA mostra só o texto (D6).
   - O Resumo tem Começar e, em cada item, Ajustar, que volta ao passo do item.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 9: o Hoje de verdade
 
@@ -281,17 +281,17 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
 **Interfaces:**
 - Consome: `hoje`, `marcar_feita`, `desmarcar_feita`, `desfazer`, `refazer`, `versao_dados`.
 
-- [ ] **Passo 1: testes que falham** (Vitest):
+- [x] **Passo 1: testes que falham** (Vitest):
   - `dadosDoDia` monta os blocos com o nome e o horário vindos do núcleo, e não mais com os 3 nomes fixos;
   - a caixa da tarefa chama `marcar_feita` ou `desmarcar_feita`;
   - depois de marcar, aparece um toast com "Desfazer", anunciado com `aria-live="polite"`;
   - Ctrl+Z chama `desfazer` e Ctrl+Shift+Z chama `refazer`;
   - um bloco com `sem_assuntos` mostra "<Matéria> · sem assuntos ainda" e "Adicionar assuntos", que abre os modais da tarefa 10;
   - as situações `DiaLivre`, `AntesDoInicio` e `DepoisDoLimite` mostram uma frase e nenhum bloco vazio.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar. A matéria pinta a tarefa por `var(--materia-xxx)`, vindo da referência ao token (D3). O teste visual do "Hoje" continua com menos de 2%.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar. A matéria pinta a tarefa por `var(--materia-xxx)`, vindo da referência ao token (D3). O teste visual do "Hoje" continua com menos de 2%.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 10: Novo assunto e Colar lista
 

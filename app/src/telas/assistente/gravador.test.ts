@@ -122,6 +122,29 @@ describe('Gravador', () => {
   });
 });
 
+describe('Gravador, falha de uma gravação velha', () => {
+  it('a velha que falha depois da nova entrar na fila não volta por cima dela', async () => {
+    let falhar: (e: unknown) => void = () => undefined;
+    const gravadas: string[] = [];
+    const gravar = vi.fn((r: string) => {
+      if (r === 'velha') return new Promise<typeof ok>((_, rejeitar) => (falhar = rejeitar));
+      gravadas.push(r);
+      return Promise.resolve(ok);
+    });
+    const g = new Gravador<string>(gravar, vi.fn(), vi.fn(), 300);
+    g.agendar('velha');
+    void g.descarregar(); // nº 1, em andamento
+    await vi.advanceTimersByTimeAsync(0);
+    g.agendar('nova');
+    const segunda = g.descarregar(); // nº 2, na fila
+    falhar('io'); // a nº 1 falha depois da nº 2 ter entrado
+    await segunda;
+    await g.descarregar(); // fechar, X ou blur: não pode haver nada velho esperando
+    expect(gravadas).toEqual(['nova']);
+    expect(gravar.mock.calls.map((c) => c[0])).toEqual(['velha', 'nova']);
+  });
+});
+
 describe('esperarAntesDeFechar', () => {
   it('espera a gravação terminar antes de liberar', async () => {
     let fim: () => void = () => undefined;

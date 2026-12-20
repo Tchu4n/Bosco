@@ -52,6 +52,7 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
   const [invalidos, setInvalidos] = useState<ReadonlySet<string>>(new Set());
   const [previa, setPrevia] = useState<Previa_Serialize>();
   const [falhaPrevia, setFalhaPrevia] = useState(false);
+  const [avisoDeComando, setAvisoDeComando] = useState<string>();
   const [ocupado, setOcupado] = useState(false);
   const [erroDoComecar, setErroDoComecar] = useState<string>();
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -153,6 +154,7 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
 
   function irPara(passo: number) {
     setInvalidos(new Set());
+    setAvisoDeComando(undefined);
     setErroDoComecar(undefined);
     conferenciaAtual.current = undefined; // a conferência é do passo de antes
     setConferencia(undefined);
@@ -191,7 +193,7 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
   const erros = conferencia?.erros ?? [];
   // com falha de gravação o botão fica ligado: é a nova tentativa (a resposta continua esperando para ser gravada)
   const podeContinuar = invalidos.size === 0 && (falha !== undefined || (conferencia !== undefined && erros.length === 0));
-  const propsDoPasso: PropsPasso = { r, mudar, erros, avisos: conferencia?.avisos ?? [], marcar, previa, materiasComErro: conferencia?.materias_com_erro ?? [] };
+  const propsDoPasso: PropsPasso = { r, mudar, erros, avisos: conferencia?.avisos ?? [], marcar, previa, materiasComErro: conferencia?.materias_com_erro ?? [], avisar: setAvisoDeComando };
   const Corpo = resumo ? undefined : PASSOS[passo - 1].Corpo;
 
   return (
@@ -226,6 +228,11 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
           </Alert>
         )}
 
+        {avisoDeComando && (
+          <Alert className={c.aviso} title="Algo deu errado">
+            {avisoDeComando}
+          </Alert>
+        )}
         {falhaPrevia && (
           <Alert className={c.aviso} title="Algo deu errado">
             Não deu para montar a prévia do plano agora. Suas respostas continuam guardadas.

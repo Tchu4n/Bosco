@@ -41,7 +41,11 @@ const inicial: Rascunho_Serialize = {
   inicio: '2027-01-04',
   limite: consulta.get('limite') === 'nenhum' ? null : (consulta.get('limite') ?? (modelo === 'Enem' ? '2027-11-07' : null)),
   reta_final: modelo === 'Enem' ? 'Padrao' : 'Sem',
-  materias: modelo === 'Enem' && !consulta.has('sem-materias') ? enem : [],
+  materias: consulta.has('materias')
+    ? (consulta.get('materias') ?? '').split(',').map((nome) => ({ nome, icone: 'atom', cor: 'materia/fis', marcada: true, assuntos: [] }))
+    : modelo === 'Enem' && !consulta.has('sem-materias')
+      ? enem
+      : [],
   blocos: [
     { nome: 'Manhã', inicio: '06:00:00', fim: '10:50:00' },
     { nome: 'Tarde', inicio: '14:00:00', fim: '18:00:00' },
@@ -116,6 +120,7 @@ function previa(r: Rascunho_Serialize): Previa_Serialize {
   const reta = fases.find((f) => f.tipo === 'SoSimulados');
   const dias = reta && r.limite ? (Date.parse(r.limite) - Date.parse(reta.inicio)) / 86_400_000 : 0;
   return {
+    plano_longo: valido && r.limite !== null && (Date.parse(r.limite) - Date.parse(r.inicio)) / (86_400_000 * 30.4) >= 6,
     meses: valido && r.limite ? Math.floor((Date.parse(r.limite) - Date.parse(r.inicio)) / (86_400_000 * 30.4)) : 0,
     semanas_da_reta_final: dias > 0 && dias % 7 === 0 ? dias / 7 : null,
     saudacao: r.perfil.nome === '' ? 'Bom dia' : `Bom dia, ${r.perfil.nome}`,
@@ -137,11 +142,13 @@ mockIPC(async (cmd, args) => {
     if (consulta.has('falha-previa')) throw 'io';
     return previa(r);
   }
+  if (consulta.has('falha-comando') && ['sugestao_de_materia', 'bloco_novo', 'data_da_reta_final'].includes(cmd)) throw 'io';
   if (cmd === 'sugestao_de_materia') {
     const i = Number((args as { posicao: number }).posicao) % 7;
     return { icone: ['sigma', 'atom', 'flask', 'dna', 'book-open-text', 'globe', 'leaf'][i], cor: ['mat', 'fis', 'qui', 'bio', 'lin', 'hum', 'nat'].map((c) => `materia/${c}`)[i] };
   }
   if (cmd === 'bloco_novo') {
+    await new Promise((r) => setTimeout(r, 200));
     const blocos = (args as { blocos: { fim: string }[] }).blocos;
     const inicio = blocos.at(-1)?.fim ?? '08:00:00';
     return { nome: `Bloco ${blocos.length + 1}`, inicio, fim: `${String(Number(inicio.slice(0, 2)) + 1).padStart(2, '0')}${inicio.slice(2)}` };
