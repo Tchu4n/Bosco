@@ -315,7 +315,7 @@ As que mudam o modelo de dados são do dono, pela regra do `CLAUDE.md`; todas fo
 
 - [x] Revisão final da branch inteira (subagent-driven-development, `references/final-review.md`), com `ponytail:ponytail-review` e `security-review`.
 - [x] O CI verde no Ubuntu e no Windows, e o instalador gerado (run 50635505798, 2026-12-20, artefato `instalador-bosco` de 6,5 MB).
-- [ ] O dono confere a olho as telas sem teste visual, no Linux, contra as imagens.
+- [x] O dono confere a olho as telas sem teste visual, no Linux, contra as imagens (feito em 2026-12-20; só notou as fontes pequenas, que são do WebKitGTK do Linux).
 - [x] Na máquina da cliente (2026-12-20, com o relógio adiantado para segunda; tudo passou — instalação por cima, assistente ENEM, renomear matéria, colar lista, marcar feita, Ctrl+Z e reabrir; pedidos dela anotados para a próxima fatia):
   - instalar por cima da versão anterior; o banco de teste dela migra (tarefa 1), e o app tem que abrir;
   - trocar o `bosco-mcp.exe` da Área de Trabalho pelo do pacote novo, porque o Antigravity dela aponta para essa cópia, e a antiga recusa o banco da versão 2;

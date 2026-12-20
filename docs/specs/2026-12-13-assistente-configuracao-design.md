@@ -196,3 +196,5 @@ Related: Planejamento configurável · Plano genérico · [Sistema](../sistema/I
 - **Digitar assuntos** abre o Novo assunto, que agora tem o seletor de matéria (já preenchido com a matéria da linha).
 - **Mais detalhes, opcional, depois do Resumo.** O Resumo ganha "Configurar mais detalhes" ao lado de Começar. A tela Mais detalhes lista o que ficou "na hora de usar" (eventos, fases, metas, atividades fixas, simulados, lembretes, revisão, conectar a IA); cada item abre a seção com as mesmas janelas da Configuração, sem telas duplicadas. Concluir a qualquer momento. Quem clica em Começar segue a regra antiga: configura na hora de usar.
 - "Marcos" passa a se chamar **Eventos**.
+
+Related: [Índice](../INDEX.md) · [Assistente inicial](../sistema/assistente-inicial.md) · [Mapa das telas](../design/mapa-telas.md)

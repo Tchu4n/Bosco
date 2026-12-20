@@ -1,0 +1,18 @@
+---
+title: Planos
+date: 2026-12-20
+tags: [planos, indice]
+---
+
+# Planos
+
+Um plano por fatia de trabalho, na ordem em que foram feitos. Cada um tem tarefas, testes e critério de pronto ([workflow](../workflow.md)).
+
+- [Auditoria do workflow e caminho](2026-12-14-auditoria-workflow-e-caminho.md): achados aplicados no Plano 1 e as fatias até o Instalador 0.1
+- [Kit do Claude Code](2026-12-14-kit-claude-code.md): CLAUDE.md, portões, hook e prompts-modelo; vale para todo plano
+- [Plano 1: fundação e spikes](2026-12-14-fundacao-e-spikes.md): concluído em 2026-12-18; todos os spikes passaram
+- [Prompt: registro de erros](2026-12-18-prompt-log-de-erros.md): o prompt usado para o log de erros (feito no Plano 1)
+- [Plano 2: fatia 1, do Hoje vazio ao dia](2026-12-18-fatia-1-do-hoje-vazio-ao-dia.md): concluído em 2026-12-20 (PR #2), testado na máquina da cliente
+- [Plano 3: fatia 2, o dia se reorganiza](2026-12-20-fatia-2-o-dia-se-reorganiza.md): proposto em 2026-12-20, espera a aprovação do dono
+
+Related: [Índice](../INDEX.md) · [Workflow](../workflow.md)

@@ -2,7 +2,7 @@
 title: "Spikes da stack"
 date: 2026-12-14
 tags: [stack, spikes]
-status: proposta
+status: concluído (todos passaram em 2026-12-18)
 ---
 
 # Spikes da stack

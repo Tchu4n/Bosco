@@ -8,7 +8,7 @@ status: rascunho
 # Preset: ENEM Medicina
 
 > [!NOTE]
-> **Rascunho.** A fonte são as tabelas usadas no ENEM 2026 (`Cronograma 2026.xlsx`: abas Cronograma e Guia). O texto não cita ferramentas pelo nome, porque o servidor MCP do Bosco ainda não existe. Quando ele existir, revise junto com a documentação de como a IA usa o Bosco. As filas do anexo foram geradas por script a partir da planilha; os nomes dos assuntos estão como a estudante escreveu.
+> **Rascunho.** A fonte são as tabelas usadas no ENEM 2026 (`Cronograma 2026.xlsx`: abas Cronograma e Guia). O texto não cita ferramentas pelo nome. O conector (`bosco-mcp`) já existe, mas por enquanto só lista matérias e assuntos, cria assuntos e desfaz; fases, rotina, simulados e metas ainda não têm ferramenta. Revise este pedido quando o conector ganhar essas ferramentas. As mesmas filas também viraram o arquivo `enem_medicina.json`, que o `bosco-mcp --importar` carrega. As filas do anexo foram geradas por script a partir da planilha; os nomes dos assuntos estão como a estudante escreveu.
 
 ## O pedido (vai inteiro para a IA ao clicar em "Usar preset")
 

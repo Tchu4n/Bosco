@@ -194,3 +194,5 @@ Tela: "Simulados — cronômetro em tela cheia". Pedido da cliente.
 - Botão de tela cheia (`corners-out`) no card Cronômetro, ao lado de pausar e parar.
 - Tela sem menu: "Cronometrando", o nome da prova, o tempo em 160 px (o mesmo desenho do relógio do Hoje: branco, contorno navy de 6 e sombra lilás), a barra da meta, a linha da meta e os controles. "Sair da tela cheia" (`corners-in`) e "Esc" no canto.
 - O tempo de 160 px é a única exceção da escala de texto.
+
+Related: [Design](INDEX.md) · [Handoff](HANDOFF.md) · [Assistente inicial](../sistema/assistente-inicial.md)
