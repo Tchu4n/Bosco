@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::modelo::{
-    Aniversario, Assunto, AssuntoId, Celula, Conteudo, Estado, Fase, Materia, MateriaId, Perfil,
-    Tarefa, TipoAssunto, TipoFase,
+    Agendada, Aniversario, Assunto, AssuntoId, Celula, Conteudo, Estado, Fase, Materia, MateriaId,
+    Perfil, Tarefa, TipoAssunto, TipoFase,
 };
 use bosco_nucleo::modelos;
 use bosco_nucleo::motor::encaixar;
@@ -448,7 +448,91 @@ fn migracao_v1_para_v2() -> R {
 
     let v2 = rusqlite::Connection::open(pasta.banco())?;
     let versao: i64 = v2.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 3);
+    assert_eq!(versao, 4);
+    Ok(())
+}
+
+/// Um estado com plano, para as operações novas terem onde cair.
+fn banco_com_plano(pasta: &Pasta) -> Result<Banco, Box<dyn Error>> {
+    let mut banco = abrir(&pasta.banco())?;
+    banco.aplicar(lote(bosco_nucleo::exemplo::operacoes()))?;
+    Ok(banco)
+}
+
+#[test]
+fn inversas_novas() -> R {
+    let pasta = Pasta::nova("inversas-novas");
+    let mut banco = banco_com_plano(&pasta)?;
+    let agendada = Agendada {
+        assunto: AssuntoId(1),
+        parte: 1,
+        dia: d(2026, 12, 15),
+        bloco: 1,
+    };
+    let dia = d(2026, 12, 14);
+    // cada operação: aplicada, muda o estado; desfeita, volta idêntico; refeita, reaplica
+    let preparo = [
+        Operacao::Agendar(agendada),
+        Operacao::MarcarDiaCompleto(dia),
+    ];
+    let novas = [
+        Operacao::Agendar(agendada),
+        Operacao::MarcarDiaCompleto(dia),
+        Operacao::DefinirDiaResolvido(Some(dia)),
+    ];
+    for op in novas {
+        let antes = banco.estado().clone();
+        banco.aplicar(lote(vec![op]))?;
+        let depois = banco.estado().clone();
+        assert_ne!(depois, antes);
+        banco.desfazer()?;
+        assert_eq!(banco.estado(), &antes);
+        banco.refazer()?;
+        assert_eq!(banco.estado(), &depois);
+        banco.desfazer()?;
+    }
+    // as inversas das inversas: com o estado já preparado
+    banco.aplicar(lote(preparo.to_vec()))?;
+    for op in [
+        Operacao::Desagendar(agendada),
+        Operacao::DesmarcarDiaCompleto(dia),
+        Operacao::DefinirDiaResolvido(None),
+    ] {
+        banco.aplicar(lote(vec![Operacao::DefinirDiaResolvido(Some(dia))]))?;
+        let antes = banco.estado().clone();
+        banco.aplicar(lote(vec![op]))?;
+        assert_ne!(banco.estado(), &antes);
+        banco.desfazer()?;
+        assert_eq!(banco.estado(), &antes);
+        banco.desfazer()?;
+    }
+    // recusa: agendar duas vezes a mesma parte, desagendar o que não está
+    assert!(
+        banco
+            .aplicar(lote(vec![Operacao::Agendar(agendada)]))
+            .is_err()
+    );
+    assert!(
+        banco
+            .aplicar(lote(vec![Operacao::DesmarcarDiaCompleto(d(2026, 12, 20))]))
+            .is_err()
+    );
+    Ok(())
+}
+
+#[test]
+fn id_de_assunto_com_agendada_nao_volta() -> R {
+    let pasta = Pasta::nova("id-agendada");
+    let mut banco = banco_com_plano(&pasta)?;
+    let maior = AssuntoId(5); // o de maior id do exemplo
+    banco.aplicar(lote(vec![Operacao::Agendar(Agendada {
+        assunto: maior,
+        parte: 1,
+        dia: d(2026, 12, 15),
+        bloco: 0,
+    })]))?;
+    banco.aplicar(lote(vec![Operacao::RemoverAssunto(maior)]))?;
+    assert!(bosco_nucleo::operacoes::proximo_assunto(banco.estado()) > maior);
     Ok(())
 }
 
@@ -474,6 +558,22 @@ fn operacao() -> impl Strategy<Value = Operacao> {
                 tempo_livre_minutos_semana: livre * 60,
             }
         }),
+        // só passam quando um plano com blocos cobre 1º e 2 de janeiro; senão o lote sai
+        1 => (1..6u32, 1..3i8, 1..3u8).prop_map(|(id, dia, parte)| Operacao::Agendar(Agendada {
+            assunto: AssuntoId(id),
+            parte,
+            dia: d(2027, 1, dia),
+            bloco: 0,
+        })),
+        1 => (1..6u32, 1..3i8).prop_map(|(id, dia)| Operacao::Desagendar(Agendada {
+            assunto: AssuntoId(id),
+            parte: 1,
+            dia: d(2027, 1, dia),
+            bloco: 0,
+        })),
+        1 => (1..3i8).prop_map(|dia| Operacao::MarcarDiaCompleto(d(2027, 1, dia))),
+        1 => (1..3i8).prop_map(|dia| Operacao::DesmarcarDiaCompleto(d(2027, 1, dia))),
+        1 => prop::option::of(1..3i8).prop_map(|dia| Operacao::DefinirDiaResolvido(dia.map(|n| d(2027, 1, n)))),
         // com e sem aniversário; o nome de 42 caracteres é recusado e o lote inteiro sai
         1 => (0..3usize, prop::option::of((1..29i8, 1..13i8))).prop_map(|(n, aniversario)| {
             Operacao::DefinirPerfil(Perfil {

@@ -9,8 +9,8 @@ use rusqlite::{OptionalExtension, Transaction, params};
 
 use crate::banco::Erro;
 use crate::modelo::{
-    Aniversario, Assunto, AssuntoId, Bloco, Celula, Conteudo, Fase, Materia, MateriaId, Perfil,
-    Plano, Tarefa, TipoAssunto, TipoFase,
+    Agendada, Aniversario, Assunto, AssuntoId, Bloco, Celula, Conteudo, Fase, Materia, MateriaId,
+    Perfil, Plano, Tarefa, TipoAssunto, TipoFase,
 };
 
 /// Troca tudo o que as tabelas guardam por `plano`.
@@ -22,6 +22,8 @@ use crate::modelo::{
 /// Falha do SQLite.
 pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
     for tabela in [
+        "dia_completo",
+        "agendada",
         "feita",
         "assunto",
         "fila",
@@ -36,12 +38,13 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
         tx.execute(&format!("DELETE FROM {tabela}"), [])?;
     }
     tx.execute(
-        "INSERT INTO plano (id, nome, inicio, limite, tempo_livre_minutos_semana) VALUES (1, ?1, ?2, ?3, ?4)",
+        "INSERT INTO plano (id, nome, inicio, limite, tempo_livre_minutos_semana, dia_resolvido) VALUES (1, ?1, ?2, ?3, ?4, ?5)",
         params![
             plano.nome,
             plano.inicio.to_string(),
             plano.limite.to_string(),
-            plano.tempo_livre_minutos_semana
+            plano.tempo_livre_minutos_semana,
+            plano.dia_resolvido.map(|d| d.to_string())
         ],
     )?;
     tx.execute(
@@ -102,6 +105,29 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
             t.parte
         ])?;
     }
+    gravar_agenda(tx, plano)?;
+    Ok(())
+}
+
+/// As partes agendadas e os dias completos.
+fn gravar_agenda(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
+    let mut agendada = tx.prepare_cached(
+        "INSERT INTO agendada (ordem, assunto, parte, dia, bloco) VALUES (?1, ?2, ?3, ?4, ?5)",
+    )?;
+    for (ordem, a) in (0_u32..).zip(&plano.agendadas) {
+        agendada.execute(params![
+            ordem,
+            a.assunto.0,
+            a.parte,
+            a.dia.to_string(),
+            a.bloco
+        ])?;
+    }
+    let mut completo =
+        tx.prepare_cached("INSERT INTO dia_completo (ordem, dia) VALUES (?1, ?2)")?;
+    for (ordem, d) in (0_u32..).zip(&plano.dias_completos) {
+        completo.execute(params![ordem, d.to_string()])?;
+    }
     Ok(())
 }
 
@@ -150,19 +176,24 @@ fn gravar_fases(tx: &Transaction<'_>, fases: &[Fase]) -> Result<(), Erro> {
 pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
     let cabecalho = tx
         .query_row(
-            "SELECT nome, inicio, limite, tempo_livre_minutos_semana FROM plano WHERE id = 1",
+            "SELECT nome, inicio, limite, tempo_livre_minutos_semana, dia_resolvido FROM plano WHERE id = 1",
             [],
             |l| {
+                let resolvido = match l.get::<_, Option<String>>(4)? {
+                    Some(_) => Some(data(l, 4)?),
+                    None => None,
+                };
                 Ok((
                     l.get::<_, String>(0)?,
                     data(l, 1)?,
                     data(l, 2)?,
                     l.get::<_, u16>(3)?,
+                    resolvido,
                 ))
             },
         )
         .optional()?;
-    let Some((nome, inicio, limite, tempo_livre_minutos_semana)) = cabecalho else {
+    let Some((nome, inicio, limite, tempo_livre_minutos_semana, dia_resolvido)) = cabecalho else {
         return Ok(Plano::default());
     };
     let mut materias = BTreeMap::new();
@@ -214,6 +245,7 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
             })
         })?
         .collect::<Result<_, _>>()?;
+    let (agendadas, dias_completos) = ler_agenda(tx)?;
     Ok(Plano {
         nome,
         perfil: ler_perfil(tx)?,
@@ -226,7 +258,31 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
         filas,
         feitas,
         tempo_livre_minutos_semana,
+        agendadas,
+        dias_completos,
+        dia_resolvido,
     })
+}
+
+/// As partes agendadas e os dias completos.
+fn ler_agenda(tx: &Transaction<'_>) -> Result<(Vec<Agendada>, Vec<Date>), Erro> {
+    let mut consulta =
+        tx.prepare_cached("SELECT assunto, parte, dia, bloco FROM agendada ORDER BY ordem")?;
+    let agendadas = consulta
+        .query_map([], |l| {
+            Ok(Agendada {
+                assunto: AssuntoId(l.get(0)?),
+                parte: l.get(1)?,
+                dia: data(l, 2)?,
+                bloco: l.get(3)?,
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    let mut consulta = tx.prepare_cached("SELECT dia FROM dia_completo ORDER BY ordem")?;
+    let dias_completos = consulta
+        .query_map([], |l| data(l, 0))?
+        .collect::<Result<_, _>>()?;
+    Ok((agendadas, dias_completos))
 }
 
 fn ler_perfil(tx: &Transaction<'_>) -> Result<Perfil, Erro> {

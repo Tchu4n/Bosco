@@ -6,7 +6,8 @@ use crate::banco::Erro;
 use jiff::civil::{Date, Weekday};
 
 use crate::modelo::{
-    Assunto, AssuntoId, Bloco, Estado, Fase, Materia, MateriaId, Perfil, Plano, Tarefa, TipoAssunto,
+    Agendada, Assunto, AssuntoId, Bloco, Estado, Fase, Materia, MateriaId, Perfil, Plano, Tarefa,
+    TipoAssunto,
 };
 use crate::modelos;
 
@@ -37,6 +38,16 @@ pub enum Operacao {
     },
     /// Nome e aniversário da pessoa; a inversa é o perfil de antes.
     DefinirPerfil(Perfil),
+    /// Prende uma parte de assunto a um dia e bloco; sai do fluxo da fila.
+    Agendar(Agendada),
+    /// A inversa de `Agendar`.
+    Desagendar(Agendada),
+    /// Dourar o dia no calendário.
+    MarcarDiaCompleto(Date),
+    /// A inversa de `MarcarDiaCompleto`.
+    DesmarcarDiaCompleto(Date),
+    /// O último dia respondido no "Ficou de ontem"; a inversa é o valor de antes.
+    DefinirDiaResolvido(Option<Date>),
 }
 
 /// Limite do nome da matéria, em caracteres (`docs/sistema/modelo-de-dados.md`).
@@ -90,6 +101,11 @@ impl Operacao {
                 tempo_livre_minutos_semana: antes.tempo_livre_minutos_semana,
             },
             Operacao::DefinirPerfil(_) => Operacao::DefinirPerfil(antes.perfil.clone()),
+            Operacao::Agendar(a) => Operacao::Desagendar(*a),
+            Operacao::Desagendar(a) => Operacao::Agendar(*a),
+            Operacao::MarcarDiaCompleto(d) => Operacao::DesmarcarDiaCompleto(*d),
+            Operacao::DesmarcarDiaCompleto(d) => Operacao::MarcarDiaCompleto(*d),
+            Operacao::DefinirDiaResolvido(_) => Operacao::DefinirDiaResolvido(antes.dia_resolvido),
         }
     }
 
@@ -119,6 +135,23 @@ impl Operacao {
                 }
             }
             Operacao::DefinirPerfil(perfil) => conferir_perfil(perfil)?,
+            Operacao::Agendar(a) => {
+                let assunto = estado
+                    .filas
+                    .values()
+                    .flatten()
+                    .find(|x| x.id == a.assunto)
+                    .ok_or(Erro::AssuntoInexistente(a.assunto))?;
+                if !(1..=assunto.blocos).contains(&a.parte) {
+                    return Err(Erro::ParteInexistente(*a));
+                }
+                if usize::from(a.bloco) >= estado.blocos.len() {
+                    return Err(Erro::BlocoInexistente(a.bloco));
+                }
+                if !(estado.inicio..=estado.limite).contains(&a.dia) {
+                    return Err(Erro::DiaForaDoPlano(a.dia));
+                }
+            }
             Operacao::DefinirPlano {
                 inicio,
                 limite,
@@ -143,6 +176,50 @@ impl Operacao {
                     return Err(Erro::FasesInvalidas);
                 }
             }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// As operações do dia a dia do plano 3: agendadas, dias completos e dia resolvido.
+    fn aplicar_agenda(&self, estado: &mut Estado) -> Result<(), Erro> {
+        match self {
+            Operacao::Agendar(a) => {
+                let i = estado.agendadas.partition_point(|x| x < a);
+                // a chave é (assunto, parte): a mesma parte em outro dia ou bloco também repete
+                if estado
+                    .agendadas
+                    .iter()
+                    .any(|x| (x.assunto, x.parte) == (a.assunto, a.parte))
+                {
+                    return Err(Erro::AgendadaJaExiste(*a));
+                }
+                estado.agendadas.insert(i, *a);
+            }
+            Operacao::Desagendar(a) => {
+                let i = estado
+                    .agendadas
+                    .iter()
+                    .position(|x| x == a)
+                    .ok_or(Erro::AgendadaInexistente(*a))?;
+                estado.agendadas.remove(i);
+            }
+            Operacao::MarcarDiaCompleto(d) => {
+                let i = estado.dias_completos.partition_point(|x| x < d);
+                if estado.dias_completos.get(i) == Some(d) {
+                    return Err(Erro::DiaCompletoJaExiste(*d));
+                }
+                estado.dias_completos.insert(i, *d);
+            }
+            Operacao::DesmarcarDiaCompleto(d) => {
+                let i = estado
+                    .dias_completos
+                    .iter()
+                    .position(|x| x == d)
+                    .ok_or(Erro::DiaCompletoInexistente(*d))?;
+                estado.dias_completos.remove(i);
+            }
+            Operacao::DefinirDiaResolvido(d) => estado.dia_resolvido = *d,
             _ => {}
         }
         Ok(())
@@ -229,6 +306,11 @@ impl Operacao {
                 estado.tempo_livre_minutos_semana = *tempo_livre_minutos_semana;
             }
             Operacao::DefinirPerfil(perfil) => estado.perfil.clone_from(perfil),
+            Operacao::Agendar(_)
+            | Operacao::Desagendar(_)
+            | Operacao::MarcarDiaCompleto(_)
+            | Operacao::DesmarcarDiaCompleto(_)
+            | Operacao::DefinirDiaResolvido(_) => self.aplicar_agenda(estado)?,
         }
         Ok(())
     }
@@ -281,6 +363,14 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
         .feitas
         .iter()
         .map(|t| Operacao::DesmarcarFeita(*t))
+        .chain(estado.agendadas.iter().map(|a| Operacao::Desagendar(*a)))
+        .chain(
+            estado
+                .dias_completos
+                .iter()
+                .map(|d| Operacao::DesmarcarDiaCompleto(*d)),
+        )
+        .chain((estado.dia_resolvido.is_some()).then_some(Operacao::DefinirDiaResolvido(None)))
         .chain(
             estado
                 .filas
@@ -328,16 +418,31 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
                 .flatten()
                 .map(Operacao::CriarAssunto),
         )
-        .chain(plano.feitas.into_iter().map(Operacao::MarcarFeita));
+        .chain(plano.feitas.into_iter().map(Operacao::MarcarFeita))
+        .chain(plano.agendadas.into_iter().map(Operacao::Agendar))
+        .chain(
+            plano
+                .dias_completos
+                .into_iter()
+                .map(Operacao::MarcarDiaCompleto),
+        )
+        .chain(
+            plano
+                .dia_resolvido
+                .map(|d| Operacao::DefinirDiaResolvido(Some(d))),
+        );
     tirar.chain([definir]).chain(perfil).chain(por).collect()
 }
 
-/// O próximo id de assunto livre: um depois do maior das filas e das feitas. As feitas ficam
-/// depois que o assunto sai, e um id reusado herdaria as feitas do assunto apagado.
+/// O próximo id de assunto livre: um depois do maior das filas, das feitas e das agendadas. As
+/// feitas e as agendadas ficam depois que o assunto sai, e um id reusado as herdaria.
 #[must_use]
 pub fn proximo_assunto(estado: &Estado) -> AssuntoId {
     let filas = estado.filas.values().flatten().map(|a| a.id.0);
-    let maior = filas.chain(estado.feitas.iter().map(|t| t.assunto.0)).max();
+    let maior = filas
+        .chain(estado.feitas.iter().map(|t| t.assunto.0))
+        .chain(estado.agendadas.iter().map(|a| a.assunto.0))
+        .max();
     // no teto do u32, repete o id e `CriarAssunto` recusa, em vez de estourar
     AssuntoId(maior.map_or(1, |m| m.saturating_add(1)))
 }

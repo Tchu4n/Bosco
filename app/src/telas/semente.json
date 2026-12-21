@@ -252,5 +252,8 @@
     ]
   },
   "feitas": [],
-  "tempo_livre_minutos_semana": 0
+  "tempo_livre_minutos_semana": 0,
+  "agendadas": [],
+  "dias_completos": [],
+  "dia_resolvido": null
 }
