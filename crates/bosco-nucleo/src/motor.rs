@@ -467,6 +467,18 @@ pub struct Hoje {
     pub inicio_do_plano: Option<Date>,
     /// As Atrasadas de agora, em ordem de bloco.
     pub arrastadas: Vec<Arrasto>,
+    /// O dia está dourado no calendário.
+    pub dia_completo: bool,
+}
+
+impl Hoje {
+    /// Todas as tarefas do dia estão feitas (as Atrasadas e as agendadas contam), e há ao menos
+    /// uma: um dia sem tarefa nunca fecha.
+    #[must_use]
+    pub fn tudo_feito(&self) -> bool {
+        let mut tarefas = self.blocos.iter().flat_map(|b| &b.tarefas).peekable();
+        tarefas.peek().is_some() && tarefas.all(|t| t.feita)
+    }
 }
 
 /// A situação do `data` no `plano`.
@@ -506,6 +518,7 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
         blocos: Vec::new(),
         inicio_do_plano,
         arrastadas: Vec::new(),
+        dia_completo: plano.dias_completos.contains(&data),
     };
     let livre_com_agendada =
         situacao == Situacao::DiaLivre && plano.agendadas.iter().any(|a| a.dia == data);
@@ -572,6 +585,7 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
         blocos,
         inicio_do_plano,
         arrastadas,
+        dia_completo: plano.dias_completos.contains(&data),
     }
 }
 

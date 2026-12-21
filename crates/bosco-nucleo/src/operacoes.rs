@@ -3,13 +3,14 @@
 use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
-use jiff::civil::{Date, Weekday};
+use jiff::civil::{Date, DateTime, Weekday};
 
 use crate::modelo::{
     Agendada, Assunto, AssuntoId, Bloco, Estado, Fase, Materia, MateriaId, Perfil, Plano, Tarefa,
     TipoAssunto,
 };
 use crate::modelos;
+use crate::motor;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Operacao {
@@ -353,6 +354,54 @@ pub(crate) fn conferir_blocos(blocos: &[Bloco], dias_ativos: &[Weekday]) -> Resu
         return Err(Erro::BlocosSobrepostos);
     }
     Ok(())
+}
+
+/// O lote de marcar `tarefa` como feita: a marcação e, se ela fecha todas as tarefas do dia de
+/// `agora` (decisão D6 do plano 3), o `MarcarDiaCompleto`.
+#[must_use]
+pub fn marcar_feita(plano: &Plano, tarefa: Tarefa, agora: DateTime) -> Vec<Operacao> {
+    let marcar = Operacao::MarcarFeita(tarefa);
+    let dia = agora.date();
+    let mut depois = plano.clone();
+    let fecha = marcar.aplicar(&mut depois).is_ok()
+        && !plano.dias_completos.contains(&dia)
+        && motor::hoje(&depois, agora).tudo_feito();
+    let mut ops = vec![marcar];
+    if fecha {
+        ops.push(Operacao::MarcarDiaCompleto(dia));
+    }
+    ops
+}
+
+/// O Desfazer do toast do arrasto: prende a parte no bloco de `origem` (dia e bloco de onde ela
+/// saiu). Se a parte já estava agendada em outro lugar, sai de lá antes.
+#[must_use]
+pub fn prender_no_bloco(plano: &Plano, origem: Tarefa) -> Vec<Operacao> {
+    let mut ops: Vec<Operacao> = plano
+        .agendadas
+        .iter()
+        .filter(|a| (a.assunto, a.parte) == (origem.assunto, origem.parte))
+        .map(|a| Operacao::Desagendar(*a))
+        .collect();
+    ops.push(Operacao::Agendar(Agendada {
+        assunto: origem.assunto,
+        parte: origem.parte,
+        dia: origem.dia,
+        bloco: origem.bloco,
+    }));
+    ops
+}
+
+/// O lote de desmarcar `tarefa`: a desmarcação e, se o dia de `agora` estava dourado, o
+/// `DesmarcarDiaCompleto`.
+#[must_use]
+pub fn desmarcar_feita(plano: &Plano, tarefa: Tarefa, agora: DateTime) -> Vec<Operacao> {
+    let dia = agora.date();
+    let mut ops = vec![Operacao::DesmarcarFeita(tarefa)];
+    if plano.dias_completos.contains(&dia) {
+        ops.push(Operacao::DesmarcarDiaCompleto(dia));
+    }
+    ops
 }
 
 /// As operações que trocam `estado` por `plano`: tiram as feitas, os assuntos e as matérias

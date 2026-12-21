@@ -67,7 +67,7 @@ fn banco_novo_comeca_vazio() -> R {
     let hoje = invocar(&janela, "hoje", json!({ "agora": "2027-01-11T09:00:00" }))?;
     assert_eq!(
         hoje,
-        json!({ "situacao": "SemPlano", "blocos": [], "inicio_do_plano": null, "arrastadas": [] })
+        json!({ "situacao": "SemPlano", "blocos": [], "inicio_do_plano": null, "arrastadas": [], "dia_completo": false })
     );
     assert_eq!(invocar(&janela, "rascunho", json!({}))?, Value::Null);
     assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(false));
@@ -126,7 +126,11 @@ fn marcar_e_desmarcar() -> R {
         Ok(depois["estado"].clone())
     };
     assert_eq!(
-        invocar(&janela, "marcar_feita", json!({ "t": t }))?,
+        invocar(
+            &janela,
+            "marcar_feita",
+            json!({ "t": t, "agora": "2027-01-11T05:00:00" })
+        )?,
         Value::Null
     );
     assert_eq!(ver(&janela)?, "Feita");
@@ -136,7 +140,11 @@ fn marcar_e_desmarcar() -> R {
     assert_eq!(invocar(&janela, "refazer", json!({}))?, json!(true));
     assert_eq!(ver(&janela)?, "Feita");
     assert_eq!(
-        invocar(&janela, "desmarcar_feita", json!({ "t": t }))?,
+        invocar(
+            &janela,
+            "desmarcar_feita",
+            json!({ "t": t, "agora": "2027-01-11T05:00:00" })
+        )?,
         Value::Null
     );
     assert_eq!(ver(&janela)?, "Pendente");
@@ -370,6 +378,177 @@ fn comandos_de_padroes_do_assistente() -> R {
         json!({ "limite": "2027-11-07", "semanas": 8 }),
     )?;
     assert_eq!(d, json!("2027-09-12"));
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+const SEG: &str = "2026-12-14";
+
+/// As tarefas do dia de `agora`, como o `hoje` as mostra (com o bloco onde estão desenhadas).
+fn tarefas_de(janela: &WebviewWindow<MockRuntime>, agora: &str) -> R<Vec<Value>> {
+    let hoje = invocar(janela, "hoje", json!({ "agora": agora }))?;
+    let mut v = Vec::new();
+    for (i, b) in hoje["blocos"]
+        .as_array()
+        .ok_or("sem blocos")?
+        .iter()
+        .enumerate()
+    {
+        for t in b["tarefas"].as_array().ok_or("sem tarefas")? {
+            v.push(json!({ "dia": &agora[..10], "bloco": i, "assunto": t["assunto"], "parte": t["parte"] }));
+        }
+    }
+    Ok(v)
+}
+
+#[test]
+fn ontem_de_ponta_a_ponta() -> R {
+    let (caminho, banco) = banco("ontem")?;
+    let pasta = caminho.parent().ok_or("sem pasta")?.to_path_buf();
+    let (_app, janela) = app(banco, &pasta)?;
+    let seg = format!("{SEG}T07:00:00");
+    let tarefas = tarefas_de(&janela, &seg)?;
+    assert!(tarefas.len() >= 2);
+    // só a primeira fica aberta
+    for t in &tarefas[1..] {
+        invocar(&janela, "marcar_feita", json!({ "t": t, "agora": seg }))?;
+    }
+    let terca = "2026-12-15T09:00:00";
+    let f = invocar(&janela, "ficou_de_ontem", json!({ "agora": terca }))?;
+    assert_eq!(f["tarefas"].as_array().map(Vec::len), Some(1));
+    let aberta = f["tarefas"][0]["tarefa"].clone();
+    let destino = json!({ "Dia": { "dia": "2026-12-16", "bloco": 1 } });
+    let escolhas = json!([[aberta, destino]]);
+    // as leituras não gravam
+    let efeito = invocar(
+        &janela,
+        "efeito",
+        json!({ "escolhas": escolhas, "agora": terca }),
+    )?;
+    assert!(efeito.is_array());
+    assert_eq!(
+        invocar(
+            &janela,
+            "bloco_cheio",
+            json!({ "dia": "2026-12-16", "bloco": 1 })
+        )?,
+        json!(false)
+    );
+    invocar(
+        &janela,
+        "resolver_ficou_de_ontem",
+        json!({ "escolhas": escolhas, "agora": terca }),
+    )?;
+    assert_eq!(
+        invocar(&janela, "ficou_de_ontem", json!({ "agora": terca }))?,
+        Value::Null
+    );
+    let quarta = invocar(&janela, "hoje", json!({ "agora": "2026-12-16T05:00:00" }))?;
+    let na_tarde = quarta["blocos"][1]["tarefas"]
+        .as_array()
+        .ok_or("sem tarde")?;
+    assert!(na_tarde.iter().any(|t| t["assunto"] == aberta["assunto"]));
+    assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
+    let de_novo = invocar(&janela, "ficou_de_ontem", json!({ "agora": terca }))?;
+    assert_eq!(de_novo["tarefas"].as_array().map(Vec::len), Some(1));
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn prender_e_desfazer() -> R {
+    let (caminho, banco) = banco("prender")?;
+    let pasta = caminho.parent().ok_or("sem pasta")?.to_path_buf();
+    let (_app, janela) = app(banco, &pasta)?;
+    // a Manhã acabou às 10:50: a tarefa aberta dela aparece na Tarde como Atrasada
+    let agora = json!({ "agora": "2026-12-14T12:00:00" });
+    let antes = invocar(&janela, "hoje", agora.clone())?;
+    let arrasto = antes["arrastadas"].get(0).ok_or("sem arrasto")?.clone();
+    assert_eq!(arrasto["tarefa"]["bloco"], 0);
+    invocar(
+        &janela,
+        "prender_no_bloco",
+        json!({ "t": arrasto["tarefa"] }),
+    )?;
+    let preso = invocar(&janela, "hoje", agora.clone())?;
+    assert_eq!(preso["arrastadas"], json!([]));
+    let manha = preso["blocos"][0]["tarefas"]
+        .as_array()
+        .ok_or("sem manhã")?;
+    assert!(
+        manha
+            .iter()
+            .any(|t| t["assunto"] == arrasto["tarefa"]["assunto"])
+    );
+    assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
+    assert_eq!(invocar(&janela, "hoje", agora)?, antes);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn dourado_pelo_comando() -> R {
+    let (caminho, banco) = banco("dourado")?;
+    let pasta = caminho.parent().ok_or("sem pasta")?.to_path_buf();
+    let (_app, janela) = app(banco, &pasta)?;
+    let agora = format!("{SEG}T07:00:00");
+    let dourado = |janela: &WebviewWindow<MockRuntime>| -> R<bool> {
+        let m = invocar(
+            janela,
+            "mes",
+            json!({ "ano": 2026, "mes": 12, "hoje": SEG }),
+        )?;
+        let d = m["dias"]
+            .as_array()
+            .and_then(|ds| ds.iter().find(|d| d["dia"] == SEG));
+        Ok(d.ok_or("sem o dia")?["dourado"] == true)
+    };
+    let tarefas = tarefas_de(&janela, &agora)?;
+    let (ultima, resto) = tarefas.split_last().ok_or("sem tarefas")?;
+    for t in resto {
+        invocar(&janela, "marcar_feita", json!({ "t": t, "agora": agora }))?;
+    }
+    assert!(!dourado(&janela)?);
+    invocar(
+        &janela,
+        "marcar_feita",
+        json!({ "t": ultima, "agora": agora }),
+    )?;
+    assert!(dourado(&janela)?);
+    assert_eq!(
+        invocar(&janela, "hoje", json!({ "agora": agora }))?["dia_completo"],
+        true
+    );
+    invocar(
+        &janela,
+        "desmarcar_feita",
+        json!({ "t": ultima, "agora": agora }),
+    )?;
+    assert!(!dourado(&janela)?);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn bloco_que_comeca() -> R {
+    let (caminho, banco) = banco("comeca")?;
+    let pasta = caminho.parent().ok_or("sem pasta")?.to_path_buf();
+    let (_app, janela) = app(banco, &pasta)?;
+    let atual = |agora: &str| -> R<Option<usize>> {
+        let h = invocar(&janela, "hoje", json!({ "agora": agora }))?;
+        Ok(h["blocos"]
+            .as_array()
+            .ok_or("sem blocos")?
+            .iter()
+            .position(|b| {
+                b["tarefas"]
+                    .as_array()
+                    .is_some_and(|ts| ts.iter().any(|t| t["estado"] == "Atual"))
+            }))
+    };
+    // o exemplo só tem tarefa na Manhã e na Noite (a Tarde é de Física, sem assunto)
+    assert_ne!(atual("2026-12-14T18:59:00")?, Some(2));
+    assert_eq!(atual("2026-12-14T19:00:00")?, Some(2));
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }

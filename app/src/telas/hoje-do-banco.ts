@@ -77,13 +77,13 @@ export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes): DadosHoje {
 type Marcador = Pick<typeof commands, 'marcarFeita' | 'desmarcarFeita'>;
 
 /** Marca a tarefa, ou a desmarca se já estava feita; devolve o texto do aviso. */
-export async function alternar(c: Marcador, dia: string, t: TarefaDeHoje): Promise<string> {
+export async function alternar(c: Marcador, dia: string, t: TarefaDeHoje, agora: string): Promise<string> {
   const id = { dia, bloco: t.bloco, assunto: t.assunto, parte: t.parte };
   if (t.feita) {
-    await c.desmarcarFeita(id);
+    await c.desmarcarFeita(id, agora);
     return `Desmarcada: ${t.nome}`;
   }
-  await c.marcarFeita(id);
+  await c.marcarFeita(id, agora);
   return `Feita: ${t.nome}`;
 }
 
@@ -95,7 +95,7 @@ const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** O dia de agora, sempre atual: consulta `versao_dados` a cada 500 ms (o único efeito). */
 export function usarHoje() {
   // o dia (`dia`) é o da mesma leitura que trouxe os blocos: título e blocos nunca discordam.
-  const [lido, setLido] = useState<{ hoje: Hoje; dia: string }>({ hoje: { situacao: 'SemPlano', blocos: [], inicio_do_plano: null, arrastadas: [] }, dia: dataLocal() });
+  const [lido, setLido] = useState<{ hoje: Hoje; dia: string }>({ hoje: { situacao: 'SemPlano', blocos: [], inicio_do_plano: null, arrastadas: [], dia_completo: false }, dia: dataLocal() });
   const [aviso, setAviso] = useState<{ texto: string }>();
   // a `versao_dados` logo depois da nossa gravação; se mudar, outra conexão gravou e o aviso perde o sentido
   const versaoDoAviso = useRef<string | undefined>(undefined);
@@ -167,7 +167,7 @@ export function usarHoje() {
       if (ocupado.current) return; // clique duplo: `t.feita` é do render antigo e repetiria o comando
       ocupado.current = true;
       try {
-        const texto = await alternar(commands, lido.dia, t);
+        const texto = await alternar(commands, lido.dia, t, agoraLocal());
         versaoDoAviso.current = await commands.versaoDados();
         setAviso({ texto });
       } catch (e) {

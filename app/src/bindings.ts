@@ -49,19 +49,62 @@ export const commands = {
 	 */
 	comecar: (r: Rascunho_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("comecar", { r }, options),
 	/**
-	 * Marca a tarefa como feita, num lote da pessoa.
+	 * O que ficou aberto nos dias anteriores a `agora`, para a janela "Ficou de ontem".
+	 * 
+	 * # Errors
+	 * O banco não pôde ser lido.
+	 */
+	ficouDeOntem: (agora: string, options?: InvokeOptions) => __TAURI_INVOKE<FicouDeOntem_Serialize | null>("ficou_de_ontem", { agora }, options),
+	/**
+	 * O efeito das `escolhas` nas matérias, comparado com o plano em que tudo tivesse sido feito.
+	 * 
+	 * # Errors
+	 * O banco não pôde ser lido.
+	 */
+	efeito: (escolhas: ([Tarefa, Destino])[], agora: string, options?: InvokeOptions) => __TAURI_INVOKE<Efeito_Serialize[]>("efeito", { escolhas, agora }, options),
+	/**
+	 * O bloco `bloco` do `dia` já tem tarefa (o aviso de "dia cheio").
+	 * 
+	 * # Errors
+	 * O banco não pôde ser lido.
+	 */
+	blocoCheio: (dia: string, bloco: number, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("bloco_cheio", { dia, bloco }, options),
+	/**
+	 * O mês `mes` de `ano`, com os dias dourados e as cores das matérias.
+	 * 
+	 * # Errors
+	 * O banco não pôde ser lido.
+	 */
+	mes: (ano: number, mes: number, hoje: string, options?: InvokeOptions) => __TAURI_INVOKE<Mes>("mes", { ano, mes, hoje }, options),
+	/**
+	 * Grava as respostas do "Ficou de ontem" e o dia resolvido, num lote só da pessoa.
+	 * 
+	 * # Errors
+	 * Um dia escolhido fora do plano ou o banco não gravou; nada muda.
+	 */
+	resolverFicouDeOntem: (escolhas: ([Tarefa, Destino])[], agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("resolver_ficou_de_ontem", { escolhas, agora }, options),
+	/**
+	 * O Desfazer do toast do arrasto: prende a tarefa no bloco de onde ela saiu (`t` é a célula de
+	 * origem, `Arrasto.tarefa`).
+	 * 
+	 * # Errors
+	 * O assunto, a parte ou o bloco não existem, ou o banco não gravou; nada muda.
+	 */
+	prenderNoBloco: (t: Tarefa, options?: InvokeOptions) => __TAURI_INVOKE<null>("prender_no_bloco", { t }, options),
+	/**
+	 * Marca a tarefa como feita, num lote da pessoa; se fecha o dia de `agora`, o mesmo lote o doura.
 	 * 
 	 * # Errors
 	 * Tarefa já feita, assunto que não existe ou o banco não gravou; nada muda.
 	 */
-	marcarFeita: (t: Tarefa, options?: InvokeOptions) => __TAURI_INVOKE<null>("marcar_feita", { t }, options),
+	marcarFeita: (t: Tarefa, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("marcar_feita", { t, agora }, options),
 	/**
-	 * Desmarca a tarefa feita, num lote da pessoa.
+	 * Desmarca a tarefa feita, num lote da pessoa; se o dia de `agora` estava dourado, tira o dourado.
 	 * 
 	 * # Errors
 	 * A tarefa não estava feita ou o banco não gravou; nada muda.
 	 */
-	desmarcarFeita: (t: Tarefa, options?: InvokeOptions) => __TAURI_INVOKE<null>("desmarcar_feita", { t }, options),
+	desmarcarFeita: (t: Tarefa, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("desmarcar_feita", { t, agora }, options),
 	/**
 	 * Cria um assunto no fim da fila da matéria.
 	 * 
@@ -143,6 +186,19 @@ export const tauriEvents = {
 };
 
 /* Types */
+/**  Uma tarefa que ficou aberta. */
+export type Aberta = {
+	/**  No dia e no bloco para os quais foi planejada. */
+	tarefa: Tarefa,
+	nome: string,
+	materia: string,
+	materia_cor: string,
+	/**  A duração do bloco para o qual foi planejada. */
+	minutos: number,
+	/**  O destino que já vem marcado. */
+	padrao: Destino,
+};
+
 /**  Dia e mês, sem ano. */
 export type Aniversario = {
 	dia: number,
@@ -274,6 +330,55 @@ export type Conferencia_Serialize = {
 /**  O que uma célula (dia × bloco) da grade semanal recebe. */
 export type Conteudo = ({ Materia: MateriaId }) & { AtividadeFixa?: never } | "Revisao" | "Simulado" | ({ AtividadeFixa: string }) & { Materia?: never } | "Livre";
 
+/**  Para onde a tarefa aberta vai. */
+export type Destino = "TempoLivre" | { Dia: {
+	dia: string,
+	bloco: number,
+} } | "FilaAnda";
+
+export type DiaDoMes = {
+	dia: string,
+	dourado: boolean,
+	hoje: boolean,
+	/**
+	 *  A cor de cada matéria do dia, como gravada (`materia/mat`), sem repetir: das feitas, nos
+	 *  dias que passaram; do motor, de `hoje` em diante.
+	 */
+	cores: string[],
+};
+
+/**
+ *  Quanto a previsão de uma matéria muda, comparada com o plano em que as tarefas tivessem
+ *  sido feitas.
+ */
+export type Efeito = Efeito_Serialize | Efeito_Deserialize;
+
+/**
+ *  Quanto a previsão de uma matéria muda, comparada com o plano em que as tarefas tivessem
+ *  sido feitas.
+ */
+export type Efeito_Deserialize = {
+	materia: MateriaId,
+	nome: string,
+	/**  Dias a mais (negativo: a menos); 0 se a matéria não termina num dos dois planos. */
+	dias: number,
+	/**  Quando a matéria termina com as escolhas; `None` se não termina. */
+	termina?: string | null,
+};
+
+/**
+ *  Quanto a previsão de uma matéria muda, comparada com o plano em que as tarefas tivessem
+ *  sido feitas.
+ */
+export type Efeito_Serialize = {
+	materia: MateriaId,
+	nome: string,
+	/**  Dias a mais (negativo: a menos); 0 se a matéria não termina num dos dois planos. */
+	dias: number,
+	/**  Quando a matéria termina com as escolhas; `None` se não termina. */
+	termina: string | null,
+};
+
 export type EstadoTarefa = "Pendente" | 
 /**  A primeira aberta, e não Atrasada, do bloco em que `agora` está. */
 "Atual" | "Feita" | 
@@ -303,6 +408,29 @@ export type Fase_Serialize = {
 	grade: Celula_Serialize[] | null,
 };
 
+/**  O que a janela mostra. */
+export type FicouDeOntem = FicouDeOntem_Serialize | FicouDeOntem_Deserialize;
+
+/**  O que a janela mostra. */
+export type FicouDeOntem_Deserialize = {
+	/**  O último dia com tarefa aberta ("Segunda terminou com 1 tarefa aberta"). */
+	dia: string,
+	/**  Em ordem de dia e bloco. */
+	tarefas: Aberta[],
+	/**  O "No próximo tempo livre"; `None` se não há nenhum até a data limite. */
+	tempo_livre?: [string, number] | null,
+};
+
+/**  O que a janela mostra. */
+export type FicouDeOntem_Serialize = {
+	/**  O último dia com tarefa aberta ("Segunda terminou com 1 tarefa aberta"). */
+	dia: string,
+	/**  Em ordem de dia e bloco. */
+	tarefas: Aberta[],
+	/**  O "No próximo tempo livre"; `None` se não há nenhum até a data limite. */
+	tempo_livre: [string, number] | null,
+};
+
 export type Hoje = Hoje_Serialize | Hoje_Deserialize;
 
 export type Hoje_Deserialize = {
@@ -313,6 +441,8 @@ export type Hoje_Deserialize = {
 	inicio_do_plano?: string | null,
 	/**  As Atrasadas de agora, em ordem de bloco. */
 	arrastadas: Arrasto[],
+	/**  O dia está dourado no calendário. */
+	dia_completo: boolean,
 };
 
 export type Hoje_Serialize = {
@@ -323,6 +453,8 @@ export type Hoje_Serialize = {
 	inicio_do_plano: string | null,
 	/**  As Atrasadas de agora, em ordem de bloco. */
 	arrastadas: Arrasto[],
+	/**  O dia está dourado no calendário. */
+	dia_completo: boolean,
 };
 
 /**
@@ -378,6 +510,15 @@ export type MateriaId = number;
 export type MateriaSemAssuntos = {
 	id: MateriaId,
 	nome: string,
+};
+
+export type Mes = {
+	/**  Todos os dias do mês, em ordem. */
+	dias: DiaDoMes[],
+	/**  O mês anterior ainda tem dias dentro do plano. */
+	anterior: boolean,
+	/**  O mês seguinte ainda tem dias dentro do plano. */
+	seguinte: boolean,
 };
 
 /**  Com o que o plano começa: a grade, as fases e as matérias do ENEM, ou nada. */

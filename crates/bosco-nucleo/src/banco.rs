@@ -399,6 +399,19 @@ impl Banco {
         self.gravar_lote(lote.autor, |_| Ok(lote.operacoes))
     }
 
+    /// Como `aplicar`, mas as operações saem do estado relido dentro da transação: o que um
+    /// comando decide (dia completo, prender no bloco) nunca vem de um estado velho.
+    ///
+    /// # Errors
+    /// `montar` falhou, lote vazio, operação recusada ou falha do SQLite; o estado não muda.
+    pub fn aplicar_montando(
+        &mut self,
+        autor: Autor,
+        montar: impl FnOnce(&Estado) -> Result<Vec<Operacao>, Erro>,
+    ) -> Result<u64, Erro> {
+        self.gravar_lote(autor, montar)
+    }
+
     /// Cria os assuntos `nomes` no fim da fila da matéria com o nome exato `materia`, num lote
     /// só, e devolve o número do lote. Os ids saem do estado relido dentro da transação.
     ///
