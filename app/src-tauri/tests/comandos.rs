@@ -67,7 +67,7 @@ fn banco_novo_comeca_vazio() -> R {
     let hoje = invocar(&janela, "hoje", json!({ "agora": "2027-01-11T09:00:00" }))?;
     assert_eq!(
         hoje,
-        json!({ "situacao": "SemPlano", "blocos": [], "inicio_do_plano": null })
+        json!({ "situacao": "SemPlano", "blocos": [], "inicio_do_plano": null, "arrastadas": [] })
     );
     assert_eq!(invocar(&janela, "rascunho", json!({}))?, Value::Null);
     assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(false));
@@ -92,10 +92,10 @@ fn hoje_devolve_o_dia_do_banco() -> R {
     Ok(())
 }
 
-/// A primeira tarefa do bloco que tiver alguma, num dia de estudo às 12h (entre blocos, então
-/// nenhuma é a Atual).
+/// A primeira tarefa do bloco que tiver alguma, num dia de estudo às 5h (antes do primeiro
+/// bloco, então nenhuma é a Atual nem a Atrasada).
 fn primeira_tarefa(janela: &WebviewWindow<MockRuntime>) -> R<(Value, Value)> {
-    let hoje = invocar(janela, "hoje", json!({ "agora": "2027-01-11T12:00:00" }))?;
+    let hoje = invocar(janela, "hoje", json!({ "agora": "2027-01-11T05:00:00" }))?;
     let (bloco, tarefa) = hoje["blocos"]
         .as_array()
         .and_then(|bs| {

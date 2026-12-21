@@ -149,6 +149,17 @@ export type Aniversario = {
 	mes: number,
 };
 
+/**
+ *  Uma tarefa arrastada para o próximo bloco, para o toast "<de> não terminou · <nome> foi
+ *  para <para>". A `tarefa` está no bloco de onde saiu: é o que o Desfazer agenda.
+ */
+export type Arrasto = {
+	tarefa: Tarefa,
+	nome: string,
+	de: string,
+	para: string,
+};
+
 export type AssuntoId = number;
 
 export type AvisoRascunho = 
@@ -168,15 +179,40 @@ export type Bloco = {
 };
 
 /**  Um bloco do dia, com as tarefas que o motor pôs nele. */
-export type BlocoDoDia = {
+export type BlocoDoDia = BlocoDoDia_Serialize | BlocoDoDia_Deserialize;
+
+/**  Um bloco do dia, com as tarefas que o motor pôs nele. */
+export type BlocoDoDia_Deserialize = {
 	nome: string,
 	inicio: string,
 	fim: string,
 	/**  A hora de `agora` está dentro de [início, fim). */
 	agora: boolean,
-	tarefas: TarefaDeHoje[],
+	tarefas: TarefaDeHoje_Deserialize[],
 	/**  As matérias que a grade põe neste bloco hoje e que não têm nada a encaixar. */
 	sem_assuntos: MateriaSemAssuntos[],
+	/**  O começo do bloco, quando ele tem uma Atual: a pílula dela conta desde aí (D5). */
+	cronometro_desde?: string | null,
+	/**  A soma dos `minutos` das tarefas do bloco, Atrasadas incluídas. */
+	minutos_planejados: number,
+	minutos_feitos: number,
+};
+
+/**  Um bloco do dia, com as tarefas que o motor pôs nele. */
+export type BlocoDoDia_Serialize = {
+	nome: string,
+	inicio: string,
+	fim: string,
+	/**  A hora de `agora` está dentro de [início, fim). */
+	agora: boolean,
+	tarefas: TarefaDeHoje_Serialize[],
+	/**  As matérias que a grade põe neste bloco hoje e que não têm nada a encaixar. */
+	sem_assuntos: MateriaSemAssuntos[],
+	/**  O começo do bloco, quando ele tem uma Atual: a pílula dela conta desde aí (D5). */
+	cronometro_desde: string | null,
+	/**  A soma dos `minutos` das tarefas do bloco, Atrasadas incluídas. */
+	minutos_planejados: number,
+	minutos_feitos: number,
 };
 
 export type Celula = Celula_Serialize | Celula_Deserialize;
@@ -238,10 +274,11 @@ export type Conferencia_Serialize = {
 /**  O que uma célula (dia × bloco) da grade semanal recebe. */
 export type Conteudo = ({ Materia: MateriaId }) & { AtividadeFixa?: never } | "Revisao" | "Simulado" | ({ AtividadeFixa: string }) & { Materia?: never } | "Livre";
 
-/**  Nesta fatia só estes três; Atrasada, arrasto e cronômetro ficam para a fatia 2 (D6). */
 export type EstadoTarefa = "Pendente" | 
-/**  A primeira não feita do bloco em que `agora` está. */
-"Atual" | "Feita";
+/**  A primeira aberta, e não Atrasada, do bloco em que `agora` está. */
+"Atual" | "Feita" | 
+/**  Aberta num bloco que já acabou: aparece no próximo bloco do dia que não acabou (D3). */
+"Atrasada";
 
 /**  Trecho do plano. `grade: None` herda a grade da fase anterior. */
 export type Fase = Fase_Serialize | Fase_Deserialize;
@@ -271,17 +308,21 @@ export type Hoje = Hoje_Serialize | Hoje_Deserialize;
 export type Hoje_Deserialize = {
 	situacao: Situacao,
 	/**  Vazio fora de `DiaDeEstudo`. */
-	blocos: BlocoDoDia[],
+	blocos: BlocoDoDia_Deserialize[],
 	/**  O primeiro dia do plano; `None` sem plano. */
 	inicio_do_plano?: string | null,
+	/**  As Atrasadas de agora, em ordem de bloco. */
+	arrastadas: Arrasto[],
 };
 
 export type Hoje_Serialize = {
 	situacao: Situacao,
 	/**  Vazio fora de `DiaDeEstudo`. */
-	blocos: BlocoDoDia[],
+	blocos: BlocoDoDia_Serialize[],
 	/**  O primeiro dia do plano; `None` sem plano. */
 	inicio_do_plano: string | null,
+	/**  As Atrasadas de agora, em ordem de bloco. */
+	arrastadas: Arrasto[],
 };
 
 /**
@@ -505,7 +546,10 @@ export type Tarefa = {
 };
 
 /**  Uma tarefa de hoje, com o que a tela precisa para desenhá-la. */
-export type TarefaDeHoje = {
+export type TarefaDeHoje = TarefaDeHoje_Serialize | TarefaDeHoje_Deserialize;
+
+/**  Uma tarefa de hoje, com o que a tela precisa para desenhá-la. */
+export type TarefaDeHoje_Deserialize = {
 	bloco: number,
 	assunto: AssuntoId,
 	nome: string,
@@ -520,6 +564,32 @@ export type TarefaDeHoje = {
 	blocos: number,
 	feita: boolean,
 	estado: EstadoTarefa,
+	/**  O nome do bloco de onde a Atrasada veio; `None` nas outras. */
+	origem?: string | null,
+	/**  A duração do bloco para o qual a tarefa foi planejada (a feita: o bloco em que foi marcada). */
+	minutos: number,
+};
+
+/**  Uma tarefa de hoje, com o que a tela precisa para desenhá-la. */
+export type TarefaDeHoje_Serialize = {
+	bloco: number,
+	assunto: AssuntoId,
+	nome: string,
+	materia: string,
+	/**  Token de cor do tema da matéria, como `materia/mat`; vazio em matéria antiga. */
+	materia_cor: string,
+	/**  Nome do ícone da matéria; vazio em matéria antiga. */
+	materia_icone: string,
+	tipo: TipoAssunto,
+	/**  Parte do assunto, de 1 a `blocos`. */
+	parte: number,
+	blocos: number,
+	feita: boolean,
+	estado: EstadoTarefa,
+	/**  O nome do bloco de onde a Atrasada veio; `None` nas outras. */
+	origem: string | null,
+	/**  A duração do bloco para o qual a tarefa foi planejada (a feita: o bloco em que foi marcada). */
+	minutos: number,
 };
 
 /**  O que o assunto pede da pessoa; Aula é o padrão. */

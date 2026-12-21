@@ -65,7 +65,7 @@ export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes): DadosHoje {
           detalhe: tiposDeAssunto.find((x) => x.valor === t.tipo)?.rotulo ?? '',
           materia: { nome: t.materia, cor: cores.fundo, corTexto: cores.texto, Icone: iconeDaMateria(t.materia_icone) },
           duracao: '',
-          estado: t.estado === 'Atual' ? 'atual' : t.estado === 'Feita' ? 'feita' : 'pendente',
+          estado: t.estado === 'Atual' ? 'atual' : t.estado === 'Feita' ? 'feita' : t.estado === 'Atrasada' ? 'atrasada' : 'pendente',
           chave: `${t.bloco}-${t.assunto}-${t.parte}`,
           aoAlternar: acoes && (() => acoes.alternar(t)),
         };
@@ -95,7 +95,7 @@ const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** O dia de agora, sempre atual: consulta `versao_dados` a cada 500 ms (o único efeito). */
 export function usarHoje() {
   // o dia (`dia`) é o da mesma leitura que trouxe os blocos: título e blocos nunca discordam.
-  const [lido, setLido] = useState<{ hoje: Hoje; dia: string }>({ hoje: { situacao: 'SemPlano', blocos: [], inicio_do_plano: null }, dia: dataLocal() });
+  const [lido, setLido] = useState<{ hoje: Hoje; dia: string }>({ hoje: { situacao: 'SemPlano', blocos: [], inicio_do_plano: null, arrastadas: [] }, dia: dataLocal() });
   const [aviso, setAviso] = useState<{ texto: string }>();
   // a `versao_dados` logo depois da nossa gravação; se mudar, outra conexão gravou e o aviso perde o sentido
   const versaoDoAviso = useRef<string | undefined>(undefined);
