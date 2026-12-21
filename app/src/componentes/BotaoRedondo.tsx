@@ -1,0 +1,30 @@
+import { ActionIcon } from '@mantine/core';
+import type { Icon } from '@phosphor-icons/react';
+
+import c from '../telas/Hoje.module.css';
+import a from './adesivo.module.css';
+
+type PropsRedondo = { rotulo: string; Icone: Icon; cor?: string; tamanho?: number; icone?: number; aoClicar?: () => void };
+
+export function BotaoRedondo({ rotulo, Icone, cor = 'var(--fundo-superficie)', tamanho = 34, icone = 20, aoClicar }: PropsRedondo) {
+  return (
+    <ActionIcon
+      onClick={aoClicar}
+      className={[a.adesivo, c.redondo].join(' ')}
+      aria-label={rotulo}
+      radius="xl"
+      vars={() => ({
+        root: {
+          '--ai-size': `${tamanho}px`,
+          '--ai-bg': cor,
+          '--ai-hover': cor,
+          '--ai-color': 'var(--contorno)',
+          '--ai-hover-color': 'var(--contorno)',
+          '--ai-bd': '0 solid transparent',
+        },
+      })}
+    >
+      <Icone size={icone} />
+    </ActionIcon>
+  );
+}

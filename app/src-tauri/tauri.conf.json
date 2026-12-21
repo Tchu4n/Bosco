@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [
-      { "title": "Bosco", "width": 1440, "height": 900, "minWidth": 1280, "minHeight": 720 }
+      { "title": "Bosco", "width": 1440, "height": 900, "minWidth": 1280, "minHeight": 720, "decorations": false }
     ],
     "security": {
       "csp": {
