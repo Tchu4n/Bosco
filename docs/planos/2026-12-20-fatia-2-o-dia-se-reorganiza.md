@@ -2,12 +2,12 @@
 title: "Plano 3: fatia 2, o dia se reorganiza"
 date: 2026-12-20
 tags: [plano, nucleo, hoje, reorganizacao]
-status: proposto
+status: aprovado
 ---
 
 # Plano 3: fatia 2, o dia se reorganiza
 
-> **Para agentes:** use superpowers:subagent-driven-development, com o prompt-modelo e o prompt de revisor do [kit](2026-12-14-kit-claude-code.md). Passos com `- [ ]`. **Proposto em 2026-12-20; espera a aprovação do dono, com as decisões D1 a D8.** Roda numa branch própria, criada pelo dono.
+> **Para agentes:** use superpowers:subagent-driven-development, com o prompt-modelo e o prompt de revisor do [kit](2026-12-14-kit-claude-code.md). Passos com `- [ ]`. **Aprovado pelo dono em 2026-12-21, com as decisões D1 a D8 como estão.** Roda numa branch própria, criada pelo dono.
 
 **Meta:** o Hoje acompanha o dia de verdade. A tarefa que não coube na manhã passa para a tarde, com aviso e Desfazer. A tarefa atual mostra o tempo andando. O que ficou aberto ontem é resolvido numa janela, que mostra o efeito antes de aplicar. O dia todo feito vira dourado no calendário do Mês. E a janela perde a faixa preta do Windows.
 
@@ -30,7 +30,7 @@ A fatia 2 do Plano 2 foi dividida em duas (D1). As fatias seguintes andam uma ca
 | 5. Lembretes | Plano 6 | Pendências, notificações e sino, aniversário |
 | 6 em diante | depois | Planejamento (fases e metas), revisão, simulados, desempenho, assistente de IA, Mais detalhes |
 
-## Decisões (propostas; o dono aprova)
+## Decisões (aprovadas pelo dono em 2026-12-21)
 
 As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pela regra do `CLAUDE.md`.
 
@@ -52,7 +52,7 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
   - **"Num dia que eu escolher":** o campo de data com máscara (D7 do Plano 2) e o bloco. Vale de hoje até a data limite. Se o bloco já tem tarefa, aparece um aviso vermelho, mas a escolha continua possível.
   - **Fechar no X** é igual a "A fila anda" para todas. Toda resposta grava `dia_resolvido = ontem` no mesmo lote, e o Desfazer traz a janela de volta.
   - **"Não perguntar de novo" não aparece nesta fatia.** A tela diz que a escolha "muda em Configuração", e a Configuração só chega na fatia 4. Sem ela, a pessoa não teria como voltar atrás.
-- **D5. O cronômetro conta desde o começo do bloco.** É o que a tela mostra: a tarde começa às 14:00 e, às 14:05, a Atual diz "0:05 de 2h30".
+- **D5. A pílula da Atual conta desde o começo do bloco.** O relógio grande do Hoje continua mostrando a hora, como já faz. O que conta o tempo é só a pílula pequena da tarefa Atual, como na tela: a tarde começa às 14:00 e, às 14:05, ela diz "ATUAL · 0:05 de 2h30" (confirmado pelo dono em 2026-12-21).
   - A **Atual** é a primeira tarefa aberta do bloco de agora que não é Atrasada.
   - Passado o tempo da tarefa, ele continua contando ("2:40 de 2h30").
   - Não tem botão de começar nem de parar; esse cronômetro é o dos Simulados.
