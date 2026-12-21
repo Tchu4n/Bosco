@@ -566,7 +566,10 @@ export type TarefaDeHoje_Deserialize = {
 	estado: EstadoTarefa,
 	/**  O nome do bloco de onde a Atrasada veio; `None` nas outras. */
 	origem?: string | null,
-	/**  A duração do bloco para o qual a tarefa foi planejada (a feita: o bloco em que foi marcada). */
+	/**
+	 *  A duração do bloco para o qual a tarefa foi planejada. A feita marcada fora de um bloco
+	 *  da sua matéria (a Atrasada feita) conta o último bloco da matéria antes dele, no dia.
+	 */
 	minutos: number,
 };
 
@@ -588,7 +591,10 @@ export type TarefaDeHoje_Serialize = {
 	estado: EstadoTarefa,
 	/**  O nome do bloco de onde a Atrasada veio; `None` nas outras. */
 	origem: string | null,
-	/**  A duração do bloco para o qual a tarefa foi planejada (a feita: o bloco em que foi marcada). */
+	/**
+	 *  A duração do bloco para o qual a tarefa foi planejada. A feita marcada fora de um bloco
+	 *  da sua matéria (a Atrasada feita) conta o último bloco da matéria antes dele, no dia.
+	 */
 	minutos: number,
 };
 

@@ -89,7 +89,6 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
         &presas,
         inicio,
     );
-    let livre = u32::from(plano.tempo_livre_minutos_semana);
     let blocos = blocos_do_plano(plano);
     // shortcut: perto de Date::MIN não há segunda anterior e a semana começa no próprio dia; irrelevante fora dessa borda.
     let mut segunda = inicio
@@ -97,24 +96,12 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
         .first_of_week()
         .map_or(inicio, jiff::civil::ISOWeekDate::date);
     while !filas.values().all(VecDeque::is_empty) {
-        let mut celulas: Vec<(Date, u8, MateriaId)> = segunda
-            .series(1.day())
-            .take(7)
-            .flat_map(|dia| {
-                grade_do_dia(&plano.fases, &grades, repetida, fim_do_plano, dia)
-                    .iter()
-                    .filter_map(move |c| match c.conteudo {
-                        Conteudo::Materia(m)
-                            if c.dia_semana == dia.weekday() && dia_ativo(plano, dia) =>
-                        {
-                            Some((dia, c.bloco, m))
-                        }
-                        _ => None,
-                    })
-            })
-            .collect();
-        celulas.sort_unstable();
-        deixar_livre(&mut celulas, &blocos, livre);
+        let (celulas, _) = celulas_da_semana(
+            plano,
+            |dia| grade_do_dia(&plano.fases, &grades, repetida, fim_do_plano, dia),
+            &blocos,
+            segunda,
+        );
 
         let mut encaixou = false;
         for (dia, bloco, m) in celulas {
@@ -174,7 +161,7 @@ fn grades_do_plano(plano: &Plano) -> (Vec<Option<&[Celula]>>, Option<&[Celula]>,
 }
 
 /// Os blocos do plano; sem nenhum gravado (banco do Plano 1), os padrão, como nos dias ativos.
-fn blocos_do_plano(plano: &Plano) -> Cow<'_, [Bloco]> {
+pub(crate) fn blocos_do_plano(plano: &Plano) -> Cow<'_, [Bloco]> {
     if plano.blocos.is_empty() {
         Cow::Owned(modelos::blocos_padrao())
     } else {
@@ -183,7 +170,7 @@ fn blocos_do_plano(plano: &Plano) -> Cow<'_, [Bloco]> {
 }
 
 /// Dia em que a pessoa estuda. Sem `dias_ativos` (estado gravado antes de eles existirem), todos.
-fn dia_ativo(plano: &Plano, dia: Date) -> bool {
+pub(crate) fn dia_ativo(plano: &Plano, dia: Date) -> bool {
     plano.dias_ativos.is_empty() || plano.dias_ativos.contains(&dia.weekday())
 }
 
@@ -231,11 +218,7 @@ fn ocupadas<'a>(
         if t.dia < inicio || presas.contains(&(t.assunto, t.parte)) {
             continue;
         }
-        let blocos: Vec<u8> = grade_do_dia(t.dia)
-            .iter()
-            .filter(|c| c.dia_semana == t.dia.weekday() && c.conteudo == Conteudo::Materia(m))
-            .map(|c| c.bloco)
-            .collect();
+        let blocos = blocos_da_materia(grade_do_dia(t.dia), t.dia, m);
         if blocos.contains(&t.bloco) {
             ocupadas.insert((t.dia, t.bloco, m));
         } else {
@@ -254,18 +237,83 @@ fn ocupadas<'a>(
     ocupadas
 }
 
+/// Os blocos que a grade dá à matéria `m` no `dia`, em ordem.
+fn blocos_da_materia(grade: &[Celula], dia: Date, m: MateriaId) -> Vec<u8> {
+    let mut blocos: Vec<u8> = grade
+        .iter()
+        .filter(|c| c.dia_semana == dia.weekday() && c.conteudo == Conteudo::Materia(m))
+        .map(|c| c.bloco)
+        .collect();
+    blocos.sort_unstable();
+    blocos
+}
+
+/// As células (dia, bloco, matéria) de matéria da semana que começa em `segunda`, nos dias de
+/// estudo, em ordem de dia e bloco: as que recebem assunto e as que o tempo livre deixa livres.
+#[allow(clippy::type_complexity)] // par usado só aqui e em `livres_da_semana`; um tipo nomeado não clareia
+fn celulas_da_semana<'a>(
+    plano: &Plano,
+    grade_do_dia: impl Fn(Date) -> &'a [Celula],
+    blocos: &[Bloco],
+    segunda: Date,
+) -> (Vec<(Date, u8, MateriaId)>, Vec<(Date, u8, MateriaId)>) {
+    let mut celulas: Vec<(Date, u8, MateriaId)> = segunda
+        .series(1.day())
+        .take(7)
+        .filter(|dia| dia_ativo(plano, *dia))
+        .flat_map(|dia| {
+            grade_do_dia(dia)
+                .iter()
+                .filter_map(move |c| match c.conteudo {
+                    Conteudo::Materia(m) if c.dia_semana == dia.weekday() => {
+                        Some((dia, c.bloco, m))
+                    }
+                    _ => None,
+                })
+        })
+        .collect();
+    celulas.sort_unstable();
+    let livres = deixar_livre(
+        &mut celulas,
+        blocos,
+        u32::from(plano.tempo_livre_minutos_semana),
+    );
+    (celulas, livres)
+}
+
+/// Os blocos (dia, bloco) que o tempo livre deixa sem assunto na semana que começa em `segunda`.
+pub(crate) fn livres_da_semana(plano: &Plano, segunda: Date) -> Vec<(Date, u8)> {
+    let (grades, repetida, fim_do_plano) = grades_do_plano(plano);
+    let (_, livres) = celulas_da_semana(
+        plano,
+        |dia| grade_do_dia(&plano.fases, &grades, repetida, fim_do_plano, dia),
+        &blocos_do_plano(plano),
+        segunda,
+    );
+    livres
+        .into_iter()
+        .map(|(dia, bloco, _)| (dia, bloco))
+        .collect()
+}
+
 /// Tira de `celulas` (em ordem de dia e bloco) as últimas, do fim para o começo, até somarem
-/// pelo menos `livre` minutos; a duração do bloco `b` é a de `blocos[b]` (0 se não houver).
-fn deixar_livre(celulas: &mut Vec<(Date, u8, MateriaId)>, blocos: &[Bloco], livre: u32) {
+/// pelo menos `livre` minutos, e as devolve; a duração do bloco `b` é a de `blocos[b]` (0 se
+/// não houver).
+fn deixar_livre(
+    celulas: &mut Vec<(Date, u8, MateriaId)>,
+    blocos: &[Bloco],
+    livre: u32,
+) -> Vec<(Date, u8, MateriaId)> {
     let mut liberado = 0;
-    while liberado < livre {
-        let Some((_, bloco, _)) = celulas.pop() else {
-            break;
-        };
-        liberado += blocos
-            .get(usize::from(bloco))
+    let mut corte = celulas.len();
+    while liberado < livre && corte > 0 {
+        corte -= 1;
+        liberado += celulas
+            .get(corte)
+            .and_then(|(_, bloco, _)| blocos.get(usize::from(*bloco)))
             .map_or(0, |b| u32::from(b.minutos()));
     }
+    celulas.split_off(corte)
 }
 
 /// Assuntos adiados e matérias que passam do limite. Tira da previsão a matéria cuja fila
@@ -366,7 +414,8 @@ pub struct TarefaDeHoje {
     pub estado: EstadoTarefa,
     /// O nome do bloco de onde a Atrasada veio; `None` nas outras.
     pub origem: Option<String>,
-    /// A duração do bloco para o qual a tarefa foi planejada (a feita: o bloco em que foi marcada).
+    /// A duração do bloco para o qual a tarefa foi planejada. A feita marcada fora de um bloco
+    /// da sua matéria (a Atrasada feita) conta o último bloco da matéria antes dele, no dia.
     pub minutos: u16,
 }
 
@@ -445,19 +494,23 @@ fn situacao_do_dia(plano: &Plano, data: Date) -> Situacao {
 
 /// O dia de `agora`: a situação e, num dia de estudo, os blocos com as tarefas e o estado de cada
 /// uma. Fase Só simulados tem situação própria, sem blocos nem tarefas de assunto. Sem blocos
-/// gravados no plano, valem os padrão.
+/// gravados no plano, valem os padrão. Um dia livre com agendada (o "Ficou de ontem" pôs ali)
+/// aparece como dia de estudo, só com os blocos que têm tarefa.
 #[must_use]
 pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
     let data = agora.date();
     let situacao = situacao_do_dia(plano, data);
     let inicio_do_plano = (!plano.fases.is_empty()).then_some(plano.inicio);
-    if situacao != Situacao::DiaDeEstudo {
-        return Hoje {
-            situacao,
-            blocos: Vec::new(),
-            inicio_do_plano,
-            arrastadas: Vec::new(),
-        };
+    let vazio = Hoje {
+        situacao,
+        blocos: Vec::new(),
+        inicio_do_plano,
+        arrastadas: Vec::new(),
+    };
+    let livre_com_agendada =
+        situacao == Situacao::DiaLivre && plano.agendadas.iter().any(|a| a.dia == data);
+    if situacao != Situacao::DiaDeEstudo && !livre_com_agendada {
+        return vazio;
     }
 
     let (grades, repetida, fim_do_plano) = grades_do_plano(plano);
@@ -466,8 +519,8 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
         plano.feitas.iter().map(|t| (t.assunto, t.parte)).collect();
     let hora = agora.time();
     let blocos = blocos_do_plano(plano);
-    let (por_bloco, arrastadas) = tarefas_de_hoje(plano, data, hora, &blocos);
-    let blocos = blocos
+    let (por_bloco, arrastadas) = tarefas_de_hoje(plano, grade, data, hora, &blocos);
+    let mut blocos: Vec<BlocoDoDia> = blocos
         .iter()
         .zip(por_bloco)
         .zip(0u8..)
@@ -504,8 +557,18 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
             }
         })
         .collect();
+    if livre_com_agendada {
+        blocos.retain(|b| !b.tarefas.is_empty());
+        for b in &mut blocos {
+            b.sem_assuntos.clear();
+        }
+        // agendada de assunto que não existe mais: o dia continua livre
+        if blocos.is_empty() {
+            return vazio;
+        }
+    }
     Hoje {
-        situacao,
+        situacao: Situacao::DiaDeEstudo,
         blocos,
         inicio_do_plano,
         arrastadas,
@@ -515,6 +578,7 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
 /// As tarefas de `data` em cada bloco, com o arrasto da hora `hora` (D3), e as arrastadas.
 fn tarefas_de_hoje(
     plano: &Plano,
+    grade: &[Celula],
     data: Date,
     hora: jiff::civil::Time,
     blocos: &[Bloco],
@@ -548,10 +612,26 @@ fn tarefas_de_hoje(
             continue;
         };
         let feita = plano.feitas.contains(t);
-        let onde = if feita || presas.contains(&(t.assunto, t.parte)) {
+        let presa = presas.contains(&(t.assunto, t.parte));
+        let onde = if feita || presa {
             t.bloco
         } else {
             destino(t.bloco)
+        };
+        // a mesma reconstrução de `ocupadas`: a feita fora do bloco da matéria veio do anterior
+        let planejado = if feita && !presa {
+            let da_materia = blocos_da_materia(grade, data, a.materia);
+            if da_materia.contains(&t.bloco) {
+                t.bloco
+            } else {
+                da_materia
+                    .into_iter()
+                    .filter(|b| *b < t.bloco)
+                    .max()
+                    .unwrap_or(t.bloco)
+            }
+        } else {
+            t.bloco
         };
         let origem = (onde != t.bloco).then(|| nome_do_bloco(t.bloco));
         if let Some(de) = &origem {
@@ -584,7 +664,7 @@ fn tarefas_de_hoje(
                 feita,
                 estado,
                 origem,
-                minutos: bloco(t.bloco).map_or(0, Bloco::minutos),
+                minutos: bloco(planejado).map_or(0, Bloco::minutos),
             });
         }
     }

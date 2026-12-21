@@ -374,6 +374,10 @@ fn atrasada_feita_fica_na_tarde() -> R {
     assert_eq!(tarde.tarefas[0].estado, EstadoTarefa::Feita);
     assert_eq!(tarde.tarefas[1].estado, EstadoTarefa::Atual);
     assert_eq!(h.arrastadas, []);
+    // marcar não muda a conta: ela segue com a duração da Manhã, para a qual foi planejada
+    assert_eq!(tarde.tarefas[0].minutos, 290);
+    assert_eq!(tarde.minutos_planejados, 290 + 240);
+    assert_eq!(tarde.minutos_feitos, 290);
     // e não é posta de novo em lugar nenhum: o 2 de Matemática fica na terça
     let enc = motor::encaixar(&plano, date(2026, 12, 14));
     assert_eq!(
@@ -437,4 +441,31 @@ fn materia_sem_assuntos() {
     assert_eq!(quem(1), [(MateriaId(2), "Redação")]);
     assert_eq!(h.blocos[2].sem_assuntos.len(), 0);
     assert!(h.blocos[0].agora);
+}
+
+#[test]
+fn agendada_em_dia_livre_aparece() -> R {
+    let mut plano = exemplo_pronto()?;
+    // domingo não é dia de estudo; o "Ficou de ontem" pôs o assunto 3 na tarde dele
+    Operacao::Agendar(Agendada {
+        assunto: AssuntoId(3),
+        parte: 1,
+        dia: date(2026, 12, 20),
+        bloco: TARDE,
+    })
+    .aplicar(&mut plano)?;
+    let h = motor::hoje(&plano, datetime(2026, 12, 20, 15, 0, 0, 0));
+    assert_eq!(h.situacao, Situacao::DiaDeEstudo);
+    assert_eq!(h.blocos.len(), 1);
+    let tarde = &h.blocos[0];
+    assert_eq!(tarde.nome, "Tarde");
+    assert_eq!(assuntos(tarde), [3]);
+    assert_eq!(tarde.tarefas[0].bloco, TARDE);
+    assert_eq!(tarde.tarefas[0].estado, EstadoTarefa::Atual);
+    assert_eq!(tarde.sem_assuntos.len(), 0);
+    // o domingo seguinte, sem agendada, continua livre e vazio
+    let h = motor::hoje(&plano, datetime(2026, 12, 27, 15, 0, 0, 0));
+    assert_eq!(h.situacao, Situacao::DiaLivre);
+    assert_eq!(h.blocos.len(), 0);
+    Ok(())
 }
