@@ -30,4 +30,10 @@ describe('Bloco', () => {
     const arvore = Bloco({ periodo: 'manha', nome: 'Manhã', agora: false, tarefas: [], revisoes: [] });
     expect(achar(arvore, () => true).map((e) => texto(e)).join('|')).not.toContain('sem assuntos ainda');
   });
+
+  it('bloco estourado: o rodapé traz o aviso e o texto "4h50 de 4h00 — 50 min a mais"', () => {
+    const arvore = Bloco({ periodo: 'tarde', nome: 'Tarde', agora: true, tarefas: [], revisoes: [], rodape: { horario: '14:00–18:00', planejado: '4h50 de 4h00 — 50 min a mais', excesso: true } });
+    expect(achar(arvore, (e) => e.props['aria-label'] === 'Passou do planejado')).toHaveLength(1);
+    expect(achar(arvore, () => true).map((e) => texto(e)).join('|')).toContain('4h50 de 4h00 — 50 min a mais');
+  });
 });

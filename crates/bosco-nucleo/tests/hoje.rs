@@ -75,6 +75,7 @@ fn sem_plano() {
     assert_eq!(h.situacao, Situacao::SemPlano);
     assert_eq!(h.blocos.len(), 0);
     assert_eq!(h.inicio_do_plano, None);
+    assert_eq!(h.nome, "");
 }
 
 #[test]
@@ -83,6 +84,7 @@ fn dia_de_estudo_com_atual() -> R {
     // segunda-feira às 07:00: dentro da Manhã
     let h = motor::hoje(&plano, datetime(2026, 12, 14, 7, 0, 0, 0));
     assert_eq!(h.situacao, Situacao::DiaDeEstudo);
+    assert_eq!(h.nome, plano.perfil.nome);
     let nomes: Vec<_> = h.blocos.iter().map(|b| b.nome.as_str()).collect();
     assert_eq!(nomes, ["Manhã", "Tarde", "Noite"]);
     let manha = &h.blocos[0];

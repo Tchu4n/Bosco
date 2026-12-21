@@ -2,8 +2,9 @@
 // (outra conexão, como a IA pelo bosco-mcp, gravou). Nada é calculado aqui além do formato.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { commands, type Hoje, type Situacao, type TarefaDeHoje } from '../bindings';
+import { commands, type Arrasto, type Hoje, type Situacao, type TarefaDeHoje } from '../bindings';
 import { coresDaMateria, iconeDaMateria } from '../componentes/materia';
+import { fraseDoDia } from './frases';
 import { tiposDeAssunto } from './modais/formulario';
 import type { DadosHoje, Periodo } from './tipos';
 
@@ -20,7 +21,7 @@ export function agoraLocal(agora = new Date()): string {
 }
 
 /** "Segunda, 11 de janeiro", a partir de AAAA-MM-DD. */
-function titulo(data: string): string {
+export function titulo(data: string): string {
   const [ano, mes, dia] = data.split('-').map(Number);
   const d = new Date(ano, mes - 1, dia);
   const semana = d.toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '');
@@ -39,38 +40,67 @@ const FRASES: Partial<Record<Situacao, string>> = {
 const periodo = (inicio: string): Periodo => (Number(inicio.slice(0, 2)) < 12 ? 'manha' : Number(inicio.slice(0, 2)) < 18 ? 'tarde' : 'noite');
 const hora = (t: string) => t.slice(0, 5);
 
+/** Minutos desde a meia-noite de "HH:MM…" (ou de "AAAA-MM-DDTHH:MM…"). */
+const minutosDoDia = (t: string) => {
+  const [h, m] = t.slice(t.indexOf('T') + 1).split(':').map(Number);
+  return h * 60 + m;
+};
+/** "4h50", "2h00"; abaixo de uma hora, "20 min". */
+export const duracao = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${dois(min % 60)}`);
+/** "0:05": o tempo decorrido da pílula da Atual. */
+const decorrido = (min: number) => `${Math.floor(min / 60)}:${dois(min % 60)}`;
+
 type Acoes = { alternar: (t: TarefaDeHoje) => void; adicionar?: (materia: { id: number; nome: string }) => void };
 
 /** O dia do núcleo no formato da tela; `data` é o dia (AAAA-MM-DD) em que ele foi lido. */
-export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes): DadosHoje {
+export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: string): DadosHoje {
+  const frase = fraseDoDia(data);
   return {
     naoLidas: 0,
     data: titulo(data),
+    nome: hoje.nome,
+    citacao: { texto: `“${frase.texto}”`, autor: `— ${frase.autor}` },
     frase:
       hoje.situacao === 'AntesDoInicio' && hoje.inicio_do_plano
         ? `Seu plano começa ${titulo(hoje.inicio_do_plano).replace(/^./, (c) => c.toLowerCase())}.`
         : FRASES[hoje.situacao],
-    blocos: hoje.blocos.map((bloco) => ({
-      periodo: periodo(bloco.inicio),
-      nome: bloco.nome,
-      agora: bloco.agora,
-      revisoes: [],
-      rodape: { horario: `${hora(bloco.inicio)}–${hora(bloco.fim)}` },
-      semAssuntos: bloco.sem_assuntos,
-      aoAdicionarAssuntos: acoes?.adicionar,
-      tarefas: bloco.tarefas.map((t) => {
-        const cores = coresDaMateria(t.materia_cor);
-        return {
-          titulo: t.blocos > 1 ? `${t.nome} (parte ${t.parte} de ${t.blocos})` : t.nome,
-          detalhe: tiposDeAssunto.find((x) => x.valor === t.tipo)?.rotulo ?? '',
-          materia: { nome: t.materia, cor: cores.fundo, corTexto: cores.texto, Icone: iconeDaMateria(t.materia_icone) },
-          duracao: '',
-          estado: t.estado === 'Atual' ? 'atual' : t.estado === 'Feita' ? 'feita' : t.estado === 'Atrasada' ? 'atrasada' : 'pendente',
-          chave: `${t.bloco}-${t.assunto}-${t.parte}`,
-          aoAlternar: acoes && (() => acoes.alternar(t)),
-        };
-      }),
-    })),
+    blocos: hoje.blocos.map((bloco) => {
+      const tempo = minutosDoDia(bloco.fim) - minutosDoDia(bloco.inicio);
+      const excesso = bloco.minutos_planejados - tempo;
+      const horario = `${hora(bloco.inicio)}–${hora(bloco.fim)}`;
+      return {
+        periodo: periodo(bloco.inicio),
+        nome: bloco.nome,
+        agora: bloco.agora,
+        revisoes: [],
+        rodape:
+          excesso > 0
+            ? { horario, planejado: `${duracao(bloco.minutos_planejados)} de ${duracao(tempo)} — ${duracao(excesso)} a mais`, excesso: true }
+            : { horario },
+        semAssuntos: bloco.sem_assuntos,
+        aoAdicionarAssuntos: acoes?.adicionar,
+        tarefas: bloco.tarefas.map((t) => {
+          const cores = coresDaMateria(t.materia_cor);
+          return {
+            titulo: t.blocos > 1 ? `${t.nome} (parte ${t.parte} de ${t.blocos})` : t.nome,
+            detalhe:
+              t.estado === 'Atrasada' && t.origem
+                ? `Arrastada de ${t.origem} · ${duracao(t.minutos)}`
+                : (tiposDeAssunto.find((x) => x.valor === t.tipo)?.rotulo ?? ''),
+            materia: { nome: t.materia, cor: cores.fundo, corTexto: cores.texto, Icone: iconeDaMateria(t.materia_icone) },
+            duracao: '',
+            estado: t.estado === 'Atual' ? 'atual' : t.estado === 'Feita' ? 'feita' : t.estado === 'Atrasada' ? 'atrasada' : 'pendente',
+            // a Atual conta desde o começo do bloco (D5); passado o tempo da tarefa, continua contando
+            cronometro:
+              t.estado === 'Atual' && bloco.cronometro_desde && agora
+                ? `${decorrido(Math.max(0, minutosDoDia(agora) - minutosDoDia(bloco.cronometro_desde)))} de ${duracao(t.minutos)}`
+                : undefined,
+            chave: `${t.bloco}-${t.assunto}-${t.parte}`,
+            aoAlternar: acoes && (() => acoes.alternar(t)),
+          };
+        }),
+      };
+    }),
   };
 }
 
@@ -87,6 +117,27 @@ export async function alternar(c: Marcador, dia: string, t: TarefaDeHoje, agora:
   return `Feita: ${t.nome}`;
 }
 
+export type AvisoDeArrasto = { chave: string; texto: string; arrasto: Arrasto; desfeito?: boolean };
+
+/** Os arrastos que ainda não viraram toast; cada tarefa avisa uma vez só (`vistos` guarda as chaves). */
+export function novosArrastos(arrastadas: Arrasto[], vistos: ReadonlySet<string>): AvisoDeArrasto[] {
+  return arrastadas
+    .map((arrasto) => ({
+      chave: `${arrasto.tarefa.dia}|${arrasto.tarefa.bloco}|${arrasto.tarefa.assunto}|${arrasto.tarefa.parte}`,
+      texto: `${arrasto.de} não terminou · ${arrasto.nome} foi para ${arrasto.para}`,
+      arrasto,
+    }))
+    .filter((a) => !vistos.has(a.chave));
+}
+
+/** O Desfazer do toast: prende a tarefa no bloco de onde saiu (a célula de origem, sem mudar nada). */
+export async function prenderArrasto(c: Pick<typeof commands, 'prenderNoBloco'>, a: Arrasto): Promise<void> {
+  await c.prenderNoBloco(a.tarefa);
+}
+
+/** A marcação desta tarefa fechou o dia (o núcleo gravou o dourado no mesmo lote): a janela abre uma vez. */
+export const fechouODia = (antes: Hoje, depois: Hoje, t: TarefaDeHoje) => !t.feita && !antes.dia_completo && depois.dia_completo;
+
 /** Relê quando os dados mudam (`versao_dados`) ou o minuto vira (o bloco de agora, a meia-noite). */
 export const chaveDeLeitura = (versao: string, agora: string) => `${versao}|${agora.slice(0, 16)}`;
 
@@ -95,7 +146,10 @@ const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** O dia de agora, sempre atual: consulta `versao_dados` a cada 500 ms (o único efeito). */
 export function usarHoje() {
   // o dia (`dia`) é o da mesma leitura que trouxe os blocos: título e blocos nunca discordam.
-  const [lido, setLido] = useState<{ hoje: Hoje; dia: string }>({ hoje: { situacao: 'SemPlano', blocos: [], inicio_do_plano: null, arrastadas: [], dia_completo: false }, dia: dataLocal() });
+  const [lido, setLido] = useState<{ hoje: Hoje; dia: string; agora: string }>({ hoje: { situacao: 'SemPlano', blocos: [], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '' }, dia: dataLocal(), agora: agoraLocal() });
+  const vistos = useRef(new Set<string>());
+  const [fila, setFila] = useState<AvisoDeArrasto[]>([]);
+  const [completo, setCompleto] = useState<string>(); // o dia (AAAA-MM-DD) da janela "Dia completo!" aberta
   const [aviso, setAviso] = useState<{ texto: string }>();
   // a `versao_dados` logo depois da nossa gravação; se mudar, outra conexão gravou e o aviso perde o sentido
   const versaoDoAviso = useRef<string | undefined>(undefined);
@@ -106,11 +160,18 @@ export function usarHoje() {
   const reler = useCallback(async () => {
     try {
       const agora = new Date();
-      setLido({ hoje: await commands.hoje(agoraLocal(agora)), dia: dataLocal(agora) });
+      const hoje = await commands.hoje(agoraLocal(agora));
+      setLido({ hoje, dia: dataLocal(agora), agora: agoraLocal(agora) });
+      // cada tarefa arrastada vira um toast, uma vez só
+      const novos = novosArrastos(hoje.arrastadas, vistos.current);
+      novos.forEach((n) => vistos.current.add(n.chave));
+      if (novos.length > 0) setFila((f) => [...f, ...novos]);
       setCarregado(true);
       setErro(undefined);
+      return hoje;
     } catch (e) {
       setErro(mensagem(e));
+      return undefined;
     }
   }, []);
 
@@ -170,6 +231,8 @@ export function usarHoje() {
         const texto = await alternar(commands, lido.dia, t, agoraLocal());
         versaoDoAviso.current = await commands.versaoDados();
         setAviso({ texto });
+        const depois = await reler();
+        if (depois && fechouODia(lido.hoje, depois, t)) setCompleto(lido.dia);
       } catch (e) {
         setAviso(undefined);
         await reler();
@@ -178,11 +241,26 @@ export function usarHoje() {
       } finally {
         ocupado.current = false;
       }
-      await reler();
     },
-    [lido.dia, reler],
+    [lido.dia, lido.hoje, reler],
   );
   const fecharAviso = useCallback(() => setAviso(undefined), []);
 
-  return { hoje: lido.hoje, dia: lido.dia, carregado, erro, aviso, fecharAviso, alternarTarefa, desfazer, refazer, reler };
+  // o Desfazer do toast do arrasto: prende a tarefa no bloco de origem e desabilita o botão
+  const prender = useCallback(
+    async (a: AvisoDeArrasto) => {
+      setFila((f) => f.map((x) => (x.chave === a.chave ? { ...x, desfeito: true } : x)));
+      try {
+        await prenderArrasto(commands, a.arrasto);
+      } catch (e) {
+        setErro(`Não deu para prender a tarefa: ${mensagem(e)}`);
+      }
+      await reler();
+    },
+    [reler],
+  );
+  const fecharArrasto = useCallback(() => setFila((f) => f.slice(1)), []);
+  const fecharCompleto = useCallback(() => setCompleto(undefined), []);
+
+  return { hoje: lido.hoje, dia: lido.dia, agora: lido.agora, carregado, erro, aviso, fecharAviso, arrasto: fila[0], prender, fecharArrasto, completo, fecharCompleto, alternarTarefa, desfazer, refazer, reler };
 }

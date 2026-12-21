@@ -443,6 +443,8 @@ export type Hoje_Deserialize = {
 	arrastadas: Arrasto[],
 	/**  O dia está dourado no calendário. */
 	dia_completo: boolean,
+	/**  O nome da pessoa (`perfil.nome`); vazio sem plano ou enquanto ela não disse. */
+	nome: string,
 };
 
 export type Hoje_Serialize = {
@@ -455,6 +457,8 @@ export type Hoje_Serialize = {
 	arrastadas: Arrasto[],
 	/**  O dia está dourado no calendário. */
 	dia_completo: boolean,
+	/**  O nome da pessoa (`perfil.nome`); vazio sem plano ou enquanto ela não disse. */
+	nome: string,
 };
 
 /**

@@ -3,7 +3,9 @@ import { useCallback, useMemo, useState } from 'react';
 import { Aviso } from '../componentes/Aviso';
 import { usarAtalhosDeHistorico } from '../atalhos';
 import { Hoje } from './Hoje';
-import { dadosDoDia, type usarHoje } from './hoje-do-banco';
+import { fraseDoDia } from './frases';
+import { dadosDoDia, titulo, type usarHoje } from './hoje-do-banco';
+import { DiaCompleto } from './modais/DiaCompleto';
 import { AdicionarAssuntos } from './modais/AdicionarAssuntos';
 import type { OpcaoMateria } from './modais/formulario';
 
@@ -14,22 +16,30 @@ type Props = {
 
 /** O Hoje de verdade: o dia do núcleo, marcar tarefa com aviso e Desfazer, atalhos e modais. */
 export function HojeDoBanco({ estado }: Props) {
-  const { hoje, dia, erro, aviso, fecharAviso, alternarTarefa, desfazer, refazer, reler } = estado;
+  const { hoje, dia, agora, erro, aviso, fecharAviso, arrasto, prender, fecharArrasto, completo, fecharCompleto, alternarTarefa, desfazer, refazer, reler } = estado;
   const [adicionando, setAdicionando] = useState<OpcaoMateria>();
   const desfazerSemEspera = useCallback(() => void desfazer(), [desfazer]);
   const refazerSemEspera = useCallback(() => void refazer(), [refazer]);
   usarAtalhosDeHistorico(desfazerSemEspera, refazerSemEspera);
   // estável entre renders: um objeto novo reiniciaria o prazo do aviso
   const dadosDoAviso = useMemo(() => aviso && { texto: aviso.texto, aoDesfazer: desfazerSemEspera }, [aviso, desfazerSemEspera]);
-  const dados = dadosDoDia(hoje, dia, {
-    alternar: (t) => void alternarTarefa(t),
-    adicionar: setAdicionando,
-  });
+  // o toast do arrasto espera a vez do aviso da marcação
+  const dadosDoArrasto = useMemo(() => arrasto && { texto: arrasto.texto, desfeito: arrasto.desfeito, aoDesfazer: () => void prender(arrasto) }, [arrasto, prender]);
+  const dados = dadosDoDia(
+    hoje,
+    dia,
+    {
+      alternar: (t) => void alternarTarefa(t),
+      adicionar: setAdicionando,
+    },
+    agora,
+  );
   return (
     <>
       <Hoje dados={dados} aoDesfazer={desfazerSemEspera} aoRefazer={refazerSemEspera} aviso={erro} />
-      <Aviso aviso={dadosDoAviso} aoFechar={fecharAviso} />
-      <AdicionarAssuntos materia={adicionando} aoFechar={() => setAdicionando(undefined)} aoGravado={reler} />
+      <Aviso aviso={dadosDoAviso ?? dadosDoArrasto} aoFechar={dadosDoAviso ? fecharAviso : fecharArrasto} />
+      <DiaCompleto nome={hoje.nome} aberto={completo !== undefined} frase={fraseDoDia(completo ?? dia)} dia={titulo(completo ?? dia)} aoFechar={fecharCompleto} />
+      <AdicionarAssuntos materia={adicionando} aoFechar={() => setAdicionando(undefined)} aoGravado={async () => void (await reler())} />
     </>
   );
 }

@@ -44,6 +44,8 @@ export type DadosHoje = {
   mensagem?: string;
   citacao?: { texto: string; autor: string };
   relogio?: string;
+  /** O nome da pessoa (`perfil.nome`), para a janela do dia completo; vazio se ela não disse. */
+  nome?: string;
   blocos: DadosBloco[];
   /** Dia sem blocos (livre, antes do início, depois do limite): a frase no lugar deles. */
   frase?: string;

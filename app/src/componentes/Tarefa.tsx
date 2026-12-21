@@ -1,5 +1,5 @@
 import { Badge, Checkbox, Paper, Text } from '@mantine/core';
-import { CheckIcon, TimerIcon } from '@phosphor-icons/react';
+import { CheckIcon, PersonSimpleRunIcon, TimerIcon } from '@phosphor-icons/react';
 
 import type { DadosTarefa } from '../telas/tipos';
 import a from './adesivo.module.css';
@@ -34,6 +34,7 @@ export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro, 
       />
       <div className={c.textos}>
         <div className={c.linha}>
+          {estado === 'atrasada' && <Selo Icone={PersonSimpleRunIcon} cor="var(--atrasada-selo)" tamanho={22} />}
           {atual && (
             <span className={c.atual}>
               <Selo Icone={TimerIcon} cor="var(--selo-cronometro)" tamanho={22} />

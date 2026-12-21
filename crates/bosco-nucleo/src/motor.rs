@@ -469,6 +469,8 @@ pub struct Hoje {
     pub arrastadas: Vec<Arrasto>,
     /// O dia está dourado no calendário.
     pub dia_completo: bool,
+    /// O nome da pessoa (`perfil.nome`); vazio sem plano ou enquanto ela não disse.
+    pub nome: String,
 }
 
 impl Hoje {
@@ -519,6 +521,7 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
         inicio_do_plano,
         arrastadas: Vec::new(),
         dia_completo: plano.dias_completos.contains(&data),
+        nome: plano.perfil.nome.clone(),
     };
     let livre_com_agendada =
         situacao == Situacao::DiaLivre && plano.agendadas.iter().any(|a| a.dia == data);
@@ -586,6 +589,7 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
         inicio_do_plano,
         arrastadas,
         dia_completo: plano.dias_completos.contains(&data),
+        nome: plano.perfil.nome.clone(),
     }
 }
 
