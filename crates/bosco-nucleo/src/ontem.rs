@@ -1,14 +1,14 @@
 //! O "Ficou de ontem" (decisão D4 do plano 3): as tarefas que os dias passados deixaram
 //! abertas e para onde cada uma vai. Puro: o plano e o `agora` entram por parâmetro.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use jiff::ToSpan;
 use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
-use crate::modelo::{Agendada, Assunto, AssuntoId, Bloco, MateriaId, Plano, Tarefa};
+use crate::modelo::{Agendada, AssuntoId, Bloco, MateriaId, Plano, Tarefa};
 use crate::motor;
 use crate::operacoes::Operacao;
 
@@ -24,6 +24,10 @@ pub struct FicouDeOntem {
     pub tempo_livre: Option<(Date, u8)>,
     /// Os nomes dos blocos do plano, na ordem do bloco (para escolher o bloco de um dia).
     pub blocos: Vec<String>,
+    /// Os blocos de hoje que já tinham acabado em `agora`: não servem de destino para hoje.
+    pub blocos_acabados: Vec<u8>,
+    /// A data limite do plano (para o aviso de que uma matéria passa dela).
+    pub limite: Date,
 }
 
 /// Uma tarefa que ficou aberta.
@@ -37,8 +41,11 @@ pub struct Aberta {
     pub materia_cor: String,
     /// A duração do bloco para o qual foi planejada.
     pub minutos: u16,
-    /// O destino que já vem marcado.
+    /// O destino que já vem marcado: "No próximo tempo livre" se ela cabe no tempo livre da
+    /// semana, senão "A fila anda".
     pub padrao: Destino,
+    /// O dia e o bloco para onde ela vai se for para o tempo livre; `None` sem tempo livre.
+    pub tempo_livre: Option<(Date, u8)>,
 }
 
 /// Para onde a tarefa aberta vai.
@@ -61,23 +68,25 @@ pub struct Efeito {
     pub dias: i32,
     /// Quando a matéria termina com as escolhas; `None` se não termina.
     pub termina: Option<Date>,
+    /// `termina` vem depois da data limite do plano.
+    pub passa_do_limite: bool,
 }
 
 /// As tarefas abertas dos dias depois de `dia_resolvido` até ontem (sem `dia_resolvido`, só
-/// ontem), dentro do plano; `None` se nenhuma ficou aberta.
+/// ontem; no máximo os últimos 14 dias), dentro do plano; `None` se nenhuma ficou aberta.
 #[must_use]
 pub fn ficou_de_ontem(plano: &Plano, agora: DateTime) -> Option<FicouDeOntem> {
-    let assuntos = assuntos(plano);
+    let assuntos = motor::assuntos(plano);
     let blocos = motor::blocos_do_plano(plano);
-    let tempo_livre = tempo_livre(plano, agora);
-    let padrao = if tempo_livre.is_some() {
-        Destino::TempoLivre
-    } else {
-        Destino::FilaAnda
-    };
-    let tarefas: Vec<Aberta> = abertas(plano, agora.date())
+    let abertas: Vec<Tarefa> = abertas(plano, agora.date())
         .into_iter()
-        .filter_map(|tarefa| {
+        .filter(|t| assuntos.contains_key(&t.assunto))
+        .collect();
+    let destinos = no_tempo_livre(plano, agora, &abertas);
+    let tarefas: Vec<Aberta> = abertas
+        .into_iter()
+        .zip(destinos)
+        .filter_map(|(tarefa, livre)| {
             let a = assuntos.get(&tarefa.assunto)?;
             let materia = plano.materias.get(&a.materia);
             Some(Aberta {
@@ -85,18 +94,25 @@ pub fn ficou_de_ontem(plano: &Plano, agora: DateTime) -> Option<FicouDeOntem> {
                 nome: a.nome.clone(),
                 materia: materia.map_or_else(String::new, |m| m.nome.clone()),
                 materia_cor: materia.map_or_else(String::new, |m| m.cor.clone()),
-                minutos: blocos
-                    .get(usize::from(tarefa.bloco))
-                    .map_or(0, Bloco::minutos),
-                padrao,
+                minutos: minutos(&blocos, &tarefa),
+                padrao: match livre {
+                    Some((_, true)) => Destino::TempoLivre,
+                    _ => Destino::FilaAnda,
+                },
+                tempo_livre: livre.map(|(onde, _)| onde),
             })
         })
         .collect();
     Some(FicouDeOntem {
         dia: tarefas.last()?.tarefa.dia,
         tarefas,
-        tempo_livre,
+        tempo_livre: tempo_livre(plano, agora),
         blocos: blocos.iter().map(|b| b.nome.clone()).collect(),
+        blocos_acabados: (0..=u8::MAX)
+            .take(blocos.len())
+            .filter(|b| acabou(&blocos, agora, agora.date(), *b))
+            .collect(),
+        limite: plano.limite,
     })
 }
 
@@ -115,7 +131,11 @@ fn abertas(plano: &Plano, hoje: Date) -> Vec<Tarefa> {
         },
         None => ontem,
     }
-    .max(plano.inicio);
+    .max(plano.inicio)
+    // shortcut: refaz no máximo os últimos 14 dias (um `encaixar` por dia, e o comando trava a
+    // tela); o que ficou aberto antes disso volta para a fila sem pergunta. Aumentar se ela
+    // costuma ficar mais de duas semanas sem abrir o app.
+    .max(ontem.checked_sub(13.days()).unwrap_or(ontem));
     let ate = ontem.min(plano.limite);
     let feitas: BTreeSet<(AssuntoId, u8)> =
         plano.feitas.iter().map(|t| (t.assunto, t.parte)).collect();
@@ -157,42 +177,94 @@ fn abertas(plano: &Plano, hoje: Date) -> Vec<Tarefa> {
     abertas
 }
 
-/// O primeiro bloco liberado pelo tempo livre, de `agora` até a data limite, sem os blocos de
-/// hoje que já acabaram; um dia fora dos dias de estudo que venha antes vale pelo seu primeiro
-/// bloco (hoje, o primeiro que não acabou).
+/// O `bloco` do `dia` é de hoje e já acabou em `agora`.
+fn acabou(blocos: &[Bloco], agora: DateTime, dia: Date, bloco: u8) -> bool {
+    dia == agora.date()
+        && blocos
+            .get(usize::from(bloco))
+            .is_some_and(|b| b.fim <= agora.time())
+}
+
+/// O "No próximo tempo livre": o primeiro bloco de `tempo_livre_da_semana`.
 fn tempo_livre(plano: &Plano, agora: DateTime) -> Option<(Date, u8)> {
+    tempo_livre_da_semana(plano, agora).first().copied()
+}
+
+/// O tempo livre da semana do próximo tempo livre, em ordem: os blocos liberados pelo tempo
+/// livre, de `agora` até a data limite e sem os blocos de hoje que já acabaram, e o primeiro
+/// bloco de cada dia fora dos dias de estudo (hoje, o primeiro que não acabou). Vazio se não há
+/// nenhum até a data limite.
+fn tempo_livre_da_semana(plano: &Plano, agora: DateTime) -> Vec<(Date, u8)> {
     let hoje = agora.date();
     let desde = hoje.max(plano.inicio);
     let blocos = motor::blocos_do_plano(plano);
     let n = u8::try_from(blocos.len()).unwrap_or(u8::MAX);
-    let serve = |(dia, bloco): (Date, u8)| {
-        desde <= dia
-            && dia <= plano.limite
-            && !(dia == hoje
-                && blocos
-                    .get(usize::from(bloco))
-                    .is_some_and(|b| b.fim <= agora.time()))
+    let serve = |(dia, bloco): &(Date, u8)| {
+        desde <= *dia && *dia <= plano.limite && !acabou(&blocos, agora, *dia, *bloco)
     };
     let mut segunda = desde
         .iso_week_date()
         .first_of_week()
         .map_or(desde, jiff::civil::ISOWeekDate::date);
     while segunda <= plano.limite {
-        let livre = motor::livres_da_semana(plano, segunda)
+        let mut livres: Vec<(Date, u8)> = motor::livres_da_semana(plano, segunda)
             .into_iter()
-            .find(|c| serve(*c));
-        let dia_livre = segunda
-            .series(1.day())
-            .take(7)
-            .filter(|dia| !motor::dia_ativo(plano, *dia))
-            .flat_map(|dia| (0..n).map(move |b| (dia, b)))
-            .find(|c| serve(*c));
-        if let Some(primeiro) = livre.into_iter().chain(dia_livre).min() {
-            return Some(primeiro);
+            .filter(serve)
+            .collect();
+        livres.extend(
+            segunda
+                .series(1.day())
+                .take(7)
+                .filter(|dia| !motor::dia_ativo(plano, *dia))
+                .filter_map(|dia| (0..n).map(|b| (dia, b)).find(serve)),
+        );
+        if !livres.is_empty() {
+            livres.sort_unstable();
+            return livres;
         }
-        segunda = segunda.checked_add(1.week()).ok()?;
+        let Ok(proxima) = segunda.checked_add(1.week()) else {
+            break;
+        };
+        segunda = proxima;
     }
-    None
+    Vec::new()
+}
+
+/// Para cada tarefa, em ordem, onde ela fica no tempo livre da semana (decisão do dono,
+/// 2026-12-22): vai para o primeiro bloco livre que ainda tem os minutos dela, e cada bloco
+/// recebe até os seus minutos (`true`, cabe). A que não cabe em nenhum iria para o último bloco
+/// livre da semana (`false`), passando do tempo dele. `None` sem tempo livre até a data limite.
+fn no_tempo_livre(
+    plano: &Plano,
+    agora: DateTime,
+    tarefas: &[Tarefa],
+) -> Vec<Option<((Date, u8), bool)>> {
+    let blocos = motor::blocos_do_plano(plano);
+    let livres = tempo_livre_da_semana(plano, agora);
+    let mut sobra: Vec<u16> = livres
+        .iter()
+        .map(|(_, b)| blocos.get(usize::from(*b)).map_or(0, Bloco::minutos))
+        .collect();
+    tarefas
+        .iter()
+        .map(|t| {
+            let ultimo = *livres.last()?;
+            let precisa = minutos(&blocos, t);
+            match sobra.iter().position(|m| *m >= precisa) {
+                Some(i) => {
+                    let m = sobra.get_mut(i)?;
+                    *m -= precisa;
+                    Some((*livres.get(i)?, true))
+                }
+                None => Some((ultimo, false)),
+            }
+        })
+        .collect()
+}
+
+/// A duração do bloco para o qual a tarefa foi planejada.
+fn minutos(blocos: &[Bloco], t: &Tarefa) -> u16 {
+    blocos.get(usize::from(t.bloco)).map_or(0, Bloco::minutos)
 }
 
 /// Se o bloco do dia já tem tarefa, feita, agendada ou da fila.
@@ -208,27 +280,30 @@ pub fn bloco_cheio(plano: &Plano, dia: Date, bloco: u8) -> bool {
 }
 
 /// A previsão de cada matéria das `escolhas` com elas aplicadas, comparada com o plano em que
-/// essas tarefas tivessem sido feitas nos seus dias (D4). Vazio se `resolver` recusa.
-#[must_use]
-pub fn efeito(plano: &Plano, escolhas: &[(Tarefa, Destino)], agora: DateTime) -> Vec<Efeito> {
+/// essas tarefas tivessem sido feitas nos seus dias (D4).
+///
+/// # Errors
+/// O de `resolver`, ou o da operação que não se aplica: a escolha não pode ser gravada assim.
+pub fn efeito(
+    plano: &Plano,
+    escolhas: &[(Tarefa, Destino)],
+    agora: DateTime,
+) -> Result<Vec<Efeito>, Erro> {
     let hoje = agora.date();
     let mut feito = plano.clone();
     feito.feitas.extend(escolhas.iter().map(|(t, _)| *t));
     let mut escolhido = plano.clone();
-    let Ok(ops) = resolver(plano, escolhas, agora) else {
-        return Vec::new();
-    };
-    if ops.iter().any(|op| op.aplicar(&mut escolhido).is_err()) {
-        return Vec::new();
+    for op in resolver(plano, escolhas, agora)? {
+        op.aplicar(&mut escolhido)?;
     }
     let antes = motor::encaixar(&feito, hoje).previsao;
     let depois = motor::encaixar(&escolhido, hoje).previsao;
-    let assuntos = assuntos(plano);
+    let assuntos = motor::assuntos(plano);
     let materias: BTreeSet<MateriaId> = escolhas
         .iter()
         .filter_map(|(t, _)| assuntos.get(&t.assunto).map(|a| a.materia))
         .collect();
-    materias
+    Ok(materias
         .into_iter()
         .map(|m| {
             let termina = depois.get(&m).copied();
@@ -243,18 +318,21 @@ pub fn efeito(plano: &Plano, escolhas: &[(Tarefa, Destino)], agora: DateTime) ->
                     _ => 0,
                 },
                 termina,
+                passa_do_limite: termina.is_some_and(|d| d > plano.limite),
             }
         })
-        .collect()
+        .collect())
 }
 
 /// O lote que aplica as escolhas: um `Agendar` por tarefa que não é `FilaAnda` e, no fim,
 /// `DefinirDiaResolvido(ontem)`. A aberta que já era agendada sai da agenda antes (volta para
-/// a fila, ou vai para o destino). `TempoLivre` sem tempo livre até a data limite fica como
-/// `FilaAnda` (avisa, não bloqueia).
+/// a fila, ou vai para o destino). `TempoLivre` vai para o bloco que `no_tempo_livre` dá a ela
+/// na lista das escolhas (o mesmo que a janela mostrou); sem tempo livre até a data limite,
+/// fica como `FilaAnda` (avisa, não bloqueia).
 ///
 /// # Errors
-/// `DiaForaDoPlano` se um `Dia` vem antes de `hoje` ou depois da data limite.
+/// `DiaForaDoPlano` se um `Dia` vem antes de `hoje` ou depois da data limite; `BlocoJaAcabou`
+/// se é um bloco de hoje que já acabou.
 pub fn resolver(
     plano: &Plano,
     escolhas: &[(Tarefa, Destino)],
@@ -262,14 +340,19 @@ pub fn resolver(
 ) -> Result<Vec<Operacao>, Erro> {
     let hoje = agora.date();
     let ontem = hoje.yesterday().map_err(|_| Erro::DiaForaDoPlano(hoje))?;
-    let livre = tempo_livre(plano, agora);
+    let tarefas: Vec<Tarefa> = escolhas.iter().map(|(t, _)| *t).collect();
+    let livres = no_tempo_livre(plano, agora, &tarefas);
+    let blocos = motor::blocos_do_plano(plano);
     let mut ops = Vec::new();
-    for (t, destino) in escolhas {
+    for ((t, destino), livre) in escolhas.iter().zip(livres) {
         let onde = match *destino {
             Destino::FilaAnda => None,
-            Destino::TempoLivre => livre,
+            Destino::TempoLivre => livre.map(|(onde, _)| onde),
             Destino::Dia { dia, .. } if dia < hoje || dia > plano.limite => {
                 return Err(Erro::DiaForaDoPlano(dia));
+            }
+            Destino::Dia { dia, bloco } if acabou(&blocos, agora, dia, bloco) => {
+                return Err(Erro::BlocoJaAcabou(bloco));
             }
             Destino::Dia { dia, bloco } => Some((dia, bloco)),
         };
@@ -293,6 +376,13 @@ pub fn resolver(
     Ok(ops)
 }
 
-fn assuntos(plano: &Plano) -> BTreeMap<AssuntoId, &Assunto> {
-    plano.filas.values().flatten().map(|a| (a.id, a)).collect()
+/// O `DefinirDiaResolvido(ontem)` que vai no mesmo lote de uma gravação da pessoa (marcar
+/// feita, criar assunto) quando nenhum dia passado ficou aberto. Sem ele, um dia todo feito
+/// nunca é resolvido: a janela refaria esse dia com as filas de agora e mostraria aberto um
+/// assunto criado depois dele. `None` se o dia já está resolvido ou se há o que perguntar.
+#[must_use]
+pub fn dias_sem_aberta(plano: &Plano, agora: DateTime) -> Option<Operacao> {
+    let ontem = agora.date().yesterday().ok()?;
+    (plano.dia_resolvido.is_none_or(|d| d < ontem) && abertas(plano, agora.date()).is_empty())
+        .then_some(Operacao::DefinirDiaResolvido(Some(ontem)))
 }

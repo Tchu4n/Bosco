@@ -59,7 +59,8 @@ export const commands = {
 	 * O efeito das `escolhas` nas matérias, comparado com o plano em que tudo tivesse sido feito.
 	 * 
 	 * # Errors
-	 * O banco não pôde ser lido.
+	 * O banco não pôde ser lido; ou a escolha não pode ser gravada assim, e o erro é o código
+	 * (`Erro::tipo`, como `dia_fora_do_plano`) que a janela traduz em frase.
 	 */
 	efeito: (escolhas: ([Tarefa, Destino])[], agora: string, options?: InvokeOptions) => __TAURI_INVOKE<Efeito_Serialize[]>("efeito", { escolhas, agora }, options),
 	/**
@@ -111,7 +112,7 @@ export const commands = {
 	 * # Errors
 	 * Matéria que não existe, nome vazio, 0 blocos ou o banco não gravou; nada muda.
 	 */
-	criarAssunto: (materia: MateriaId, nome: string, tipo: TipoAssunto, blocos: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("criar_assunto", { materia, nome, tipo, blocos }, options),
+	criarAssunto: (materia: MateriaId, nome: string, tipo: TipoAssunto, blocos: number, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("criar_assunto", { materia, nome, tipo, blocos, agora }, options),
 	/**
 	 * Cria os assuntos de uma lista colada, um por linha, num lote só.
 	 * 
@@ -119,7 +120,7 @@ export const commands = {
 	 * Matéria que não existe, lista sem nenhuma linha com texto, 0 blocos ou o banco não gravou;
 	 * nada muda.
 	 */
-	colarAssuntos: (materia: MateriaId, texto: string, tipo: TipoAssunto, blocos: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("colar_assuntos", { materia, texto, tipo, blocos }, options),
+	colarAssuntos: (materia: MateriaId, texto: string, tipo: TipoAssunto, blocos: number, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("colar_assuntos", { materia, texto, tipo, blocos, agora }, options),
 	/**
 	 * As linhas de uma lista colada que virariam assuntos (vazias fora, pontas cortadas), para a
 	 * interface contar e mostrar antes de salvar. Só lê; não grava nada.
@@ -187,7 +188,10 @@ export const tauriEvents = {
 
 /* Types */
 /**  Uma tarefa que ficou aberta. */
-export type Aberta = {
+export type Aberta = Aberta_Serialize | Aberta_Deserialize;
+
+/**  Uma tarefa que ficou aberta. */
+export type Aberta_Deserialize = {
 	/**  No dia e no bloco para os quais foi planejada. */
 	tarefa: Tarefa,
 	nome: string,
@@ -195,8 +199,31 @@ export type Aberta = {
 	materia_cor: string,
 	/**  A duração do bloco para o qual foi planejada. */
 	minutos: number,
-	/**  O destino que já vem marcado. */
+	/**
+	 *  O destino que já vem marcado: "No próximo tempo livre" se ela cabe no tempo livre da
+	 *  semana, senão "A fila anda".
+	 */
 	padrao: Destino,
+	/**  O dia e o bloco para onde ela vai se for para o tempo livre; `None` sem tempo livre. */
+	tempo_livre?: [string, number] | null,
+};
+
+/**  Uma tarefa que ficou aberta. */
+export type Aberta_Serialize = {
+	/**  No dia e no bloco para os quais foi planejada. */
+	tarefa: Tarefa,
+	nome: string,
+	materia: string,
+	materia_cor: string,
+	/**  A duração do bloco para o qual foi planejada. */
+	minutos: number,
+	/**
+	 *  O destino que já vem marcado: "No próximo tempo livre" se ela cabe no tempo livre da
+	 *  semana, senão "A fila anda".
+	 */
+	padrao: Destino,
+	/**  O dia e o bloco para onde ela vai se for para o tempo livre; `None` sem tempo livre. */
+	tempo_livre: [string, number] | null,
 };
 
 /**  Dia e mês, sem ano. */
@@ -364,6 +391,8 @@ export type Efeito_Deserialize = {
 	dias: number,
 	/**  Quando a matéria termina com as escolhas; `None` se não termina. */
 	termina?: string | null,
+	/**  `termina` vem depois da data limite do plano. */
+	passa_do_limite: boolean,
 };
 
 /**
@@ -377,6 +406,8 @@ export type Efeito_Serialize = {
 	dias: number,
 	/**  Quando a matéria termina com as escolhas; `None` se não termina. */
 	termina: string | null,
+	/**  `termina` vem depois da data limite do plano. */
+	passa_do_limite: boolean,
 };
 
 export type EstadoTarefa = "Pendente" | 
@@ -416,11 +447,15 @@ export type FicouDeOntem_Deserialize = {
 	/**  O último dia com tarefa aberta ("Segunda terminou com 1 tarefa aberta"). */
 	dia: string,
 	/**  Em ordem de dia e bloco. */
-	tarefas: Aberta[],
+	tarefas: Aberta_Deserialize[],
 	/**  O "No próximo tempo livre"; `None` se não há nenhum até a data limite. */
 	tempo_livre?: [string, number] | null,
 	/**  Os nomes dos blocos do plano, na ordem do bloco (para escolher o bloco de um dia). */
 	blocos: string[],
+	/**  Os blocos de hoje que já tinham acabado em `agora`: não servem de destino para hoje. */
+	blocos_acabados: number[],
+	/**  A data limite do plano (para o aviso de que uma matéria passa dela). */
+	limite: string,
 };
 
 /**  O que a janela mostra. */
@@ -428,11 +463,15 @@ export type FicouDeOntem_Serialize = {
 	/**  O último dia com tarefa aberta ("Segunda terminou com 1 tarefa aberta"). */
 	dia: string,
 	/**  Em ordem de dia e bloco. */
-	tarefas: Aberta[],
+	tarefas: Aberta_Serialize[],
 	/**  O "No próximo tempo livre"; `None` se não há nenhum até a data limite. */
 	tempo_livre: [string, number] | null,
 	/**  Os nomes dos blocos do plano, na ordem do bloco (para escolher o bloco de um dia). */
 	blocos: string[],
+	/**  Os blocos de hoje que já tinham acabado em `agora`: não servem de destino para hoje. */
+	blocos_acabados: number[],
+	/**  A data limite do plano (para o aviso de que uma matéria passa dela). */
+	limite: string,
 };
 
 export type Hoje = Hoje_Serialize | Hoje_Deserialize;

@@ -24,7 +24,7 @@ export function HojeDoBanco({ estado }: Props) {
   usarAtalhosDeHistorico(desfazerSemEspera, refazerSemEspera);
   // estável entre renders: um objeto novo reiniciaria o prazo do aviso
   const dadosDoAviso = useMemo(() => aviso && { texto: aviso.texto, aoDesfazer: desfazerSemEspera }, [aviso, desfazerSemEspera]);
-  // o toast do arrasto espera a vez do aviso da marcação
+  // o toast do arrasto espera a vez do aviso da marcação e a resposta do "Ficou de ontem"
   const dadosDoArrasto = useMemo(() => arrasto && { texto: arrasto.texto, desfeito: arrasto.desfeito, aoDesfazer: () => void prender(arrasto) }, [arrasto, prender]);
   const dados = dadosDoDia(
     hoje,
@@ -38,7 +38,7 @@ export function HojeDoBanco({ estado }: Props) {
   return (
     <>
       <Hoje dados={dados} aoDesfazer={desfazerSemEspera} aoRefazer={refazerSemEspera} aviso={erro} />
-      <Aviso aviso={dadosDoAviso ?? dadosDoArrasto} aoFechar={dadosDoAviso ? fecharAviso : fecharArrasto} />
+      <Aviso aviso={dadosDoAviso ?? (ficou ? undefined : dadosDoArrasto)} aoFechar={dadosDoAviso ? fecharAviso : fecharArrasto} />
       <DiaCompleto nome={hoje.nome} aberto={completo !== undefined} frase={fraseDoDia(completo ?? dia)} dia={titulo(completo ?? dia)} aoFechar={fecharCompleto} />
       {ficou && (
         <FicouDeOntem

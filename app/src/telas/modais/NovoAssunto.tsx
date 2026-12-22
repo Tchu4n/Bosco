@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { commands, type MateriaId } from '../../bindings';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { type AssuntoNovo, maxBlocos, type OpcaoMateria, podeSalvarNovo, tiposDeAssunto, valoresIniciais } from './formulario';
+import { agoraLocal } from '../hoje-do-banco';
 import c from './Modais.module.css';
 
 type Props = {
@@ -46,7 +47,7 @@ function Formulario({ materias, materia, aoFechar, aoSalvar, aoGravado }: Omit<P
     }
     setGravando(true);
     try {
-      await commands.criarAssunto(assunto.materia, assunto.nome, assunto.tipo, assunto.blocos);
+      await commands.criarAssunto(assunto.materia, assunto.nome, assunto.tipo, assunto.blocos, agoraLocal());
       await aoGravado?.();
       aoFechar();
     } catch (e) {

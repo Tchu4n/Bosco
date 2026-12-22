@@ -18,6 +18,8 @@ fn exemplo_pronto() -> Result<Plano, Box<dyn Error>> {
     for op in exemplo::operacoes() {
         op.aplicar(&mut estado)?;
     }
+    // o domingo 20/12 já foi resolvido: o lote de marcar não leva `DefinirDiaResolvido`
+    estado.dia_resolvido = Some(date(2026, 12, 20));
     Ok(estado)
 }
 

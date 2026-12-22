@@ -12,6 +12,7 @@ use jiff::civil::{Date, DateTime};
 use crate::exemplo;
 use crate::modelo::{Agendada, AssuntoId, Estado, MateriaId, Plano, Tarefa, TipoAssunto};
 use crate::motor::{self, Hoje};
+use crate::ontem;
 use crate::operacoes::{self, Autor, Lote, Operacao};
 use crate::rascunho::Rascunho;
 use crate::tabelas;
@@ -136,6 +137,8 @@ pub enum Erro {
     BlocoInexistente(u8),
     /// Dia antes do início ou depois da data limite do plano.
     DiaForaDoPlano(Date),
+    /// Um bloco de hoje que já acabou, escolhido como destino no "Ficou de ontem".
+    BlocoJaAcabou(u8),
     DiaCompletoJaExiste(Date),
     DiaCompletoInexistente(Date),
     /// Nome vazio ou só com espaços.
@@ -191,6 +194,7 @@ impl fmt::Display for Erro {
             Erro::ParteInexistente(a) => write!(f, "o assunto não tem a parte {}", a.parte),
             Erro::BlocoInexistente(b) => write!(f, "o plano não tem o bloco {b}"),
             Erro::DiaForaDoPlano(d) => write!(f, "o dia {d} está fora do plano"),
+            Erro::BlocoJaAcabou(b) => write!(f, "o bloco {b} de hoje já acabou"),
             Erro::DiaCompletoJaExiste(d) => write!(f, "o dia {d} já está completo"),
             Erro::DiaCompletoInexistente(d) => write!(f, "o dia {d} não está completo"),
             Erro::AssuntoSemNome => write!(f, "o assunto precisa de um nome"),
@@ -246,6 +250,7 @@ impl Erro {
             Erro::ParteInexistente(_) => "parte_inexistente",
             Erro::BlocoInexistente(_) => "bloco_inexistente",
             Erro::DiaForaDoPlano(_) => "dia_fora_do_plano",
+            Erro::BlocoJaAcabou(_) => "bloco_ja_acabou",
             Erro::DiaCompletoJaExiste(_) => "dia_completo_ja_existe",
             Erro::DiaCompletoInexistente(_) => "dia_completo_inexistente",
             Erro::AssuntoSemNome => "assunto_sem_nome",
@@ -298,6 +303,7 @@ impl Erro {
             | Erro::ParteInexistente(_)
             | Erro::BlocoInexistente(_)
             | Erro::DiaForaDoPlano(_)
+            | Erro::BlocoJaAcabou(_)
             | Erro::DiaCompletoJaExiste(_)
             | Erro::DiaCompletoInexistente(_)
             | Erro::AssuntoSemNome
@@ -442,13 +448,15 @@ impl Banco {
         nome: &str,
         tipo: TipoAssunto,
         blocos: u8,
+        agora: DateTime,
     ) -> Result<u64, Erro> {
         let linha = nome.replace(['\r', '\n'], " ");
-        self.colar_assuntos(autor, materia, &linha, tipo, blocos)
+        self.colar_assuntos(autor, materia, &linha, tipo, blocos, agora)
     }
 
     /// Cria os assuntos de uma lista colada (um por linha) no fim da fila da matéria `materia`,
-    /// num lote só (`operacoes::assuntos_colados`).
+    /// num lote só (`operacoes::assuntos_colados`). Se nenhum dia passado ficou aberto, o lote
+    /// resolve até ontem (`ontem::dias_sem_aberta`): o assunto novo não aparece num dia que passou.
     ///
     /// # Errors
     /// Matéria inexistente, lista sem linha com texto (`LoteVazio`), 0 blocos ou falha do
@@ -460,9 +468,12 @@ impl Banco {
         texto: &str,
         tipo: TipoAssunto,
         blocos: u8,
+        agora: DateTime,
     ) -> Result<u64, Erro> {
         self.gravar_lote(autor, |estado| {
-            operacoes::assuntos_colados(estado, materia, texto, tipo, blocos)
+            let mut ops = operacoes::assuntos_colados(estado, materia, texto, tipo, blocos)?;
+            ops.extend(ontem::dias_sem_aberta(estado, agora));
+            Ok(ops)
         })
     }
 

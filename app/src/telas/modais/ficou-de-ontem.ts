@@ -41,6 +41,26 @@ export function tituloDoEfeito(efeitos: Efeito_Serialize[], tarefas: Aberta[]): 
   return materias.length === 1 ? `${materias[0]} não atrasa` : 'Nenhuma matéria atrasa';
 }
 
+// os códigos (`Erro::tipo`) com que o núcleo recusa uma escolha no `efeito`
+const RECUSAS: Record<string, string> = {
+  bloco_ja_acabou: 'Esse bloco de hoje já acabou: escolha outro bloco ou outro dia.',
+  dia_fora_do_plano: 'Esse dia está fora do plano: escolha de hoje até a data limite.',
+};
+
+/** O comando `efeito` recusa a escolha com o código do núcleo (`Erro::tipo`, só letras e `_`);
+ *  uma falha de leitura do banco vem como frase e não é recusa. */
+export const ehRecusa = (erro: string) => /^[a-z_]+$/.test(erro);
+
+/** Por que o núcleo recusou a escolha. */
+export const fraseDaRecusa = (codigo: string) => RECUSAS[codigo] ?? 'Não dá para gravar essa escolha: tente outro dia ou bloco.';
+
+/** O título do aviso Info: a recusa, ou o efeito; `undefined` sem nenhum dos dois. */
+export const tituloDoAviso = (efeitos: Efeito_Serialize[] | undefined, recusa: string | undefined, tarefas: Aberta[]) => recusa ?? (efeitos && tituloDoEfeito(efeitos, tarefas));
+
+/** A linha vermelha da matéria que, com as escolhas, termina depois da data limite (o núcleo diz). */
+export const linhaDoLimite = (e: Efeito_Serialize, limite: string) =>
+  e.passa_do_limite && e.termina ? `${e.nome} passa da data limite: termina ${rotuloCurto(e.termina)}, a data limite é ${rotuloCurto(limite)}.` : undefined;
+
 export const nomeDoBloco = (blocos: string[], n: number) => blocos[n] ?? '';
 
 /** "Sábado 16", a partir de AAAA-MM-DD. */

@@ -1,6 +1,9 @@
 // Página de exemplo (exemplo-hoje.html): o Hoje do banco com os comandos trocados por um falso
 // (mockIPC), para o teste de interação do Playwright. Fica fora do app.
 // `?situacao=DiaLivre` (ou AntesDoInicio, DepoisDoLimite, SoSimulados) mostra o dia sem blocos.
+// `?ficou`: abre com o "Ficou de ontem" e uma tarefa arrastada da Manhã; responder a janela tira o arrasto.
+// `?ficoufalha`: o comando do "Ficou de ontem" falha.
+const ficouFalha = new URLSearchParams(window.location.search).has('ficoufalha');
 import '@mantine/core/styles.css';
 import './tema/variaveis.css';
 import './global.css';
@@ -10,7 +13,7 @@ import { mockIPC } from '@tauri-apps/api/mocks';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import type { BlocoDoDia, Hoje, Situacao, TarefaDeHoje } from './bindings';
+import type { Arrasto, BlocoDoDia, FicouDeOntem_Serialize, Hoje, Situacao, TarefaDeHoje } from './bindings';
 import { tema, variaveisMantine } from './tema/mantine';
 import { HojeDoBanco } from './telas/HojeDoBanco';
 import { usarHoje } from './telas/hoje-do-banco';
@@ -30,6 +33,17 @@ const lento = new URLSearchParams(window.location.search).has('lento');
 // Os assuntos de Física que a pessoa criou ou colou; como no núcleo, gravar não muda `versao_dados`.
 const novos: string[] = [];
 const desfeitos: [number, boolean][] = [];
+let ficouAberto = new URLSearchParams(window.location.search).has('ficou');
+const ontem = { dia: '2026-12-20', bloco: 0, assunto: 9, parte: 1 };
+const ficou: FicouDeOntem_Serialize = {
+  dia: ontem.dia,
+  tarefas: [{ tarefa: ontem, nome: 'Funções', materia: 'Matemática', materia_cor: 'materia/mat', minutos: 290, padrao: 'FilaAnda', tempo_livre: null }],
+  tempo_livre: null,
+  blocos: ['Manhã', 'Tarde', 'Noite', 'Madrugada'],
+  blocos_acabados: [],
+  limite: '2027-08-08',
+};
+const arrasto: Arrasto = { tarefa: { dia: '2026-12-21', bloco: 0, assunto: 2, parte: 1 }, nome: 'Porcentagem', de: 'Manhã', para: 'Tarde' };
 const historico: [number, boolean][] = [];
 
 const t = (assunto: number, nome: string, materia: string, cor: string): TarefaDeHoje => ({
@@ -44,7 +58,7 @@ const dia = (): Hoje => {
   const bloco = (nome: string, inicio: string, fim: string, extra: Partial<BlocoDoDia> = {}): BlocoDoDia => ({ nome, inicio, fim, agora: false, tarefas: [], sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0, ...extra });
   return {
     situacao,
-    inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '',
+    inicio_do_plano: null, arrastadas: ficouAberto ? [arrasto] : [], dia_completo: false, nome: '',
     blocos: [
       bloco('Manhã', '06:00:00', '10:50:00', { agora: true, tarefas: manha }),
       bloco('Tarde', '14:00:00', '18:00:00', {
@@ -98,6 +112,16 @@ mockIPC(async (cmd, args) => {
       return null;
     case 'criar_assunto':
       novos.push(String(a.nome));
+      return null;
+    case 'ficou_de_ontem':
+      if (ficouFalha) throw 'o banco não pôde ser lido';
+      return ficouAberto ? ficou : null;
+    case 'efeito':
+      return [{ materia: 1, nome: 'Matemática', dias: 0, termina: null, passa_do_limite: false }];
+    case 'bloco_cheio':
+      return false;
+    case 'resolver_ficou_de_ontem':
+      ficouAberto = false;
       return null;
     case 'linhas_da_lista':
       return String(a.texto).split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '');

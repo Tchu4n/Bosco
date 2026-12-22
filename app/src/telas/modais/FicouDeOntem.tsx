@@ -9,8 +9,8 @@ import { PilulaMateria } from '../../componentes/PilulaMateria';
 import { Selo } from '../../componentes/Selo';
 import { CampoData } from '../assistente/Campos';
 import { textoDaData, tituloDoDia } from '../assistente/formato-data';
-import { agoraLocal, duracao } from '../hoje-do-banco';
-import { diaCurto, escolhaDoPadrao, linhaFilaAnda, linhaTempoLivre, nomeDoBloco, paraComando, resolver, todasFilaAnda, tituloDoEfeito, type Escolha } from './ficou-de-ontem';
+import { agoraLocal, dataLocal, duracao } from '../hoje-do-banco';
+import { diaCurto, ehRecusa, escolhaDoPadrao, fraseDaRecusa, linhaDoLimite, linhaFilaAnda, linhaTempoLivre, nomeDoBloco, paraComando, resolver, tituloDoAviso, todasFilaAnda, type Escolha } from './ficou-de-ontem';
 import c from './Modais.module.css';
 
 type Tipo = Escolha['tipo'];
@@ -19,8 +19,14 @@ type Props = {
   dados: FicouDeOntem_Serialize;
   /** Uma escolha por tarefa, na ordem de `dados.tarefas`. */
   escolhas: Escolha[];
-  /** O efeito das escolhas de agora (o aviso Info). */
-  efeitos: Efeito_Serialize[];
+  /** O efeito das escolhas de agora (o aviso Info); sem ele (calculando, ou escolha sem data), nada de aviso. */
+  efeitos?: Efeito_Serialize[];
+  /** Por que o núcleo recusou as escolhas de agora; toma o lugar do efeito no aviso Info. */
+  recusa?: string;
+  /** A data de hoje (AAAA-MM-DD): nela, os `blocos_acabados` não podem ser escolhidos. */
+  hoje?: string;
+  /** O título do último aviso Info: enquanto o núcleo recalcula, guarda a altura da caixa, invisível. */
+  reserva?: string;
   /** O efeito de "A fila anda" (a linha da 3ª opção, na janela de uma tarefa). */
   efeitoFila?: Efeito_Serialize;
   /** Por tarefa: o bloco escolhido já tem tarefa (aviso vermelho). */
@@ -49,6 +55,7 @@ export function JanelaFicouDeOntem(p: Props) {
   const unica = dados.tarefas.length === 1;
   const n = dados.tarefas.length;
   const nomes = dados.blocos;
+  const aviso = tituloDoAviso(p.efeitos, p.recusa, dados.tarefas);
 
   const cartao = (i: number) => {
     const t = dados.tarefas[i];
@@ -69,7 +76,14 @@ export function JanelaFicouDeOntem(p: Props) {
       <CampoData id={`dia-${i}`} rotulo="Dia" placeholder="dia / mês / ano" valor={textoDaData(escolhas[i].dia)} marcar={p.marcar} aoLer={(dia) => dia && p.aoEscolher(i, { dia })} />
       <div className={c.ontemBlocos} role="group" aria-label="Bloco">
         {nomes.map((nome, b) => (
-          <BotaoAdesivo key={nome} type="button" tipo={escolhas[i].bloco === b ? 'ligado' : 'normal'} aria-pressed={escolhas[i].bloco === b} onClick={() => p.aoEscolher(i, { bloco: b })}>
+          <BotaoAdesivo
+            key={nome}
+            type="button"
+            tipo={escolhas[i].bloco === b ? 'ligado' : 'normal'}
+            aria-pressed={escolhas[i].bloco === b}
+            disabled={escolhas[i].dia !== undefined && escolhas[i].dia === p.hoje && dados.blocos_acabados.includes(b)}
+            onClick={() => p.aoEscolher(i, { bloco: b })}
+          >
             {nome}
           </BotaoAdesivo>
         ))}
@@ -92,7 +106,7 @@ export function JanelaFicouDeOntem(p: Props) {
   const opcoesDeUma = () => {
     const t = dados.tarefas[0];
     const opcoes: [Tipo, string, string][] = [
-      ['TempoLivre', 'No próximo tempo livre', linhaTempoLivre(dados.tempo_livre, t.materia, nomes)],
+      ['TempoLivre', 'No próximo tempo livre', linhaTempoLivre(t.tempo_livre, t.materia, nomes)],
       ['Dia', 'Num dia que eu escolher', 'Você escolhe o dia e o bloco.'],
       ['FilaAnda', 'A fila anda', linhaFilaAnda(p.efeitoFila, t.materia)],
     ];
@@ -152,7 +166,19 @@ export function JanelaFicouDeOntem(p: Props) {
         ) : (
           linhasDeVarias()
         )}
-        <Alert className={c.ontemInfo} data-tipo="info" role="status" icon={<InfoIcon size={18} />} title={tituloDoEfeito(p.efeitos, dados.tarefas)} />
+        {aviso !== undefined ? (
+          <Alert className={c.ontemInfo} data-tipo="info" role="status" icon={<InfoIcon size={18} />} title={aviso} />
+        ) : (
+          p.reserva !== undefined && <Alert className={c.ontemInfo} data-tipo="info" aria-hidden style={{ visibility: 'hidden' }} icon={<InfoIcon size={18} />} title={p.reserva} />
+        )}
+        {(p.efeitos ?? []).map((e) => {
+          const linha = linhaDoLimite(e, dados.limite);
+          return (
+            linha && (
+              <Alert key={e.materia} className={c.ontemCheio} data-tipo="limite" role="status" icon={<WarningIcon size={18} />} title={linha} />
+            )
+          );
+        })}
         {p.erro && (
           <Alert className={c.ontemCheio} data-tipo="erro" role="alert" icon={<WarningIcon size={18} />} title="Não deu para aplicar">
             {p.erro}
@@ -180,7 +206,9 @@ type ContainerProps = {
 export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
   const [escolhas, setEscolhas] = useState<Escolha[]>(() => dados.tarefas.map((t) => escolhaDoPadrao(t.padrao)));
   const [ruins, setRuins] = useState<ReadonlySet<string>>(new Set());
-  const [efeitos, setEfeitos] = useState<Efeito_Serialize[]>([]);
+  const [efeitos, setEfeitos] = useState<Efeito_Serialize[]>();
+  const [recusa, setRecusa] = useState<string>();
+  const [reserva, setReserva] = useState<string>(); // o título do último aviso Info mostrado
   const [efeitoFila, setEfeitoFila] = useState<Efeito_Serialize>();
   const [cheios, setCheios] = useState<boolean[]>(() => dados.tarefas.map(() => false));
   const [erro, setErro] = useState<string>();
@@ -198,14 +226,27 @@ export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
     [],
   );
 
-  // o efeito somado das escolhas de agora, e o de "A fila anda" (a linha da 3ª opção)
+  // o efeito somado das escolhas de agora (ou por que o núcleo as recusa), e o de "A fila anda"
+  // (a linha da 3ª opção); enquanto o núcleo não responde, o aviso Info não diz nada
   useEffect(() => {
+    setEfeitos(undefined);
+    setRecusa(undefined);
     const lote = paraComando(dados.tarefas, escolhas);
     if (!lote) return;
     let valido = true;
     commands.efeito(lote, agoraLocal()).then(
-      (e) => valido && (setEfeitos(e), setErro(undefined)),
-      (e) => valido && setErro(mensagem(e)),
+      (e) => {
+        if (!valido) return;
+        setEfeitos(e);
+        setReserva(tituloDoAviso(e, undefined, dados.tarefas));
+      },
+      (e) => {
+        if (!valido) return;
+        const m = mensagem(e);
+        if (!ehRecusa(m)) return setErro(m); // falha ao ler o banco: erro, não recusa
+        setRecusa(fraseDaRecusa(m));
+        setReserva(fraseDaRecusa(m));
+      },
     );
     return () => void (valido = false);
   }, [dados, escolhas]);
@@ -245,9 +286,12 @@ export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
       dados={dados}
       escolhas={escolhas}
       efeitos={efeitos}
+      recusa={recusa}
+      reserva={reserva}
+      hoje={dataLocal()}
       efeitoFila={efeitoFila}
       cheios={cheios}
-      podeAplicar={ruins.size === 0 && paraComando(dados.tarefas, escolhas) !== undefined}
+      podeAplicar={ruins.size === 0 && recusa === undefined && paraComando(dados.tarefas, escolhas) !== undefined}
       aplicando={aplicando}
       erro={erro}
       marcar={marcar}

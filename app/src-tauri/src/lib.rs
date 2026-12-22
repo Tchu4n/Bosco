@@ -232,7 +232,8 @@ fn ficou_de_ontem(
 /// O efeito das `escolhas` nas matérias, comparado com o plano em que tudo tivesse sido feito.
 ///
 /// # Errors
-/// O banco não pôde ser lido.
+/// O banco não pôde ser lido; ou a escolha não pode ser gravada assim, e o erro é o código
+/// (`Erro::tipo`, como `dia_fora_do_plano`) que a janela traduz em frase.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
 fn efeito(
@@ -244,7 +245,8 @@ fn efeito(
     let plano = banco
         .recarregar()
         .map_err(|e| registrar("efeito", "ler o plano", &e))?;
-    Ok(ontem::efeito(plano, &escolhas, agora))
+    // a recusa é da escolha em curso, não uma falha: não vai para o registro
+    ontem::efeito(plano, &escolhas, agora).map_err(|e| e.tipo().to_owned())
 }
 
 /// O bloco `bloco` do `dia` já tem tarefa (o aviso de "dia cheio").
@@ -303,10 +305,11 @@ fn criar_assunto(
     nome: String,
     tipo: TipoAssunto,
     blocos: u8,
+    agora: DateTime,
     dados: State<'_, Dados>,
 ) -> Result<(), String> {
     travar("criar_assunto", &dados)?
-        .criar_assunto(Autor::Pessoa, materia, &nome, tipo, blocos)
+        .criar_assunto(Autor::Pessoa, materia, &nome, tipo, blocos, agora)
         .map(|_| ())
         .map_err(|e| registrar("criar_assunto", "criar o assunto", &e))
 }
@@ -323,10 +326,11 @@ fn colar_assuntos(
     texto: String,
     tipo: TipoAssunto,
     blocos: u8,
+    agora: DateTime,
     dados: State<'_, Dados>,
 ) -> Result<(), String> {
     travar("colar_assuntos", &dados)?
-        .colar_assuntos(Autor::Pessoa, materia, &texto, tipo, blocos)
+        .colar_assuntos(Autor::Pessoa, materia, &texto, tipo, blocos, agora)
         .map(|_| ())
         .map_err(|e| registrar("colar_assuntos", "colar os assuntos", &e))
 }

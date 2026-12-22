@@ -11,6 +11,7 @@ use crate::modelo::{
 };
 use crate::modelos;
 use crate::motor;
+use crate::ontem;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Operacao {
@@ -356,8 +357,9 @@ pub(crate) fn conferir_blocos(blocos: &[Bloco], dias_ativos: &[Weekday]) -> Resu
     Ok(())
 }
 
-/// O lote de marcar `tarefa` como feita: a marcação e, se ela fecha todas as tarefas do dia de
-/// `agora` (decisão D6 do plano 3), o `MarcarDiaCompleto`.
+/// O lote de marcar `tarefa` como feita: a marcação, o `MarcarDiaCompleto` se ela fecha todas as
+/// tarefas do dia de `agora` (decisão D6 do plano 3) e o `DefinirDiaResolvido` se nenhum dia
+/// passado ficou aberto (`ontem::dias_sem_aberta`).
 #[must_use]
 pub fn marcar_feita(plano: &Plano, tarefa: Tarefa, agora: DateTime) -> Vec<Operacao> {
     let marcar = Operacao::MarcarFeita(tarefa);
@@ -370,6 +372,7 @@ pub fn marcar_feita(plano: &Plano, tarefa: Tarefa, agora: DateTime) -> Vec<Opera
     if fecha {
         ops.push(Operacao::MarcarDiaCompleto(dia));
     }
+    ops.extend(ontem::dias_sem_aberta(plano, agora));
     ops
 }
 

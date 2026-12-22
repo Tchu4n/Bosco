@@ -4,13 +4,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
+use bosco_nucleo::banco::Erro;
 use bosco_nucleo::modelo::{
     Assunto, AssuntoId, Bloco, Celula, Conteudo, Fase, Materia, MateriaId, Plano, Tarefa,
     TipoAssunto, TipoFase,
 };
 use bosco_nucleo::modelos::dias_padrao;
+use bosco_nucleo::motor;
 use bosco_nucleo::ontem::{self, Destino};
-use bosco_nucleo::operacoes::Operacao;
+use bosco_nucleo::operacoes::{self, Operacao};
 use jiff::civil::{Date, Weekday, date, time};
 
 type R = Result<(), Box<dyn Error>>;
@@ -180,11 +182,11 @@ fn sem_tempo_livre() -> R {
 }
 
 #[test]
-fn efeitos() {
+fn efeitos() -> R {
     let p = segunda_com_fisica_aberta();
     let fisica = tarefa(SEG, 1, 201);
     // feita, Física iria 202 ter, 203 qua, 204 qui; a fila anda: 201 ter ... 204 sex
-    let e = ontem::efeito(&p, &[(fisica, Destino::FilaAnda)], TER.at(7, 0, 0, 0));
+    let e = ontem::efeito(&p, &[(fisica, Destino::FilaAnda)], TER.at(7, 0, 0, 0))?;
     assert_eq!(e.len(), 1);
     assert_eq!(e[0].materia, FIS);
     assert_eq!(e[0].nome, "Física");
@@ -195,11 +197,12 @@ fn efeitos() {
         // o bloco de Matemática na quinta: tarefa a mais, a fila de Física não muda
         Destino::Dia { dia: QUI, bloco: 0 },
     ] {
-        let e = ontem::efeito(&p, &[(fisica, destino)], TER.at(7, 0, 0, 0));
+        let e = ontem::efeito(&p, &[(fisica, destino)], TER.at(7, 0, 0, 0))?;
         assert_eq!(e.len(), 1);
         assert_eq!(e[0].dias, 0, "{destino:?}");
         assert_eq!(e[0].termina, Some(QUI));
     }
+    Ok(())
 }
 
 #[test]
@@ -375,5 +378,148 @@ fn dia_fora_do_plano() -> R {
         TER.at(7, 0, 0, 0),
     )?;
     assert_eq!(ops.len(), 2);
+    Ok(())
+}
+
+/// Estuda de segunda a sexta e faz tudo; a fila de Física está vazia. No sábado ela cola
+/// assuntos de Física (o lote de `Banco::colar_assuntos`). Na segunda seguinte nada ficou
+/// aberto: os assuntos novos não existiam nos dias que passaram.
+#[test]
+fn assunto_criado_depois_nao_abre_dia_passado() -> R {
+    let mut p = plano(3, 6, 0);
+    p.dias_ativos.retain(|d| *d != Weekday::Saturday);
+    p.filas.insert(FIS, Vec::new());
+    p.dia_resolvido = Some(date(2026, 12, 13));
+    for dia in [SEG, TER, QUA, QUI, SEX] {
+        let agora = dia.at(7, 0, 0, 0);
+        let abertas: Vec<Tarefa> = motor::hoje(&p, agora)
+            .blocos
+            .iter()
+            .flat_map(|b| &b.tarefas)
+            .filter(|t| !t.feita)
+            .map(|t| Tarefa {
+                dia,
+                bloco: t.bloco,
+                assunto: t.assunto,
+                parte: t.parte,
+            })
+            .collect();
+        assert_ne!(abertas, []);
+        for t in abertas {
+            let ops = operacoes::marcar_feita(&p, t, agora);
+            aplicar(&mut p, &ops)?;
+        }
+    }
+    // marcar já fechou os dias anteriores, sem nada aberto
+    assert_eq!(p.dia_resolvido, Some(QUI));
+
+    let sabado = SAB.at(10, 0, 0, 0);
+    let mut ops = operacoes::assuntos_colados(&p, FIS, "F1\nF2\nF3", TipoAssunto::Aula, 1)?;
+    ops.extend(ontem::dias_sem_aberta(&p, sabado));
+    aplicar(&mut p, &ops)?;
+    assert_eq!(p.dia_resolvido, Some(SEX));
+
+    assert_eq!(ontem::ficou_de_ontem(&p, SEG_SEGUINTE.at(7, 0, 0, 0)), None);
+    Ok(())
+}
+
+/// Semanas sem abrir o app: a janela refaz só os últimos 14 dias, não o intervalo inteiro.
+#[test]
+fn intervalo_refeito_tem_teto() -> R {
+    let mut p = plano(3, 40, 0);
+    p.dia_resolvido = Some(date(2026, 12, 13));
+    let f = ontem::ficou_de_ontem(&p, date(2027, 1, 20).at(7, 0, 0, 0)).ok_or("devia abrir")?;
+    assert_eq!(
+        f.tarefas.first().map(|a| a.tarefa.dia),
+        Some(date(2027, 1, 6))
+    );
+    assert_eq!(f.dia, date(2027, 1, 19));
+    Ok(())
+}
+
+/// "Num dia que eu escolher" com hoje: um bloco que já acabou não serve. O núcleo diz quais
+/// são (para a tela desabilitar) e recusa no `resolver` e no `efeito`.
+#[test]
+fn dia_de_hoje_com_bloco_que_acabou() -> R {
+    let p = segunda_com_fisica_aberta();
+    // blocos 06–08, 08–10 e 10–12: às 10:30 de terça os dois primeiros acabaram
+    let agora = TER.at(10, 30, 0, 0);
+    let f = ontem::ficou_de_ontem(&p, agora).ok_or("devia abrir")?;
+    assert_eq!(f.blocos_acabados, [0, 1]);
+    let fisica = tarefa(SEG, 1, 201);
+    let acabou = [(fisica, Destino::Dia { dia: TER, bloco: 1 })];
+    assert!(matches!(
+        ontem::resolver(&p, &acabou, agora),
+        Err(Erro::BlocoJaAcabou(1))
+    ));
+    assert!(matches!(
+        ontem::efeito(&p, &acabou, agora),
+        Err(Erro::BlocoJaAcabou(1))
+    ));
+    let serve = [(fisica, Destino::Dia { dia: TER, bloco: 2 })];
+    assert!(ontem::resolver(&p, &serve, agora).is_ok());
+    assert_eq!(ontem::efeito(&p, &serve, agora)?.len(), 1);
+    // amanhã, o mesmo bloco serve
+    let amanha = [(fisica, Destino::Dia { dia: QUA, bloco: 0 })];
+    assert!(ontem::resolver(&p, &amanha, agora).is_ok());
+    Ok(())
+}
+
+/// Item 4 (decisão do dono, 2026-12-22): uma semana fora, 7 blocos de 2 h todos os dias e 4 h
+/// de tempo livre (os blocos 5 e 6 do domingo). Só o que cabe no tempo livre da semana vem
+/// marcado "No próximo tempo livre", espalhado pelos blocos livres; o resto, "A fila anda".
+#[test]
+fn tempo_livre_recebe_so_o_que_cabe() -> R {
+    let mut p = plano(7, 20, 240);
+    p.dias_ativos.push(Weekday::Sunday);
+    p.dia_resolvido = Some(date(2026, 12, 13));
+    let agora = SEG_SEGUINTE.at(7, 0, 0, 0);
+    let domingo = date(2026, 12, 27);
+    let f = ontem::ficou_de_ontem(&p, agora).ok_or("devia abrir")?;
+    assert!(f.tarefas.len() >= 40);
+    assert_eq!(f.tempo_livre, Some((domingo, 5)));
+    assert_eq!(f.limite, p.limite);
+    let padroes: Vec<_> = f.tarefas.iter().map(|a| a.padrao).collect();
+    assert_eq!(padroes[..2], [Destino::TempoLivre, Destino::TempoLivre]);
+    assert!(padroes[2..].iter().all(|d| *d == Destino::FilaAnda));
+    assert_eq!(f.tarefas[0].tempo_livre, Some((domingo, 5)));
+    assert_eq!(f.tarefas[1].tempo_livre, Some((domingo, 6)));
+    // a que não cabe, se ela escolher o tempo livre, vai para o último bloco livre da semana
+    assert_eq!(f.tarefas[2].tempo_livre, Some((domingo, 6)));
+
+    let mut escolhas: Vec<_> = f.tarefas.iter().map(|a| (a.tarefa, a.padrao)).collect();
+    escolhas[2].1 = Destino::TempoLivre;
+    let ops = ontem::resolver(&p, &escolhas, agora)?;
+    let agendadas: Vec<_> = ops
+        .iter()
+        .filter_map(|op| match op {
+            Operacao::Agendar(a) => Some((a.assunto, a.dia, a.bloco)),
+            _ => None,
+        })
+        .collect();
+    let id = |i: usize| f.tarefas[i].tarefa.assunto;
+    assert_eq!(
+        agendadas,
+        [
+            (id(0), domingo, 5),
+            (id(1), domingo, 6),
+            (id(2), domingo, 6)
+        ]
+    );
+    Ok(())
+}
+
+/// Quando a escolha faz uma matéria terminar depois da data limite, o efeito diz.
+#[test]
+fn efeito_avisa_quando_passa_do_limite() -> R {
+    let mut p = segunda_com_fisica_aberta();
+    let fisica = tarefa(SEG, 1, 201);
+    let e = ontem::efeito(&p, &[(fisica, Destino::FilaAnda)], TER.at(7, 0, 0, 0))?;
+    assert!(!e[0].passa_do_limite);
+    // a fila anda: Física termina na sexta, depois da quinta
+    p.limite = QUI;
+    let e = ontem::efeito(&p, &[(fisica, Destino::FilaAnda)], TER.at(7, 0, 0, 0))?;
+    assert_eq!(e[0].termina, Some(SEX));
+    assert!(e[0].passa_do_limite);
     Ok(())
 }

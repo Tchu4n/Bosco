@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Aberta, Efeito_Serialize } from '../../bindings';
-import { destinoDe, escolhaDoPadrao, fraseDoEfeito, linhaFilaAnda, linhaTempoLivre, resolver, tituloDoEfeito, todasFilaAnda } from './ficou-de-ontem';
+import { destinoDe, ehRecusa, escolhaDoPadrao, fraseDaRecusa, fraseDoEfeito, linhaFilaAnda, linhaTempoLivre, resolver, tituloDoEfeito, todasFilaAnda } from './ficou-de-ontem';
 
 const aberta = (assunto: number, materia = 'Matemática', padrao: Aberta['padrao'] = 'TempoLivre'): Aberta => ({
   tarefa: { dia: '2027-01-11', bloco: 0, assunto, parte: 1 },
@@ -11,7 +11,7 @@ const aberta = (assunto: number, materia = 'Matemática', padrao: Aberta['padrao
   minutos: 70,
   padrao,
 });
-const efeito = (nome: string, dias: number, termina: string | null = null): Efeito_Serialize => ({ materia: 1, nome, dias, termina });
+const efeito = (nome: string, dias: number, termina: string | null = null, passa_do_limite = false): Efeito_Serialize => ({ materia: 1, nome, dias, termina, passa_do_limite });
 
 describe('textos do efeito (só apresentação dos números do núcleo)', () => {
   it('dias = 0: não atrasa; senão, termina N dia(s) depois, com a data', () => {
@@ -63,5 +63,18 @@ describe('resolver', () => {
     const tarefas = [aberta(1), aberta(2)];
     await resolver(c, tarefas, todasFilaAnda(tarefas), '2027-01-12T06:12:00');
     expect(c.resolverFicouDeOntem).toHaveBeenCalledWith(tarefas.map((t) => [t.tarefa, 'FilaAnda']), '2027-01-12T06:12:00');
+  });
+});
+
+describe('fraseDaRecusa', () => {
+  it('traduz o código que o núcleo devolve; código desconhecido vira frase genérica', () => {
+    expect(fraseDaRecusa('bloco_ja_acabou')).toBe('Esse bloco de hoje já acabou: escolha outro bloco ou outro dia.');
+    expect(fraseDaRecusa('dia_fora_do_plano')).toBe('Esse dia está fora do plano: escolha de hoje até a data limite.');
+    expect(fraseDaRecusa('agendada_ja_existe')).toBe('Não dá para gravar essa escolha: tente outro dia ou bloco.');
+  });
+
+  it('recusa é o código do núcleo; a falha de leitura do banco (uma frase) não é recusa', () => {
+    expect(ehRecusa('bloco_ja_acabou')).toBe(true);
+    expect(ehRecusa('banco: database is locked')).toBe(false);
   });
 });

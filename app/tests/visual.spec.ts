@@ -18,14 +18,12 @@ test('Hoje — 14:05, manhã não terminou fica fiel ao FigCraft', async ({ page
 });
 
 // Plano 3, tarefa 8: a janela "Ficou de ontem" com uma tarefa. A caixa "Não perguntar de novo" da
-// tela não existe nesta fatia (D4): fica mascarada se aparecer.
+// tela não existe nesta fatia (D4): a página de teste põe um espaço no lugar dela. Sem `mask`, pela
+// mesma razão do teste das 14:05.
 test('Hoje — ficou de ontem fica fiel ao FigCraft', async ({ page }) => {
   await page.goto('/exemplo.html?cena=ficou');
   await page.evaluate(() => document.fonts.ready);
-  await expect(page).toHaveScreenshot('hoje-ficou-de-ontem.png', {
-    maxDiffPixelRatio: 0.02,
-    mask: [page.getByText('Não perguntar de novo'), page.getByRole('button', { name: /^Notificações/ })],
-  });
+  await expect(page).toHaveScreenshot('hoje-ficou-de-ontem.png', { maxDiffPixelRatio: 0.02 });
 });
 
 // Plano 2, tarefa 7: o Hoje sem plano, sem e com assistente começado.

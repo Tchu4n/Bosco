@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Arrasto, BlocoDoDia, Hoje, TarefaDeHoje } from '../bindings';
-import { agoraLocal, alternar, chaveDeLeitura, dadosDoDia, fechouODia, ficouAoMudarODia, novosArrastos, prenderArrasto } from './hoje-do-banco';
+import { agoraLocal, alternar, arrastosVigentes, chaveDeLeitura, dadosDoDia, fechouODia, ficouAoMudarODia, novosArrastos, prenderArrasto } from './hoje-do-banco';
 
 const tarefa: TarefaDeHoje = {
   bloco: 0,
@@ -223,6 +223,12 @@ describe('toast do arrasto (D3)', () => {
     const vistos = new Set(novosArrastos([arrasto(1, 'A')], new Set()).map((n) => n.chave));
     const amanha = { ...arrasto(1, 'A'), tarefa: { dia: '2027-01-12', bloco: 0, assunto: 1, parte: 1 } };
     expect(novosArrastos([amanha], vistos)).toHaveLength(1);
+  });
+
+  it('sai da fila o arrasto que o núcleo não manda mais; o já desfeito fica até fechar', () => {
+    const [a, b, c] = novosArrastos([arrasto(1, 'A'), arrasto(2, 'B'), arrasto(3, 'C')], new Set());
+    const fila = [a, b, { ...c, desfeito: true }];
+    expect(arrastosVigentes(fila, [arrasto(2, 'B')]).map((x) => x.arrasto.nome)).toEqual(['B', 'C']);
   });
 
   it('o Desfazer chama prender_no_bloco com a célula de origem, sem mudar nada', async () => {

@@ -170,17 +170,22 @@ fn colar_assuntos_um_lote() -> R {
     let r = invocar(
         &janela,
         "colar_assuntos",
-        json!({ "materia": materia.0, "texto": texto, "tipo": "Questoes", "blocos": 2 }),
+        json!({ "materia": materia.0, "texto": texto, "tipo": "Questoes", "blocos": 2, "agora": "2026-12-14T07:00:00" }),
     )?;
     assert_eq!(r, Value::Null);
     let depois = Banco::abrir(&caminho)?;
     assert_eq!(depois.historico()?.len(), antes.0 + 1);
     assert_eq!(fila(&depois), antes.1 + 10);
+    // nenhum dia passado aberto: o mesmo lote resolve até ontem, e o assunto novo não aparece lá
+    assert_eq!(
+        depois.estado().dia_resolvido,
+        Some(jiff::civil::date(2026, 12, 13))
+    );
     // um assunto só, e um só desfazer desfaz o assunto
     invocar(
         &janela,
         "criar_assunto",
-        json!({ "materia": materia.0, "nome": "Um", "tipo": "Leitura", "blocos": 1 }),
+        json!({ "materia": materia.0, "nome": "Um", "tipo": "Leitura", "blocos": 1, "agora": "2026-12-14T07:00:00" }),
     )?;
     assert_eq!(fila(&Banco::abrir(&caminho)?), antes.1 + 11);
     assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));

@@ -102,14 +102,14 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
 - Produz: `BotoesDaJanela()`, que chama `getCurrentWindow().minimize()`, `.toggleMaximize()` e `.close()` de `@tauri-apps/api/window`.
 - Permissões novas, com o motivo no pull request: `core:window:allow-minimize`, `allow-toggle-maximize`, `allow-close`, `allow-start-dragging`, `allow-is-maximized`.
 
-- [ ] **Passo 1: testes que falham** (Vitest, com a API de janela simulada):
+- [x] **Passo 1: testes que falham** (Vitest, com a API de janela simulada):
   - os três botões têm os rótulos "Minimizar", "Maximizar" ("Restaurar" quando a janela está maximizada) e "Fechar", e cada um chama a função certa;
   - a barra de pílulas e o topo do menu lateral têm `data-tauri-drag-region`, e os botões e pílulas dentro deles não têm;
   - no modo `teste` (`import.meta.env.MODE === 'teste'`), os botões não aparecem.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar como em D8, com os botões no estilo do `BotaoAdesivo` e foco visível. Vale para todas as telas que usam a `Casca`; as que não a usam (o assistente) ganham a mesma barra.
-- [ ] **Passo 4:** passam; os testes visuais existentes continuam abaixo de 2%.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar como em D8, com os botões no estilo do `BotaoAdesivo` e foco visível. Vale para todas as telas que usam a `Casca`; as que não a usam (o assistente) ganham a mesma barra.
+- [x] **Passo 4:** passam; os testes visuais existentes continuam abaixo de 2%.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 2: o que o banco guarda de novo (migração 4)
 
@@ -124,15 +124,15 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
   - as operações `Agendar(Agendada)`, `Desagendar(Agendada)`, `MarcarDiaCompleto(Date)`, `DesmarcarDiaCompleto(Date)` e `DefinirDiaResolvido(Option<Date>)`, cada uma com a inversa;
   - a migração 4, com as tabelas `agendada` e `dia_completo` e a coluna `plano.dia_resolvido`; `VERSAO` passa a 4.
 
-- [ ] **Passo 1: testes que falham:**
+- [x] **Passo 1: testes que falham:**
   - `banco_v3_migra`: a fixture da versão 3 abre, fica na versão 4, mantém o plano e o histórico, e o `desfazer` do último lote antigo funciona;
   - `ida_e_volta_das_tabelas`: um plano com agendadas, dias completos e `dia_resolvido` é gravado e lido igual;
   - `inversas_novas`: cada operação nova, aplicada e depois desfeita, volta ao estado idêntico; isso entra também na propriedade do `oplog`;
   - `validar`: `Agendar` recusa assunto que não existe, parte maior que os blocos do assunto, bloco que não existe e dia fora do plano.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 3: o motor com agendadas, Atrasada e cronômetro
 
@@ -148,7 +148,7 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
   - `BlocoDoDia` ganha `cronometro_desde: Option<Time>` (o começo do bloco, quando ele tem uma Atual), `minutos_planejados: u16` e `minutos_feitos: u16`;
   - `Hoje` ganha `arrastadas: Vec<Arrasto>`, com `struct Arrasto { tarefa: Tarefa, nome: String, de: String, para: String }`, para o toast.
 
-- [ ] **Passo 1: testes que falham:**
+- [x] **Passo 1: testes que falham:**
   - `agendada_sai_da_fila`: um assunto agendado para sábado à tarde aparece lá, e o próximo assunto da matéria sobe para o lugar dele;
   - `atrasada_vai_para_o_proximo_bloco`: segunda às 14:05 com a tarefa da manhã aberta → ela é a 1ª da Tarde, `Atrasada`, com `origem = "Manhã"`; a tarefa da Tarde é a `Atual`, com `cronometro_desde = 14:00`;
   - `ultimo_bloco_nao_arrasta`: às 22:00, a tarefa aberta da Noite fica na Noite;
@@ -156,10 +156,10 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
   - `atrasada_feita_fica_na_tarde`: marcada na Tarde, ela aparece `Feita` na Tarde e sai da conta da Manhã;
   - `rodape_estoura`: Manhã de 4h50 arrastada para uma Tarde de 4h00 → `minutos_planejados` = 290 + 240 e `minutos` da Atrasada = 290;
   - `cronometro_so_com_atual`: entre blocos e em bloco todo feito → `cronometro_desde = None`.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar; a duração de uma tarefa é a do bloco para o qual ela foi planejada.
-- [ ] **Passo 4:** passam; o teste de 0,10 ms por encaixe do Plano 1 continua abaixo de 50 ms.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar; a duração de uma tarefa é a do bloco para o qual ela foi planejada.
+- [x] **Passo 4:** passam; o teste de 0,10 ms por encaixe do Plano 1 continua abaixo de 50 ms.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 4: o "Ficou de ontem" no núcleo
 
@@ -178,7 +178,7 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
   - `bloco_cheio(plano: &Plano, dia: Date, bloco: u8) -> bool`, para o aviso vermelho do dia escolhido;
   - `resolver(plano: &Plano, escolhas: &[(Tarefa, Destino)], hoje: Date) -> Result<Vec<Operacao>, Erro>`: um `Agendar` por tarefa que não é `FilaAnda`, mais `DefinirDiaResolvido(Some(ontem))`.
 
-- [ ] **Passo 1: testes que falham:**
+- [x] **Passo 1: testes que falham:**
   - `tudo_feito_nao_abre`: ontem sem tarefa aberta → `None`;
   - `uma_aberta`: a tarefa de segunda aberta, na terça → 1 `Aberta`; `tempo_livre` = o 1º bloco liberado pelo tempo livre da semana, e `padrao = TempoLivre`;
   - `sem_tempo_livre`: tempo livre 0 e todos os dias de estudo até a data limite → `tempo_livre = None` e `padrao = FilaAnda`;
@@ -188,10 +188,10 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
   - `dia_escolhido_cheio`: `bloco_cheio` é `true` num bloco que já tem tarefa e `false` num bloco liberado;
   - `fechar_no_x_e_desfazer`: `resolver` com tudo `FilaAnda` → só `DefinirDiaResolvido`; aplicado e desfeito, `ficou_de_ontem` volta igual;
   - `dia_fora_do_plano`: `Dia` antes de hoje ou depois da data limite → `Erro`.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 5: dia completo e o mês no núcleo
 
@@ -208,16 +208,16 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
   - `Hoje` ganha `dia_completo: bool`;
   - `mes(plano: &Plano, ano: i16, mes: i8, hoje: Date) -> Mes`, com `struct Mes { dias: Vec<DiaDoMes>, anterior: bool, seguinte: bool }` e `struct DiaDoMes { dia: Date, dourado: bool, hoje: bool, cores: Vec<String> }`. `cores` são as cores das matérias do dia: das feitas, no passado; do motor, de hoje em diante. `anterior` e `seguinte` dizem se o mês vizinho ainda está dentro do plano.
 
-- [ ] **Passo 1: testes que falham:**
+- [x] **Passo 1: testes que falham:**
   - `ultima_feita_doura`: marcar a última tarefa do dia → o lote tem `MarcarDiaCompleto(hoje)`, e `Hoje.dia_completo = true`;
   - `atrasada_conta`: com uma Atrasada aberta, marcar as tarefas do bloco não doura; marcar também a Atrasada doura;
   - `desmarcar_tira` e `desfazer_tira`: os dois tiram o dourado;
   - `domingo_nunca_doura`: um dia sem tarefa não fica dourado;
   - `mes_de_janeiro`: o mês do exemplo traz os dourados gravados, o hoje marcado e as cores das matérias de cada dia; o mês do início não tem `anterior`.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 6: comandos do app
 
@@ -230,15 +230,15 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
   - Leitura: `hoje` (com os campos novos); `ficou_de_ontem(hoje: Date) -> Option<FicouDeOntem>`; `efeito(escolhas: Vec<(Tarefa, Destino)>, hoje: Date) -> Vec<Efeito>`; `bloco_cheio(dia: Date, bloco: u8) -> bool`; `mes(ano: i16, mes: i8, hoje: Date) -> Mes`.
   - Gravação: `resolver_ficou_de_ontem(escolhas: Vec<(Tarefa, Destino)>, hoje: Date)`; `prender_no_bloco(t: Tarefa)`, o Desfazer do toast, que grava uma `Agendar` no bloco de origem; `marcar_feita(t, agora)` e `desmarcar_feita(t, agora)` passam a usar os construtores da tarefa 5.
 
-- [ ] **Passo 1: testes que falham** em `tests/comandos.rs`, pelo IPC de teste:
+- [x] **Passo 1: testes que falham** em `tests/comandos.rs`, pelo IPC de teste:
   - `ontem_de_ponta_a_ponta`: uma tarefa aberta ontem → `ficou_de_ontem` traz 1; `resolver_ficou_de_ontem` com `TempoLivre` → `hoje` no dia do tempo livre mostra a tarefa; `desfazer` → `ficou_de_ontem` volta;
   - `prender_e_desfazer`: `prender_no_bloco` → a tarefa fica na Manhã; `desfazer` → ela volta a aparecer como Atrasada;
   - `dourado_pelo_comando`: `marcar_feita` na última tarefa → `mes` traz o dia dourado;
   - `bloco_que_comeca`: `hoje` às 13:59 e às 14:00 → a Atual muda de bloco.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar; o teste `gera_bindings_ts` regenera `bindings.ts`.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar; o teste `gera_bindings_ts` regenera `bindings.ts`.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 7: o Hoje que se reorganiza
 
@@ -249,7 +249,7 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
 **Interfaces:**
 - Consome: `hoje`, `prender_no_bloco`, `marcar_feita`, `desmarcar_feita`, `versao_dados`.
 
-- [ ] **Passo 1: testes que falham** (Vitest):
+- [x] **Passo 1: testes que falham** (Vitest):
   - a Atrasada tem contorno laranja, o selo do bonequinho correndo e a linha "Arrastada de Manhã · 4h50";
   - para cada item de `arrastadas`, sai um toast "Manhã não terminou · Cálculo mental foi para Tarde", uma vez só; o Desfazer dele chama `prender_no_bloco`;
   - o cronômetro mostra "0:05 de 2h30" às 14:05 e "0:06 de 2h30" um minuto depois, com o relógio simulado;
@@ -257,12 +257,12 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
   - a marcação que devolve `dia_completo = true` abre a janela "Dia completo!", com o nome, a frase do dia e "Segunda, 11 de janeiro ficou dourado no calendário."; Fechar e Esc fecham, e o foco volta;
   - a data mudar com o app aberto relê o Hoje do dia novo;
   - `frases.ts` devolve a mesma frase o dia todo e outra no dia seguinte.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar.
   - Teste visual "Hoje — 14_05, manhã não terminou", abaixo de 2%, com dados de exemplo novos em `hoje-exemplo.ts`. A faixa de Revisão sugerida e o selo do sino, que são de outras fatias, ficam mascarados no Playwright (`mask`).
   - O "Hoje" que já é testado continua abaixo de 2%.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 8: a janela "Ficou de ontem"
 
@@ -273,7 +273,7 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
 **Interfaces:**
 - Consome: `ficou_de_ontem`, `efeito`, `bloco_cheio`, `resolver_ficou_de_ontem`.
 
-- [ ] **Passo 1: testes que falham** (Vitest):
+- [x] **Passo 1: testes que falham** (Vitest):
   - **Uma tarefa:** o título "Ficou de ontem", com o ícone `person-simple-run`; "Segunda terminou com 1 tarefa aberta. Para onde ela vai?"; o cartão da tarefa e as 3 opções, cada uma com o seu efeito. A opção marcada é a `padrao`, e o aviso Info mostra o efeito dela. Aplicar chama `resolver_ficou_de_ontem` uma vez;
   - **Num dia que eu escolher:** aparecem a data e o bloco; com `bloco_cheio = true`, um aviso vermelho, e Aplicar continua habilitado;
   - **Sem tempo livre:** a 1ª opção mostra o aviso e continua possível;
@@ -281,10 +281,10 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
   - o X e o Esc chamam `resolver_ficou_de_ontem` com tudo `FilaAnda`;
   - a data mudar com o app aberto abre a janela, se `ficou_de_ontem` trouxer tarefa;
   - a caixa "Não perguntar de novo" não aparece (D4).
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar como `Modal` do Mantine, seguindo as três telas "Hoje — ficou de ontem". Teste visual "Hoje — ficou de ontem", abaixo de 2%, com a caixa "Não perguntar de novo" mascarada.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar como `Modal` do Mantine, seguindo as três telas "Hoje — ficou de ontem". Teste visual "Hoje — ficou de ontem", abaixo de 2%, com a caixa "Não perguntar de novo" mascarada.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 9: o calendário do Mês
 
@@ -295,16 +295,16 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
 **Interfaces:**
 - Consome: `mes`.
 
-- [ ] **Passo 1: testes que falham** (Vitest):
+- [x] **Passo 1: testes que falham** (Vitest):
   - o botão Mês abre um `Popover` com "Janeiro 2027", as letras S T Q Q S S D e os dias do mês na semana certa;
   - o dia dourado usa a variável de dourado do tema, o hoje tem contorno, e cada dia tem um ponto por cor de matéria;
   - as setas chamam `mes` do mês vizinho e ficam desabilitadas fora do plano;
   - Esc fecha, e o foco volta para o botão Mês;
   - cada dia tem um nome acessível ("11 de janeiro, dourado"), e a cor nunca é a única pista.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar seguindo "Hoje — calendário aberto". Sem teste visual: o dono confere a olho.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar seguindo "Hoje — calendário aberto". Sem teste visual: o dono confere a olho.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 10: fechar a fatia
 
@@ -318,6 +318,6 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
   - **arrasto:** deixar uma tarefa da manhã aberta e adiantar o relógio para a tarde. Ela aparece Atrasada, com o toast; Desfazer a prende na manhã;
   - **Ficou de ontem:** deixar uma tarefa aberta e adiantar o relógio para o dia seguinte. A janela abre; testar as três opções e o Desfazer;
   - **dia completo:** marcar tudo do dia; a janela abre, e o dia fica dourado no Mês.
-- [ ] Atualizar `docs/sistema/` com o que esta fatia decidiu: D2 em [modelo de dados](../sistema/modelo-de-dados.md); D3, D4, D5 e D6 em [dia e tarefas](../sistema/dia-e-tarefas.md); as agendadas no [motor](../sistema/motor.md). Escrever a nota da decisão em `docs/decisoes/` e trocar a tabela de fatias do [índice](../INDEX.md).
+- [x] Atualizar `docs/sistema/` com o que esta fatia decidiu: D2 em [modelo de dados](../sistema/modelo-de-dados.md); D3, D4, D5 e D6 em [dia e tarefas](../sistema/dia-e-tarefas.md); as agendadas no [motor](../sistema/motor.md). Escrever a nota da decisão em `docs/decisoes/` e trocar a tabela de fatias do [índice](../INDEX.md).
 
 Related: [Plano 2](2026-12-18-fatia-1-do-hoje-vazio-ao-dia.md) · [Workflow](../workflow.md) · [Sistema](../sistema/INDEX.md) · [Handoff](../design/HANDOFF.md) · [Um bloco, uma matéria](../decisoes/2026-12-20-um-bloco-uma-materia.md)

@@ -119,15 +119,24 @@ export async function alternar(c: Marcador, dia: string, t: TarefaDeHoje, agora:
 
 export type AvisoDeArrasto = { chave: string; texto: string; arrasto: Arrasto; desfeito?: boolean };
 
+const chaveDoArrasto = ({ tarefa: t }: Arrasto) => `${t.dia}|${t.bloco}|${t.assunto}|${t.parte}`;
+
 /** Os arrastos que ainda não viraram toast; cada tarefa avisa uma vez só (`vistos` guarda as chaves). */
 export function novosArrastos(arrastadas: Arrasto[], vistos: ReadonlySet<string>): AvisoDeArrasto[] {
   return arrastadas
     .map((arrasto) => ({
-      chave: `${arrasto.tarefa.dia}|${arrasto.tarefa.bloco}|${arrasto.tarefa.assunto}|${arrasto.tarefa.parte}`,
+      chave: chaveDoArrasto(arrasto),
       texto: `${arrasto.de} não terminou · ${arrasto.nome} foi para ${arrasto.para}`,
       arrasto,
     }))
     .filter((a) => !vistos.has(a.chave));
+}
+
+/** A fila de toasts sem os arrastos que o núcleo não manda mais (outra gravação os resolveu);
+ *  o já desfeito fica até fechar, para mostrar o botão desabilitado. */
+export function arrastosVigentes(fila: AvisoDeArrasto[], arrastadas: Arrasto[]): AvisoDeArrasto[] {
+  const vigentes = new Set(arrastadas.map(chaveDoArrasto));
+  return fila.filter((a) => a.desfeito || vigentes.has(a.chave));
 }
 
 /** O Desfazer do toast: prende a tarefa no bloco de onde saiu (a célula de origem, sem mudar nada). */
@@ -170,6 +179,8 @@ export function usarHoje() {
       const agora = new Date();
       const hoje = await commands.hoje(agoraLocal(agora));
       setLido({ hoje, dia: dataLocal(agora), agora: agoraLocal(agora) });
+      // a falha do "Ficou de ontem" fica na tela; a consulta se repete na próxima leitura
+      let falhaDoFicou: string | undefined;
       try {
         const f = await ficouAoMudarODia(commands, diaConsultado.current, agoraLocal(agora));
         if (f) {
@@ -177,14 +188,14 @@ export function usarHoje() {
           setFicou(f.ficou ?? undefined);
         }
       } catch (e) {
-        setErro(mensagem(e));
+        falhaDoFicou = mensagem(e);
       }
-      // cada tarefa arrastada vira um toast, uma vez só
+      // cada tarefa arrastada vira um toast, uma vez só; o que não está mais arrastado sai da fila
       const novos = novosArrastos(hoje.arrastadas, vistos.current);
       novos.forEach((n) => vistos.current.add(n.chave));
-      if (novos.length > 0) setFila((f) => [...f, ...novos]);
+      setFila((f) => [...arrastosVigentes(f, hoje.arrastadas), ...novos]);
       setCarregado(true);
-      setErro(undefined);
+      setErro(falhaDoFicou);
       return hoje;
     } catch (e) {
       setErro(mensagem(e));

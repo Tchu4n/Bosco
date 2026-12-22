@@ -46,8 +46,7 @@ pub enum Aviso {
 pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
     let (grades, repetida, fim_do_plano) = grades_do_plano(plano);
 
-    let assuntos: BTreeMap<AssuntoId, &Assunto> =
-        plano.filas.values().flatten().map(|a| (a.id, a)).collect();
+    let assuntos = assuntos(plano);
     let feitas: BTreeSet<(AssuntoId, u8)> =
         plano.feitas.iter().map(|t| (t.assunto, t.parte)).collect();
     let agendadas = agendadas(plano, &assuntos);
@@ -174,6 +173,11 @@ pub(crate) fn dia_ativo(plano: &Plano, dia: Date) -> bool {
     plano.dias_ativos.is_empty() || plano.dias_ativos.contains(&dia.weekday())
 }
 
+/// Cada assunto das filas pelo id.
+pub(crate) fn assuntos(plano: &Plano) -> BTreeMap<AssuntoId, &Assunto> {
+    plano.filas.values().flatten().map(|a| (a.id, a)).collect()
+}
+
 /// As agendadas como tarefas, ignorando a de assunto (ou parte) que não existe mais.
 fn agendadas(plano: &Plano, assuntos: &BTreeMap<AssuntoId, &Assunto>) -> Vec<Tarefa> {
     plano
@@ -194,9 +198,7 @@ fn agendadas(plano: &Plano, assuntos: &BTreeMap<AssuntoId, &Assunto>) -> Vec<Tar
 }
 
 /// As células (dia, bloco, matéria), de `inicio` em diante, que a fila da matéria pula: a de
-/// cada agendada e a de cada feita. A feita marcada fora de um bloco da sua matéria (a Atrasada
-/// feita no bloco seguinte, D3) ocupa o bloco para o qual foi planejada: o último da matéria
-/// antes dele, no mesmo dia, ainda livre.
+/// cada agendada e a de cada feita, no bloco para o qual foi planejada (`planejados`).
 fn ocupadas<'a>(
     plano: &Plano,
     grade_do_dia: impl Fn(Date) -> &'a [Celula],
@@ -205,36 +207,70 @@ fn ocupadas<'a>(
     presas: &BTreeSet<(AssuntoId, u8)>,
     inicio: Date,
 ) -> BTreeSet<(Date, u8, MateriaId)> {
-    let materia = |id| assuntos.get(&id).map(|a| a.materia);
     let mut ocupadas: BTreeSet<(Date, u8, MateriaId)> = agendadas
         .iter()
-        .filter_map(|a| Some((a.dia, a.bloco, materia(a.assunto)?)))
+        .filter_map(|a| Some((a.dia, a.bloco, assuntos.get(&a.assunto)?.materia)))
         .collect();
-    let mut fora = Vec::new();
-    for t in &plano.feitas {
-        let Some(m) = materia(t.assunto) else {
-            continue;
-        };
-        if t.dia < inicio || presas.contains(&(t.assunto, t.parte)) {
-            continue;
-        }
-        let blocos = blocos_da_materia(grade_do_dia(t.dia), t.dia, m);
-        if blocos.contains(&t.bloco) {
-            ocupadas.insert((t.dia, t.bloco, m));
-        } else {
-            fora.push((t, m, blocos));
-        }
-    }
-    for (t, m, blocos) in fora {
-        if let Some(b) = blocos
-            .iter()
-            .filter(|b| **b < t.bloco && !ocupadas.contains(&(t.dia, **b, m)))
-            .max()
-        {
-            ocupadas.insert((t.dia, *b, m));
-        }
+    let dias: BTreeSet<Date> = plano
+        .feitas
+        .iter()
+        .map(|t| t.dia)
+        .filter(|d| *d >= inicio)
+        .collect();
+    for dia in dias {
+        ocupadas.extend(
+            planejados(plano, grade_do_dia(dia), dia, assuntos, presas)
+                .into_values()
+                .map(|(bloco, m)| (dia, bloco, m)),
+        );
     }
     ocupadas
+}
+
+/// O bloco para o qual cada feita de `dia` foi planejada, fora as presas (que ficam no seu): as
+/// feitas de cada matéria tomam, em ordem de fila, os blocos da matéria no dia que nenhuma
+/// agendada ocupa. Não importa o bloco em que foram marcadas: a Atrasada feita no bloco seguinte
+/// (D3, R3) devolve o bloco de onde veio, mesmo quando o seguinte também é da matéria. A feita
+/// a mais que os blocos da matéria no dia não ocupa nenhum.
+fn planejados(
+    plano: &Plano,
+    grade: &[Celula],
+    dia: Date,
+    assuntos: &BTreeMap<AssuntoId, &Assunto>,
+    presas: &BTreeSet<(AssuntoId, u8)>,
+) -> BTreeMap<(AssuntoId, u8), (u8, MateriaId)> {
+    let feitas: BTreeSet<(AssuntoId, u8)> = plano
+        .feitas
+        .iter()
+        .filter(|t| t.dia == dia)
+        .map(|t| (t.assunto, t.parte))
+        .filter(|parte| !presas.contains(parte))
+        .collect();
+    let mut planejados = BTreeMap::new();
+    if feitas.is_empty() {
+        return planejados;
+    }
+    for (m, fila) in &plano.filas {
+        let agendados: Vec<u8> = plano
+            .agendadas
+            .iter()
+            .filter(|a| a.dia == dia && assuntos.get(&a.assunto).is_some_and(|x| x.materia == *m))
+            .map(|a| a.bloco)
+            .collect();
+        let livres = blocos_da_materia(grade, dia, *m)
+            .into_iter()
+            .filter(|b| !agendados.contains(b));
+        let partes = fila
+            .iter()
+            .flat_map(|a| (1..=a.blocos).map(move |p| (a.id, p)))
+            .filter(|parte| feitas.contains(parte));
+        planejados.extend(
+            partes
+                .zip(livres)
+                .map(|(parte, bloco)| (parte, (bloco, *m))),
+        );
+    }
+    planejados
 }
 
 /// Os blocos que a grade dá à matéria `m` no `dia`, em ordem.
@@ -601,14 +637,14 @@ fn tarefas_de_hoje(
     hora: jiff::civil::Time,
     blocos: &[Bloco],
 ) -> (Vec<Vec<TarefaDeHoje>>, Vec<Arrasto>) {
-    let assuntos: BTreeMap<AssuntoId, &Assunto> =
-        plano.filas.values().flatten().map(|a| (a.id, a)).collect();
+    let assuntos = assuntos(plano);
     let encaixe = encaixar(plano, data);
     let presas: BTreeSet<(AssuntoId, u8)> = plano
         .agendadas
         .iter()
         .map(|a| (a.assunto, a.parte))
         .collect();
+    let planejados = planejados(plano, grade, data, &assuntos, &presas);
     let bloco = |n: u8| blocos.get(usize::from(n));
     let nome_do_bloco = |n: u8| bloco(n).map_or_else(String::new, |b| b.nome.clone());
     let acabou = |n: u8| bloco(n).is_some_and(|b| b.fim <= hora);
@@ -636,18 +672,10 @@ fn tarefas_de_hoje(
         } else {
             destino(t.bloco)
         };
-        // a mesma reconstrução de `ocupadas`: a feita fora do bloco da matéria veio do anterior
         let planejado = if feita && !presa {
-            let da_materia = blocos_da_materia(grade, data, a.materia);
-            if da_materia.contains(&t.bloco) {
-                t.bloco
-            } else {
-                da_materia
-                    .into_iter()
-                    .filter(|b| *b < t.bloco)
-                    .max()
-                    .unwrap_or(t.bloco)
-            }
+            planejados
+                .get(&(t.assunto, t.parte))
+                .map_or(t.bloco, |(b, _)| *b)
         } else {
             t.bloco
         };

@@ -21,9 +21,11 @@ const cena1405 = new URLSearchParams(window.location.search).get('cena') === '14
 const cenaFicou = new URLSearchParams(window.location.search).get('cena') === 'ficou';
 const ficouExemplo = {
   dia: '2027-01-11',
-  tarefas: [{ tarefa: { dia: '2027-01-11', bloco: 0, assunto: 1, parte: 1 }, nome: 'Razão e proporção — 15 questões', materia: 'Matemática', materia_cor: 'materia/mat', minutos: 70, padrao: 'TempoLivre' as const }],
+  tarefas: [{ tarefa: { dia: '2027-01-11', bloco: 0, assunto: 1, parte: 1 }, nome: 'Razão e proporção — 15 questões', materia: 'Matemática', materia_cor: 'materia/mat', minutos: 70, padrao: 'TempoLivre' as const, tempo_livre: ['2027-01-16', 1] satisfies [string, number] }],
   tempo_livre: ['2027-01-16', 1] satisfies [string, number],
   blocos: ['Manhã', 'Tarde', 'Noite'],
+  blocos_acabados: [],
+  limite: '2027-08-08',
 };
 
 const raiz = document.getElementById('root');
@@ -38,8 +40,8 @@ if (raiz) {
           <JanelaFicouDeOntem
             dados={ficouExemplo}
             escolhas={[{ tipo: 'TempoLivre', bloco: 0 }]}
-            efeitos={[{ materia: 1, nome: 'Matemática', dias: 0, termina: null }]}
-            efeitoFila={{ materia: 1, nome: 'Matemática', dias: 1, termina: '2027-08-12' }}
+            efeitos={[{ materia: 1, nome: 'Matemática', dias: 0, termina: null, passa_do_limite: false }]}
+            efeitoFila={{ materia: 1, nome: 'Matemática', dias: 1, termina: '2027-08-12', passa_do_limite: false }}
             cheios={[false]}
             podeAplicar
             marcar={() => undefined}

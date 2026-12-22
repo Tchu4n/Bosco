@@ -3,7 +3,7 @@ import { PersonSimpleRunIcon } from '@phosphor-icons/react';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Aberta, Efeito_Serialize, FicouDeOntem_Serialize } from '../../bindings';
+import type { Aberta_Serialize, Efeito_Serialize, FicouDeOntem_Serialize } from '../../bindings';
 import { CampoData } from '../assistente/Campos';
 import { JanelaFicouDeOntem } from './FicouDeOntem';
 import type { Escolha } from './ficou-de-ontem';
@@ -33,17 +33,18 @@ const radios = (arvore: ReactNode) => achar(arvore, (e) => e.props.name === 'des
 const desc = (o: El) => texto(o.props.description as ReactNode);
 const rotulo = (o: El) => texto(o.props.label as ReactNode);
 
-const aberta = (assunto: number, nome: string, materia: string, minutos: number): Aberta => ({
+const aberta = (assunto: number, nome: string, materia: string, minutos: number): Aberta_Serialize => ({
   tarefa: { dia: '2027-01-11', bloco: 0, assunto, parte: 1 },
   nome,
   materia,
   materia_cor: 'materia/mat',
   minutos,
   padrao: 'TempoLivre',
+  tempo_livre: ['2027-01-16', 1],
 });
-const um: FicouDeOntem_Serialize = { dia: '2027-01-11', tarefas: [aberta(1, 'Razão e proporção — 15 questões', 'Matemática', 70)], tempo_livre: ['2027-01-16', 1], blocos: ['Manhã', 'Tarde', 'Noite'] };
-const tres: FicouDeOntem_Serialize = { dia: '2027-01-11', tarefas: [um.tarefas[0], aberta(2, 'Escalas termométricas', 'Física', 60), aberta(3, 'Citoplasma 1 e 2', 'Biologia', 90)], tempo_livre: ['2027-01-16', 1], blocos: ['Manhã', 'Tarde', 'Noite'] };
-const efeito = (nome: string, dias: number, termina: string | null = null): Efeito_Serialize => ({ materia: 1, nome, dias, termina });
+const um: FicouDeOntem_Serialize = { dia: '2027-01-11', tarefas: [aberta(1, 'Razão e proporção — 15 questões', 'Matemática', 70)], tempo_livre: ['2027-01-16', 1], blocos: ['Manhã', 'Tarde', 'Noite'], blocos_acabados: [], limite: '2027-08-08' };
+const tres: FicouDeOntem_Serialize = { dia: '2027-01-11', tarefas: [um.tarefas[0], aberta(2, 'Escalas termométricas', 'Física', 60), aberta(3, 'Citoplasma 1 e 2', 'Biologia', 90)], tempo_livre: ['2027-01-16', 1], blocos: ['Manhã', 'Tarde', 'Noite'], blocos_acabados: [], limite: '2027-08-08' };
+const efeito = (nome: string, dias: number, termina: string | null = null, passa_do_limite = false): Efeito_Serialize => ({ materia: 1, nome, dias, termina, passa_do_limite });
 const livre: Escolha = { tipo: 'TempoLivre', bloco: 0 };
 
 const base = {
@@ -79,7 +80,7 @@ describe('JanelaFicouDeOntem', () => {
   });
 
   it('a opção marcada é a que o núcleo trouxe (FilaAnda quando não há tempo livre) e a 1ª mostra o aviso, sem bloquear', () => {
-    const sem = { ...um, tempo_livre: null };
+    const sem = { ...um, tempo_livre: null, tarefas: [{ ...um.tarefas[0], tempo_livre: null }] };
     const arvore = JanelaFicouDeOntem({ ...base, dados: sem, escolhas: [{ tipo: 'FilaAnda', bloco: 0 }] });
     const opcoes = radios(arvore);
     expect(desc(opcoes[0])).toBe('Não há tempo livre até a data limite: a tarefa volta para a fila.');
@@ -111,6 +112,45 @@ describe('JanelaFicouDeOntem', () => {
     const arvore = JanelaFicouDeOntem({ ...base, dados: um, escolhas: [{ tipo: 'Dia', bloco: 0 }], podeAplicar: false });
     expect(achar(arvore, (e) => e.props['data-tipo'] === 'cheio')).toHaveLength(0);
     expect(botao(arvore, 'Aplicar').props.disabled).toBe(true);
+  });
+
+  it('sem efeito do núcleo (ainda calculando, ou escolha sem data) o aviso Info não aparece', () => {
+    const arvore = JanelaFicouDeOntem({ ...base, dados: um, efeitos: undefined });
+    expect(achar(arvore, (e) => e.props['data-tipo'] === 'info')).toHaveLength(0);
+  });
+
+  it('a escolha que o núcleo recusa: o aviso Info diz por quê, e não que não atrasa', () => {
+    const arvore = JanelaFicouDeOntem({ ...base, dados: um, efeitos: undefined, recusa: 'Esse bloco de hoje já acabou: escolha outro bloco ou outro dia.' });
+    const [info] = achar(arvore, (e) => e.type === Alert && e.props['data-tipo'] === 'info');
+    expect(texto(info)).toContain('Esse bloco de hoje já acabou');
+    expect(texto(info)).not.toContain('não atrasa');
+  });
+
+  it('hoje como dia: os blocos que o núcleo diz que acabaram ficam desabilitados; em outro dia, não', () => {
+    const dados = { ...um, blocos_acabados: [0, 1] };
+    const hoje = JanelaFicouDeOntem({ ...base, dados, hoje: '2027-01-12', escolhas: [{ tipo: 'Dia', dia: '2027-01-12', bloco: 2 }] });
+    expect(['Manhã', 'Tarde', 'Noite'].map((b) => botao(hoje, b).props.disabled === true)).toEqual([true, true, false]);
+    const outro = JanelaFicouDeOntem({ ...base, dados, hoje: '2027-01-12', escolhas: [{ tipo: 'Dia', dia: '2027-01-13', bloco: 0 }] });
+    expect(['Manhã', 'Tarde', 'Noite'].map((b) => botao(outro, b).props.disabled === true)).toEqual([false, false, false]);
+  });
+
+  it('a matéria que passa da data limite: linha vermelha com as datas do núcleo, e Aplicar continua habilitado', () => {
+    const arvore = JanelaFicouDeOntem({ ...base, dados: um, efeitos: [efeito('Física', 3, '2027-08-12', true), efeito('Matemática', 1, '2027-08-01')] });
+    const vermelhas = achar(arvore, (e) => e.type === Alert && e.props['data-tipo'] === 'limite');
+    expect(vermelhas.map((v) => texto(v))).toEqual(['Física passa da data limite: termina 12 ago, a data limite é 8 ago.']);
+    expect(botao(arvore, 'Aplicar').props.disabled).not.toBe(true);
+  });
+
+  it('uma tarefa: "No próximo tempo livre" diz o bloco que o núcleo deu a ela', () => {
+    const dados = { ...um, tarefas: [{ ...um.tarefas[0], tempo_livre: ['2027-01-16', 2] as [string, number] }] };
+    expect(desc(radios(JanelaFicouDeOntem({ ...base, dados }))[0])).toBe('Sábado 16, noite: o tempo livre da semana. A fila de Matemática não muda.');
+  });
+
+  it('enquanto o núcleo recalcula, o aviso Info guarda a altura do anterior sem mostrá-lo', () => {
+    const arvore = JanelaFicouDeOntem({ ...base, dados: um, efeitos: undefined, reserva: 'Matemática não atrasa' });
+    const [info] = achar(arvore, (e) => e.type === Alert && e.props['data-tipo'] === 'info');
+    expect(info.props['aria-hidden']).toBe(true);
+    expect((info.props.style as { visibility?: string }).visibility).toBe('hidden');
   });
 
   it('Aplicar chama aoAplicar uma vez', () => {
