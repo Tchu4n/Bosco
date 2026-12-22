@@ -5,6 +5,7 @@ import { usarAtalhosDeHistorico } from '../atalhos';
 import { Hoje } from './Hoje';
 import { fraseDoDia } from './frases';
 import { dadosDoDia, titulo, type usarHoje } from './hoje-do-banco';
+import { FicouDeOntem } from './modais/FicouDeOntem';
 import { DiaCompleto } from './modais/DiaCompleto';
 import { AdicionarAssuntos } from './modais/AdicionarAssuntos';
 import type { OpcaoMateria } from './modais/formulario';
@@ -16,7 +17,7 @@ type Props = {
 
 /** O Hoje de verdade: o dia do núcleo, marcar tarefa com aviso e Desfazer, atalhos e modais. */
 export function HojeDoBanco({ estado }: Props) {
-  const { hoje, dia, agora, erro, aviso, fecharAviso, arrasto, prender, fecharArrasto, completo, fecharCompleto, alternarTarefa, desfazer, refazer, reler } = estado;
+  const { hoje, dia, agora, erro, aviso, fecharAviso, arrasto, prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, desfazer, refazer, reler } = estado;
   const [adicionando, setAdicionando] = useState<OpcaoMateria>();
   const desfazerSemEspera = useCallback(() => void desfazer(), [desfazer]);
   const refazerSemEspera = useCallback(() => void refazer(), [refazer]);
@@ -39,6 +40,17 @@ export function HojeDoBanco({ estado }: Props) {
       <Hoje dados={dados} aoDesfazer={desfazerSemEspera} aoRefazer={refazerSemEspera} aviso={erro} />
       <Aviso aviso={dadosDoAviso ?? dadosDoArrasto} aoFechar={dadosDoAviso ? fecharAviso : fecharArrasto} />
       <DiaCompleto nome={hoje.nome} aberto={completo !== undefined} frase={fraseDoDia(completo ?? dia)} dia={titulo(completo ?? dia)} aoFechar={fecharCompleto} />
+      {ficou && (
+        <FicouDeOntem
+          key={`${ficou.dia}-${ficou.tarefas.length}`}
+          dados={ficou}
+          blocos={hoje.blocos.map((b) => b.nome)}
+          aoResolvido={() => {
+            fecharFicou();
+            void reler();
+          }}
+        />
+      )}
       <AdicionarAssuntos materia={adicionando} aoFechar={() => setAdicionando(undefined)} aoGravado={async () => void (await reler())} />
     </>
   );

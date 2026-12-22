@@ -19,6 +19,17 @@ test('Hoje — 14:05, manhã não terminou fica fiel ao FigCraft', async ({ page
   });
 });
 
+// Plano 3, tarefa 8: a janela "Ficou de ontem" com uma tarefa. A caixa "Não perguntar de novo" da
+// tela não existe nesta fatia (D4): fica mascarada se aparecer.
+test('Hoje — ficou de ontem fica fiel ao FigCraft', async ({ page }) => {
+  await page.goto('/exemplo.html?cena=ficou');
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page).toHaveScreenshot('hoje-ficou-de-ontem.png', {
+    maxDiffPixelRatio: 0.02,
+    mask: [page.getByText('Não perguntar de novo'), page.getByRole('button', { name: /^Notificações/ })],
+  });
+});
+
 // Plano 2, tarefa 7: o Hoje sem plano, sem e com assistente começado.
 for (const [nome, consulta] of [
   ['vazio.png', ''],

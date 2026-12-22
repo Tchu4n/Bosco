@@ -2,7 +2,7 @@
 // (outra conexão, como a IA pelo bosco-mcp, gravou). Nada é calculado aqui além do formato.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { commands, type Arrasto, type Hoje, type Situacao, type TarefaDeHoje } from '../bindings';
+import { commands, type Arrasto, type FicouDeOntem_Serialize, type Hoje, type Situacao, type TarefaDeHoje } from '../bindings';
 import { coresDaMateria, iconeDaMateria } from '../componentes/materia';
 import { fraseDoDia } from './frases';
 import { tiposDeAssunto } from './modais/formulario';
@@ -138,6 +138,12 @@ export async function prenderArrasto(c: Pick<typeof commands, 'prenderNoBloco'>,
 /** A marcação desta tarefa fechou o dia (o núcleo gravou o dourado no mesmo lote): a janela abre uma vez. */
 export const fechouODia = (antes: Hoje, depois: Hoje, t: TarefaDeHoje) => !t.feita && !antes.dia_completo && depois.dia_completo;
 
+/** O "Ficou de ontem" (D4) abre ao abrir o app e quando a data muda com ele aberto: pergunta ao núcleo só nessas vezes. */
+export async function ficouAoMudarODia(c: Pick<typeof commands, 'ficouDeOntem'>, ultimoDia: string | undefined, agora: string): Promise<{ dia: string; ficou: FicouDeOntem_Serialize | null } | undefined> {
+  const dia = agora.slice(0, 10);
+  return dia === ultimoDia ? undefined : { dia, ficou: await c.ficouDeOntem(agora) };
+}
+
 /** Relê quando os dados mudam (`versao_dados`) ou o minuto vira (o bloco de agora, a meia-noite). */
 export const chaveDeLeitura = (versao: string, agora: string) => `${versao}|${agora.slice(0, 16)}`;
 
@@ -151,6 +157,8 @@ export function usarHoje() {
   const [fila, setFila] = useState<AvisoDeArrasto[]>([]);
   const [completo, setCompleto] = useState<string>(); // o dia (AAAA-MM-DD) da janela "Dia completo!" aberta
   const [aviso, setAviso] = useState<{ texto: string }>();
+  const [ficou, setFicou] = useState<FicouDeOntem_Serialize>(); // a janela "Ficou de ontem" aberta
+  const diaConsultado = useRef<string | undefined>(undefined); // o dia em que o "Ficou de ontem" foi consultado por último
   // a `versao_dados` logo depois da nossa gravação; se mudar, outra conexão gravou e o aviso perde o sentido
   const versaoDoAviso = useRef<string | undefined>(undefined);
   const ocupado = useRef(false);
@@ -162,6 +170,15 @@ export function usarHoje() {
       const agora = new Date();
       const hoje = await commands.hoje(agoraLocal(agora));
       setLido({ hoje, dia: dataLocal(agora), agora: agoraLocal(agora) });
+      try {
+        const f = await ficouAoMudarODia(commands, diaConsultado.current, agoraLocal(agora));
+        if (f) {
+          diaConsultado.current = f.dia;
+          setFicou(f.ficou ?? undefined);
+        }
+      } catch (e) {
+        setErro(mensagem(e));
+      }
       // cada tarefa arrastada vira um toast, uma vez só
       const novos = novosArrastos(hoje.arrastadas, vistos.current);
       novos.forEach((n) => vistos.current.add(n.chave));
@@ -209,6 +226,7 @@ export function usarHoje() {
     async (comando: () => Promise<boolean>) => {
       setAviso(undefined);
       versaoDoAviso.current = undefined;
+      diaConsultado.current = undefined; // Desfazer o "Ficou de ontem" traz a janela de volta
       let falha: string | undefined;
       try {
         await comando();
@@ -261,6 +279,7 @@ export function usarHoje() {
   );
   const fecharArrasto = useCallback(() => setFila((f) => f.slice(1)), []);
   const fecharCompleto = useCallback(() => setCompleto(undefined), []);
+  const fecharFicou = useCallback(() => setFicou(undefined), []);
 
-  return { hoje: lido.hoje, dia: lido.dia, agora: lido.agora, carregado, erro, aviso, fecharAviso, arrasto: fila[0], prender, fecharArrasto, completo, fecharCompleto, alternarTarefa, desfazer, refazer, reler };
+  return { hoje: lido.hoje, dia: lido.dia, agora: lido.agora, carregado, erro, aviso, fecharAviso, arrasto: fila[0], prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, desfazer, refazer, reler };
 }

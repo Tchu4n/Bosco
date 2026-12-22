@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Arrasto, BlocoDoDia, Hoje, TarefaDeHoje } from '../bindings';
-import { agoraLocal, alternar, chaveDeLeitura, dadosDoDia, fechouODia, novosArrastos, prenderArrasto } from './hoje-do-banco';
+import { agoraLocal, alternar, chaveDeLeitura, dadosDoDia, fechouODia, ficouAoMudarODia, novosArrastos, prenderArrasto } from './hoje-do-banco';
 
 const tarefa: TarefaDeHoje = {
   bloco: 0,
@@ -258,5 +258,17 @@ describe('a data muda com o app aberto', () => {
 describe('nome da pessoa', () => {
   it('vem do núcleo, para a janela do dia completo', () => {
     expect(dadosDoDia({ ...dia([]), nome: 'Fulana' }, '2027-01-11').nome).toBe('Fulana');
+  });
+});
+
+describe('ficouAoMudarODia', () => {
+  const ficou = { dia: '2027-01-11', tarefas: [], tempo_livre: null };
+  it('pergunta ao abrir o app e quando a data muda; no mesmo dia não pergunta de novo', async () => {
+    const c = { ficouDeOntem: vi.fn().mockResolvedValue(ficou) };
+    expect(await ficouAoMudarODia(c, undefined, '2027-01-12T06:12:00')).toEqual({ dia: '2027-01-12', ficou });
+    expect(await ficouAoMudarODia(c, '2027-01-12', '2027-01-12T23:59:00')).toBeUndefined();
+    expect(c.ficouDeOntem).toHaveBeenCalledTimes(1);
+    expect(await ficouAoMudarODia(c, '2027-01-12', '2027-01-13T00:00:00')).toEqual({ dia: '2027-01-13', ficou });
+    expect(c.ficouDeOntem).toHaveBeenLastCalledWith('2027-01-13T00:00:00');
   });
 });
