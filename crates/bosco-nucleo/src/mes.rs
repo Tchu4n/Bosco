@@ -51,6 +51,8 @@ pub fn mes(plano: &Plano, ano: i16, mes: i8, hoje: Date) -> Mes {
         .tarefas
         .iter()
         .filter(|t| (primeiro..=ultimo).contains(&t.dia))
+        // o passado só tem as feitas: uma agendada que ninguém fez não dá ponto
+        .filter(|t| t.dia >= hoje || plano.feitas.contains(t))
     {
         let cor = assuntos
             .get(&t.assunto)

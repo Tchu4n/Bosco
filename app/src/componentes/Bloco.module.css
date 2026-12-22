@@ -13,8 +13,8 @@
 
 .etiqueta {
   position: absolute;
-  top: -20px;
-  left: 15px;
+  top: -19px;
+  left: 17px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -28,8 +28,8 @@
   color: var(--texto-primario);
 
   [data-agora] > & {
-    top: -21px;
-    left: 14px;
+    top: -20px;
+    left: 16px;
     background: var(--agora-etiqueta);
   }
 }
@@ -44,7 +44,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 7px 8px;
+  gap: 7px 6px;
   margin-top: 9px;
   padding-left: 12px;
 }
@@ -55,6 +55,8 @@
 }
 
 .revisao {
+  position: relative;
+  top: -1px;
   padding: 0 5px 0 12px;
   border-radius: 99px;
   background: var(--ligado-claro);
@@ -79,8 +81,10 @@
 .rodape {
   display: flex;
   align-items: center;
+  position: relative;
+  top: 1px;
   margin-top: 8px;
-  padding-left: 12px;
+  padding-left: 11px;
   font-size: 13px;
   font-weight: 700;
   line-height: 18px;

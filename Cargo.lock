@@ -161,6 +161,7 @@ version = "0.1.0"
 dependencies = [
  "bosco-nucleo",
  "bosco-registro",
+ "jiff",
  "rmcp",
  "serde",
  "serde_json",
@@ -1535,6 +1536,7 @@ dependencies = [
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
+ "windows-link",
 ]
 
 [[package]]

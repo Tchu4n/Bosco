@@ -94,9 +94,21 @@ fn lote_novo_depois_de_desfazer_descarta_o_refazer() -> R {
     let p = pasta("descarta")?;
     let mut banco = Banco::abrir(&p.join("bosco.db"))?;
     banco.semear_exemplo()?;
-    banco.criar_assuntos(Autor::Pessoa, "Física", vec!["Óptica".into()], 1)?;
+    banco.criar_assuntos(
+        Autor::Pessoa,
+        "Física",
+        vec!["Óptica".into()],
+        1,
+        jiff::civil::date(2027, 1, 11).at(7, 0, 0, 0),
+    )?;
     assert_eq!(banco.desfazer()?, Some(2));
-    banco.criar_assuntos(Autor::Pessoa, "Física", vec!["Ondas".into()], 1)?;
+    banco.criar_assuntos(
+        Autor::Pessoa,
+        "Física",
+        vec!["Ondas".into()],
+        1,
+        jiff::civil::date(2027, 1, 11).at(7, 0, 0, 0),
+    )?;
     assert_eq!(banco.refazer()?, None);
     let _ = std::fs::remove_dir_all(&p);
     Ok(())

@@ -291,7 +291,13 @@ fn versao_dados_muda_com_escrita_de_fora() -> R {
     let antes = invocar(&janela, "versao_dados", json!({}))?;
     assert_eq!(invocar(&janela, "versao_dados", json!({}))?, antes);
     // outra conexão (o bosco-mcp) grava no mesmo arquivo
-    Banco::abrir(&caminho)?.criar_assuntos(Autor::IaMcp, "Física", vec!["Óptica".into()], 1)?;
+    Banco::abrir(&caminho)?.criar_assuntos(
+        Autor::IaMcp,
+        "Física",
+        vec!["Óptica".into()],
+        1,
+        jiff::civil::date(2027, 1, 11).at(7, 0, 0, 0),
+    )?;
     assert_ne!(invocar(&janela, "versao_dados", json!({}))?, antes);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
@@ -314,7 +320,13 @@ fn desfazer_desfaz_o_ultimo_lote_mesmo_de_fora() -> R {
     let (_app, janela) = app(banco, &pasta)?;
     let agora = json!({ "agora": "2027-01-11T12:00:00" });
     let antes = nomes_do_dia(&invocar(&janela, "hoje", agora.clone())?);
-    Banco::abrir(&caminho)?.criar_assuntos(Autor::IaMcp, "Física", vec!["Óptica".into()], 1)?;
+    Banco::abrir(&caminho)?.criar_assuntos(
+        Autor::IaMcp,
+        "Física",
+        vec!["Óptica".into()],
+        1,
+        jiff::civil::date(2027, 1, 11).at(7, 0, 0, 0),
+    )?;
     assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
     assert_eq!(nomes_do_dia(&invocar(&janela, "hoje", agora)?), antes);
     // o lote da semente também se desfaz; depois, nada a desfazer
@@ -430,7 +442,17 @@ fn ontem_de_ponta_a_ponta() -> R {
         "efeito",
         json!({ "escolhas": escolhas, "agora": terca }),
     )?;
-    assert!(efeito.is_array());
+    // um bloco de outra matéria: a tarefa vai a mais e a fila de Matemática não anda
+    assert_eq!(
+        efeito,
+        json!([{
+            "materia": 1,
+            "nome": "Matemática",
+            "dias": 0,
+            "termina": "2026-12-17",
+            "passa_do_limite": false
+        }])
+    );
     assert_eq!(
         invocar(
             &janela,
@@ -552,7 +574,7 @@ fn bloco_que_comeca() -> R {
             }))
     };
     // o exemplo só tem tarefa na Manhã e na Noite (a Tarde é de Física, sem assunto)
-    assert_ne!(atual("2026-12-14T18:59:00")?, Some(2));
+    assert_eq!(atual("2026-12-14T18:59:00")?, None);
     assert_eq!(atual("2026-12-14T19:00:00")?, Some(2));
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())

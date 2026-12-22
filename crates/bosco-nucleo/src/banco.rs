@@ -365,6 +365,20 @@ pub struct Banco {
     estado: Estado,
 }
 
+/// `ops` de criação mais o `dia_resolvido` até ontem (`ontem::dias_sem_aberta`). Sem nada para
+/// criar é `LoteVazio`: o lote nunca leva só o `dia_resolvido`.
+fn com_dias_resolvidos(
+    estado: &Estado,
+    mut ops: Vec<Operacao>,
+    agora: DateTime,
+) -> Result<Vec<Operacao>, Erro> {
+    if ops.is_empty() {
+        return Err(Erro::LoteVazio);
+    }
+    ops.extend(ontem::dias_sem_aberta(estado, agora));
+    Ok(ops)
+}
+
 impl Banco {
     /// Abre (ou cria) o banco em modo WAL e aplica as migrações que faltam, numa transação.
     ///
@@ -424,15 +438,18 @@ impl Banco {
     ///
     /// # Errors
     /// Matéria não encontrada, lote vazio ou falha do SQLite; o estado não muda.
+    /// Como `colar_assuntos`, resolve até ontem se nenhum dia passado ficou aberto.
     pub fn criar_assuntos(
         &mut self,
         autor: Autor,
         materia: &str,
         nomes: Vec<String>,
         blocos: u8,
+        agora: DateTime,
     ) -> Result<u64, Erro> {
         self.gravar_lote(autor, |estado| {
-            operacoes::criar_assuntos(estado, materia, nomes, blocos)
+            let ops = operacoes::criar_assuntos(estado, materia, nomes, blocos)?;
+            com_dias_resolvidos(estado, ops, agora)
         })
     }
 
@@ -472,9 +489,8 @@ impl Banco {
         agora: DateTime,
     ) -> Result<u64, Erro> {
         self.gravar_lote(autor, |estado| {
-            let mut ops = operacoes::assuntos_colados(estado, materia, texto, tipo, blocos)?;
-            ops.extend(ontem::dias_sem_aberta(estado, agora));
-            Ok(ops)
+            let ops = operacoes::assuntos_colados(estado, materia, texto, tipo, blocos)?;
+            com_dias_resolvidos(estado, ops, agora)
         })
     }
 

@@ -204,7 +204,15 @@ fn filho() -> R {
         "criar_assuntos" => {
             for i in 0..LOTES / 2 {
                 let nomes = vec![format!("{base} {i} a"), format!("{base} {i} b")];
-                m.chamar(|| banco.criar_assuntos(Autor::IaMcp, "Física", nomes, 1))?;
+                m.chamar(|| {
+                    banco.criar_assuntos(
+                        Autor::IaMcp,
+                        "Física",
+                        nomes,
+                        1,
+                        jiff::civil::date(2027, 1, 11).at(7, 0, 0, 0),
+                    )
+                })?;
                 m.lotes += 1;
             }
         }

@@ -4,7 +4,7 @@ use std::error::Error;
 
 use bosco_nucleo::exemplo;
 use bosco_nucleo::mes::mes;
-use bosco_nucleo::modelo::{AssuntoId, Plano, Tarefa};
+use bosco_nucleo::modelo::{Agendada, AssuntoId, Plano, Tarefa};
 use jiff::civil::date;
 
 type R = Result<(), Box<dyn Error>>;
@@ -69,5 +69,20 @@ fn mes_do_inicio_e_do_fim() -> R {
     assert!(!dez.anterior && dez.seguinte);
     let ago = mes(&p, 2027, 8, date(2026, 12, 21));
     assert!(ago.anterior && !ago.seguinte);
+    Ok(())
+}
+
+#[test]
+fn agendada_nunca_feita_no_passado_nao_da_ponto() -> R {
+    let mut p = exemplo_pronto()?;
+    p.agendadas = vec![Agendada {
+        assunto: AssuntoId(1),
+        parte: 1,
+        dia: date(2027, 1, 6),
+        bloco: 0,
+        minutos: 0,
+    }];
+    let m = mes(&p, 2027, 1, date(2027, 1, 11));
+    assert_eq!(cores(&m, 6), Vec::<&str>::new());
     Ok(())
 }

@@ -190,3 +190,16 @@ fn prender_no_bloco_agenda_e_troca_a_agendada_antiga() -> R {
     assert_eq!(p.agendadas[0].bloco, 1);
     Ok(())
 }
+
+#[test]
+fn desmarcar_tarefa_de_outro_dia_mantem_hoje_dourado() -> R {
+    let mut p = exemplo_pronto()?;
+    p.dias_completos = vec![SEG];
+    let de_ontem = Tarefa {
+        dia: date(2026, 12, 20),
+        ..manha()
+    };
+    let ops = operacoes::desmarcar_feita(&p, de_ontem, cedo());
+    assert_eq!(ops, vec![Operacao::DesmarcarFeita(de_ontem)]);
+    Ok(())
+}

@@ -405,7 +405,7 @@ pub fn prender_no_bloco(plano: &Plano, origem: Tarefa) -> Vec<Operacao> {
 pub fn desmarcar_feita(plano: &Plano, tarefa: Tarefa, agora: DateTime) -> Vec<Operacao> {
     let dia = agora.date();
     let mut ops = vec![Operacao::DesmarcarFeita(tarefa)];
-    if plano.dias_completos.contains(&dia) {
+    if tarefa.dia == dia && plano.dias_completos.contains(&dia) {
         ops.push(Operacao::DesmarcarDiaCompleto(dia));
     }
     ops

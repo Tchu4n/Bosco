@@ -1,6 +1,6 @@
 .regiao {
   position: fixed;
-  bottom: 24px;
+  bottom: 25px;
   left: 232px;
   right: 0;
   z-index: 300;
@@ -16,6 +16,7 @@
   padding: 8px 11px 8px 16px;
   border-radius: 99px;
   background: var(--fundo-superficie);
+  margin-left: 6px;
   pointer-events: auto;
 }
 

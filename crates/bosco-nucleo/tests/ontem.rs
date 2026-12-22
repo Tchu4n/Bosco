@@ -640,3 +640,46 @@ fn tempo_livre_pela_metade_recebe_o_que_ainda_cabe() -> R {
             && (a.dia, a.bloco, a.minutos) == (domingo, 6, 120))));
     Ok(())
 }
+
+#[test]
+fn sem_tempo_livre_o_tempo_livre_volta_para_a_fila() -> R {
+    let mut p = segunda_com_fisica_aberta();
+    p.tempo_livre_minutos_semana = 0;
+    p.dias_ativos.push(Weekday::Sunday); // estuda todo dia: nenhum tempo livre até o limite
+    let agora = TER.at(7, 0, 0, 0);
+    let ops = ontem::resolver(&p, &[(tarefa(SEG, 1, 201), Destino::TempoLivre)], agora)?;
+    assert_eq!(ops, vec![Operacao::DefinirDiaResolvido(Some(SEG))]);
+    Ok(())
+}
+
+#[test]
+fn dia_no_bloco_da_propria_materia_empurra_a_fila() -> R {
+    let p = segunda_com_fisica_aberta();
+    let fisica = tarefa(SEG, 1, 201);
+    // quinta, bloco 1 é de Física: a agendada ocupa a célula e a fila anda um bloco
+    let destino = Destino::Dia { dia: QUI, bloco: 1 };
+    let e = ontem::efeito(&p, &[(fisica, destino)], TER.at(7, 0, 0, 0))?;
+    assert_eq!(e.len(), 1);
+    assert_eq!(e[0].dias, 1);
+    assert_eq!(e[0].termina, Some(SEX));
+    Ok(())
+}
+
+#[test]
+fn feita_hoje_sai_do_ficou_de_ontem_sem_mexer_no_resto() -> R {
+    let mut p = plano(3, 4, 120);
+    p.feitas = vec![tarefa(SEG, 0, 101)];
+    let agora = TER.at(7, 0, 0, 0);
+    let antes = ontem::ficou_de_ontem(&p, agora).ok_or("devia abrir")?;
+    let abertas: Vec<_> = antes.tarefas.iter().map(|a| a.tarefa).collect();
+    assert_eq!(abertas, vec![tarefa(SEG, 1, 201), tarefa(SEG, 2, 301)]);
+
+    // a Física de ontem, feita hoje
+    p.feitas.push(tarefa(TER, 1, 201));
+    let depois = ontem::ficou_de_ontem(&p, agora).ok_or("devia abrir")?;
+    let abertas: Vec<_> = depois.tarefas.iter().map(|a| a.tarefa).collect();
+    assert_eq!(abertas, vec![tarefa(SEG, 2, 301)]);
+    assert_eq!(depois.dia, antes.dia);
+    assert_eq!(depois.tempo_livre, antes.tempo_livre);
+    Ok(())
+}

@@ -139,6 +139,9 @@ export function arrastosVigentes(fila: AvisoDeArrasto[], arrastadas: Arrasto[]):
   return fila.filter((a) => a.desfeito || vigentes.has(a.chave));
 }
 
+/** Liga ou desliga o `desfeito` do aviso de `chave`; falhou, o Desfazer volta a valer. */
+export const marcarDesfeito = (fila: AvisoDeArrasto[], chave: string, desfeito: boolean): AvisoDeArrasto[] => fila.map((x) => (x.chave === chave ? { ...x, desfeito } : x));
+
 /** O Desfazer do toast: prende a tarefa no bloco de onde saiu (a célula de origem, sem mudar nada). */
 export async function prenderArrasto(c: Pick<typeof commands, 'prenderNoBloco'>, a: Arrasto): Promise<void> {
   await c.prenderNoBloco(a.tarefa);
@@ -278,10 +281,11 @@ export function usarHoje() {
   // o Desfazer do toast do arrasto: prende a tarefa no bloco de origem e desabilita o botão
   const prender = useCallback(
     async (a: AvisoDeArrasto) => {
-      setFila((f) => f.map((x) => (x.chave === a.chave ? { ...x, desfeito: true } : x)));
+      setFila((f) => marcarDesfeito(f, a.chave, true));
       try {
         await prenderArrasto(commands, a.arrasto);
       } catch (e) {
+        setFila((f) => marcarDesfeito(f, a.chave, false));
         setErro(`Não deu para prender a tarefa: ${mensagem(e)}`);
       }
       await reler();

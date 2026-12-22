@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Arrasto, BlocoDoDia, Hoje, TarefaDeHoje } from '../bindings';
-import { agoraLocal, alternar, arrastosVigentes, chaveDeLeitura, dadosDoDia, fechouODia, ficouAoMudarODia, novosArrastos, prenderArrasto } from './hoje-do-banco';
+import { agoraLocal, alternar, arrastosVigentes, chaveDeLeitura, dadosDoDia, fechouODia, ficouAoMudarODia, novosArrastos, prenderArrasto, marcarDesfeito } from './hoje-do-banco';
 
 const tarefa: TarefaDeHoje = {
   bloco: 0,
@@ -236,6 +236,13 @@ describe('toast do arrasto (D3)', () => {
     const a = arrasto(1, 'Cálculo mental');
     await prenderArrasto(c, a);
     expect(c.prenderNoBloco).toHaveBeenCalledExactlyOnceWith(a.tarefa);
+  });
+
+  it('se prender falha, o Desfazer do toast volta a valer (e só o dele)', () => {
+    const [a, b] = novosArrastos([arrasto(1, 'A'), arrasto(2, 'B')], new Set());
+    const clicado = marcarDesfeito([a, b], a.chave, true);
+    expect(clicado.map((x) => !!x.desfeito)).toEqual([true, false]);
+    expect(marcarDesfeito(clicado, a.chave, false).map((x) => !!x.desfeito)).toEqual([false, false]);
   });
 });
 

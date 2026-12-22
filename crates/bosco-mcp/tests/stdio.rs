@@ -119,8 +119,20 @@ fn listar_assuntos_por_stdio() -> Result<(), Box<dyn Error>> {
     // Óptica (3): as duas; Vetores (4): 1 bloco, nenhuma feita
     let mut banco = Banco::abrir(&caminho)?;
     let nomes = vec!["Cinemática".into(), "Dinâmica".into(), "Óptica".into()];
-    banco.criar_assuntos(Autor::IaMcp, "Física", nomes, 2)?;
-    banco.criar_assuntos(Autor::IaMcp, "Física", vec!["Vetores".into()], 1)?;
+    banco.criar_assuntos(
+        Autor::IaMcp,
+        "Física",
+        nomes,
+        2,
+        jiff::civil::date(2027, 1, 11).at(7, 0, 0, 0),
+    )?;
+    banco.criar_assuntos(
+        Autor::IaMcp,
+        "Física",
+        vec!["Vetores".into()],
+        1,
+        jiff::civil::date(2027, 1, 11).at(7, 0, 0, 0),
+    )?;
     let feita = |dia: &str, assunto: u32, parte: u8| -> Result<Operacao, Box<dyn Error>> {
         let t: Tarefa = serde_json::from_value(serde_json::json!(
             {"dia": dia, "bloco": 1, "assunto": assunto, "parte": parte}

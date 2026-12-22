@@ -10,6 +10,8 @@ workspace = true
 [dependencies]
 bosco-nucleo = { path = "../bosco-nucleo" }
 bosco-registro = { path = "../bosco-registro" }
+# o conector precisa do agora local para marcar os dias anteriores como respondidos, como o app faz
+jiff = { version = "1", default-features = false, features = ["std", "tz-system"] }
 # sem as features padrão, que trazem o chrono (RUSTSEC-2026-0543): só servidor, macros e stdio
 rmcp = { version = "3.14", default-features = false, features = ["macros", "server", "transport-io"] }
 serde = { version = "1", features = ["derive"] }

@@ -244,6 +244,7 @@ fn criar_assuntos_pelo_nome_da_materia() -> R {
         "Física",
         vec!["Cinemática".into(), "Dinâmica".into()],
         2,
+        jiff::civil::date(2027, 1, 11).at(7, 0, 0, 0),
     )?;
     assert_eq!(n, 3);
     let fila: Vec<_> = banco.estado().filas[&MateriaId(1)]
@@ -267,7 +268,13 @@ fn criar_assuntos_pelo_nome_da_materia() -> R {
     // nome que não bate exato: erro, e nada é gravado
     let antes = banco.estado().clone();
     assert!(matches!(
-        banco.criar_assuntos(Autor::IaMcp, "física", vec!["Óptica".into()], 1),
+        banco.criar_assuntos(
+            Autor::IaMcp,
+            "física",
+            vec!["Óptica".into()],
+            1,
+            jiff::civil::date(2027, 1, 11).at(7, 0, 0, 0)
+        ),
         Err(Erro::MateriaNaoEncontrada(_))
     ));
     assert_eq!(banco.estado(), &antes);
@@ -280,11 +287,23 @@ fn id_de_assunto_apagado_nao_volta() -> R {
     let pasta = Pasta::nova("id-apagado");
     let mut banco = abrir(&pasta.banco())?;
     banco.aplicar(lote(vec![materia(1, "Física")]))?;
-    banco.criar_assuntos(Autor::IaMcp, "Física", vec!["Cinemática".into()], 1)?;
+    banco.criar_assuntos(
+        Autor::IaMcp,
+        "Física",
+        vec!["Cinemática".into()],
+        1,
+        jiff::civil::date(2027, 1, 11).at(7, 0, 0, 0),
+    )?;
     banco.aplicar(lote(vec![Operacao::MarcarFeita(tarefa(1))]))?;
     // a feita fica na data em que foi feita (regra 2), mesmo com o assunto removido
     banco.aplicar(lote(vec![Operacao::RemoverAssunto(AssuntoId(1))]))?;
-    banco.criar_assuntos(Autor::IaMcp, "Física", vec!["Dinâmica".into()], 1)?;
+    banco.criar_assuntos(
+        Autor::IaMcp,
+        "Física",
+        vec!["Dinâmica".into()],
+        1,
+        jiff::civil::date(2027, 1, 11).at(7, 0, 0, 0),
+    )?;
     let novo = banco.estado().filas[&MateriaId(1)][0].id;
     assert_ne!(novo, AssuntoId(1), "herdaria a feita do assunto apagado");
 
@@ -322,12 +341,24 @@ fn assunto_sem_nome_ou_sem_blocos_da_erro() -> R {
     // o lote é tudo ou nada: o nome bom ao lado do vazio também não entra
     for nomes in [vec!["Cinemática".into(), String::new()], vec!["  ".into()]] {
         assert!(matches!(
-            banco.criar_assuntos(Autor::IaMcp, "Física", nomes, 1),
+            banco.criar_assuntos(
+                Autor::IaMcp,
+                "Física",
+                nomes,
+                1,
+                jiff::civil::date(2027, 1, 11).at(7, 0, 0, 0)
+            ),
             Err(Erro::AssuntoSemNome)
         ));
     }
     assert!(matches!(
-        banco.criar_assuntos(Autor::IaMcp, "Física", vec!["Cinemática".into()], 0),
+        banco.criar_assuntos(
+            Autor::IaMcp,
+            "Física",
+            vec!["Cinemática".into()],
+            0,
+            jiff::civil::date(2027, 1, 11).at(7, 0, 0, 0)
+        ),
         Err(Erro::AssuntoSemBlocos(_))
     ));
     let mut zero = assunto(9, 1);
