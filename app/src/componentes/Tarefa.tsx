@@ -54,7 +54,8 @@ export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro, 
         vars={() => ({
           root: {
             '--badge-bg': atual ? 'var(--fundo-superficie)' : materia.cor,
-            '--badge-color': atual ? materia.cor : materia.corTexto,
+            // na Atual o selo é claro: o texto é a cor da matéria escurecida (Física, azul claro, lê escuro; Matemática segue roxa)
+            '--badge-color': atual ? 'color-mix(in srgb, var(--cor-materia) 40%, var(--texto-primario))' : materia.corTexto,
             '--badge-bd': '0 solid transparent',
             '--badge-height': '27px',
             '--badge-padding-x': '8px',

@@ -13,14 +13,14 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 8px 8px 14px;
+  padding: 8px 11px 8px 16px;
   border-radius: 99px;
   background: var(--fundo-superficie);
   pointer-events: auto;
 }
 
 .texto {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--texto-primario);
 }

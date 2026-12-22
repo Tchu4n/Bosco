@@ -69,7 +69,7 @@ export const hojeExemplo: DadosHoje = {
 // para a Tarde como Atrasada; a Tarde estourou (4h50 de 4h00) e a Atual conta desde as 14:00.
 export const hojeAtrasadaExemplo: DadosHoje = {
   ...hojeExemplo,
-  pilulas: { semana: 'Semana 2 de 34', bloco: 'Bloco 2 de 3', retaFinal: '33 semanas até a reta final' },
+  pilulas: { semana: 'Semana 2 de 34', bloco: 'Bloco 2 de 3', periodo: 'tarde', retaFinal: '33 semanas até a reta final' },
   mensagem: '— a manhã não fechou: o Cálculo mental foi para a tarde.',
   saudacao: 'Boa tarde, Fulana',
   relogio: '14:05',

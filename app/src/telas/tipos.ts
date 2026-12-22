@@ -37,7 +37,7 @@ export type DadosBloco = {
 /** O que vem só do design (pílulas, saudação, citação, relógio) é opcional: o modelo ainda não
  *  tem esses dados, e a tela lida do banco os deixa de fora. */
 export type DadosHoje = {
-  pilulas?: { semana: string; bloco: string; retaFinal: string };
+  pilulas?: { semana: string; bloco: string; retaFinal: string; /** O selo da pílula do bloco; sol por padrão. */ periodo?: Periodo };
   naoLidas: number;
   data: string;
   saudacao?: string;

@@ -125,7 +125,7 @@
 .atualTempo {
   font-size: 12px;
   font-weight: 600;
-  color: var(--texto-secundario);
+  color: var(--texto-primario);
 }
 
 .materia {

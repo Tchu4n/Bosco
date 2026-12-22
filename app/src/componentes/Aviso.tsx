@@ -23,7 +23,7 @@ export function Aviso({ aviso, aoFechar }: { aviso?: DadosAviso; aoFechar: () =>
         <div className={[a.adesivo, c.aviso].join(' ')}>
           <CheckCircleIcon size={20} aria-hidden />
           <span className={c.texto}>{aviso.texto}</span>
-          <BotaoAdesivo type="button" tipo="destaque" Icone={ArrowUUpLeftIcon} onClick={aviso.aoDesfazer} disabled={aviso.desfeito}>
+          <BotaoAdesivo type="button" tipo="destaque" selo={<ArrowUUpLeftIcon size={16} />} onClick={aviso.aoDesfazer} disabled={aviso.desfeito}>
             Desfazer
           </BotaoAdesivo>
         </div>
