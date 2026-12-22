@@ -13,7 +13,7 @@ export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro, 
     <Paper
       className={[c.tarefa, estado === 'feita' ? undefined : a.adesivo].filter(Boolean).join(' ')}
       data-estado={estado}
-      style={atual ? { '--cor-materia': materia.cor } : undefined}
+      style={atual ? { '--cor-materia': materia.cor, '--cor-texto-materia': materia.corTexto } : undefined}
     >
       <Checkbox
         className={c.caixa}

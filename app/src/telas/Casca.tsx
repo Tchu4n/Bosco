@@ -18,6 +18,9 @@ import a from '../componentes/adesivo.module.css';
 import { BotaoRedondo } from '../componentes/BotaoRedondo';
 import { BotoesDaJanela } from '../componentes/BotoesDaJanela';
 import { BotaoAdesivo } from '../componentes/BotaoAdesivo';
+import { CalendarioDoMes } from '../componentes/CalendarioDoMes';
+import { commands } from '../bindings';
+import { dataLocal } from './hoje-do-banco';
 import c from './Hoje.module.css';
 
 // Os 2 ícones coloridos desenhados à mão vêm do FigCraft, exportados pelo dono.
@@ -101,7 +104,7 @@ export function Casca({ pilulas, naoLidas, atalhos = true, aoDesfazer, aoRefazer
                 ))}
               </div>
               <div className={c.acoes}>
-                {atalhos && <BotaoAdesivo selo={<SeloImagem src={calendarioCor} />}>Mês</BotaoAdesivo>}
+                {atalhos && <CalendarioDoMes hoje={dataLocal()} carregar={commands.mes} selo={<SeloImagem src={calendarioCor} />} />}
                 {atalhos && <BotaoAdesivo selo={<SeloImagem src={metasCor} />}>Metas da semana</BotaoAdesivo>}
                 <Indicator
                   label={naoLidas}

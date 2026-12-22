@@ -17,3 +17,4 @@ Uma nota por decisão, nomeada `AAAA-MM-DD-assunto.md`. Uma decisão nunca é ed
 - [Datas com jiff e licença MPL](2026-12-15-datas-jiff-e-licenca-mpl.md): `jiff` no lugar do `chrono` sem manutenção; MPL-2.0 só em 5 pacotes do Tauri
 - [Fatia 1: dados, assistente e app vazio](2026-12-18-fatia-1-dados-e-assistente.md): o app começa vazio; D1 a D8 do Plano 2
 - [Um bloco, uma matéria](2026-12-20-um-bloco-uma-materia.md): o motor não muda; ajuda no passo 4; pedido da barra de título
+- [Fatia 2, o dia se reorganiza](2026-12-21-fatia-2-o-dia-se-reorganiza.md): fatia dividida; tarefa presa, dourado e dia respondido no banco; arrasto calculado; Ficou de ontem; barra de título

@@ -1,3 +1,4 @@
+import { ArrowUUpLeftIcon, CheckCircleIcon } from '@phosphor-icons/react';
 import { useEffect } from 'react';
 
 import a from './adesivo.module.css';
@@ -20,8 +21,9 @@ export function Aviso({ aviso, aoFechar }: { aviso?: DadosAviso; aoFechar: () =>
     <div className={c.regiao} role="status" aria-live="polite">
       {aviso && (
         <div className={[a.adesivo, c.aviso].join(' ')}>
+          <CheckCircleIcon size={20} aria-hidden />
           <span className={c.texto}>{aviso.texto}</span>
-          <BotaoAdesivo type="button" tipo="ligado" onClick={aviso.aoDesfazer} disabled={aviso.desfeito}>
+          <BotaoAdesivo type="button" tipo="destaque" Icone={ArrowUUpLeftIcon} onClick={aviso.aoDesfazer} disabled={aviso.desfeito}>
             Desfazer
           </BotaoAdesivo>
         </div>

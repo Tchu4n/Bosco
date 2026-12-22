@@ -12,15 +12,15 @@
 .aviso {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 8px 8px 8px 20px;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
   border-radius: 99px;
   background: var(--fundo-superficie);
   pointer-events: auto;
 }
 
 .texto {
-  font-size: 15px;
-  font-weight: 800;
+  font-size: 14px;
+  font-weight: 500;
   color: var(--texto-primario);
 }
