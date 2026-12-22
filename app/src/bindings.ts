@@ -419,6 +419,8 @@ export type FicouDeOntem_Deserialize = {
 	tarefas: Aberta[],
 	/**  O "No próximo tempo livre"; `None` se não há nenhum até a data limite. */
 	tempo_livre?: [string, number] | null,
+	/**  Os nomes dos blocos do plano, na ordem do bloco (para escolher o bloco de um dia). */
+	blocos: string[],
 };
 
 /**  O que a janela mostra. */
@@ -429,6 +431,8 @@ export type FicouDeOntem_Serialize = {
 	tarefas: Aberta[],
 	/**  O "No próximo tempo livre"; `None` se não há nenhum até a data limite. */
 	tempo_livre: [string, number] | null,
+	/**  Os nomes dos blocos do plano, na ordem do bloco (para escolher o bloco de um dia). */
+	blocos: string[],
 };
 
 export type Hoje = Hoje_Serialize | Hoje_Deserialize;

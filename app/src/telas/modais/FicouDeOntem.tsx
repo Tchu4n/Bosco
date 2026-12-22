@@ -17,8 +17,6 @@ type Tipo = Escolha['tipo'];
 
 type Props = {
   dados: FicouDeOntem_Serialize;
-  /** Os nomes dos blocos do plano, na ordem do bloco. */
-  blocos: string[];
   /** Uma escolha por tarefa, na ordem de `dados.tarefas`. */
   escolhas: Escolha[];
   /** O efeito das escolhas de agora (o aviso Info). */
@@ -50,18 +48,18 @@ export function JanelaFicouDeOntem(p: Props) {
   const { dados, escolhas } = p;
   const unica = dados.tarefas.length === 1;
   const n = dados.tarefas.length;
-  // blocos do plano; sem a lista (dia livre hoje), os números do bloco
-  const nomes = p.blocos.length > 0 ? p.blocos : [0, 1, 2].map((i) => nomeDoBloco([], i));
+  const nomes = dados.blocos;
 
   const cartao = (i: number) => {
     const t = dados.tarefas[i];
     return (
       <Paper className={[c.ontemCartao, a.adesivo].join(' ')}>
+        <span className={c.ontemBolinha} aria-hidden />
         <div className={c.ontemCartaoTextos}>
           <Text className={c.ontemCartaoTitulo}>{t.nome}</Text>
-          <Text className={c.dica}>{duracao(t.minutos)}</Text>
         </div>
         <PilulaMateria nome={t.materia} icone="" cor={t.materia_cor} />
+        <Text className={c.ontemDuracao}>{duracao(t.minutos)}</Text>
       </Paper>
     );
   };
@@ -77,7 +75,7 @@ export function JanelaFicouDeOntem(p: Props) {
         ))}
       </div>
       {p.cheios[i] && escolhas[i].dia && (
-        <Alert className={c.ontemCheio} data-tipo="cheio" role="status" icon={<WarningIcon size={18} />} title={`${diaCurto(escolhas[i].dia)}, ${nomeDoBloco(p.blocos, escolhas[i].bloco).toLowerCase()}: o bloco já tem tarefa`}>
+        <Alert className={c.ontemCheio} data-tipo="cheio" role="status" icon={<WarningIcon size={18} />} title={`${diaCurto(escolhas[i].dia)}, ${nomeDoBloco(nomes, escolhas[i].bloco).toLowerCase()}: o bloco já tem tarefa`}>
           Dá para aplicar mesmo assim; se passar do tempo do bloco, o rodapé fica vermelho.
         </Alert>
       )}
@@ -94,22 +92,15 @@ export function JanelaFicouDeOntem(p: Props) {
   const opcoesDeUma = () => {
     const t = dados.tarefas[0];
     const opcoes: [Tipo, string, string][] = [
-      ['TempoLivre', 'No próximo tempo livre', linhaTempoLivre(dados.tempo_livre, t.materia, p.blocos)],
+      ['TempoLivre', 'No próximo tempo livre', linhaTempoLivre(dados.tempo_livre, t.materia, nomes)],
       ['Dia', 'Num dia que eu escolher', 'Você escolhe o dia e o bloco.'],
       ['FilaAnda', 'A fila anda', linhaFilaAnda(p.efeitoFila, t.materia)],
     ];
     return opcoes.map(([tipo, rotulo, descricao]) => (
-      <div key={tipo}>
-        <Radio
-          className={c.ontemOpcao}
-          data-marcada={escolhas[0].tipo === tipo || undefined}
-          name="destino"
-          value={tipo}
-          checked={escolhas[0].tipo === tipo}
-          onChange={() => p.aoEscolher(0, { tipo })}
-          label={rotulo}
-          description={descricao}
-        />
+      <div key={tipo} className={c.ontemOpcaoCaixa}>
+        <div className={c.ontemOpcao} data-marcada={escolhas[0].tipo === tipo || undefined}>
+          <Radio name="destino" value={tipo} checked={escolhas[0].tipo === tipo} onChange={() => p.aoEscolher(0, { tipo })} label={rotulo} description={descricao} />
+        </div>
         {tipo === 'Dia' && escolhas[0].tipo === 'Dia' && camposDoDia(0)}
       </div>
     ));
@@ -130,6 +121,7 @@ export function JanelaFicouDeOntem(p: Props) {
       onClose={p.aoFechar}
       centered
       closeOnClickOutside={false}
+      overlayProps={{ color: 'var(--sobreposicao)', backgroundOpacity: 1 }}
       scrollAreaComponent={ScrollArea.Autosize}
       size={unica ? 580 : 640}
       title={
@@ -138,7 +130,7 @@ export function JanelaFicouDeOntem(p: Props) {
           Ficou de ontem
         </span>
       }
-      classNames={{ title: c.ontemTituloCaixa }}
+      classNames={{ title: c.ontemTituloCaixa, content: c.ontemJanela, header: c.ontemTopo, body: c.ontemCorpoJanela, close: c.ontemFechar }}
     >
       <div className={c.ontemCorpo}>
         <div className={c.ontemSub}>
@@ -180,13 +172,12 @@ const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type ContainerProps = {
   dados: FicouDeOntem_Serialize;
-  blocos: string[];
   /** Gravou: quem abriu fecha a janela e relê o dia. */
   aoResolvido: () => void;
 };
 
 /** A janela com o estado das escolhas; efeito, bloco cheio e gravação vêm do núcleo. */
-export function FicouDeOntem({ dados, blocos, aoResolvido }: ContainerProps) {
+export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
   const [escolhas, setEscolhas] = useState<Escolha[]>(() => dados.tarefas.map((t) => escolhaDoPadrao(t.padrao)));
   const [ruins, setRuins] = useState<ReadonlySet<string>>(new Set());
   const [efeitos, setEfeitos] = useState<Efeito_Serialize[]>([]);
@@ -252,7 +243,6 @@ export function FicouDeOntem({ dados, blocos, aoResolvido }: ContainerProps) {
   return (
     <JanelaFicouDeOntem
       dados={dados}
-      blocos={blocos}
       escolhas={escolhas}
       efeitos={efeitos}
       efeitoFila={efeitoFila}

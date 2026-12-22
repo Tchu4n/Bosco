@@ -22,6 +22,8 @@ pub struct FicouDeOntem {
     pub tarefas: Vec<Aberta>,
     /// O "No próximo tempo livre"; `None` se não há nenhum até a data limite.
     pub tempo_livre: Option<(Date, u8)>,
+    /// Os nomes dos blocos do plano, na ordem do bloco (para escolher o bloco de um dia).
+    pub blocos: Vec<String>,
 }
 
 /// Uma tarefa que ficou aberta.
@@ -94,6 +96,7 @@ pub fn ficou_de_ontem(plano: &Plano, agora: DateTime) -> Option<FicouDeOntem> {
         dia: tarefas.last()?.tarefa.dia,
         tarefas,
         tempo_livre,
+        blocos: blocos.iter().map(|b| b.nome.clone()).collect(),
     })
 }
 

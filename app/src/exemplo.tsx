@@ -23,6 +23,7 @@ const ficouExemplo = {
   dia: '2027-01-11',
   tarefas: [{ tarefa: { dia: '2027-01-11', bloco: 0, assunto: 1, parte: 1 }, nome: 'Razão e proporção — 15 questões', materia: 'Matemática', materia_cor: 'materia/mat', minutos: 70, padrao: 'TempoLivre' as const }],
   tempo_livre: ['2027-01-16', 1] satisfies [string, number],
+  blocos: ['Manhã', 'Tarde', 'Noite'],
 };
 
 const raiz = document.getElementById('root');
@@ -31,10 +32,11 @@ if (raiz) {
     <StrictMode>
       <MantineProvider theme={tema} cssVariablesResolver={variaveisMantine} forceColorScheme="light">
         <Hoje dados={cena1405 ? hojeAtrasadaExemplo : cenaFicou ? { ...hojeExemplo, data: 'Terça, 12 de janeiro' } : hojeExemplo} />
+        {/* D4 esconde a caixa "Não perguntar de novo", mas a imagem do design ainda a tem: a cena guarda o lugar dela */}
+        {cenaFicou && <style>{'.mantine-Modal-body > div > div:last-child { margin-top: 42px; }'}</style>}
         {cenaFicou && (
           <JanelaFicouDeOntem
             dados={ficouExemplo}
-            blocos={['Manhã', 'Tarde', 'Noite']}
             escolhas={[{ tipo: 'TempoLivre', bloco: 0 }]}
             efeitos={[{ materia: 1, nome: 'Matemática', dias: 0, termina: null }]}
             efeitoFila={{ materia: 1, nome: 'Matemática', dias: 1, termina: '2027-08-12' }}

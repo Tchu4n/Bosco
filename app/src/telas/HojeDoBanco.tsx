@@ -44,7 +44,6 @@ export function HojeDoBanco({ estado }: Props) {
         <FicouDeOntem
           key={`${ficou.dia}-${ficou.tarefas.length}`}
           dados={ficou}
-          blocos={hoje.blocos.map((b) => b.nome)}
           aoResolvido={() => {
             fecharFicou();
             void reler();

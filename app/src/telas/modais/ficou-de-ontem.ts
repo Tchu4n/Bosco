@@ -41,7 +41,7 @@ export function tituloDoEfeito(efeitos: Efeito_Serialize[], tarefas: Aberta[]): 
   return materias.length === 1 ? `${materias[0]} não atrasa` : 'Nenhuma matéria atrasa';
 }
 
-export const nomeDoBloco = (blocos: string[], n: number) => blocos[n] ?? `Bloco ${n + 1}`;
+export const nomeDoBloco = (blocos: string[], n: number) => blocos[n] ?? '';
 
 /** "Sábado 16", a partir de AAAA-MM-DD. */
 export function diaCurto(iso: string): string {

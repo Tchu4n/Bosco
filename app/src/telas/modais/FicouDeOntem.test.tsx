@@ -41,13 +41,12 @@ const aberta = (assunto: number, nome: string, materia: string, minutos: number)
   minutos,
   padrao: 'TempoLivre',
 });
-const um: FicouDeOntem_Serialize = { dia: '2027-01-11', tarefas: [aberta(1, 'Razão e proporção — 15 questões', 'Matemática', 70)], tempo_livre: ['2027-01-16', 1] };
-const tres: FicouDeOntem_Serialize = { dia: '2027-01-11', tarefas: [um.tarefas[0], aberta(2, 'Escalas termométricas', 'Física', 60), aberta(3, 'Citoplasma 1 e 2', 'Biologia', 90)], tempo_livre: ['2027-01-16', 1] };
+const um: FicouDeOntem_Serialize = { dia: '2027-01-11', tarefas: [aberta(1, 'Razão e proporção — 15 questões', 'Matemática', 70)], tempo_livre: ['2027-01-16', 1], blocos: ['Manhã', 'Tarde', 'Noite'] };
+const tres: FicouDeOntem_Serialize = { dia: '2027-01-11', tarefas: [um.tarefas[0], aberta(2, 'Escalas termométricas', 'Física', 60), aberta(3, 'Citoplasma 1 e 2', 'Biologia', 90)], tempo_livre: ['2027-01-16', 1], blocos: ['Manhã', 'Tarde', 'Noite'] };
 const efeito = (nome: string, dias: number, termina: string | null = null): Efeito_Serialize => ({ materia: 1, nome, dias, termina });
 const livre: Escolha = { tipo: 'TempoLivre', bloco: 0 };
 
 const base = {
-  blocos: ['Manhã', 'Tarde', 'Noite'],
   escolhas: [livre],
   efeitos: [efeito('Matemática', 0)],
   efeitoFila: efeito('Matemática', 1, '2027-08-12'),
