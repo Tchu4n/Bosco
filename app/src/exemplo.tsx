@@ -116,6 +116,7 @@ if (raiz) {
             dados={ficouExemplo}
             escolhas={[{ tipo: 'TempoLivre', bloco: 0 }]}
             efeitos={[{ materia: 1, nome: 'Matemática', dias: 0, termina: null, passa_do_limite: false }]}
+            tempoLivre={{ usados: 70, total: 240 }}
             efeitoFila={{ materia: 1, nome: 'Matemática', dias: 1, termina: '2027-08-12', passa_do_limite: false }}
             cheios={[false]}
             podeAplicar
