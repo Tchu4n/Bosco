@@ -34,7 +34,12 @@ export function Hoje({ dados, aoDesfazer, aoRefazer, aviso }: Props) {
           </Title>
           {dados.saudacao && (
             <Text className={c.saudacao}>
-              <strong>{dados.saudacao}</strong> <span className={c.mensagem}>{dados.mensagem}</span>
+              <strong>{dados.saudacao}</strong>{dados.mensagem && (
+                <>
+                  {' '}
+                  <span className={c.mensagem}>{dados.mensagem}</span>
+                </>
+              )}
             </Text>
           )}
         </div>

@@ -51,14 +51,14 @@ const t = (assunto: number, nome: string, materia: string, cor: string): TarefaD
   feita: feitas.has(assunto), estado: feitas.has(assunto) ? 'Feita' : 'Pendente', origem: null, minutos: 0,
 });
 const dia = (): Hoje => {
-  if (situacao !== 'DiaDeEstudo') return { situacao, blocos: [], inicio_do_plano: situacao === 'AntesDoInicio' ? '2026-12-21' : null, arrastadas: [], dia_completo: false, nome: '' };
+  if (situacao !== 'DiaDeEstudo') return { situacao, blocos: [], inicio_do_plano: situacao === 'AntesDoInicio' ? '2026-12-21' : null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' };
   const manha = [t(1, 'Razão e proporção', 'Matemática', 'materia/mat'), t(2, 'Porcentagem', 'Matemática', 'materia/mat'), t(3, 'Leitura livre', 'Antiga', '')];
   const atual = manha.find((x) => !x.feita);
   if (atual) atual.estado = 'Atual';
   const bloco = (nome: string, inicio: string, fim: string, extra: Partial<BlocoDoDia> = {}): BlocoDoDia => ({ nome, inicio, fim, agora: false, tarefas: [], sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0, ...extra });
   return {
     situacao,
-    inicio_do_plano: null, arrastadas: ficouAberto ? [arrasto] : [], dia_completo: false, nome: '',
+    inicio_do_plano: null, arrastadas: ficouAberto ? [arrasto] : [], dia_completo: false, nome: '', saudacao: '', mensagem: '',
     blocos: [
       bloco('Manhã', '06:00:00', '10:50:00', { agora: true, tarefas: manha }),
       bloco('Tarde', '14:00:00', '18:00:00', {

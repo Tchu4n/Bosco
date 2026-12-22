@@ -67,7 +67,7 @@ fn banco_novo_comeca_vazio() -> R {
     let hoje = invocar(&janela, "hoje", json!({ "agora": "2027-01-11T09:00:00" }))?;
     assert_eq!(
         hoje,
-        json!({ "situacao": "SemPlano", "blocos": [], "inicio_do_plano": null, "arrastadas": [], "dia_completo": false, "nome": "" })
+        json!({ "situacao": "SemPlano", "blocos": [], "inicio_do_plano": null, "arrastadas": [], "dia_completo": false, "nome": "", "saudacao": "Bom dia", "mensagem": "" })
     );
     assert_eq!(invocar(&janela, "rascunho", json!({}))?, Value::Null);
     assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(false));

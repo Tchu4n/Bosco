@@ -488,6 +488,13 @@ export type Hoje_Deserialize = {
 	dia_completo: boolean,
 	/**  O nome da pessoa (`perfil.nome`); vazio sem plano ou enquanto ela não disse. */
 	nome: string,
+	/**  "Bom dia", "Boa tarde" ou "Boa noite" (corte às 12h e às 18h), com ", <nome>" se há nome. */
+	saudacao: string,
+	/**
+	 *  A frase de contexto do momento ("— Manhã já começou."); vazia fora de um dia
+	 *  de estudo e quando não há nada a dizer.
+	 */
+	mensagem: string,
 };
 
 export type Hoje_Serialize = {
@@ -502,6 +509,13 @@ export type Hoje_Serialize = {
 	dia_completo: boolean,
 	/**  O nome da pessoa (`perfil.nome`); vazio sem plano ou enquanto ela não disse. */
 	nome: string,
+	/**  "Bom dia", "Boa tarde" ou "Boa noite" (corte às 12h e às 18h), com ", <nome>" se há nome. */
+	saudacao: string,
+	/**
+	 *  A frase de contexto do momento ("— Manhã já começou."); vazia fora de um dia
+	 *  de estudo e quando não há nada a dizer.
+	 */
+	mensagem: string,
 };
 
 /**

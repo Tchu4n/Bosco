@@ -59,6 +59,8 @@ export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: stri
     naoLidas: 0,
     data: titulo(data),
     nome: hoje.nome,
+    saudacao: hoje.saudacao,
+    mensagem: hoje.mensagem,
     citacao: { texto: `“${frase.texto}”`, autor: `— ${frase.autor}` },
     frase:
       hoje.situacao === 'AntesDoInicio' && hoje.inicio_do_plano
@@ -164,7 +166,7 @@ const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** O dia de agora, sempre atual: consulta `versao_dados` a cada 500 ms (o único efeito). */
 export function usarHoje() {
   // o dia (`dia`) é o da mesma leitura que trouxe os blocos: título e blocos nunca discordam.
-  const [lido, setLido] = useState<{ hoje: Hoje; dia: string; agora: string }>({ hoje: { situacao: 'SemPlano', blocos: [], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '' }, dia: dataLocal(), agora: agoraLocal() });
+  const [lido, setLido] = useState<{ hoje: Hoje; dia: string; agora: string }>({ hoje: { situacao: 'SemPlano', blocos: [], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' }, dia: dataLocal(), agora: agoraLocal() });
   const vistos = useRef(new Set<string>());
   const [fila, setFila] = useState<AvisoDeArrasto[]>([]);
   const [completo, setCompleto] = useState<string>(); // o dia (AAAA-MM-DD) da janela "Dia completo!" aberta

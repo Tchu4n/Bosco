@@ -525,6 +525,11 @@ pub struct Hoje {
     pub dia_completo: bool,
     /// O nome da pessoa (`perfil.nome`); vazio sem plano ou enquanto ela não disse.
     pub nome: String,
+    /// "Bom dia", "Boa tarde" ou "Boa noite" (corte às 12h e às 18h), com ", <nome>" se há nome.
+    pub saudacao: String,
+    /// A frase de contexto do momento ("— Manhã já começou."); vazia fora de um dia
+    /// de estudo e quando não há nada a dizer.
+    pub mensagem: String,
 }
 
 impl Hoje {
@@ -576,6 +581,8 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
         arrastadas: Vec::new(),
         dia_completo: plano.dias_completos.contains(&data),
         nome: plano.perfil.nome.clone(),
+        saudacao: saudacao(agora.time(), &plano.perfil.nome),
+        mensagem: String::new(),
     };
     let livre_com_agendada =
         situacao == Situacao::DiaLivre && plano.agendadas.iter().any(|a| a.dia == data);
@@ -637,6 +644,7 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
             return vazio;
         }
     }
+    let mensagem = mensagem_do_dia(&blocos, &arrastadas, hora);
     Hoje {
         situacao: Situacao::DiaDeEstudo,
         blocos,
@@ -644,6 +652,39 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
         arrastadas,
         dia_completo: plano.dias_completos.contains(&data),
         nome: plano.perfil.nome.clone(),
+        saudacao: vazio.saudacao,
+        mensagem,
+    }
+}
+
+fn saudacao(hora: jiff::civil::Time, nome: &str) -> String {
+    let momento = match hora.hour() {
+        0..=11 => "Bom dia",
+        12..=17 => "Boa tarde",
+        _ => "Boa noite",
+    };
+    if nome.is_empty() {
+        momento.into()
+    } else {
+        format!("{momento}, {nome}")
+    }
+}
+
+/// A frase de contexto, na ordem: um arrasto (o primeiro), um bloco em andamento, todos os
+/// blocos já fechados; senão vazia. Os nomes entram como a pessoa escreveu, sem artigo.
+fn mensagem_do_dia(
+    blocos: &[BlocoDoDia],
+    arrastadas: &[Arrasto],
+    hora: jiff::civil::Time,
+) -> String {
+    if let Some(a) = arrastadas.first() {
+        format!("— {} não fechou: {} foi para {}.", a.de, a.nome, a.para)
+    } else if let Some(b) = blocos.iter().find(|b| b.agora) {
+        format!("— {} já começou.", b.nome)
+    } else if blocos.last().is_some_and(|b| b.fim <= hora) {
+        "— os blocos de hoje já fecharam.".into()
+    } else {
+        String::new()
     }
 }
 

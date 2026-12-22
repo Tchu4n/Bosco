@@ -562,3 +562,91 @@ fn presas_contam_os_minutos_planejados() -> R {
     assert_eq!(h.blocos[1].minutos_planejados, 70 + 240);
     Ok(())
 }
+
+fn com_nome(mut plano: Plano, nome: &str) -> Plano {
+    plano.perfil.nome = nome.into();
+    plano
+}
+
+#[test]
+fn saudacao_muda_com_a_hora_e_leva_o_nome() {
+    let plano = com_nome(plano_sem_assuntos(), "Fulana");
+    let saudacao = |h, m| motor::hoje(&plano, datetime(2026, 12, 14, h, m, 0, 0)).saudacao;
+    assert_eq!(saudacao(0, 0), "Bom dia, Fulana");
+    assert_eq!(saudacao(11, 59), "Bom dia, Fulana");
+    assert_eq!(saudacao(12, 0), "Boa tarde, Fulana");
+    assert_eq!(saudacao(17, 59), "Boa tarde, Fulana");
+    assert_eq!(saudacao(18, 0), "Boa noite, Fulana");
+    assert_eq!(saudacao(23, 59), "Boa noite, Fulana");
+}
+
+#[test]
+fn saudacao_sem_nome_nao_tem_virgula() {
+    let h = motor::hoje(&Plano::default(), datetime(2026, 12, 14, 19, 0, 0, 0));
+    assert_eq!(h.saudacao, "Boa noite");
+    let plano = com_nome(plano_sem_assuntos(), "");
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 7, 0, 0, 0));
+    assert_eq!(h.saudacao, "Bom dia");
+}
+
+#[test]
+fn mensagem_com_bloco_em_andamento() -> R {
+    let h = motor::hoje(&exemplo_pronto()?, datetime(2026, 12, 14, 7, 0, 0, 0));
+    assert_eq!(h.mensagem, "— Manhã já começou.");
+    Ok(())
+}
+
+#[test]
+fn mensagem_com_arrasto() -> R {
+    let h = motor::hoje(&exemplo_com_tarde()?, datetime(2026, 12, 14, 14, 5, 0, 0));
+    assert_eq!(
+        h.mensagem,
+        "— Manhã não fechou: Razão e proporção — aulas 1 a 4 foi para Tarde."
+    );
+    Ok(())
+}
+
+#[test]
+fn mensagem_depois_do_ultimo_bloco() {
+    let h = motor::hoje(&plano_sem_assuntos(), datetime(2026, 12, 14, 22, 0, 0, 0));
+    assert_eq!(h.mensagem, "— os blocos de hoje já fecharam.");
+}
+
+#[test]
+fn mensagem_vazia_entre_blocos_e_fora_de_dia_de_estudo() -> R {
+    // 12:00, entre a Manhã e a Tarde, sem nada aberto
+    let h = motor::hoje(&plano_sem_assuntos(), datetime(2026, 12, 14, 12, 0, 0, 0));
+    assert_eq!(h.mensagem, "");
+    // dia livre, antes do início e sem plano: a tela usa as frases próprias
+    let plano = com_nome(exemplo_pronto()?, "Fulana");
+    for dia in [date(2026, 12, 13), date(2026, 12, 1), date(2028, 1, 1)] {
+        let h = motor::hoje(&plano, dia.at(7, 0, 0, 0));
+        assert_eq!(h.mensagem, "");
+        assert_eq!(h.saudacao, "Bom dia, Fulana");
+    }
+    assert_eq!(
+        motor::hoje(&Plano::default(), datetime(2026, 12, 14, 7, 0, 0, 0)).mensagem,
+        ""
+    );
+    Ok(())
+}
+
+#[test]
+fn mensagem_usa_os_nomes_como_escritos() -> R {
+    let mut plano = exemplo_com_tarde()?;
+    plano.blocos[0].nome = "Bloco 1".into();
+    plano.blocos[1].nome = "CS50".into();
+    for fila in plano.filas.values_mut() {
+        for a in fila.iter_mut().filter(|a| a.id == AssuntoId(1)) {
+            a.nome = "Álgebra linear".into();
+        }
+    }
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 14, 5, 0, 0));
+    assert_eq!(
+        h.mensagem,
+        "— Bloco 1 não fechou: Álgebra linear foi para CS50."
+    );
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 7, 0, 0, 0));
+    assert_eq!(h.mensagem, "— Bloco 1 já começou.");
+    Ok(())
+}

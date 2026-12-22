@@ -24,7 +24,7 @@ describe('dadosDoDia', () => {
   it('monta os blocos do núcleo na ordem, com o nome, o horário e o período vindos dele', () => {
     const hoje: Hoje = {
       situacao: 'DiaDeEstudo',
-      inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '',
+      inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '',
       blocos: [bloco('Manhã', '06:00:00', '10:50:00', { tarefas: [tarefa] }), bloco('Tarde', '14:00:00', '18:00:00'), bloco('Noite', '19:00:00', '21:00:00')],
     };
     const dados = dadosDoDia(hoje, '2027-01-11');
@@ -40,7 +40,7 @@ describe('dadosDoDia', () => {
   it('mostra todos os blocos que o núcleo mandar, com os nomes dele', () => {
     const hoje: Hoje = {
       situacao: 'DiaDeEstudo',
-      inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '',
+      inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '',
       blocos: [bloco('Cedo', '05:00:00', '06:00:00'), bloco('Manhã', '06:00:00', '10:50:00'), bloco('Tarde', '14:00:00', '18:00:00'), bloco('Noite', '19:00:00', '21:00:00'), bloco('Madrugada', '22:00:00', '23:30:00')],
     };
     expect(dadosDoDia(hoje, '2027-01-11').blocos.map((b) => b.nome)).toEqual(['Cedo', 'Manhã', 'Tarde', 'Noite', 'Madrugada']);
@@ -49,7 +49,7 @@ describe('dadosDoDia', () => {
   it('usa agora, Atual e sem_assuntos do núcleo', () => {
     const atual: TarefaDeHoje = { ...tarefa, feita: false, estado: 'Atual' };
     const pendente: TarefaDeHoje = { ...tarefa, assunto: 2, feita: false, estado: 'Pendente' };
-    const hoje: Hoje = { situacao: 'DiaDeEstudo', inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', blocos: [bloco('Manhã', '06:00:00', '10:50:00', { agora: true, tarefas: [atual, pendente], sem_assuntos: [{ id: 7, nome: 'Física' }] })] };
+    const hoje: Hoje = { situacao: 'DiaDeEstudo', inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '', blocos: [bloco('Manhã', '06:00:00', '10:50:00', { agora: true, tarefas: [atual, pendente], sem_assuntos: [{ id: 7, nome: 'Física' }] })] };
     const b = dadosDoDia(hoje, '2027-01-11').blocos[0];
     expect(b.agora).toBe(true);
     expect(b.tarefas.map((t) => t.estado)).toEqual(['atual', 'pendente']);
@@ -59,7 +59,7 @@ describe('dadosDoDia', () => {
   it('a cor da matéria vem do token do tema; sem token, uma cor neutra do tema', () => {
     const hoje: Hoje = {
       situacao: 'DiaDeEstudo',
-      inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '',
+      inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '',
       blocos: [bloco('Manhã', '06:00:00', '10:50:00', { tarefas: [tarefa, { ...tarefa, assunto: 2, materia_cor: '', materia_icone: '' }] })],
     };
     const [com, sem] = dadosDoDia(hoje, '2027-01-11').blocos[0].tarefas.map((t) => t.materia);
@@ -71,7 +71,7 @@ describe('dadosDoDia', () => {
   it('as ações recebem a tarefa do núcleo e a matéria sem assuntos', () => {
     const alternarTarefa = vi.fn();
     const adicionar = vi.fn();
-    const hoje: Hoje = { situacao: 'DiaDeEstudo', inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', blocos: [bloco('Manhã', '06:00:00', '10:50:00', { tarefas: [tarefa], sem_assuntos: [{ id: 7, nome: 'Física' }] })] };
+    const hoje: Hoje = { situacao: 'DiaDeEstudo', inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '', blocos: [bloco('Manhã', '06:00:00', '10:50:00', { tarefas: [tarefa], sem_assuntos: [{ id: 7, nome: 'Física' }] })] };
     const b = dadosDoDia(hoje, '2027-01-11', { alternar: alternarTarefa, adicionar }).blocos[0];
     b.tarefas[0].aoAlternar?.();
     b.aoAdicionarAssuntos?.({ id: 7, nome: 'Física' });
@@ -85,18 +85,18 @@ describe('dadosDoDia', () => {
     ['AntesDoInicio', 'ainda não começou'],
     ['DepoisDoLimite', 'data limite'],
   ] as const)('%s: uma frase e nenhum bloco', (situacao, trecho) => {
-    const dados = dadosDoDia({ situacao, blocos: [], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '' }, '2027-01-10');
+    const dados = dadosDoDia({ situacao, blocos: [], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' }, '2027-01-10');
     expect(dados.blocos).toEqual([]);
     expect(dados.frase).toContain(trecho);
   });
 
   it('antes do início diz quando o plano começa', () => {
-    const dados = dadosDoDia({ situacao: 'AntesDoInicio', blocos: [], inicio_do_plano: '2026-12-21', arrastadas: [], dia_completo: false, nome: '' }, '2026-12-20');
+    const dados = dadosDoDia({ situacao: 'AntesDoInicio', blocos: [], inicio_do_plano: '2026-12-21', arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' }, '2026-12-20');
     expect(dados.frase).toBe('Seu plano começa segunda, 21 de dezembro.');
   });
 
   it('dia de estudo não tem a frase de dia sem blocos', () => {
-    expect(dadosDoDia({ situacao: 'DiaDeEstudo', blocos: [], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '' }, '2027-01-11').frase).toBeUndefined();
+    expect(dadosDoDia({ situacao: 'DiaDeEstudo', blocos: [], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' }, '2027-01-11').frase).toBeUndefined();
   });
 });
 
@@ -136,7 +136,15 @@ describe('agoraLocal', () => {
   });
 });
 
-const dia = (blocos: BlocoDoDia[], extra: Partial<Hoje> = {}): Hoje => ({ situacao: 'DiaDeEstudo', inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', blocos, ...extra });
+const dia = (blocos: BlocoDoDia[], extra: Partial<Hoje> = {}): Hoje => ({ situacao: 'DiaDeEstudo', inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '', blocos, ...extra });
+
+describe('saudação', () => {
+  it('mostra a saudação e a frase de contexto do núcleo, sem recalcular', () => {
+    const dados = dadosDoDia(dia([], { saudacao: 'Boa noite, Ana', mensagem: '— o último bloco acabou de fechar.' }), '2027-01-11');
+    expect(dados.saudacao).toBe('Boa noite, Ana');
+    expect(dados.mensagem).toBe('— o último bloco acabou de fechar.');
+  });
+});
 
 describe('Atrasada', () => {
   it('a linha de baixo diz "Arrastada de <Bloco> · <duração>" e o estado é atrasada', () => {
