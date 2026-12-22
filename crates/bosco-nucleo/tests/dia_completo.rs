@@ -175,7 +175,10 @@ fn domingo_nunca_doura() -> R {
 fn prender_no_bloco_agenda_e_troca_a_agendada_antiga() -> R {
     let mut p = exemplo_pronto()?;
     let ops = operacoes::prender_no_bloco(&p, manha());
-    assert!(matches!(ops.as_slice(), [Operacao::Agendar(a)] if (a.dia, a.bloco) == (SEG, 0)));
+    // guarda a duração do bloco de origem, a Manhã (290 min), para a qual foi planejada
+    assert!(
+        matches!(ops.as_slice(), [Operacao::Agendar(a)] if (a.dia, a.bloco, a.minutos) == (SEG, 0, 290))
+    );
     aplicar(&mut p, &ops)?;
     // prender de novo, agora em outro bloco: a antiga sai no mesmo lote
     let mut outra = manha();

@@ -35,6 +35,8 @@ type Props = {
   aplicando?: boolean;
   /** Erro do núcleo ao aplicar, dentro da janela. */
   erro?: string;
+  /** O banco não pôde ser lido para calcular o efeito (nada foi aplicado). */
+  falha?: string;
   marcar: (id: string, ruim: boolean) => void;
   aoEscolher: (i: number, escolha: Partial<Escolha>) => void;
   aoParaTodas: (tipo: Tipo) => void;
@@ -179,6 +181,11 @@ export function JanelaFicouDeOntem(p: Props) {
             )
           );
         })}
+        {p.falha && (
+          <Alert className={c.ontemCheio} data-tipo="falha" role="alert" icon={<WarningIcon size={18} />} title="Não deu para calcular o efeito">
+            {p.falha}
+          </Alert>
+        )}
         {p.erro && (
           <Alert className={c.ontemCheio} data-tipo="erro" role="alert" icon={<WarningIcon size={18} />} title="Não deu para aplicar">
             {p.erro}
@@ -212,6 +219,7 @@ export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
   const [efeitoFila, setEfeitoFila] = useState<Efeito_Serialize>();
   const [cheios, setCheios] = useState<boolean[]>(() => dados.tarefas.map(() => false));
   const [erro, setErro] = useState<string>();
+  const [falha, setFalha] = useState<string>(); // a leitura do banco para o efeito falhou
   const [aplicando, setAplicando] = useState(false);
 
   const marcar = useCallback(
@@ -238,12 +246,14 @@ export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
       (e) => {
         if (!valido) return;
         setEfeitos(e);
+        setFalha(undefined);
         setReserva(tituloDoAviso(e, undefined, dados.tarefas));
       },
       (e) => {
         if (!valido) return;
         const m = mensagem(e);
-        if (!ehRecusa(m)) return setErro(m); // falha ao ler o banco: erro, não recusa
+        if (!ehRecusa(m)) return setFalha(m); // falha ao ler o banco: não é recusa
+        setFalha(undefined);
         setRecusa(fraseDaRecusa(m));
         setReserva(fraseDaRecusa(m));
       },
@@ -294,6 +304,7 @@ export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
       podeAplicar={ruins.size === 0 && recusa === undefined && paraComando(dados.tarefas, escolhas) !== undefined}
       aplicando={aplicando}
       erro={erro}
+      falha={falha}
       marcar={marcar}
       aoEscolher={(i, parcial) => setEscolhas((es) => es.map((e, k) => (k === i ? { ...e, ...parcial } : e)))}
       aoParaTodas={(tipo) => setEscolhas((es) => es.map((e) => ({ ...e, tipo })))}

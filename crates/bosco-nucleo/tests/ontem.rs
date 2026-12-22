@@ -288,6 +288,7 @@ fn aberta_agendada_sai_da_agenda() -> R {
         parte: 1,
         dia: SEG,
         bloco: 2,
+        minutos: 0,
     };
     p.agendadas.push(presa);
     let f = ontem::ficou_de_ontem(&p, TER.at(7, 0, 0, 0)).ok_or("devia abrir")?;
@@ -298,9 +299,11 @@ fn aberta_agendada_sai_da_agenda() -> R {
         &[(t, Destino::Dia { dia: QUA, bloco: 1 })],
         TER.at(7, 0, 0, 0),
     )?;
+    // a presa antiga (minutos 0) conta o bloco em que estava (2 h); a nova grava isso
     let novo = bosco_nucleo::modelo::Agendada {
         dia: QUA,
         bloco: 1,
+        minutos: 120,
         ..presa
     };
     assert_eq!(
@@ -315,6 +318,7 @@ fn aberta_agendada_sai_da_agenda() -> R {
     let no_sabado = bosco_nucleo::modelo::Agendada {
         dia: SAB,
         bloco: 2,
+        minutos: 120,
         ..presa
     };
     for (destino, esperado) in [
@@ -355,6 +359,7 @@ fn tempo_livre_de_hoje_que_acabou() -> R {
             parte: t.parte,
             dia: seguinte,
             bloco: 2,
+            minutos: 120,
         })
     );
     Ok(())
@@ -521,5 +526,117 @@ fn efeito_avisa_quando_passa_do_limite() -> R {
     let e = ontem::efeito(&p, &[(fisica, Destino::FilaAnda)], TER.at(7, 0, 0, 0))?;
     assert_eq!(e[0].termina, Some(SEX));
     assert!(e[0].passa_do_limite);
+    Ok(())
+}
+
+/// O plano do item 4: 7 blocos de 2 h todos os dias, 4 h livres (domingo 27, blocos 5 e 6),
+/// uma semana sem responder.
+fn semana_fora() -> Plano {
+    let mut p = plano(7, 20, 240);
+    p.dias_ativos.push(Weekday::Sunday);
+    p.dia_resolvido = Some(date(2026, 12, 13));
+    p
+}
+
+fn agendadas_do_lote(ops: &[Operacao]) -> Vec<(AssuntoId, Date, u8)> {
+    ops.iter()
+        .filter_map(|op| match op {
+            Operacao::Agendar(a) => Some((a.assunto, a.dia, a.bloco)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Um bloco livre que já tem tarefa presa (de fora desta janela) não recebe mais nada; e a
+/// janela do dia seguinte não enche de novo os blocos que a de ontem encheu.
+#[test]
+fn tempo_livre_ja_ocupado_nao_recebe_de_novo() -> R {
+    let domingo = date(2026, 12, 27);
+    let agora = SEG_SEGUINTE.at(7, 0, 0, 0);
+    let mut p = semana_fora();
+    p.agendadas.push(bosco_nucleo::modelo::Agendada {
+        assunto: AssuntoId(320),
+        parte: 1,
+        dia: domingo,
+        bloco: 5,
+        minutos: 0,
+    });
+    let f = ontem::ficou_de_ontem(&p, agora).ok_or("devia abrir")?;
+    assert!(f.tarefas.iter().all(|a| a.tarefa.assunto != AssuntoId(320)));
+    let padroes: Vec<_> = f.tarefas.iter().map(|a| a.padrao).collect();
+    assert_eq!(padroes[0], Destino::TempoLivre);
+    assert!(padroes[1..].iter().all(|d| *d == Destino::FilaAnda));
+    assert_eq!(f.tarefas[0].tempo_livre, Some((domingo, 6)));
+
+    // segunda: responde com o que veio marcado; terça, a nova janela não tem tempo livre sobrando
+    let mut p = semana_fora();
+    let f = ontem::ficou_de_ontem(&p, agora).ok_or("devia abrir")?;
+    let escolhas: Vec<_> = f.tarefas.iter().map(|a| (a.tarefa, a.padrao)).collect();
+    let ops = ontem::resolver(&p, &escolhas, agora)?;
+    aplicar(&mut p, &ops)?;
+    let terca = date(2026, 12, 22).at(7, 0, 0, 0);
+    let f = ontem::ficou_de_ontem(&p, terca).ok_or("devia abrir")?;
+    assert_eq!(f.dia, SEG_SEGUINTE);
+    assert!(f.tarefas.iter().all(|a| a.padrao == Destino::FilaAnda));
+    Ok(())
+}
+
+/// Só as escolhas "No próximo tempo livre" ocupam o tempo livre: a que cabia e passou para "A
+/// fila anda" solta o lugar para a que não cabia e foi escolhida à mão.
+#[test]
+fn fila_anda_solta_o_lugar_no_tempo_livre() -> R {
+    let domingo = date(2026, 12, 27);
+    let agora = SEG_SEGUINTE.at(7, 0, 0, 0);
+    let p = semana_fora();
+    let f = ontem::ficou_de_ontem(&p, agora).ok_or("devia abrir")?;
+    let mut escolhas: Vec<_> = f.tarefas.iter().map(|a| (a.tarefa, a.padrao)).collect();
+    escolhas[0].1 = Destino::FilaAnda;
+    escolhas[2].1 = Destino::TempoLivre;
+    let id = |i: usize| f.tarefas[i].tarefa.assunto;
+    assert_eq!(
+        agendadas_do_lote(&ontem::resolver(&p, &escolhas, agora)?),
+        [(id(1), domingo, 5), (id(2), domingo, 6)]
+    );
+    Ok(())
+}
+
+/// Um bloco livre de 4 h que já tem uma tarefa presa de 2 h recebe só mais 2 h; o `resolver`
+/// grava os minutos planejados da tarefa na agendada.
+#[test]
+fn tempo_livre_pela_metade_recebe_o_que_ainda_cabe() -> R {
+    let domingo = date(2026, 12, 27);
+    let agora = SEG_SEGUINTE.at(7, 0, 0, 0);
+    let mut p = semana_fora();
+    // o último bloco vai até as 22:00 (4 h): sozinho ele já soma as 4 h livres da semana
+    p.blocos[6].fim = time(22, 0, 0, 0);
+    let f = ontem::ficou_de_ontem(&p, agora).ok_or("devia abrir")?;
+    let livres: Vec<_> = f
+        .tarefas
+        .iter()
+        .filter(|a| a.padrao == Destino::TempoLivre)
+        .collect();
+    assert_eq!(livres.len(), 2);
+    assert!(
+        livres
+            .iter()
+            .all(|a| a.minutos == 120 && a.tempo_livre == Some((domingo, 6)))
+    );
+
+    p.agendadas.push(bosco_nucleo::modelo::Agendada {
+        assunto: AssuntoId(320),
+        parte: 1,
+        dia: domingo,
+        bloco: 6,
+        minutos: 120,
+    });
+    let f = ontem::ficou_de_ontem(&p, agora).ok_or("devia abrir")?;
+    let padroes: Vec<_> = f.tarefas.iter().map(|a| a.padrao).collect();
+    assert_eq!(padroes[0], Destino::TempoLivre);
+    assert!(padroes[1..].iter().all(|d| *d == Destino::FilaAnda));
+    let escolhas: Vec<_> = f.tarefas.iter().map(|a| (a.tarefa, a.padrao)).collect();
+    let ops = ontem::resolver(&p, &escolhas, agora)?;
+    assert!(ops.iter().any(|op| matches!(op,
+        Operacao::Agendar(a) if a.assunto == f.tarefas[0].tarefa.assunto
+            && (a.dia, a.bloco, a.minutos) == (domingo, 6, 120))));
     Ok(())
 }

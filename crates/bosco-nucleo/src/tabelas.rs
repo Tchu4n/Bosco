@@ -112,7 +112,7 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
 /// As partes agendadas e os dias completos.
 fn gravar_agenda(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
     let mut agendada = tx.prepare_cached(
-        "INSERT INTO agendada (ordem, assunto, parte, dia, bloco) VALUES (?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO agendada (ordem, assunto, parte, dia, bloco, minutos) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
     )?;
     for (ordem, a) in (0_u32..).zip(&plano.agendadas) {
         agendada.execute(params![
@@ -120,7 +120,8 @@ fn gravar_agenda(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
             a.assunto.0,
             a.parte,
             a.dia.to_string(),
-            a.bloco
+            a.bloco,
+            a.minutos
         ])?;
     }
     let mut completo =
@@ -266,8 +267,9 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
 
 /// As partes agendadas e os dias completos.
 fn ler_agenda(tx: &Transaction<'_>) -> Result<(Vec<Agendada>, Vec<Date>), Erro> {
-    let mut consulta =
-        tx.prepare_cached("SELECT assunto, parte, dia, bloco FROM agendada ORDER BY ordem")?;
+    let mut consulta = tx.prepare_cached(
+        "SELECT assunto, parte, dia, bloco, minutos FROM agendada ORDER BY ordem",
+    )?;
     let agendadas = consulta
         .query_map([], |l| {
             Ok(Agendada {
@@ -275,6 +277,7 @@ fn ler_agenda(tx: &Transaction<'_>) -> Result<(Vec<Agendada>, Vec<Date>), Erro> 
                 parte: l.get(1)?,
                 dia: data(l, 2)?,
                 bloco: l.get(3)?,
+                minutos: l.get(4)?,
             })
         })?
         .collect::<Result<_, _>>()?;

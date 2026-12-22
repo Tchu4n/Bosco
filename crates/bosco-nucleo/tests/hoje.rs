@@ -262,6 +262,7 @@ fn agendada_sai_da_fila() -> R {
         parte: 1,
         dia: date(2026, 12, 19),
         bloco: TARDE,
+        minutos: 0,
     })
     .aplicar(&mut plano)?;
     let enc = motor::encaixar(&plano, date(2026, 12, 14));
@@ -291,6 +292,7 @@ fn agendada_de_assunto_removido_e_ignorada() -> R {
         parte: 1,
         dia: date(2026, 12, 14),
         bloco: TARDE,
+        minutos: 0,
     });
     let enc = motor::encaixar(&plano, date(2026, 12, 14));
     assert!(enc.tarefas.iter().all(|t| t.assunto != AssuntoId(99)));
@@ -354,6 +356,7 @@ fn presa_nao_arrasta() -> R {
         parte: 1,
         dia: date(2026, 12, 14),
         bloco: MANHA,
+        minutos: 0,
     })
     .aplicar(&mut plano)?;
     let h = motor::hoje(&plano, datetime(2026, 12, 14, 11, 0, 0, 0));
@@ -454,6 +457,7 @@ fn agendada_em_dia_livre_aparece() -> R {
         parte: 1,
         dia: date(2026, 12, 20),
         bloco: TARDE,
+        minutos: 0,
     })
     .aplicar(&mut plano)?;
     let h = motor::hoje(&plano, datetime(2026, 12, 20, 15, 0, 0, 0));
@@ -529,5 +533,32 @@ fn marcar_adiantada_nao_tira_a_atual_do_bloco() -> R {
     assert_eq!(tarde.tarefas[0].estado, EstadoTarefa::Feita);
     assert_eq!(tarde.tarefas[0].minutos, 240);
     assert_eq!(h.arrastadas, []);
+    Ok(())
+}
+
+/// Duas tarefas de 70 min presas na Tarde de 4 h: o rodapé soma 2h20, não 8h. A agendada antiga
+/// (minutos 0) vale a duração do bloco.
+#[test]
+fn presas_contam_os_minutos_planejados() -> R {
+    let mut plano = exemplo_pronto()?;
+    for (assunto, minutos) in [(3, 70), (4, 70)] {
+        Operacao::Agendar(Agendada {
+            assunto: AssuntoId(assunto),
+            parte: 1,
+            dia: date(2026, 12, 14),
+            bloco: TARDE,
+            minutos,
+        })
+        .aplicar(&mut plano)?;
+    }
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 7, 0, 0, 0));
+    let tarde = &h.blocos[1];
+    assert_eq!(assuntos(tarde), [3, 4]);
+    assert!(tarde.tarefas.iter().all(|t| t.minutos == 70));
+    assert_eq!(tarde.minutos_planejados, 140);
+
+    plano.agendadas[1].minutos = 0;
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 7, 0, 0, 0));
+    assert_eq!(h.blocos[1].minutos_planejados, 70 + 240);
     Ok(())
 }

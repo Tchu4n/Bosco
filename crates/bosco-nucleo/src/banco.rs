@@ -112,6 +112,7 @@ const MIGRACOES: [&str; VERSAO as usize] = [
          parte INTEGER NOT NULL,
          dia TEXT NOT NULL,
          bloco INTEGER NOT NULL,
+         minutos INTEGER NOT NULL DEFAULT 0,
          PRIMARY KEY (assunto, parte)
      );
      CREATE TABLE dia_completo (ordem INTEGER NOT NULL, dia TEXT PRIMARY KEY);",

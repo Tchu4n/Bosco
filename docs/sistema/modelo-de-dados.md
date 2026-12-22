@@ -48,7 +48,7 @@ erDiagram
 | **Assunto** | nome, tipo (Aula, Questões, Leitura, Projeto), quantos blocos ocupa, material ou link, prazo opcional |
 | **Dia** | data e tipo (normal, simulado, folga) |
 | **Tarefa** | um assunto encaixado num bloco de um dia, com estado (ver [Dia e tarefas](dia-e-tarefas.md)) |
-| **Tarefa presa** | uma parte de assunto presa a um dia e bloco, fora do fluxo da fila: vem do Desfazer do arrasto, do "Ficou de ontem" ou de um dia escolhido (D2 do Plano 3) |
+| **Tarefa presa** | uma parte de assunto presa a um dia e bloco, fora do fluxo da fila: vem do Desfazer do arrasto, do "Ficou de ontem" ou de um dia escolhido (D2 do Plano 3); guarda a duração do bloco para o qual foi planejada (`minutos`; 0 nas gravadas antes, vale o bloco em que está) |
 | **Dia completo** | um dia em que tudo o que foi proposto foi feito; fica dourado no calendário |
 | **Meta** | tipo, nome (até 40 caracteres), alvo, período, matéria ou evento |
 | **Pendência** | lembrete com categoria, data limite, recorrência, link ou anexo, matéria opcional |

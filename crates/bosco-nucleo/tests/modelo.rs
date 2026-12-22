@@ -337,6 +337,7 @@ fn validar_agendar() -> R {
         parte: 1,
         dia: date(2026, 12, 15),
         bloco: 2,
+        minutos: 0,
     };
     assert!(Operacao::Agendar(boa).validar(&estado).is_ok());
     let recusa = |a: Agendada| Operacao::Agendar(a).validar(&estado);

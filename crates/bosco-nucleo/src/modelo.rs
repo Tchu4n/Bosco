@@ -153,6 +153,10 @@ pub struct Agendada {
     pub parte: u8,
     pub dia: Date,
     pub bloco: u8,
+    /// A duração do bloco para o qual a tarefa foi planejada; 0 (operação gravada antes de o
+    /// campo existir) vale a duração do bloco em que ela está presa.
+    #[serde(default)]
+    pub minutos: u16,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

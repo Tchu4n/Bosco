@@ -330,7 +330,26 @@ fn agendada(assunto: u32, dia: i8) -> Agendada {
         parte: 1,
         dia: date(2026, 12, dia),
         bloco: 1,
+        // a coluna nova vai e volta: 70, e não a duração do bloco
+        minutos: 70,
     }
+}
+
+/// Uma operação gravada antes de a agendada ter `minutos` continua lendo, com 0.
+#[test]
+fn agendar_antigo_sem_minutos_le() -> R {
+    let antiga: Operacao = serde_json::from_str(
+        r#"{"Agendar":{"assunto":1,"parte":1,"dia":"2026-12-15","bloco":1}}"#,
+    )?;
+    let Operacao::Agendar(a) = antiga else {
+        return Err("não é Agendar".into());
+    };
+    assert_eq!(a.minutos, 0);
+    assert_eq!(
+        (a.assunto, a.dia, a.bloco),
+        (AssuntoId(1), date(2026, 12, 15), 1)
+    );
+    Ok(())
 }
 
 #[test]

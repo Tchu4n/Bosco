@@ -377,7 +377,8 @@ pub fn marcar_feita(plano: &Plano, tarefa: Tarefa, agora: DateTime) -> Vec<Opera
 }
 
 /// O Desfazer do toast do arrasto: prende a parte no bloco de `origem` (dia e bloco de onde ela
-/// saiu). Se a parte já estava agendada em outro lugar, sai de lá antes.
+/// saiu), com a duração desse bloco, para o qual ela foi planejada. Se a parte já estava agendada
+/// em outro lugar, sai de lá antes.
 #[must_use]
 pub fn prender_no_bloco(plano: &Plano, origem: Tarefa) -> Vec<Operacao> {
     let mut ops: Vec<Operacao> = plano
@@ -391,6 +392,9 @@ pub fn prender_no_bloco(plano: &Plano, origem: Tarefa) -> Vec<Operacao> {
         parte: origem.parte,
         dia: origem.dia,
         bloco: origem.bloco,
+        minutos: motor::blocos_do_plano(plano)
+            .get(usize::from(origem.bloco))
+            .map_or(0, Bloco::minutos),
     }));
     ops
 }

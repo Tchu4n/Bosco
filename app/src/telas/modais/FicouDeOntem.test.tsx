@@ -200,6 +200,14 @@ describe('JanelaFicouDeOntem', () => {
     expect(texto(arvore)).not.toContain('Não perguntar');
   });
 
+  it('falha ao ler o banco para o efeito: título neutro, não "Não deu para aplicar"', () => {
+    const arvore = JanelaFicouDeOntem({ ...base, dados: um, falha: 'banco: database is locked' });
+    const [alerta] = achar(arvore, (e) => e.type === Alert && e.props['data-tipo'] === 'falha');
+    expect(alerta.props.title).toBe('Não deu para calcular o efeito');
+    expect(texto(alerta)).toContain('banco: database is locked');
+    expect(texto(arvore)).not.toContain('Não deu para aplicar');
+  });
+
   it('mostra o erro do comando e deixa a janela aberta', () => {
     expect(texto(JanelaFicouDeOntem({ ...base, dados: um, erro: 'Esse dia está fora do plano.' }))).toContain('Esse dia está fora do plano.');
   });

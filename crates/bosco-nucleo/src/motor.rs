@@ -8,8 +8,8 @@ use jiff::civil::{Date, DateTime};
 use serde::Serialize;
 
 use crate::modelo::{
-    Assunto, AssuntoId, Bloco, Celula, Conteudo, Fase, MateriaId, Plano, Tarefa, TipoAssunto,
-    TipoFase,
+    Agendada, Assunto, AssuntoId, Bloco, Celula, Conteudo, Fase, MateriaId, Plano, Tarefa,
+    TipoAssunto, TipoFase,
 };
 use crate::modelos;
 
@@ -178,6 +178,16 @@ pub(crate) fn assuntos(plano: &Plano) -> BTreeMap<AssuntoId, &Assunto> {
     plano.filas.values().flatten().map(|a| (a.id, a)).collect()
 }
 
+/// A duração que a tarefa presa conta: a gravada na agendada (a do bloco para o qual foi
+/// planejada); 0, de agendada antiga, vale a duração do bloco em que ela está.
+pub(crate) fn minutos_da_agendada(a: &Agendada, blocos: &[Bloco]) -> u16 {
+    if a.minutos > 0 {
+        a.minutos
+    } else {
+        blocos.get(usize::from(a.bloco)).map_or(0, Bloco::minutos)
+    }
+}
+
 /// As agendadas como tarefas, ignorando a de assunto (ou parte) que não existe mais.
 fn agendadas(plano: &Plano, assuntos: &BTreeMap<AssuntoId, &Assunto>) -> Vec<Tarefa> {
     plano
@@ -228,10 +238,11 @@ fn ocupadas<'a>(
 }
 
 /// O bloco para o qual cada feita de `dia` foi planejada, fora as presas (que ficam no seu): as
-/// feitas de cada matéria tomam, em ordem de fila, os blocos da matéria no dia que nenhuma
-/// agendada ocupa. Não importa o bloco em que foram marcadas: a Atrasada feita no bloco seguinte
-/// (D3, R3) devolve o bloco de onde veio, mesmo quando o seguinte também é da matéria. A feita
-/// a mais que os blocos da matéria no dia não ocupa nenhum.
+/// partes da fila de cada matéria que o dia ainda tinha (nem feitas antes dele, nem presas)
+/// tomam, em ordem, os blocos da matéria no dia que nenhuma agendada ocupa, como o encaixe do
+/// começo do dia; ficam só as feitas no dia. Não importa o bloco em que foram marcadas: a
+/// Atrasada feita no bloco seguinte (D3, R3) devolve o bloco de onde veio, e a tarefa marcada
+/// adiantada fica com o seu. A feita além dos blocos da matéria no dia não ocupa nenhum.
 fn planejados(
     plano: &Plano,
     grade: &[Celula],
@@ -239,7 +250,7 @@ fn planejados(
     assuntos: &BTreeMap<AssuntoId, &Assunto>,
     presas: &BTreeSet<(AssuntoId, u8)>,
 ) -> BTreeMap<(AssuntoId, u8), (u8, MateriaId)> {
-    let feitas: BTreeSet<(AssuntoId, u8)> = plano
+    let feitas_no_dia: BTreeSet<(AssuntoId, u8)> = plano
         .feitas
         .iter()
         .filter(|t| t.dia == dia)
@@ -247,9 +258,15 @@ fn planejados(
         .filter(|parte| !presas.contains(parte))
         .collect();
     let mut planejados = BTreeMap::new();
-    if feitas.is_empty() {
+    if feitas_no_dia.is_empty() {
         return planejados;
     }
+    let feitas_antes: BTreeSet<(AssuntoId, u8)> = plano
+        .feitas
+        .iter()
+        .filter(|t| t.dia < dia)
+        .map(|t| (t.assunto, t.parte))
+        .collect();
     for (m, fila) in &plano.filas {
         let agendados: Vec<u8> = plano
             .agendadas
@@ -263,10 +280,11 @@ fn planejados(
         let partes = fila
             .iter()
             .flat_map(|a| (1..=a.blocos).map(move |p| (a.id, p)))
-            .filter(|parte| feitas.contains(parte));
+            .filter(|parte| !feitas_antes.contains(parte) && !presas.contains(parte));
         planejados.extend(
             partes
                 .zip(livres)
+                .filter(|(parte, _)| feitas_no_dia.contains(parte))
                 .map(|(parte, bloco)| (parte, (bloco, *m))),
         );
     }
@@ -639,12 +657,18 @@ fn tarefas_de_hoje(
 ) -> (Vec<Vec<TarefaDeHoje>>, Vec<Arrasto>) {
     let assuntos = assuntos(plano);
     let encaixe = encaixar(plano, data);
-    let presas: BTreeSet<(AssuntoId, u8)> = plano
+    let presas: BTreeMap<(AssuntoId, u8), u16> = plano
         .agendadas
         .iter()
-        .map(|a| (a.assunto, a.parte))
+        .map(|a| ((a.assunto, a.parte), minutos_da_agendada(a, blocos)))
         .collect();
-    let planejados = planejados(plano, grade, data, &assuntos, &presas);
+    let planejados = planejados(
+        plano,
+        grade,
+        data,
+        &assuntos,
+        &presas.keys().copied().collect(),
+    );
     let bloco = |n: u8| blocos.get(usize::from(n));
     let nome_do_bloco = |n: u8| bloco(n).map_or_else(String::new, |b| b.nome.clone());
     let acabou = |n: u8| bloco(n).is_some_and(|b| b.fim <= hora);
@@ -666,7 +690,8 @@ fn tarefas_de_hoje(
             continue;
         };
         let feita = plano.feitas.contains(t);
-        let presa = presas.contains(&(t.assunto, t.parte));
+        let minutos_da_presa = presas.get(&(t.assunto, t.parte)).copied();
+        let presa = minutos_da_presa.is_some();
         let onde = if feita || presa {
             t.bloco
         } else {
@@ -710,7 +735,8 @@ fn tarefas_de_hoje(
                 feita,
                 estado,
                 origem,
-                minutos: bloco(planejado).map_or(0, Bloco::minutos),
+                minutos: minutos_da_presa
+                    .unwrap_or_else(|| bloco(planejado).map_or(0, Bloco::minutos)),
             });
         }
     }

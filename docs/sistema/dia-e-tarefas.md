@@ -46,7 +46,7 @@ Decisão D3 do Plano 3, 2026-12-21.
 - O **Desfazer** do toast prende a tarefa no bloco de onde ela saiu (grava uma tarefa presa). Ela não é mais arrastada, e o Ctrl+Z desfaz isso.
 - Toda tarefa presa a um dia e bloco (pelo Desfazer, pelo "Ficou de ontem" ou por um dia escolhido) fica no bloco dela e não é arrastada; se ficar aberta, volta no "Ficou de ontem".
 - A Atrasada diz "Arrastada de <Bloco> · <duração>" e entra na conta do bloco. A duração de uma tarefa é a do bloco para o qual ela foi planejada, mesmo depois de marcada como feita em outro bloco.
-- O bloco para o qual uma feita foi planejada não depende de onde ela foi marcada: as feitas do dia de uma matéria ocupam, na ordem da fila, os blocos dessa matéria no dia. Assim, com a matéria na Manhã e na Tarde, a Atrasada da Manhã feita na Tarde devolve a Manhã, e a tarefa da Tarde continua a Atual, sem novo arrasto.
+- O bloco para o qual uma feita foi planejada não depende de onde ela foi marcada: as partes que o dia tinha na fila da matéria ocupam, em ordem, os blocos dessa matéria no dia, como no começo do dia. Assim, com a matéria na Manhã e na Tarde, a Atrasada da Manhã feita na Tarde devolve a Manhã, e a tarefa da Tarde continua a Atual, sem novo arrasto; e a tarefa da Tarde marcada adiantada fica com a Tarde, sem tirar a Atual da Manhã.
 - Se o bloco passa a ter mais tarefa do que tempo, o rodapé avisa com o ícone de alerta: "4h50 de 4h00 — 50 min a mais". É aviso, não trava.
 - A Atrasada marcada como feita fica feita no bloco em que foi marcada.
 
@@ -62,10 +62,14 @@ Decisão do dono em 2026-12-14. Tela: "Hoje — ficou de ontem".
 - Marcar uma tarefa ou criar assunto, quando nenhum dia passado ficou aberto, grava no mesmo lote que os dias até ontem estão respondidos: um assunto criado depois nunca aparece aberto num dia que já passou.
 - O próximo tempo livre é o primeiro bloco liberado pelo tempo livre, de agora em diante e ainda não terminado, ou o primeiro bloco de um dia fora dos dias de estudo, o que vier antes. Uma tarefa presa num dia fora dos dias de estudo aparece no Hoje desse dia.
 - "Num dia que eu escolher" vale de hoje até a data limite, sem os blocos de hoje que já acabaram (ficam desabilitados); se o bloco já tem tarefa, aparece um aviso vermelho e a escolha continua possível.
-- O aviso Info só mostra o efeito que o núcleo calculou: enquanto calcula, ou com a escolha sem data, fica vazio; se a escolha não pode ser gravada, diz por quê.
+- O aviso Info só mostra o efeito que o núcleo calculou: enquanto calcula, ou com a escolha sem data, fica vazio (guardando o espaço do anterior); se a escolha não pode ser gravada, diz por quê.
 - Cada opção mostra o efeito antes de aplicar ("Matemática termina 1 dia depois"), comparado com o plano em que a tarefa tivesse sido feita. Uma tarefa presa num bloco da própria matéria ocupa o lugar do próximo assunto, e a fila dela anda um bloco depois; o efeito mostra isso.
 - Se não houver tempo livre até a data limite, a primeira opção aparece com aviso, mas segue disponível (avisa, não bloqueia): escolhida, a tarefa volta para a fila ("Não há tempo livre até a data limite: a tarefa volta para a fila.").
-- Já vem marcada "No próximo tempo livre" quando existe tempo livre; senão, "A fila anda".
+- Já vem marcada "No próximo tempo livre" a tarefa que cabe no tempo livre da semana do próximo tempo livre: em ordem de dia e bloco, cada tarefa vai para o primeiro bloco livre da semana que ainda tem os minutos dela. As que não cabem vêm marcadas "A fila anda"; sem tempo livre nenhum, todas. Decisão do dono em 2026-12-22.
+- A tarefa presa guarda a duração do bloco para o qual foi planejada, e é essa duração que ela conta no rodapé do bloco onde está: duas tarefas de 70 min num bloco livre de 4 h dão "2h20 de 4h00". Tarefa presa gravada antes disso conta a duração do bloco em que está. Decisão do dono em 2026-12-22.
+- O que já está num bloco livre gasta o tempo dele: as tarefas presas ali (de uma resposta anterior) e as escolhidas nesta janela para aquele dia e bloco. Só as tarefas que ficam em "No próximo tempo livre" ocupam o tempo livre; trocar uma delas solta o lugar.
+- Escolhida à mão "No próximo tempo livre" para uma tarefa que não cabe, ela vai para o último bloco livre da semana, e o rodapé do bloco avisa que passou do tempo (avisa, não trava).
+- Se as escolhas fazem uma matéria terminar depois da data limite, a janela mostra em vermelho: "<Matéria> passa da data limite: termina <dia mês>, a data limite é <dia mês>." O Aplicar continua habilitado.
 - Fechar a janela no X equivale a "A fila anda", a regra antiga.
 - "Não perguntar de novo" grava a escolha como padrão, que pode ser mudado em Configuração. Fica escondido até a Configuração existir (Plano 5).
 - Uma tarefa aberta que já estava presa a um dia é solta antes de ir para o destino escolhido.

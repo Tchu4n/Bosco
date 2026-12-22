@@ -468,6 +468,7 @@ fn inversas_novas() -> R {
         parte: 1,
         dia: d(2026, 12, 15),
         bloco: 1,
+        minutos: 70,
     };
     let dia = d(2026, 12, 14);
     // cada operação: aplicada, muda o estado; desfeita, volta idêntico; refeita, reaplica
@@ -489,6 +490,8 @@ fn inversas_novas() -> R {
         assert_eq!(banco.estado(), &antes);
         banco.refazer()?;
         assert_eq!(banco.estado(), &depois);
+        // relido do disco, igual (os minutos da agendada inclusive)
+        assert_eq!(abrir(&pasta.banco())?.estado(), &depois);
         banco.desfazer()?;
     }
     // as inversas das inversas: com o estado já preparado
@@ -530,6 +533,7 @@ fn id_de_assunto_com_agendada_nao_volta() -> R {
         parte: 1,
         dia: d(2026, 12, 15),
         bloco: 0,
+        minutos: 0,
     })]))?;
     banco.aplicar(lote(vec![Operacao::RemoverAssunto(maior)]))?;
     assert!(bosco_nucleo::operacoes::proximo_assunto(banco.estado()) > maior);
@@ -564,12 +568,14 @@ fn operacao() -> impl Strategy<Value = Operacao> {
             parte,
             dia: d(2027, 1, dia),
             bloco: 0,
+            minutos: 0,
         })),
         1 => (1..6u32, 1..3i8).prop_map(|(id, dia)| Operacao::Desagendar(Agendada {
             assunto: AssuntoId(id),
             parte: 1,
             dia: d(2027, 1, dia),
             bloco: 0,
+            minutos: 0,
         })),
         1 => (1..3i8).prop_map(|dia| Operacao::MarcarDiaCompleto(d(2027, 1, dia))),
         1 => (1..3i8).prop_map(|dia| Operacao::DesmarcarDiaCompleto(d(2027, 1, dia))),
