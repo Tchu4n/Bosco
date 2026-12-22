@@ -72,6 +72,25 @@ pub struct Efeito {
     pub passa_do_limite: bool,
 }
 
+/// O que as escolhas gastam do tempo livre da semana.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct UsoDoTempoLivre {
+    /// Minutos já ocupados nos blocos livres mais os das escolhas `TempoLivre`.
+    pub usados: u16,
+    /// Minutos dos blocos livres da semana.
+    pub total: u16,
+}
+
+/// O que o `efeito` devolve.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Efeitos {
+    pub efeitos: Vec<Efeito>,
+    /// `None` se nenhuma escolha vai para o tempo livre.
+    pub tempo_livre: Option<UsoDoTempoLivre>,
+}
+
 /// As tarefas abertas dos dias depois de `dia_resolvido` até ontem (sem `dia_resolvido`, só
 /// ontem; no máximo os últimos 14 dias), dentro do plano; `None` se nenhuma ficou aberta.
 #[must_use]
@@ -245,22 +264,11 @@ fn no_tempo_livre(
 ) -> Vec<Option<((Date, u8), bool)>> {
     let blocos = motor::blocos_do_plano(plano);
     let livres = tempo_livre_da_semana(plano, agora);
-    let nesta_janela: BTreeSet<(AssuntoId, u8)> =
-        escolhas.iter().map(|(t, _)| (t.assunto, t.parte)).collect();
     let mut sobra: Vec<u16> = livres
         .iter()
         .map(|(_, b)| blocos.get(usize::from(*b)).map_or(0, Bloco::minutos))
         .collect();
-    let ja_ocupado = plano
-        .agendadas
-        .iter()
-        .filter(|a| !nesta_janela.contains(&(a.assunto, a.parte)))
-        .map(|a| ((a.dia, a.bloco), motor::minutos_da_agendada(a, &blocos)))
-        .chain(escolhas.iter().filter_map(|(t, d)| match *d {
-            Destino::Dia { dia, bloco } => Some(((dia, bloco), minutos(plano, &blocos, t))),
-            _ => None,
-        }));
-    for (celula, m) in ja_ocupado {
+    for (celula, m) in ja_ocupado(plano, &blocos, escolhas) {
         if let Some(i) = livres.iter().position(|c| *c == celula)
             && let Some(resto) = sobra.get_mut(i)
         {
@@ -285,6 +293,59 @@ fn no_tempo_livre(
             }
         })
         .collect()
+}
+
+/// O que já ocupa as células: as tarefas presas (fora as desta janela, que saem da agenda), pelos
+/// minutos gravados, e as escolhas `Dia` desta janela, pelos minutos da tarefa.
+fn ja_ocupado(
+    plano: &Plano,
+    blocos: &[Bloco],
+    escolhas: &[(Tarefa, Destino)],
+) -> Vec<((Date, u8), u16)> {
+    let nesta_janela: BTreeSet<(AssuntoId, u8)> =
+        escolhas.iter().map(|(t, _)| (t.assunto, t.parte)).collect();
+    plano
+        .agendadas
+        .iter()
+        .filter(|a| !nesta_janela.contains(&(a.assunto, a.parte)))
+        .map(|a| ((a.dia, a.bloco), motor::minutos_da_agendada(a, blocos)))
+        .chain(escolhas.iter().filter_map(|(t, d)| match *d {
+            Destino::Dia { dia, bloco } => Some(((dia, bloco), minutos(plano, blocos, t))),
+            _ => None,
+        }))
+        .collect()
+}
+
+/// Quanto do tempo livre da semana as escolhas gastam; `None` sem escolha `TempoLivre` ou sem
+/// tempo livre até a data limite. Passa de `total` quando uma escolha não cabe (ver `no_tempo_livre`).
+fn uso_do_tempo_livre(
+    plano: &Plano,
+    agora: DateTime,
+    escolhas: &[(Tarefa, Destino)],
+) -> Option<UsoDoTempoLivre> {
+    if !escolhas.iter().any(|(_, d)| *d == Destino::TempoLivre) {
+        return None;
+    }
+    let blocos = motor::blocos_do_plano(plano);
+    let livres = tempo_livre_da_semana(plano, agora);
+    let total: u32 = livres
+        .iter()
+        .map(|(_, b)| u32::from(blocos.get(usize::from(*b)).map_or(0, Bloco::minutos)))
+        .sum();
+    let ocupado: u32 = ja_ocupado(plano, &blocos, escolhas)
+        .into_iter()
+        .filter(|(c, _)| livres.contains(c))
+        .map(|(_, m)| u32::from(m))
+        .sum();
+    let novos: u32 = escolhas
+        .iter()
+        .filter(|(_, d)| *d == Destino::TempoLivre)
+        .map(|(t, _)| u32::from(minutos(plano, &blocos, t)))
+        .sum();
+    (!livres.is_empty()).then_some(UsoDoTempoLivre {
+        usados: u16::try_from(ocupado + novos).unwrap_or(u16::MAX),
+        total: u16::try_from(total).unwrap_or(u16::MAX),
+    })
 }
 
 /// A duração para a qual a tarefa foi planejada: a gravada, se ela já está presa
@@ -321,7 +382,7 @@ pub fn efeito(
     plano: &Plano,
     escolhas: &[(Tarefa, Destino)],
     agora: DateTime,
-) -> Result<Vec<Efeito>, Erro> {
+) -> Result<Efeitos, Erro> {
     let hoje = agora.date();
     let mut feito = plano.clone();
     feito.feitas.extend(escolhas.iter().map(|(t, _)| *t));
@@ -336,7 +397,7 @@ pub fn efeito(
         .iter()
         .filter_map(|(t, _)| assuntos.get(&t.assunto).map(|a| a.materia))
         .collect();
-    Ok(materias
+    let efeitos = materias
         .into_iter()
         .map(|m| {
             let termina = depois.get(&m).copied();
@@ -354,7 +415,11 @@ pub fn efeito(
                 passa_do_limite: termina.is_some_and(|d| d > plano.limite),
             }
         })
-        .collect())
+        .collect();
+    Ok(Efeitos {
+        efeitos,
+        tempo_livre: uso_do_tempo_livre(plano, agora, escolhas),
+    })
 }
 
 /// O lote que aplica as escolhas: um `Agendar` por tarefa que não é `FilaAnda` e, no fim,

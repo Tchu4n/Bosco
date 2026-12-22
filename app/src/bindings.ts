@@ -62,7 +62,7 @@ export const commands = {
 	 * O banco não pôde ser lido; ou a escolha não pode ser gravada assim, e o erro é o código
 	 * (`Erro::tipo`, como `dia_fora_do_plano`) que a janela traduz em frase.
 	 */
-	efeito: (escolhas: ([Tarefa, Destino])[], agora: string, options?: InvokeOptions) => __TAURI_INVOKE<Efeito_Serialize[]>("efeito", { escolhas, agora }, options),
+	efeito: (escolhas: ([Tarefa, Destino])[], agora: string, options?: InvokeOptions) => __TAURI_INVOKE<Efeitos_Serialize>("efeito", { escolhas, agora }, options),
 	/**
 	 * O bloco `bloco` do `dia` já tem tarefa (o aviso de "dia cheio").
 	 * 
@@ -408,6 +408,23 @@ export type Efeito_Serialize = {
 	termina: string | null,
 	/**  `termina` vem depois da data limite do plano. */
 	passa_do_limite: boolean,
+};
+
+/**  O que o `efeito` devolve. */
+export type Efeitos = Efeitos_Serialize | Efeitos_Deserialize;
+
+/**  O que o `efeito` devolve. */
+export type Efeitos_Deserialize = {
+	efeitos: Efeito_Deserialize[],
+	/**  `None` se nenhuma escolha vai para o tempo livre. */
+	tempo_livre?: UsoDoTempoLivre | null,
+};
+
+/**  O que o `efeito` devolve. */
+export type Efeitos_Serialize = {
+	efeitos: Efeito_Serialize[],
+	/**  `None` se nenhuma escolha vai para o tempo livre. */
+	tempo_livre: UsoDoTempoLivre | null,
 };
 
 export type EstadoTarefa = "Pendente" | 
@@ -804,6 +821,14 @@ export type TarefaDeHoje_Serialize = {
 export type TipoAssunto = "Aula" | "Questoes" | "Leitura" | "Projeto";
 
 export type TipoFase = "Conteudo" | "SoSimulados" | "Folga";
+
+/**  O que as escolhas gastam do tempo livre da semana. */
+export type UsoDoTempoLivre = {
+	/**  Minutos já ocupados nos blocos livres mais os das escolhas `TempoLivre`. */
+	usados: number,
+	/**  Minutos dos blocos livres da semana. */
+	total: number,
+};
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

@@ -186,7 +186,7 @@ fn efeitos() -> R {
     let p = segunda_com_fisica_aberta();
     let fisica = tarefa(SEG, 1, 201);
     // feita, Física iria 202 ter, 203 qua, 204 qui; a fila anda: 201 ter ... 204 sex
-    let e = ontem::efeito(&p, &[(fisica, Destino::FilaAnda)], TER.at(7, 0, 0, 0))?;
+    let e = ontem::efeito(&p, &[(fisica, Destino::FilaAnda)], TER.at(7, 0, 0, 0))?.efeitos;
     assert_eq!(e.len(), 1);
     assert_eq!(e[0].materia, FIS);
     assert_eq!(e[0].nome, "Física");
@@ -197,7 +197,7 @@ fn efeitos() -> R {
         // o bloco de Matemática na quinta: tarefa a mais, a fila de Física não muda
         Destino::Dia { dia: QUI, bloco: 0 },
     ] {
-        let e = ontem::efeito(&p, &[(fisica, destino)], TER.at(7, 0, 0, 0))?;
+        let e = ontem::efeito(&p, &[(fisica, destino)], TER.at(7, 0, 0, 0))?.efeitos;
         assert_eq!(e.len(), 1);
         assert_eq!(e[0].dias, 0, "{destino:?}");
         assert_eq!(e[0].termina, Some(QUI));
@@ -463,7 +463,7 @@ fn dia_de_hoje_com_bloco_que_acabou() -> R {
     ));
     let serve = [(fisica, Destino::Dia { dia: TER, bloco: 2 })];
     assert!(ontem::resolver(&p, &serve, agora).is_ok());
-    assert_eq!(ontem::efeito(&p, &serve, agora)?.len(), 1);
+    assert_eq!(ontem::efeito(&p, &serve, agora)?.efeitos.len(), 1);
     // amanhã, o mesmo bloco serve
     let amanha = [(fisica, Destino::Dia { dia: QUA, bloco: 0 })];
     assert!(ontem::resolver(&p, &amanha, agora).is_ok());
@@ -519,11 +519,11 @@ fn tempo_livre_recebe_so_o_que_cabe() -> R {
 fn efeito_avisa_quando_passa_do_limite() -> R {
     let mut p = segunda_com_fisica_aberta();
     let fisica = tarefa(SEG, 1, 201);
-    let e = ontem::efeito(&p, &[(fisica, Destino::FilaAnda)], TER.at(7, 0, 0, 0))?;
+    let e = ontem::efeito(&p, &[(fisica, Destino::FilaAnda)], TER.at(7, 0, 0, 0))?.efeitos;
     assert!(!e[0].passa_do_limite);
     // a fila anda: Física termina na sexta, depois da quinta
     p.limite = QUI;
-    let e = ontem::efeito(&p, &[(fisica, Destino::FilaAnda)], TER.at(7, 0, 0, 0))?;
+    let e = ontem::efeito(&p, &[(fisica, Destino::FilaAnda)], TER.at(7, 0, 0, 0))?.efeitos;
     assert_eq!(e[0].termina, Some(SEX));
     assert!(e[0].passa_do_limite);
     Ok(())
@@ -658,7 +658,7 @@ fn dia_no_bloco_da_propria_materia_empurra_a_fila() -> R {
     let fisica = tarefa(SEG, 1, 201);
     // quinta, bloco 1 é de Física: a agendada ocupa a célula e a fila anda um bloco
     let destino = Destino::Dia { dia: QUI, bloco: 1 };
-    let e = ontem::efeito(&p, &[(fisica, destino)], TER.at(7, 0, 0, 0))?;
+    let e = ontem::efeito(&p, &[(fisica, destino)], TER.at(7, 0, 0, 0))?.efeitos;
     assert_eq!(e.len(), 1);
     assert_eq!(e[0].dias, 1);
     assert_eq!(e[0].termina, Some(SEX));
@@ -681,5 +681,40 @@ fn feita_hoje_sai_do_ficou_de_ontem_sem_mexer_no_resto() -> R {
     assert_eq!(abertas, vec![tarefa(SEG, 2, 301)]);
     assert_eq!(depois.dia, antes.dia);
     assert_eq!(depois.tempo_livre, antes.tempo_livre);
+    Ok(())
+}
+
+/// O uso do tempo livre da semana: os minutos da tarefa (70, presa) e o que já ocupa o bloco.
+#[test]
+fn efeito_diz_quanto_do_tempo_livre_gasta() -> R {
+    let domingo = date(2026, 12, 27);
+    let agora = SEG_SEGUINTE.at(7, 0, 0, 0);
+    let mut p = semana_fora();
+    let f = ontem::ficou_de_ontem(&p, agora).ok_or("devia abrir")?;
+    let t = f.tarefas[0].tarefa;
+    p.agendadas.push(bosco_nucleo::modelo::Agendada {
+        assunto: t.assunto,
+        parte: t.parte,
+        dia: t.dia,
+        bloco: t.bloco,
+        minutos: 70,
+    });
+    let uso = |p: &Plano, d| -> Result<_, Box<dyn Error>> {
+        Ok(ontem::efeito(p, &[(t, d)], agora)?.tempo_livre)
+    };
+    // 70 de 240: sobram 170
+    let esperado = |usados| Some(ontem::UsoDoTempoLivre { usados, total: 240 });
+    assert_eq!(uso(&p, Destino::TempoLivre)?, esperado(70));
+    // uma agendada de 120 min de fora da janela num bloco livre também gasta
+    p.agendadas.push(bosco_nucleo::modelo::Agendada {
+        assunto: AssuntoId(320),
+        parte: 1,
+        dia: domingo,
+        bloco: 5,
+        minutos: 120,
+    });
+    assert_eq!(uso(&p, Destino::TempoLivre)?, esperado(190));
+    // sem escolha no tempo livre, nada a dizer
+    assert_eq!(uso(&p, Destino::FilaAnda)?, None);
     Ok(())
 }

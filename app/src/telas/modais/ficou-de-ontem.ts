@@ -1,6 +1,7 @@
 // O "Ficou de ontem": só apresentação. Os números (dias, data em que a matéria termina, o tempo
 // livre) vêm do núcleo; aqui eles viram frase e a escolha da pessoa vira o destino do comando.
-import type { Aberta, commands, Destino, Efeito_Serialize } from '../../bindings';
+import type { Aberta, commands, Destino, Efeito_Serialize, UsoDoTempoLivre } from '../../bindings';
+import { duracao } from '../hoje-do-banco';
 import { rotuloCurto, tituloDoDia } from '../assistente/formato-data';
 
 /** O que a pessoa marcou para uma tarefa; `dia` fica vazio até a data ser digitada. */
@@ -82,3 +83,7 @@ export function linhaFilaAnda(e: Efeito_Serialize | undefined, materia: string):
   const quando = e.termina ? ` (${rotuloCurto(e.termina)})` : '';
   return e.dias === 0 ? `${inicio}, que não atrasa.` : `${inicio}, que termina ${Math.abs(e.dias)} ${plural(Math.abs(e.dias))} ${e.dias > 0 ? 'depois' : 'antes'}${quando}.`;
 }
+
+/** O corpo do aviso Info: quanto do tempo livre da semana as escolhas gastam (minutos do núcleo). */
+export const linhaUsoDoTempoLivre = ({ usados, total }: UsoDoTempoLivre) =>
+  `Usa ${duracao(usados)} das ${duracao(total)} livres da semana. ${usados > total ? `Passa ${duracao(usados - total)}` : `Sobram ${duracao(total - usados)}`}.`;

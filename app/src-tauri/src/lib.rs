@@ -8,7 +8,7 @@ use bosco_nucleo::mes::Mes;
 use bosco_nucleo::modelo::{Bloco, MateriaId, Tarefa, TipoAssunto};
 use bosco_nucleo::modelos::{self, Modelo, SugestaoDeMateria};
 use bosco_nucleo::motor::Hoje;
-use bosco_nucleo::ontem::{self, Destino, Efeito, FicouDeOntem};
+use bosco_nucleo::ontem::{self, Destino, Efeitos, FicouDeOntem};
 use bosco_nucleo::operacoes::{self, Autor};
 use bosco_nucleo::rascunho::{self, Conferencia, Leitura, Previa, Rascunho};
 use jiff::civil::{Date, DateTime};
@@ -240,7 +240,7 @@ fn efeito(
     escolhas: Vec<(Tarefa, Destino)>,
     agora: DateTime,
     dados: State<'_, Dados>,
-) -> Result<Vec<Efeito>, String> {
+) -> Result<Efeitos, String> {
     let mut banco = travar("efeito", &dados)?;
     let plano = banco
         .recarregar()

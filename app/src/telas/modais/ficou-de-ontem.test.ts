@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Aberta, Efeito_Serialize } from '../../bindings';
-import { destinoDe, ehRecusa, escolhaDoPadrao, fraseDaRecusa, fraseDoEfeito, linhaFilaAnda, linhaTempoLivre, resolver, tituloDoEfeito, todasFilaAnda } from './ficou-de-ontem';
+import { destinoDe, ehRecusa, escolhaDoPadrao, fraseDaRecusa, fraseDoEfeito, linhaFilaAnda, linhaTempoLivre, linhaUsoDoTempoLivre, resolver, tituloDoEfeito, todasFilaAnda } from './ficou-de-ontem';
 
 const aberta = (assunto: number, materia = 'Matemática', padrao: Aberta['padrao'] = 'TempoLivre'): Aberta => ({
   tarefa: { dia: '2027-01-11', bloco: 0, assunto, parte: 1 },
@@ -76,5 +76,14 @@ describe('fraseDaRecusa', () => {
   it('recusa é o código do núcleo; a falha de leitura do banco (uma frase) não é recusa', () => {
     expect(ehRecusa('bloco_ja_acabou')).toBe(true);
     expect(ehRecusa('banco: database is locked')).toBe(false);
+  });
+});
+
+describe('linhaUsoDoTempoLivre (só formata os minutos do núcleo)', () => {
+  it('cabe: diz quanto sobra', () => {
+    expect(linhaUsoDoTempoLivre({ usados: 70, total: 240 })).toBe('Usa 1h10 das 4h00 livres da semana. Sobram 2h50.');
+  });
+  it('não cabe: diz quanto passa, sem bloquear', () => {
+    expect(linhaUsoDoTempoLivre({ usados: 300, total: 240 })).toBe('Usa 5h00 das 4h00 livres da semana. Passa 1h00.');
   });
 });

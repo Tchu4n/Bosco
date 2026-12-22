@@ -2,7 +2,7 @@ import { Alert, Modal, Paper, Radio, ScrollArea, Text } from '@mantine/core';
 import { ArrowsClockwiseIcon, CalendarBlankIcon, CheckIcon, InfoIcon, LeafIcon, PersonSimpleRunIcon, WarningIcon, type Icon } from '@phosphor-icons/react';
 import { useCallback, useEffect, useState } from 'react';
 
-import { commands, type Efeito_Serialize, type FicouDeOntem_Serialize } from '../../bindings';
+import { commands, type Efeito_Serialize, type FicouDeOntem_Serialize, type UsoDoTempoLivre } from '../../bindings';
 import a from '../../componentes/adesivo.module.css';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { PilulaMateria } from '../../componentes/PilulaMateria';
@@ -10,7 +10,7 @@ import { Selo } from '../../componentes/Selo';
 import { CampoData } from '../assistente/Campos';
 import { textoDaData, tituloDoDia } from '../assistente/formato-data';
 import { agoraLocal, dataLocal, duracao } from '../hoje-do-banco';
-import { diaCurto, ehRecusa, escolhaDoPadrao, fraseDaRecusa, linhaDoLimite, linhaFilaAnda, linhaTempoLivre, nomeDoBloco, paraComando, resolver, tituloDoAviso, todasFilaAnda, type Escolha } from './ficou-de-ontem';
+import { diaCurto, ehRecusa, escolhaDoPadrao, fraseDaRecusa, linhaDoLimite, linhaFilaAnda, linhaTempoLivre, linhaUsoDoTempoLivre, nomeDoBloco, paraComando, resolver, tituloDoAviso, todasFilaAnda, type Escolha } from './ficou-de-ontem';
 import c from './Modais.module.css';
 
 type Tipo = Escolha['tipo'];
@@ -21,6 +21,8 @@ type Props = {
   escolhas: Escolha[];
   /** O efeito das escolhas de agora (o aviso Info); sem ele (calculando, ou escolha sem data), nada de aviso. */
   efeitos?: Efeito_Serialize[];
+  /** Quanto do tempo livre da semana as escolhas gastam (o corpo do aviso Info); `null` sem escolha no tempo livre. */
+  tempoLivre?: UsoDoTempoLivre | null;
   /** Por que o núcleo recusou as escolhas de agora; toma o lugar do efeito no aviso Info. */
   recusa?: string;
   /** A data de hoje (AAAA-MM-DD): nela, os `blocos_acabados` não podem ser escolhidos. */
@@ -169,9 +171,13 @@ export function JanelaFicouDeOntem(p: Props) {
           linhasDeVarias()
         )}
         {aviso !== undefined ? (
-          <Alert className={c.ontemInfo} data-tipo="info" role="status" icon={<InfoIcon size={18} />} title={aviso} />
+          <Alert className={c.ontemInfo} data-tipo="info" role="status" icon={<InfoIcon size={18} />} title={aviso}>
+            {p.tempoLivre && linhaUsoDoTempoLivre(p.tempoLivre)}
+          </Alert>
         ) : (
-          p.reserva !== undefined && <Alert className={c.ontemInfo} data-tipo="info" aria-hidden style={{ visibility: 'hidden' }} icon={<InfoIcon size={18} />} title={p.reserva} />
+          p.reserva !== undefined && <Alert className={c.ontemInfo} data-tipo="info" aria-hidden style={{ visibility: 'hidden' }} icon={<InfoIcon size={18} />} title={p.reserva}>
+              {p.tempoLivre && linhaUsoDoTempoLivre(p.tempoLivre)}
+            </Alert>
         )}
         {(p.efeitos ?? []).map((e) => {
           const linha = linhaDoLimite(e, dados.limite);
@@ -214,6 +220,7 @@ export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
   const [escolhas, setEscolhas] = useState<Escolha[]>(() => dados.tarefas.map((t) => escolhaDoPadrao(t.padrao)));
   const [ruins, setRuins] = useState<ReadonlySet<string>>(new Set());
   const [efeitos, setEfeitos] = useState<Efeito_Serialize[]>();
+  const [tempoLivre, setTempoLivre] = useState<UsoDoTempoLivre | null>();
   const [recusa, setRecusa] = useState<string>();
   const [reserva, setReserva] = useState<string>(); // o título do último aviso Info mostrado
   const [efeitoFila, setEfeitoFila] = useState<Efeito_Serialize>();
@@ -245,15 +252,17 @@ export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
     commands.efeito(lote, agoraLocal()).then(
       (e) => {
         if (!valido) return;
-        setEfeitos(e);
+        setEfeitos(e.efeitos);
+        setTempoLivre(e.tempo_livre);
         setFalha(undefined);
-        setReserva(tituloDoAviso(e, undefined, dados.tarefas));
+        setReserva(tituloDoAviso(e.efeitos, undefined, dados.tarefas));
       },
       (e) => {
         if (!valido) return;
         const m = mensagem(e);
         if (!ehRecusa(m)) return setFalha(m); // falha ao ler o banco: não é recusa
         setFalha(undefined);
+        setTempoLivre(undefined);
         setRecusa(fraseDaRecusa(m));
         setReserva(fraseDaRecusa(m));
       },
@@ -264,7 +273,7 @@ export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
     if (dados.tarefas.length !== 1) return;
     let valido = true;
     commands.efeito([[dados.tarefas[0].tarefa, 'FilaAnda']], agoraLocal()).then(
-      (e) => valido && setEfeitoFila(e[0]),
+      (e) => valido && setEfeitoFila(e.efeitos[0]),
       () => undefined, // sem a linha de efeito, a opção continua possível
     );
     return () => void (valido = false);
@@ -296,6 +305,7 @@ export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
       dados={dados}
       escolhas={escolhas}
       efeitos={efeitos}
+      tempoLivre={tempoLivre}
       recusa={recusa}
       reserva={reserva}
       hoje={dataLocal()}

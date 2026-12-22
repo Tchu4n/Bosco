@@ -117,7 +117,7 @@ mockIPC(async (cmd, args) => {
       if (ficouFalha) throw 'o banco não pôde ser lido';
       return ficouAberto ? ficou : null;
     case 'efeito':
-      return [{ materia: 1, nome: 'Matemática', dias: 0, termina: null, passa_do_limite: false }];
+      return { efeitos: [{ materia: 1, nome: 'Matemática', dias: 0, termina: null, passa_do_limite: false }], tempo_livre: { usados: 70, total: 240 } };
     case 'bloco_cheio':
       return false;
     case 'resolver_ficou_de_ontem':

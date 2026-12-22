@@ -119,6 +119,16 @@ describe('JanelaFicouDeOntem', () => {
     expect(achar(arvore, (e) => e.props['data-tipo'] === 'info')).toHaveLength(0);
   });
 
+  it('o aviso Info traz, abaixo do título, o uso do tempo livre da semana (e o que passa dele)', () => {
+    const corpo = (tempoLivre: { usados: number; total: number } | null) => {
+      const [info] = achar(JanelaFicouDeOntem({ ...base, dados: um, tempoLivre }), (e) => e.type === Alert && e.props['data-tipo'] === 'info');
+      return texto(info);
+    };
+    expect(corpo({ usados: 70, total: 240 })).toBe('Matemática não atrasaUsa 1h10 das 4h00 livres da semana. Sobram 2h50.');
+    expect(corpo({ usados: 300, total: 240 })).toContain('Passa 1h00.');
+    expect(corpo(null)).toBe('Matemática não atrasa');
+  });
+
   it('a escolha que o núcleo recusa: o aviso Info diz por quê, e não que não atrasa', () => {
     const arvore = JanelaFicouDeOntem({ ...base, dados: um, efeitos: undefined, recusa: 'Esse bloco de hoje já acabou: escolha outro bloco ou outro dia.' });
     const [info] = achar(arvore, (e) => e.type === Alert && e.props['data-tipo'] === 'info');

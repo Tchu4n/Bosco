@@ -445,13 +445,16 @@ fn ontem_de_ponta_a_ponta() -> R {
     // um bloco de outra matéria: a tarefa vai a mais e a fila de Matemática não anda
     assert_eq!(
         efeito,
-        json!([{
-            "materia": 1,
-            "nome": "Matemática",
-            "dias": 0,
-            "termina": "2026-12-17",
-            "passa_do_limite": false
-        }])
+        json!({
+            "efeitos": [{
+                "materia": 1,
+                "nome": "Matemática",
+                "dias": 0,
+                "termina": "2026-12-17",
+                "passa_do_limite": false
+            }],
+            "tempo_livre": null
+        })
     );
     assert_eq!(
         invocar(
