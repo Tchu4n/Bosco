@@ -149,7 +149,7 @@ export function JanelaFicouDeOntem(p: Props) {
       classNames={{ title: c.ontemTituloCaixa, content: c.ontemJanela, header: c.ontemTopo, body: c.ontemCorpoJanela, close: c.ontemFechar }}
     >
       <div className={c.ontemCorpo}>
-        <div className={c.ontemSub}>
+        <div className={c.ontemSub} data-varias={!unica || undefined}>
           <Text className={c.dica}>
             {tituloDoDia(dados.dia).split(',')[0]} terminou com {n} {n === 1 ? 'tarefa aberta' : 'tarefas abertas'}.{unica && ' Para onde ela vai?'}
           </Text>

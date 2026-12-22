@@ -398,3 +398,25 @@
 .ontemOpcaoCaixa + .ontemOpcaoCaixa {
   margin-top: -1px;
 }
+
+/* Várias tarefas: a frase numa linha e o "Para todas" com os três botões na de baixo, sem cortar. */
+.ontemSub[data-varias] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.ontemSub[data-varias] .ontemParaTodas {
+  justify-content: flex-end;
+}
+
+.ontemSub :global(.mantine-Text-root) {
+  white-space: nowrap;
+}
+
+.ontemParaTodas > *,
+.ontemDestinos > *,
+.ontemBlocos > * {
+  flex: none;
+  white-space: nowrap;
+}
