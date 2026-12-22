@@ -6,7 +6,7 @@ use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::Serialize;
 
-use crate::modelo::{Assunto, AssuntoId, Plano};
+use crate::modelo::Plano;
 use crate::motor;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -42,8 +42,7 @@ pub fn mes(plano: &Plano, ano: i16, mes: i8, hoje: Date) -> Mes {
         };
     };
     let ultimo = primeiro.last_of_month();
-    let assuntos: BTreeMap<AssuntoId, &Assunto> =
-        plano.filas.values().flatten().map(|a| (a.id, a)).collect();
+    let assuntos = motor::assuntos(plano);
     // as feitas (todas) e as futuras: o passado só tem as feitas
     let encaixe = motor::encaixar(plano, hoje);
     let mut por_dia: BTreeMap<Date, Vec<String>> = BTreeMap::new();

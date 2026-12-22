@@ -139,13 +139,8 @@ fn abertas(plano: &Plano, hoje: Date) -> Vec<Tarefa> {
     // costuma ficar mais de duas semanas sem abrir o app.
     .max(ontem.checked_sub(13.days()).unwrap_or(ontem));
     let ate = ontem.min(plano.limite);
-    let feitas: BTreeSet<(AssuntoId, u8)> =
-        plano.feitas.iter().map(|t| (t.assunto, t.parte)).collect();
-    let presas: BTreeSet<(AssuntoId, u8)> = plano
-        .agendadas
-        .iter()
-        .map(|a| (a.assunto, a.parte))
-        .collect();
+    let feitas = motor::feitas(plano);
+    let presas = motor::presas(plano);
 
     let mut abertas: Vec<Tarefa> = Vec::new();
     let mut naquele_dia = plano.clone();

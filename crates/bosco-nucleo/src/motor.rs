@@ -47,8 +47,7 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
     let (grades, repetida, fim_do_plano) = grades_do_plano(plano);
 
     let assuntos = assuntos(plano);
-    let feitas: BTreeSet<(AssuntoId, u8)> =
-        plano.feitas.iter().map(|t| (t.assunto, t.parte)).collect();
+    let feitas = feitas(plano);
     let agendadas = agendadas(plano, &assuntos);
     let presas: BTreeSet<(AssuntoId, u8)> =
         agendadas.iter().map(|a| (a.assunto, a.parte)).collect();
@@ -176,6 +175,20 @@ pub(crate) fn dia_ativo(plano: &Plano, dia: Date) -> bool {
 /// Cada assunto das filas pelo id.
 pub(crate) fn assuntos(plano: &Plano) -> BTreeMap<AssuntoId, &Assunto> {
     plano.filas.values().flatten().map(|a| (a.id, a)).collect()
+}
+
+/// As partes feitas, como (assunto, parte).
+pub(crate) fn feitas(plano: &Plano) -> BTreeSet<(AssuntoId, u8)> {
+    plano.feitas.iter().map(|t| (t.assunto, t.parte)).collect()
+}
+
+/// As partes presas (agendadas), como (assunto, parte).
+pub(crate) fn presas(plano: &Plano) -> BTreeSet<(AssuntoId, u8)> {
+    plano
+        .agendadas
+        .iter()
+        .map(|a| (a.assunto, a.parte))
+        .collect()
 }
 
 /// A duração que a tarefa presa conta: a gravada na agendada (a do bloco para o qual foi
@@ -592,8 +605,7 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
 
     let (grades, repetida, fim_do_plano) = grades_do_plano(plano);
     let grade = grade_do_dia(&plano.fases, &grades, repetida, fim_do_plano, data);
-    let feitas: BTreeSet<(AssuntoId, u8)> =
-        plano.feitas.iter().map(|t| (t.assunto, t.parte)).collect();
+    let feitas = feitas(plano);
     let hora = agora.time();
     let blocos = blocos_do_plano(plano);
     let (por_bloco, arrastadas) = tarefas_de_hoje(plano, grade, data, hora, &blocos);

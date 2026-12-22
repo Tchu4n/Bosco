@@ -210,10 +210,10 @@ export function usarHoje() {
 
   useEffect(() => {
     let versao: string | undefined;
-    let ocupado = false;
+    let consultando = false;
     const consultar = async () => {
-      if (ocupado) return;
-      ocupado = true;
+      if (consultando) return;
+      consultando = true;
       try {
         const atual = await commands.versaoDados();
         if (versaoDoAviso.current !== undefined && atual !== versaoDoAviso.current) {
@@ -228,7 +228,7 @@ export function usarHoje() {
       } catch (e) {
         setErro(mensagem(e));
       } finally {
-        ocupado = false;
+        consultando = false;
       }
     };
     void consultar();

@@ -417,7 +417,7 @@ impl Banco {
     /// # Errors
     /// Lote vazio, operação recusada ou falha do SQLite; o estado não muda.
     pub fn aplicar(&mut self, lote: Lote) -> Result<u64, Erro> {
-        self.gravar_lote(lote.autor, |_| Ok(lote.operacoes))
+        self.aplicar_montando(lote.autor, |_| Ok(lote.operacoes))
     }
 
     /// Como `aplicar`, mas as operações saem do estado relido dentro da transação: o que um
@@ -430,7 +430,7 @@ impl Banco {
         autor: Autor,
         montar: impl FnOnce(&Estado) -> Result<Vec<Operacao>, Erro>,
     ) -> Result<u64, Erro> {
-        self.gravar_lote(autor, montar)
+        self.gravar_lote_em(autor, false, montar)
     }
 
     /// Cria os assuntos `nomes` no fim da fila da matéria com o nome exato `materia`, num lote
@@ -447,7 +447,7 @@ impl Banco {
         blocos: u8,
         agora: DateTime,
     ) -> Result<u64, Erro> {
-        self.gravar_lote(autor, |estado| {
+        self.aplicar_montando(autor, |estado| {
             let ops = operacoes::criar_assuntos(estado, materia, nomes, blocos)?;
             com_dias_resolvidos(estado, ops, agora)
         })
@@ -488,7 +488,7 @@ impl Banco {
         blocos: u8,
         agora: DateTime,
     ) -> Result<u64, Erro> {
-        self.gravar_lote(autor, |estado| {
+        self.aplicar_montando(autor, |estado| {
             let ops = operacoes::assuntos_colados(estado, materia, texto, tipo, blocos)?;
             com_dias_resolvidos(estado, ops, agora)
         })
@@ -501,7 +501,7 @@ impl Banco {
     /// Fases fora de ordem, matéria ou assunto inválido ou repetido, ou falha do SQLite; o
     /// estado não muda.
     pub fn importar(&mut self, autor: Autor, plano: Plano) -> Result<u64, Erro> {
-        self.gravar_lote(autor, |estado| Ok(operacoes::importar(estado, plano)))
+        self.aplicar_montando(autor, |estado| Ok(operacoes::importar(estado, plano)))
     }
 
     /// O Começar do assistente: grava o rascunho como o plano de verdade (perfil, plano com as
@@ -559,16 +559,7 @@ impl Banco {
         Ok(&self.estado)
     }
 
-    /// Monta as operações a partir do estado relido e grava o lote, tudo numa transação.
-    fn gravar_lote(
-        &mut self,
-        autor: Autor,
-        montar: impl FnOnce(&Estado) -> Result<Vec<Operacao>, Erro>,
-    ) -> Result<u64, Erro> {
-        self.gravar_lote_em(autor, false, montar)
-    }
-
-    /// Como `gravar_lote`; com `so_virgem`, não grava (`LoteVazio`) se a tabela já teve operação.
+    /// Como `aplicar_montando`; com `so_virgem`, não grava (`LoteVazio`) se a tabela já teve operação.
     fn gravar_lote_em(
         &mut self,
         autor: Autor,

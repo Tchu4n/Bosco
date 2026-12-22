@@ -308,8 +308,8 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
 
 ### Tarefa 10: fechar a fatia
 
-- [ ] Revisão final da branch inteira (subagent-driven-development, `references/final-review.md`), com `ponytail:ponytail-review` e `security-review`.
-- [ ] O CI verde no Ubuntu e no Windows, e o instalador gerado.
+- [x] Revisão final da branch inteira (subagent-driven-development, `references/final-review.md`), com `ponytail:ponytail-review` e `security-review`.
+- [x] O CI verde no Ubuntu e no Windows, e o instalador gerado (run 50991361389, commit 349b1c0, 2026-12-22: 70 testes visuais passando). Refazer depois dos últimos ajustes (saudação, limpeza).
 - [ ] O dono confere a olho a barra de título, o calendário e as telas sem teste visual, no Linux, contra as imagens.
 - [ ] Na máquina da cliente:
   - instalar por cima; o banco dela migra para a versão 4, e o app abre;
