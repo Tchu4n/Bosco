@@ -147,16 +147,16 @@ describe('saudação', () => {
 });
 
 describe('Atrasada', () => {
-  it('a linha de baixo diz "Arrastada de <Bloco> · <duração>" e o estado é atrasada', () => {
+  it('a linha de baixo diz "Atrasada de <Bloco> · <duração>" e o estado é atrasada', () => {
     const atrasada: TarefaDeHoje = { ...tarefa, bloco: 1, feita: false, estado: 'Atrasada', origem: 'Manhã', minutos: 290 };
     const [t] = dadosDoDia(dia([bloco('Tarde', '14:00:00', '18:00:00', { tarefas: [atrasada] })]), '2027-01-11').blocos[0].tarefas;
     expect(t.estado).toBe('atrasada');
-    expect(t.detalhe).toBe('Arrastada de Manhã · 4h50');
+    expect(t.detalhe).toBe('Atrasada de Manhã · 4h50');
   });
 
   it('abaixo de uma hora a duração sai em minutos', () => {
     const atrasada: TarefaDeHoje = { ...tarefa, feita: false, estado: 'Atrasada', origem: 'Manhã', minutos: 20 };
-    expect(dadosDoDia(dia([bloco('Tarde', '14:00:00', '18:00:00', { tarefas: [atrasada] })]), '2027-01-11').blocos[0].tarefas[0].detalhe).toBe('Arrastada de Manhã · 20 min');
+    expect(dadosDoDia(dia([bloco('Tarde', '14:00:00', '18:00:00', { tarefas: [atrasada] })]), '2027-01-11').blocos[0].tarefas[0].detalhe).toBe('Atrasada de Manhã · 20 min');
   });
 
   it('marcar a Atrasada manda o bloco em que ela está desenhada', async () => {

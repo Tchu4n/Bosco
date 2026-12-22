@@ -18,14 +18,14 @@ function achar(no: ReactNode, aceita: (e: El) => boolean, achados: El[] = []) {
 const texto = (no: ReactNode): string =>
   Array.isArray(no) ? no.map((n) => texto(n as ReactNode)).join('') : isValidElement<{ children?: ReactNode }>(no) ? texto(no.props.children) : typeof no === 'string' || typeof no === 'number' ? String(no) : '';
 
-const base: DadosTarefa = { titulo: 'Cálculo mental', detalhe: 'Arrastada de Manhã · 4h50', materia: { nome: 'Matemática', cor: 'var(--materia-mat)', corTexto: 'var(--materia-mat-texto)', Icone: PersonSimpleRunIcon }, duracao: '', estado: 'atrasada' };
+const base: DadosTarefa = { titulo: 'Cálculo mental', detalhe: 'Atrasada de Manhã · 4h50', materia: { nome: 'Matemática', cor: 'var(--materia-mat)', corTexto: 'var(--materia-mat-texto)', Icone: PersonSimpleRunIcon }, duracao: '', estado: 'atrasada' };
 
 describe('Tarefa', () => {
-  it('a Atrasada tem o contorno laranja (estado), o selo do bonequinho correndo e a linha "Arrastada de..."', () => {
+  it('a Atrasada tem o contorno laranja (estado), o selo do bonequinho correndo e a linha "Atrasada de..."', () => {
     const arvore = Tarefa(base);
     expect(arvore.props['data-estado']).toBe('atrasada');
     expect(achar(arvore, (e) => e.props.Icone === PersonSimpleRunIcon && e.props.cor === 'var(--atrasada-selo)')).toHaveLength(1);
-    expect(texto(arvore)).toContain('Arrastada de Manhã · 4h50');
+    expect(texto(arvore)).toContain('Atrasada de Manhã · 4h50');
   });
 
   it('a pendente não tem o selo do bonequinho', () => {

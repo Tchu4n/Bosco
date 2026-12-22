@@ -43,7 +43,7 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
 - **D3. O arrasto é calculado, não gravado (muda uma regra).** Ao desenhar o Hoje, a tarefa aberta de um bloco que já acabou aparece no próximo bloco do mesmo dia, como Atrasada. Se o bloco que acabou é o último do dia, ela fica onde está e vai para o "Ficou de ontem" no dia seguinte.
   - O toast sai uma vez por tarefa: "<Bloco> não terminou · <Assunto> foi para <Próximo bloco>". Os nomes saem como a pessoa os escreveu ("Manhã não terminou · Cálculo mental foi para Tarde"), porque os blocos podem ter qualquer nome. A tela desenhada diz "para a tarde".
   - O **Desfazer** do toast prende a tarefa no bloco de onde ela saiu: grava uma `agendada` com esse bloco. Ela não é mais arrastada, e o Ctrl+Z desfaz isso como qualquer passo. Como nada foi gravado no arrasto, não há outra coisa para desfazer.
-  - A linha de baixo da Atrasada diz "Arrastada de <Bloco> · <duração>". O rodapé do bloco soma as Atrasadas e fica vermelho quando passa do tempo do bloco: "4h50 de 4h00 — 50 min a mais", como na tela (a regra dizia "passou 50 min").
+  - A linha de baixo da Atrasada diz "Atrasada de <Bloco> · <duração>". O rodapé do bloco soma as Atrasadas e fica vermelho quando passa do tempo do bloco: "4h50 de 4h00 — 50 min a mais", como na tela (a regra dizia "passou 50 min").
 - **D4. Como funciona o "Ficou de ontem".**
   - **Quando abre:** ao abrir o app, e também quando a data muda com o app aberto, se algum dia entre `dia_resolvido` e ontem deixou tarefa aberta. Sem `dia_resolvido`, vale só ontem, e só se ontem não for antes do início do plano.
   - **O que conta como aberta:** o que o motor punha naquele dia, mais as agendadas para ele, menos o que foi feito.
@@ -250,7 +250,7 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
 - Consome: `hoje`, `prender_no_bloco`, `marcar_feita`, `desmarcar_feita`, `versao_dados`.
 
 - [x] **Passo 1: testes que falham** (Vitest):
-  - a Atrasada tem contorno laranja, o selo do bonequinho correndo e a linha "Arrastada de Manhã · 4h50";
+  - a Atrasada tem contorno laranja, o selo do bonequinho correndo e a linha "Atrasada de Manhã · 4h50";
   - para cada item de `arrastadas`, sai um toast "Manhã não terminou · Cálculo mental foi para Tarde", uma vez só; o Desfazer dele chama `prender_no_bloco`;
   - o cronômetro mostra "0:05 de 2h30" às 14:05 e "0:06 de 2h30" um minuto depois, com o relógio simulado;
   - o rodapé fica vermelho, com o ícone de aviso, quando `minutos_planejados` passa do tempo do bloco: "4h50 de 4h00 — 50 min a mais";

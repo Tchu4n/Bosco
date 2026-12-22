@@ -45,7 +45,7 @@ Decisão D3 do Plano 3, 2026-12-21.
 - Um toast avisa uma vez por tarefa, com os nomes como a pessoa os escreveu: "Manhã não terminou · Cálculo mental foi para Tarde". Ele espera a janela "Ficou de ontem" fechar, e sai da fila se a tarefa deixou de estar arrastada.
 - O **Desfazer** do toast prende a tarefa no bloco de onde ela saiu (grava uma tarefa presa). Ela não é mais arrastada, e o Ctrl+Z desfaz isso.
 - Toda tarefa presa a um dia e bloco (pelo Desfazer, pelo "Ficou de ontem" ou por um dia escolhido) fica no bloco dela e não é arrastada; se ficar aberta, volta no "Ficou de ontem".
-- A Atrasada diz "Arrastada de <Bloco> · <duração>" e entra na conta do bloco. A duração de uma tarefa é a do bloco para o qual ela foi planejada, mesmo depois de marcada como feita em outro bloco.
+- A Atrasada diz "Atrasada de <Bloco> · <duração>" (texto trocado a pedido do dono em 2026-12-22) e entra na conta do bloco. A duração de uma tarefa é a do bloco para o qual ela foi planejada, mesmo depois de marcada como feita em outro bloco.
 - O bloco para o qual uma feita foi planejada não depende de onde ela foi marcada: as partes que o dia tinha na fila da matéria ocupam, em ordem, os blocos dessa matéria no dia, como no começo do dia. Assim, com a matéria na Manhã e na Tarde, a Atrasada da Manhã feita na Tarde devolve a Manhã, e a tarefa da Tarde continua a Atual, sem novo arrasto; e a tarefa da Tarde marcada adiantada fica com a Tarde, sem tirar a Atual da Manhã.
 - Se o bloco passa a ter mais tarefa do que tempo, o rodapé avisa com o ícone de alerta: "4h50 de 4h00 — 50 min a mais". É aviso, não trava.
 - A Atrasada marcada como feita fica feita no bloco em que foi marcada.

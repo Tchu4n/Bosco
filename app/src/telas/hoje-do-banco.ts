@@ -87,7 +87,7 @@ export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: stri
             titulo: t.blocos > 1 ? `${t.nome} (parte ${t.parte} de ${t.blocos})` : t.nome,
             detalhe:
               t.estado === 'Atrasada' && t.origem
-                ? `Arrastada de ${t.origem} · ${duracao(t.minutos)}`
+                ? `Atrasada de ${t.origem} · ${duracao(t.minutos)}`
                 : (tiposDeAssunto.find((x) => x.valor === t.tipo)?.rotulo ?? ''),
             materia: { nome: t.materia, cor: cores.fundo, corTexto: cores.texto, Icone: iconeDaMateria(t.materia_icone) },
             duracao: '',
