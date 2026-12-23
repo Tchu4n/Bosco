@@ -16,7 +16,7 @@ App de computador para planejar estudos, que se reorganiza sozinho quando a vida
 **Para construir**
 - [Plano 1: fundação e spikes](planos/2026-12-14-fundacao-e-spikes.md): concluído em 2026-12-18; todos os spikes passaram
 - [Plano 2: fatia 1, do Hoje vazio ao dia](planos/2026-12-18-fatia-1-do-hoje-vazio-ao-dia.md): concluído em 2026-12-20 (PR #2), testado na máquina da cliente
-- [Plano 3: fatia 2, o dia se reorganiza](planos/2026-12-20-fatia-2-o-dia-se-reorganiza.md): aprovado em 2026-12-21; barra de título, arrasto, Ficou de ontem, dia completo e o Mês
+- [Plano 3: fatia 2, o dia se reorganiza](planos/2026-12-20-fatia-2-o-dia-se-reorganiza.md): concluído em 2026-12-23 (PR #3); barra de título, arrasto, Ficou de ontem, dia completo e o Mês
 - [Plano 4: fatia 3, a semana](planos/2026-12-22-fatia-3-a-semana.md): aprovado em 2026-12-22; Semana com edição em níveis, simulado ou folga, troca de dias
 - [Planos](planos/INDEX.md): todos os planos, em ordem
 - [Auditoria do workflow e caminho](planos/2026-12-14-auditoria-workflow-e-caminho.md): achados aplicados no Plano 1 e as fatias até o Instalador 0.1

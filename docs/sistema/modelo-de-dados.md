@@ -21,6 +21,9 @@ erDiagram
     EVENTO }o--o| MATERIA : "do plano ou de uma materia"
     DIA ||--o{ TAREFA : "por bloco"
     TAREFA }o--|| ASSUNTO : "encaixa"
+    PLANO ||--o{ TAREFA_PRESA : "prende num dia e bloco"
+    TAREFA_PRESA }o--|| ASSUNTO : "parte de"
+    PLANO ||--o{ DIA_COMPLETO : "dias dourados"
     PLANO ||--o{ META : tem
     META }o--o| MATERIA : "pode apontar"
     META }o--o| EVENTO : "prazo pode ser"

@@ -9,7 +9,7 @@ status: aprovado
 
 > **Aprovado pelo dono em 2026-12-22, com as decisões D1 a D10 e as respostas às perguntas abertas como estão.** Nada daqui foi feito ainda.
 >
-> **Para agentes:** use superpowers:subagent-driven-development, com o prompt-modelo e o prompt de revisor do [kit](2026-12-14-kit-claude-code.md). Passos com `- [ ]`. Roda numa branch própria, criada pelo dono a partir da ponta da branch do Plano 3 (ou do `main`, depois do merge do Plano 3).
+> **Para agentes:** use superpowers:subagent-driven-development, com o prompt-modelo e o prompt de revisor do [kit](2026-12-14-kit-claude-code.md). Passos com `- [ ]`. Roda numa branch própria, `plano-4-fatia-3`, criada pelo dono a partir do `main` (o Plano 3 entrou no `main` em 2026-12-23, PR #3).
 
 **Meta:** a pessoa abre o Calendário e vê a semana inteira: em cada dia, a tarefa de cada bloco. Ela troca a matéria de um bloco, ou troca dois dias de lugar arrastando um sobre o outro (ou pelo teclado), e escolhe até quando isso vale, vendo antes quanto cada matéria atrasa ou ganha. Ela marca um dia como simulado ou folga. Tudo se desfaz, e o passado não muda.
 

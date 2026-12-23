@@ -19,13 +19,16 @@ stateDiagram-v2
     Atual --> Atrasada: o bloco acabou aberta
     Pendente --> Atrasada: o bloco acabou aberta
     Atrasada --> Feita: marcada no bloco seguinte
+    Atrasada --> Presa: Desfazer do aviso (volta ao bloco de origem)
+    Presa --> Feita: marcada como feita
+    Presa --> Pergunta: o dia acabou aberta
     Atrasada --> Pergunta: o dia acabou aberta
     Pendente --> Pergunta: o dia acabou aberta
     Pergunta --> TempoLivre: no próximo tempo livre
     Pergunta --> DiaEscolhido: num dia que eu escolher
     Pergunta --> NaFila: a fila anda
-    TempoLivre --> [*]
-    DiaEscolhido --> [*]
+    TempoLivre --> Presa: presa no bloco livre, noutro dia
+    DiaEscolhido --> Presa: presa no dia e bloco escolhidos
     NaFila --> [*]: volta ao início da fila
     Feita --> [*]
 ```
@@ -75,6 +78,26 @@ Decisão do dono em 2026-12-14. Tela: "Hoje — ficou de ontem".
 - Uma tarefa aberta que já estava presa a um dia é solta antes de ir para o destino escolhido.
 - A resposta grava até que dia o "Ficou de ontem" foi respondido, no mesmo lote.
 - Tudo pode ser desfeito.
+
+Como a janela decide o que vem marcado e o que cada escolha faz:
+
+```mermaid
+flowchart TD
+    A[Abre o app ou a data muda] --> B{Algum dia depois do último<br/>respondido deixou tarefa aberta?<br/>olha no máximo 14 dias}
+    B -->|não| Z[Nada a perguntar]
+    B -->|sim| C[Janela Ficou de ontem<br/>uma linha por tarefa aberta]
+    C --> D{A tarefa cabe no tempo livre<br/>da semana do próximo tempo livre?<br/>blocos livres em ordem, descontando<br/>o que já está preso neles}
+    D -->|cabe| E[Vem marcada<br/>No próximo tempo livre]
+    D -->|não cabe ou não há tempo livre| F[Vem marcada<br/>A fila anda]
+    E --> G[A pessoa confere ou troca:<br/>tempo livre, dia escolhido no<br/>campo ou no calendário, fila anda]
+    F --> G
+    G --> H[Aviso calculado pelo núcleo:<br/>efeito em cada matéria, uso do tempo livre,<br/>vermelho se passa da data limite,<br/>laranja se o tempo livre não dá para tudo]
+    H --> I{Aplicar ou fechar no X?}
+    I -->|Aplicar| J[Um lote: tarefas presas nos novos dias<br/>e dia respondido = ontem]
+    I -->|X| K[Um lote: tudo vira A fila anda<br/>e dia respondido = ontem]
+    J --> L[Ctrl+Z desfaz o lote<br/>e a janela volta]
+    K --> L
+```
 
 ## Dia completo
 
