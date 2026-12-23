@@ -824,10 +824,14 @@ export type TipoFase = "Conteudo" | "SoSimulados" | "Folga";
 
 /**  O que as escolhas gastam do tempo livre da semana. */
 export type UsoDoTempoLivre = {
-	/**  Minutos já ocupados nos blocos livres mais os das escolhas `TempoLivre`. */
-	usados: number,
+	/**  Minutos das escolhas desta janela que caem nos blocos livres (`TempoLivre` e `Dia` neles). */
+	escolhidos: number,
+	/**  Minutos que já estavam marcados nos blocos livres (tarefas presas, escolhas `Dia`). */
+	ja_ocupados: number,
 	/**  Minutos dos blocos livres da semana. */
 	total: number,
+	/**  Alguma escolha `TempoLivre` não coube em bloco nenhum (a regra do `resolver`). */
+	passa: boolean,
 };
 
 /* Tauri Specta runtime */

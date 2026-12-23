@@ -117,7 +117,13 @@ mockIPC(async (cmd, args) => {
       if (ficouFalha) throw 'o banco não pôde ser lido';
       return ficouAberto ? ficou : null;
     case 'efeito':
-      return { efeitos: [{ materia: 1, nome: 'Matemática', dias: 0, termina: null, passa_do_limite: false }], tempo_livre: { usados: 70, total: 240 } };
+      return { efeitos: [{ materia: 1, nome: 'Matemática', dias: 0, termina: null, passa_do_limite: false }], tempo_livre: { escolhidos: 70, ja_ocupados: 0, total: 240, passa: false } };
+    case 'mes': {
+      const [ano, mes] = [Number(a.ano), Number(a.mes)];
+      const n = new Date(ano, mes, 0).getDate();
+      const dia = (d: number) => `${ano}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      return { dias: Array.from({ length: n }, (_, i) => ({ dia: dia(i + 1), dourado: i + 1 === 16, hoje: dia(i + 1) === a.hoje, cores: i + 1 === 14 ? ['materia/mat'] : [] })), anterior: false, seguinte: true };
+    }
     case 'bloco_cheio':
       return false;
     case 'resolver_ficou_de_ontem':

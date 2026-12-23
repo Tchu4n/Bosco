@@ -81,9 +81,16 @@ describe('fraseDaRecusa', () => {
 
 describe('linhaUsoDoTempoLivre (só formata os minutos do núcleo)', () => {
   it('cabe: diz quanto sobra', () => {
-    expect(linhaUsoDoTempoLivre({ usados: 70, total: 240 })).toBe('Usa 1h10 das 4h00 livres da semana. Sobram 2h50.');
+    expect(linhaUsoDoTempoLivre({ escolhidos: 70, ja_ocupados: 0, total: 240, passa: false })).toBe('Usa 1h10 das 4h00 livres da semana. Sobram 2h50.');
+  });
+  it('a soma cabe mas o núcleo diz que não cabe nos blocos: não diz "Sobram"', () => {
+    expect(linhaUsoDoTempoLivre({ escolhidos: 150, ja_ocupados: 0, total: 360, passa: true })).toBe('Usa 2h30 das 6h00 livres da semana, mas não cabe tudo nos blocos livres.');
+  });
+  it('a soma passa mas o núcleo diz que tudo cabe: sem aviso de passar', () => {
+    expect(linhaUsoDoTempoLivre({ escolhidos: 240, ja_ocupados: 290, total: 360, passa: false })).toBe('Usa 8h50 das 6h00 livres da semana (4h50 já estavam marcadas).');
   });
   it('não cabe: diz quanto passa, sem bloquear', () => {
-    expect(linhaUsoDoTempoLivre({ usados: 300, total: 240 })).toBe('Usa 5h00 das 4h00 livres da semana. Passa 1h00.');
+    expect(linhaUsoDoTempoLivre({ escolhidos: 300, ja_ocupados: 0, total: 240, passa: true })).toBe('Usa 5h00 das 4h00 livres da semana. Passa 1h00.');
+    expect(linhaUsoDoTempoLivre({ escolhidos: 410, ja_ocupados: 290, total: 360, passa: true })).toBe('Usa 11h40 das 6h00 livres da semana (4h50 já estavam marcadas). Passa 5h40.');
   });
 });

@@ -2,7 +2,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { DiaDoMes, Mes } from '../bindings';
-import { dadosDaVista, GradeDoMes, PROPS_DO_POPOVER } from './CalendarioDoMes';
+import { dadosDaVista, GradeDoMes, PROPS_DO_POPOVER, ROTULO_ESCOLHER } from './CalendarioDoMes';
 
 // Sem jsdom: o componente é função pura; o teste desce pela árvore.
 type El = ReactElement<Record<string, unknown>>;
@@ -84,5 +84,37 @@ describe('CalendarioDoMes', () => {
 
   it('as props do Popover pedem Esc, foco preso e retorno do foco ao botão', () => {
     expect(PROPS_DO_POPOVER).toEqual({ closeOnEscape: true, trapFocus: true, returnFocus: true });
+  });
+});
+
+describe('modo escolher (Ficou de ontem)', () => {
+  const escolher = (aoEscolher = vi.fn(), desabilitado = (d: string) => d < '2027-01-11' || d > '2027-01-20') => GradeDoMes({ ano: 2027, mes: 1, dados: mes, aoMudar: vi.fn(), aoEscolher, desabilitado });
+  const botaoDoDia = (arvore: ReactNode, d: number) => um(achar(arvore, (e) => e.type === 'button' && e.props['data-dia'] === `2027-01-${String(d).padStart(2, '0')}`));
+
+  it('cada dia é um botão com nome acessível; clicar chama aoEscolher com a data', () => {
+    const aoEscolher = vi.fn();
+    const arvore = escolher(aoEscolher);
+    const b = botaoDoDia(arvore, 12);
+    expect(b.props['aria-label']).toBe('12 de janeiro');
+    (b.props.onClick as () => void)();
+    expect(aoEscolher).toHaveBeenCalledWith('2027-01-12');
+  });
+
+  it('dia antes de hoje ou depois do limite fica desabilitado e não escolhe', () => {
+    const aoEscolher = vi.fn();
+    const arvore = escolher(aoEscolher);
+    expect(botaoDoDia(arvore, 10).props.disabled).toBe(true);
+    expect(botaoDoDia(arvore, 21).props.disabled).toBe(true);
+    expect(botaoDoDia(arvore, 11).props.disabled).toBe(false);
+    expect(botaoDoDia(arvore, 20).props.disabled).toBe(false);
+  });
+
+  it('o calendário do Mês continua só de leitura (sem botões de dia)', () => {
+    expect(achar(montar(), (e) => e.type === 'button')).toHaveLength(0);
+  });
+
+  it('o botão do calendário tem rótulo próprio (o Popover reusa PROPS_DO_POPOVER: Esc e retorno do foco)', () => {
+    expect(ROTULO_ESCOLHER).toBe('Escolher no calendário');
+    expect(PROPS_DO_POPOVER).toMatchObject({ closeOnEscape: true, returnFocus: true });
   });
 });

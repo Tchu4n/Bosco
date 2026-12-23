@@ -703,7 +703,14 @@ fn efeito_diz_quanto_do_tempo_livre_gasta() -> R {
         Ok(ontem::efeito(p, &[(t, d)], agora)?.tempo_livre)
     };
     // 70 de 240: sobram 170
-    let esperado = |usados| Some(ontem::UsoDoTempoLivre { usados, total: 240 });
+    let esperado = |usados| {
+        Some(ontem::UsoDoTempoLivre {
+            escolhidos: usados,
+            ja_ocupados: 0,
+            total: 240,
+            passa: false,
+        })
+    };
     assert_eq!(uso(&p, Destino::TempoLivre)?, esperado(70));
     // uma agendada de 120 min de fora da janela num bloco livre também gasta
     p.agendadas.push(bosco_nucleo::modelo::Agendada {
@@ -713,8 +720,142 @@ fn efeito_diz_quanto_do_tempo_livre_gasta() -> R {
         bloco: 5,
         minutos: 120,
     });
-    assert_eq!(uso(&p, Destino::TempoLivre)?, esperado(190));
+    assert_eq!(
+        uso(&p, Destino::TempoLivre)?,
+        Some(ontem::UsoDoTempoLivre {
+            escolhidos: 70,
+            ja_ocupados: 120,
+            total: 240,
+            passa: false
+        })
+    );
     // sem escolha no tempo livre, nada a dizer
     assert_eq!(uso(&p, Destino::FilaAnda)?, None);
+    Ok(())
+}
+
+/// O caso da cliente: duas tarefas abertas (290 e 120 min) e 290 min já presos nos blocos livres
+/// da semana por uma resposta anterior. Cada minuto é contado uma vez e em separado.
+#[test]
+fn efeito_separa_o_que_ja_estava_marcado() -> R {
+    let agora = SEG_SEGUINTE.at(7, 0, 0, 0);
+    let mut p = semana_fora();
+    p.tempo_livre_minutos_semana = 360;
+    let f = ontem::ficou_de_ontem(&p, agora).ok_or("devia abrir")?;
+    let (dia, bloco) = f.tempo_livre.ok_or("devia haver tempo livre")?;
+    let (a, b) = (f.tarefas[0].tarefa, f.tarefas[1].tarefa);
+    p.agendadas.push(bosco_nucleo::modelo::Agendada {
+        assunto: a.assunto,
+        parte: a.parte,
+        dia: a.dia,
+        bloco: a.bloco,
+        minutos: 290,
+    });
+    p.agendadas.push(bosco_nucleo::modelo::Agendada {
+        assunto: AssuntoId(320),
+        parte: 1,
+        dia,
+        bloco,
+        minutos: 290,
+    });
+    let uso = ontem::efeito(
+        &p,
+        &[(a, Destino::TempoLivre), (b, Destino::TempoLivre)],
+        agora,
+    )?
+    .tempo_livre;
+    assert_eq!(
+        uso,
+        Some(ontem::UsoDoTempoLivre {
+            escolhidos: 410,
+            ja_ocupados: 290,
+            total: 360,
+            passa: true
+        })
+    );
+    Ok(())
+}
+
+/// Montagem comum: 3 blocos livres de 2 h; devolve o plano, a janela e a primeira célula livre.
+fn tres_livres() -> Result<(Plano, bosco_nucleo::ontem::FicouDeOntem), Box<dyn Error>> {
+    let mut p = semana_fora();
+    p.tempo_livre_minutos_semana = 360;
+    let f = ontem::ficou_de_ontem(&p, SEG_SEGUINTE.at(7, 0, 0, 0)).ok_or("devia abrir")?;
+    Ok((p, f))
+}
+
+/// (a) A soma cabe (150 de 360), mas a tarefa de 150 min não cabe em nenhum bloco de 120: passa.
+#[test]
+fn passa_quando_a_tarefa_nao_cabe_em_bloco_nenhum() -> R {
+    let agora = SEG_SEGUINTE.at(7, 0, 0, 0);
+    let (mut p, f) = tres_livres()?;
+    let t = f.tarefas[0].tarefa;
+    p.agendadas.push(bosco_nucleo::modelo::Agendada {
+        assunto: t.assunto,
+        parte: t.parte,
+        dia: t.dia,
+        bloco: t.bloco,
+        minutos: 150,
+    });
+    let uso = ontem::efeito(&p, &[(t, Destino::TempoLivre)], agora)?.tempo_livre;
+    assert_eq!(
+        uso,
+        Some(ontem::UsoDoTempoLivre {
+            escolhidos: 150,
+            ja_ocupados: 0,
+            total: 360,
+            passa: true
+        })
+    );
+    Ok(())
+}
+
+/// (b) Uma tarefa de 290 min presa num bloco de 120 zera só esse bloco: as duas novas cabem nos
+/// outros dois, então não passa, mesmo com a soma bruta (530) acima do total.
+#[test]
+fn nao_passa_quando_toda_tarefa_nova_cabe_num_bloco() -> R {
+    let agora = SEG_SEGUINTE.at(7, 0, 0, 0);
+    let (mut p, f) = tres_livres()?;
+    let (dia, bloco) = f.tempo_livre.ok_or("devia haver tempo livre")?;
+    p.agendadas.push(bosco_nucleo::modelo::Agendada {
+        assunto: AssuntoId(320),
+        parte: 1,
+        dia,
+        bloco,
+        minutos: 290,
+    });
+    let (a, b) = (f.tarefas[0].tarefa, f.tarefas[1].tarefa);
+    let uso = ontem::efeito(
+        &p,
+        &[(a, Destino::TempoLivre), (b, Destino::TempoLivre)],
+        agora,
+    )?
+    .tempo_livre;
+    assert_eq!(
+        uso,
+        Some(ontem::UsoDoTempoLivre {
+            escolhidos: 240,
+            ja_ocupados: 290,
+            total: 360,
+            passa: false
+        })
+    );
+    Ok(())
+}
+
+/// (5) A escolha `Dia` desta janela num bloco livre é do que a pessoa escolheu agora, não "já marcada".
+#[test]
+fn dia_da_janela_conta_como_escolhido() -> R {
+    let agora = SEG_SEGUINTE.at(7, 0, 0, 0);
+    let (p, f) = tres_livres()?;
+    let (dia, bloco) = f.tempo_livre.ok_or("devia haver tempo livre")?;
+    let (a, b) = (f.tarefas[0].tarefa, f.tarefas[1].tarefa);
+    let uso = ontem::efeito(
+        &p,
+        &[(a, Destino::TempoLivre), (b, Destino::Dia { dia, bloco })],
+        agora,
+    )?
+    .tempo_livre;
+    assert_eq!(uso.map(|u| (u.escolhidos, u.ja_ocupados)), Some((240, 0)));
     Ok(())
 }

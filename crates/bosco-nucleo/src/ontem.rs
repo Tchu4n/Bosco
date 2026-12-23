@@ -76,10 +76,14 @@ pub struct Efeito {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct UsoDoTempoLivre {
-    /// Minutos já ocupados nos blocos livres mais os das escolhas `TempoLivre`.
-    pub usados: u16,
+    /// Minutos das escolhas desta janela que caem nos blocos livres (`TempoLivre` e `Dia` neles).
+    pub escolhidos: u16,
+    /// Minutos que já estavam marcados nos blocos livres (tarefas presas, escolhas `Dia`).
+    pub ja_ocupados: u16,
     /// Minutos dos blocos livres da semana.
     pub total: u16,
+    /// Alguma escolha `TempoLivre` não coube em bloco nenhum (a regra do `resolver`).
+    pub passa: bool,
 }
 
 /// O que o `efeito` devolve.
@@ -295,9 +299,8 @@ fn no_tempo_livre(
         .collect()
 }
 
-/// O que já ocupa as células: as tarefas presas (fora as desta janela, que saem da agenda), pelos
-/// minutos gravados, e as escolhas `Dia` desta janela, pelos minutos da tarefa.
-fn ja_ocupado(
+/// As tarefas presas fora desta janela (as desta saem da agenda), pelos minutos gravados.
+fn presas_de_fora(
     plano: &Plano,
     blocos: &[Bloco],
     escolhas: &[(Tarefa, Destino)],
@@ -309,11 +312,33 @@ fn ja_ocupado(
         .iter()
         .filter(|a| !nesta_janela.contains(&(a.assunto, a.parte)))
         .map(|a| ((a.dia, a.bloco), motor::minutos_da_agendada(a, blocos)))
-        .chain(escolhas.iter().filter_map(|(t, d)| match *d {
+        .collect()
+}
+
+/// As escolhas `Dia` desta janela, pelos minutos da tarefa.
+fn dias_escolhidos(
+    plano: &Plano,
+    blocos: &[Bloco],
+    escolhas: &[(Tarefa, Destino)],
+) -> Vec<((Date, u8), u16)> {
+    escolhas
+        .iter()
+        .filter_map(|(t, d)| match *d {
             Destino::Dia { dia, bloco } => Some(((dia, bloco), minutos(plano, blocos, t))),
             _ => None,
-        }))
+        })
         .collect()
+}
+
+/// O que já ocupa as células: as presas de fora e as escolhas `Dia` desta janela.
+fn ja_ocupado(
+    plano: &Plano,
+    blocos: &[Bloco],
+    escolhas: &[(Tarefa, Destino)],
+) -> Vec<((Date, u8), u16)> {
+    let mut v = presas_de_fora(plano, blocos, escolhas);
+    v.extend(dias_escolhidos(plano, blocos, escolhas));
+    v
 }
 
 /// Quanto do tempo livre da semana as escolhas gastam; `None` sem escolha `TempoLivre` ou sem
@@ -332,19 +357,27 @@ fn uso_do_tempo_livre(
         .iter()
         .map(|(_, b)| u32::from(blocos.get(usize::from(*b)).map_or(0, Bloco::minutos)))
         .sum();
-    let ocupado: u32 = ja_ocupado(plano, &blocos, escolhas)
-        .into_iter()
-        .filter(|(c, _)| livres.contains(c))
-        .map(|(_, m)| u32::from(m))
-        .sum();
+    let nos_livres = |v: Vec<((Date, u8), u16)>| -> u32 {
+        v.into_iter()
+            .filter(|(c, _)| livres.contains(c))
+            .map(|(_, m)| u32::from(m))
+            .sum()
+    };
+    let ocupado = nos_livres(presas_de_fora(plano, &blocos, escolhas));
     let novos: u32 = escolhas
         .iter()
         .filter(|(_, d)| *d == Destino::TempoLivre)
         .map(|(t, _)| u32::from(minutos(plano, &blocos, t)))
-        .sum();
+        .sum::<u32>()
+        + nos_livres(dias_escolhidos(plano, &blocos, escolhas));
+    let passa = no_tempo_livre(plano, agora, escolhas)
+        .iter()
+        .any(|l| matches!(l, Some((_, false))));
     (!livres.is_empty()).then_some(UsoDoTempoLivre {
-        usados: u16::try_from(ocupado + novos).unwrap_or(u16::MAX),
+        escolhidos: u16::try_from(novos).unwrap_or(u16::MAX),
+        ja_ocupados: u16::try_from(ocupado).unwrap_or(u16::MAX),
         total: u16::try_from(total).unwrap_or(u16::MAX),
+        passa,
     })
 }
 

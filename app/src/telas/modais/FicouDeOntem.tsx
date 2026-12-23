@@ -2,7 +2,8 @@ import { Alert, Modal, Paper, Radio, ScrollArea, Text } from '@mantine/core';
 import { ArrowsClockwiseIcon, CalendarBlankIcon, CheckIcon, InfoIcon, LeafIcon, PersonSimpleRunIcon, WarningIcon, type Icon } from '@phosphor-icons/react';
 import { useCallback, useEffect, useState } from 'react';
 
-import { commands, type Efeito_Serialize, type FicouDeOntem_Serialize, type UsoDoTempoLivre } from '../../bindings';
+import { EscolherNoCalendario } from '../../componentes/CalendarioDoMes';
+import { commands, type Efeito_Serialize, type FicouDeOntem_Serialize, type Mes, type UsoDoTempoLivre } from '../../bindings';
 import a from '../../componentes/adesivo.module.css';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { PilulaMateria } from '../../componentes/PilulaMateria';
@@ -10,7 +11,7 @@ import { Selo } from '../../componentes/Selo';
 import { CampoData } from '../assistente/Campos';
 import { textoDaData, tituloDoDia } from '../assistente/formato-data';
 import { agoraLocal, dataLocal, duracao } from '../hoje-do-banco';
-import { diaCurto, ehRecusa, escolhaDoPadrao, fraseDaRecusa, linhaDoLimite, linhaFilaAnda, linhaTempoLivre, linhaUsoDoTempoLivre, nomeDoBloco, paraComando, resolver, tituloDoAviso, todasFilaAnda, type Escolha } from './ficou-de-ontem';
+import { diaCurto, ehRecusa, escolhaDoPadrao, fraseDaRecusa, linhaDoLimite, linhaFilaAnda, linhaTempoLivre, linhaUsoDoTempoLivre, nomeDoBloco, paraComando, passaDoTempoLivre, resolver, TITULO_SEM_TEMPO, tituloDoAviso, todasFilaAnda, type Escolha } from './ficou-de-ontem';
 import c from './Modais.module.css';
 
 type Tipo = Escolha['tipo'];
@@ -27,6 +28,8 @@ type Props = {
   recusa?: string;
   /** A data de hoje (AAAA-MM-DD): nela, os `blocos_acabados` não podem ser escolhidos. */
   hoje?: string;
+  /** Carrega o mês do calendário do campo Dia (o comando `mes`); sem isto, o botão de calendário não aparece. */
+  carregarMes?: (ano: number, mes: number, hoje: string) => Promise<Mes>;
   /** O título do último aviso Info: enquanto o núcleo recalcula, guarda a altura da caixa, invisível. */
   reserva?: string;
   /** O efeito de "A fila anda" (a linha da 3ª opção, na janela de uma tarefa). */
@@ -59,7 +62,8 @@ export function JanelaFicouDeOntem(p: Props) {
   const unica = dados.tarefas.length === 1;
   const n = dados.tarefas.length;
   const nomes = dados.blocos;
-  const aviso = tituloDoAviso(p.efeitos, p.recusa, dados.tarefas);
+  const excede = p.efeitos !== undefined && passaDoTempoLivre(p.tempoLivre);
+  const aviso = excede ? TITULO_SEM_TEMPO : tituloDoAviso(p.efeitos, p.recusa, dados.tarefas);
 
   const cartao = (i: number) => {
     const t = dados.tarefas[i];
@@ -77,7 +81,10 @@ export function JanelaFicouDeOntem(p: Props) {
 
   const camposDoDia = (i: number) => (
     <div className={c.ontemDia}>
-      <CampoData id={`dia-${i}`} rotulo="Dia" placeholder="dia / mês / ano" valor={textoDaData(escolhas[i].dia)} marcar={p.marcar} aoLer={(dia) => dia && p.aoEscolher(i, { dia })} />
+      <div className={c.ontemDiaLinha}>
+        <CampoData id={`dia-${i}`} rotulo="Dia" placeholder="dia / mês / ano" valor={textoDaData(escolhas[i].dia)} marcar={p.marcar} aoLer={(dia) => dia && p.aoEscolher(i, { dia })} />
+        {p.carregarMes && p.hoje && <EscolherNoCalendario hoje={p.hoje} limite={dados.limite} carregar={p.carregarMes} aoEscolher={(dia) => p.aoEscolher(i, { dia })} />}
+      </div>
       <div className={c.ontemBlocos} role="group" aria-label="Bloco">
         {nomes.map((nome, b) => (
           <BotaoAdesivo
@@ -171,7 +178,14 @@ export function JanelaFicouDeOntem(p: Props) {
           linhasDeVarias()
         )}
         {aviso !== undefined ? (
-          <Alert className={c.ontemInfo} data-tipo="info" role="status" icon={<InfoIcon size={18} />} title={aviso}>
+          <Alert
+            className={excede ? [c.ontemInfo, c.ontemCheio].join(' ') : c.ontemInfo}
+            data-tipo={excede ? undefined : 'info'}
+            data-excede={excede || undefined}
+            role="status"
+            icon={excede ? <WarningIcon size={18} /> : <InfoIcon size={18} />}
+            title={aviso}
+          >
             {p.tempoLivre && linhaUsoDoTempoLivre(p.tempoLivre)}
           </Alert>
         ) : (
@@ -245,6 +259,7 @@ export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
   // (a linha da 3ª opção); enquanto o núcleo não responde, o aviso Info não diz nada
   useEffect(() => {
     setEfeitos(undefined);
+    setTempoLivre(undefined);
     setRecusa(undefined);
     const lote = paraComando(dados.tarefas, escolhas);
     if (!lote) return;
@@ -309,6 +324,7 @@ export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
       recusa={recusa}
       reserva={reserva}
       hoje={dataLocal()}
+      carregarMes={commands.mes}
       efeitoFila={efeitoFila}
       cheios={cheios}
       podeAplicar={ruins.size === 0 && recusa === undefined && paraComando(dados.tarefas, escolhas) !== undefined}

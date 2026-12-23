@@ -311,7 +311,7 @@ As que mudam o modelo de dados ou uma regra de `docs/sistema/` são do dono, pel
 - [x] Revisão final da branch inteira (subagent-driven-development, `references/final-review.md`), com `ponytail:ponytail-review` e `security-review`.
 - [x] O CI verde no Ubuntu e no Windows, e o instalador gerado (run 50991361389, commit 349b1c0, 2026-12-22: 70 testes visuais passando). Refazer depois dos últimos ajustes (saudação, limpeza).
 - [ ] O dono confere a olho a barra de título, o calendário e as telas sem teste visual, no Linux, contra as imagens.
-- [ ] Na máquina da cliente:
+- [x] Na máquina da cliente (2026-12-22, guiado pelo Antigravity dela; tudo passou menos o aviso do tempo livre com várias tarefas, que diz "Nenhuma matéria atrasa" quando o tempo livre não dá — em correção; sugestões dela: calendário no "Escolher dia" e contador de atraso por matéria):
   - instalar por cima; o banco dela migra para a versão 4, e o app abre;
   - trocar o `bosco-mcp.exe` da Área de Trabalho pelo do pacote novo, porque o antigo recusa o banco da versão 4;
   - **barra:** arrastar a janela pela barra, minimizar, maximizar e restaurar, fechar, e redimensionar pelas bordas;

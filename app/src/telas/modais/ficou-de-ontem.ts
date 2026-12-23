@@ -84,6 +84,16 @@ export function linhaFilaAnda(e: Efeito_Serialize | undefined, materia: string):
   return e.dias === 0 ? `${inicio}, que não atrasa.` : `${inicio}, que termina ${Math.abs(e.dias)} ${plural(Math.abs(e.dias))} ${e.dias > 0 ? 'depois' : 'antes'}${quando}.`;
 }
 
-/** O corpo do aviso Info: quanto do tempo livre da semana as escolhas gastam (minutos do núcleo). */
-export const linhaUsoDoTempoLivre = ({ usados, total }: UsoDoTempoLivre) =>
-  `Usa ${duracao(usados)} das ${duracao(total)} livres da semana. ${usados > total ? `Passa ${duracao(usados - total)}` : `Sobram ${duracao(total - usados)}`}.`;
+export const TITULO_SEM_TEMPO = 'O tempo livre da semana não dá para tudo';
+
+const usados = (u: UsoDoTempoLivre) => u.escolhidos + u.ja_ocupados;
+/** O núcleo diz que alguma escolha não cabe nos blocos livres da semana (aviso, não bloqueia). */
+export const passaDoTempoLivre = (u: UsoDoTempoLivre | null | undefined) => !!u && u.passa;
+
+/** O corpo do aviso Info: os minutos do núcleo, sem somar regra; só o `passa` decide o tom. */
+export function linhaUsoDoTempoLivre(u: UsoDoTempoLivre): string {
+  const total = usados(u);
+  const base = `Usa ${duracao(total)} das ${duracao(u.total)} livres da semana${u.ja_ocupados > 0 ? ` (${duracao(u.ja_ocupados)} já estavam marcadas)` : ''}`;
+  if (!u.passa) return total <= u.total ? `${base}. Sobram ${duracao(u.total - total)}.` : `${base}.`;
+  return total > u.total ? `${base}. Passa ${duracao(total - u.total)}.` : `${base}, mas não cabe tudo nos blocos livres.`;
+}

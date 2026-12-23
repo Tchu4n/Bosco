@@ -4,6 +4,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Aberta_Serialize, Efeito_Serialize, FicouDeOntem_Serialize } from '../../bindings';
+import { EscolherNoCalendario } from '../../componentes/CalendarioDoMes';
 import { CampoData } from '../assistente/Campos';
 import { JanelaFicouDeOntem } from './FicouDeOntem';
 import type { Escolha } from './ficou-de-ontem';
@@ -119,14 +120,37 @@ describe('JanelaFicouDeOntem', () => {
     expect(achar(arvore, (e) => e.props['data-tipo'] === 'info')).toHaveLength(0);
   });
 
-  it('o aviso Info traz, abaixo do título, o uso do tempo livre da semana (e o que passa dele)', () => {
-    const corpo = (tempoLivre: { usados: number; total: number } | null) => {
-      const [info] = achar(JanelaFicouDeOntem({ ...base, dados: um, tempoLivre }), (e) => e.type === Alert && e.props['data-tipo'] === 'info');
-      return texto(info);
-    };
-    expect(corpo({ usados: 70, total: 240 })).toBe('Matemática não atrasaUsa 1h10 das 4h00 livres da semana. Sobram 2h50.');
-    expect(corpo({ usados: 300, total: 240 })).toContain('Passa 1h00.');
-    expect(corpo(null)).toBe('Matemática não atrasa');
+  it('o aviso Info traz, abaixo do título, o uso do tempo livre da semana', () => {
+    const info = (tempoLivre: { escolhidos: number; ja_ocupados: number; total: number; passa: boolean } | null) =>
+      achar(JanelaFicouDeOntem({ ...base, dados: um, tempoLivre }), (e) => e.type === Alert && e.props.className !== undefined && String(e.props.className).includes('ontemInfo'))[0];
+    expect(texto(info({ escolhidos: 70, ja_ocupados: 0, total: 240, passa: false }))).toBe('Matemática não atrasaUsa 1h10 das 4h00 livres da semana. Sobram 2h50.');
+    expect(texto(info(null))).toBe('Matemática não atrasa');
+  });
+
+  it('passou do tempo livre: o aviso vira alerta com o título próprio, e Aplicar continua habilitado', () => {
+    const arvore = JanelaFicouDeOntem({ ...base, dados: um, tempoLivre: { escolhidos: 410, ja_ocupados: 290, total: 360, passa: true } });
+    const [alerta] = achar(arvore, (e) => e.type === Alert && e.props['data-excede'] === true);
+    expect(texto(alerta)).toBe('O tempo livre da semana não dá para tudoUsa 11h40 das 6h00 livres da semana (4h50 já estavam marcadas). Passa 5h40.');
+    expect(String(alerta.props.className)).toContain('ontemCheio');
+    expect(texto(arvore)).not.toContain('não atrasa');
+    expect(botao(arvore, 'Aplicar').props.disabled).not.toBe(true);
+  });
+
+  it('Escolher dia: o calendário usa o mesmo caminho de quem digita, com hoje e a data limite do núcleo', () => {
+    const aoEscolher = vi.fn();
+    const carregarMes = vi.fn();
+    const arvore = JanelaFicouDeOntem({ ...base, dados: um, escolhas: [{ tipo: 'Dia', bloco: 0 }], hoje: '2027-01-12', carregarMes, aoEscolher });
+    const [cal] = achar(arvore, (e) => e.type === EscolherNoCalendario);
+    expect(cal.props.hoje).toBe('2027-01-12');
+    expect(cal.props.limite).toBe('2027-08-08');
+    (cal.props.aoEscolher as (d: string) => void)('2027-01-14');
+    expect(aoEscolher).toHaveBeenCalledWith(0, { dia: '2027-01-14' });
+  });
+
+  it('enquanto o efeito não chegou (recalculando, ou dia sem data), o aviso de tempo livre não aparece', () => {
+    const arvore = JanelaFicouDeOntem({ ...base, dados: um, efeitos: undefined, tempoLivre: { escolhidos: 410, ja_ocupados: 290, total: 360, passa: true } });
+    expect(achar(arvore, (e) => e.props['data-excede'] === true)).toHaveLength(0);
+    expect(texto(arvore)).not.toContain('não dá para tudo');
   });
 
   it('a escolha que o núcleo recusa: o aviso Info diz por quê, e não que não atrasa', () => {
