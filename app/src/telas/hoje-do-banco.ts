@@ -33,11 +33,13 @@ const FRASES: Partial<Record<Situacao, string>> = {
   AntesDoInicio: 'Seu plano ainda não começou.',
   DepoisDoLimite: 'A data limite do plano já passou.',
   SoSimulados: 'Reta final: hoje é dia de simulados.',
+  Folga: 'Hoje é folga: nada planejado. Aproveite para descansar.',
+  Simulado: 'Hoje é dia de simulado.',
 };
 
 // shortcut: o selo (sol, pôr do sol, lua) usa cortes fixos 12h e 18h; trocar quando o plano tiver blocos de horário incomum.
 // O período (o selo do bloco) vem da hora em que o bloco começa; o nome é o que a pessoa deu.
-const periodo = (inicio: string): Periodo => (Number(inicio.slice(0, 2)) < 12 ? 'manha' : Number(inicio.slice(0, 2)) < 18 ? 'tarde' : 'noite');
+export const periodo = (inicio: string): Periodo => (Number(inicio.slice(0, 2)) < 12 ? 'manha' : Number(inicio.slice(0, 2)) < 18 ? 'tarde' : 'noite');
 const hora = (t: string) => t.slice(0, 5);
 
 /** Minutos desde a meia-noite de "HH:MM…" (ou de "AAAA-MM-DDTHH:MM…"). */

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { escolherTela, mostraHojeVazio } from './escolher-tela';
 
 describe('escolherTela', () => {
-  const lido = { carregado: true, rascunhoLido: true, assistenteAberto: false };
+  const lido = { carregado: true, rascunhoLido: true, assistenteAberto: false, aberta: 'Hoje' as const };
 
   it('espera a primeira leitura de hoje antes de mostrar qualquer coisa', () => {
     expect(escolherTela({ ...lido, carregado: false, situacao: 'SemPlano' })).toBe('espera');
@@ -25,6 +25,20 @@ describe('escolherTela', () => {
   it('com plano mostra o Hoje, mesmo com assistente aberto ou erro depois da primeira leitura', () => {
     expect(escolherTela({ ...lido, assistenteAberto: true, situacao: 'DiaDeEstudo' })).toBe('hoje');
     expect(escolherTela({ ...lido, erro: 'falhou depois', situacao: 'AntesDoInicio' })).toBe('hoje');
+  });
+
+  it('com Calendário aberto mostra a Semana, com ou sem plano (sem plano ela mostra o estado vazio)', () => {
+    expect(escolherTela({ ...lido, aberta: 'Calendário', situacao: 'DiaDeEstudo' })).toBe('semana');
+    expect(escolherTela({ ...lido, aberta: 'Calendário', rascunhoLido: false, situacao: 'SemPlano' })).toBe('semana');
+  });
+
+  it('clicar em Hoje volta: com Hoje aberto, decide a situação como antes', () => {
+    expect(escolherTela({ ...lido, aberta: 'Hoje', situacao: 'DiaDeEstudo' })).toBe('hoje');
+    expect(escolherTela({ ...lido, aberta: 'Hoje', situacao: 'SemPlano' })).toBe('hoje-vazio');
+  });
+
+  it('antes da primeira leitura de hoje, nem a Semana aparece', () => {
+    expect(escolherTela({ ...lido, aberta: 'Calendário', carregado: false, situacao: 'SemPlano' })).toBe('espera');
   });
 
   it('o rascunho que sobrou depois do Começar não reabre o assistente: decide a situação', () => {

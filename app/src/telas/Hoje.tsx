@@ -1,8 +1,9 @@
 import { Paper, Text, Title } from '@mantine/core';
+import type { Ref } from 'react';
 import { CalendarBlankIcon, MoonIcon, SunHorizonIcon, SunIcon, TimerIcon, type Icon } from '@phosphor-icons/react';
 
 import { Bloco } from '../componentes/Bloco';
-import { Casca } from './Casca';
+import { Casca, type ItemDoMenu } from './Casca';
 import c from './Hoje.module.css';
 import type { DadosHoje } from './tipos';
 
@@ -14,10 +15,16 @@ type Props = {
   aoRefazer?: () => void;
   /** Erro de leitura ou gravação, mostrado no topo da coluna. */
   aviso?: string;
+  /** O menu: Hoje ou Calendário. */
+  aoNavegar?: (item: ItemDoMenu) => void;
+  /** Um dia escolhido no Mês: abre a Semana dele. */
+  aoEscolherDia?: (dia: string) => void;
+  /** O título (a data), que recebe o foco quando a pessoa volta pelo menu. */
+  refDoTitulo?: Ref<HTMLHeadingElement>;
 };
 
 /** Tela Hoje (docs/design/telas/Hoje.png). Só mostra o que recebe; nada é calculado aqui. */
-export function Hoje({ dados, aoDesfazer, aoRefazer, aviso }: Props) {
+export function Hoje({ dados, aoDesfazer, aoRefazer, aviso, aoNavegar, aoEscolherDia, refDoTitulo }: Props) {
   const pilulas: [string, Icon][] = dados.pilulas
     ? [
         [dados.pilulas.semana, CalendarBlankIcon],
@@ -26,10 +33,10 @@ export function Hoje({ dados, aoDesfazer, aoRefazer, aviso }: Props) {
       ]
     : [];
   return (
-    <Casca pilulas={pilulas} naoLidas={dados.naoLidas} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
+    <Casca pilulas={pilulas} naoLidas={dados.naoLidas} aoNavegar={aoNavegar} aoEscolherDia={aoEscolherDia} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
       <div className={c.cabecalho}>
         <div>
-          <Title order={1} className={c.data}>
+          <Title order={1} className={`${c.data} foco`} ref={refDoTitulo} tabIndex={-1}>
             {dados.data}
           </Title>
           {dados.saudacao && (

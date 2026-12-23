@@ -153,14 +153,14 @@ status: aprovado
 
 Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando `docs/sistema/` contradiz o plano, e cada tarefa tem um agente novo.
 
-- [ ] Aplicar D1 a D4, D6 e D7 em [modelo de dados](../sistema/modelo-de-dados.md), [edição em níveis](../sistema/edicao-em-niveis.md), [motor](../sistema/motor.md) e [dia e tarefas](../sistema/dia-e-tarefas.md):
+- [x] Aplicar D1 a D4, D6 e D7 em [modelo de dados](../sistema/modelo-de-dados.md), [edição em níveis](../sistema/edicao-em-niveis.md), [motor](../sistema/motor.md) e [dia e tarefas](../sistema/dia-e-tarefas.md):
   - a troca de dias passa a ter as três opções, com os assuntos indo junto na semana arrastada;
   - "Até o fim da fase" acompanha a fase;
   - a linha "uma mudança que vale para o resto do ano é feita criando uma fase" é reescrita: o "daqui pra frente" agora atravessa as fases;
   - "dias fora dos dias de estudo não recebem assunto" passa a valer depois das trocas;
   - a folga e o "Livre" gastam o tempo livre.
-- [ ] No [glossário](../sistema/glossario.md): **dia de folga** (um dia marcado na Semana; gasta o tempo livre), **fase Folga** (um trecho inteiro), **dia livre** (fora dos dias de estudo), **tempo livre** (minutos por semana sem assunto novo), **mudança de célula** e **dias trocados**.
-- [ ] Pronto: `scripts/portoes.sh` → 0, e nenhuma frase de `docs/sistema/` contradiz o plano (o revisor confere).
+- [x] No [glossário](../sistema/glossario.md): **dia de folga** (um dia marcado na Semana; gasta o tempo livre), **fase Folga** (um trecho inteiro), **dia livre** (fora dos dias de estudo), **tempo livre** (minutos por semana sem assunto novo), **mudança de célula** e **dias trocados**.
+- [x] Pronto: `scripts/portoes.sh` → 0, e nenhuma frase de `docs/sistema/` contradiz o plano (o revisor confere).
 
 ### Tarefa 1: o que o banco guarda de novo (migração 5)
 
@@ -181,7 +181,7 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
   - `tabelas::gravar` põe as duas tabelas novas na lista do `DELETE`;
   - `operacoes::importar` tira as mudanças e os dias especiais do estado antigo e grava os do plano importado.
 
-- [ ] **Passo 1: testes que falham:**
+- [x] **Passo 1: testes que falham:**
   - `banco_v4_migra`: a fixture da versão 4 abre, fica na versão 5, mantém o plano, as agendadas e o histórico, e o `desfazer` do último lote antigo funciona;
   - `banco_v3_migra` passa a esperar a versão 5, com `mudancas` e `dias_especiais` vazios, e o desfazer do último lote antigo continua funcionando;
   - `ida_e_volta_das_tabelas`: um plano com mudanças dos dois tipos (com os três `Ate`, de cada conteúdo) e dias especiais é gravado e lido igual, na mesma ordem;
@@ -189,10 +189,10 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
   - `desfazer_a_ultima_igual`: duas `MudarGrade` iguais e um `DesfazerMudancaNaGrade` deixam uma;
   - `validar`: `MudarGrade` recusa bloco que não existe (na `Celula`), matéria que não existe, `Ate::Dia` antes de `desde`, `FimDaFase` cujo `inicio` não é o de uma fase, `desde` fora do plano e `Troca` com `a == b`; `DefinirTipoDia` recusa dia fora do plano;
   - `importar_troca_tudo` (em `tests/importar.rs`): importar por cima de um plano com mudanças e dias especiais deixa só os do plano novo; desfazer devolve os antigos.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 2: o motor com mudanças, trocas e dias especiais
 
@@ -227,7 +227,7 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
   - **`Situacao`** ganha `Folga` e `Simulado`. Num dia de Folga ou de Simulado, o `hoje` traz os blocos com feitas ou com presas;
   - **`pub fn proximo_evento(plano: &Plano, hoje: Date) -> (EventoRelevante, Date)`**, com `enum EventoRelevante { RetaFinal, DataLimite }`: o início da primeira fase Só simulados que ainda não começou em `hoje`; senão, a data limite.
 
-- [ ] **Passo 1: testes que falham** (na fixture, com hoje em 11/01):
+- [x] **Passo 1: testes que falham** (na fixture, com hoje em 11/01):
   - **Mudança de célula:**
     - `so_esta_semana`: a terça 12/01 à tarde vira Física, com `Ate::Dia(12/01)`. Em 12/01 a tarde tem o próximo assunto de Física, e em 19/01 tem "Química 1". Química passa a terminar em 10/08;
     - `daqui_pra_frente_e_projecao`: a mesma mudança com `Ate::Sempre`. Nenhuma terça à tarde tem Química até a data limite, nem na projeção depois dela, e a reta final continua vazia;
@@ -256,10 +256,10 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
     - `folga_hoje_com_feitas`: hoje às 14:05, com a tarefa da manhã feita e o dia como Folga. O `hoje` tem `situacao = Folga` e só o bloco da Manhã, com a feita;
     - `especial_nao_e_tempo_livre`: um dia de Folga e um de Simulado nunca são o `tempo_livre` do "Ficou de ontem";
   - **`proximo_evento`:** em 11/01, `(RetaFinal, 01/09)`; em 15/09, `(DataLimite, 07/11)`; num plano sem reta final, `(DataLimite, limite)`.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar.
-- [ ] **Passo 4:** passam, e todos os testes que já existem em `hoje.rs`, `ontem.rs`, `dia_completo.rs` e `mes.rs` passam sem mudar o que esperam. `cargo bench --bench encaixe`, no plano ENEM Medicina com 50 mudanças na grade, dá média abaixo de 50 ms; o número vai no pull request, com e sem o `planejados` novo. Se passar de 50 ms por causa dele, o `planejados` passa a percorrer a semana na mesma ordem do encaixe, numa passada só.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar.
+- [x] **Passo 4:** passam, e todos os testes que já existem em `hoje.rs`, `ontem.rs`, `dia_completo.rs` e `mes.rs` passam sem mudar o que esperam. `cargo bench --bench encaixe`, no plano ENEM Medicina com 50 mudanças na grade, dá média abaixo de 50 ms; o número vai no pull request, com e sem o `planejados` novo. Se passar de 50 ms por causa dele, o `planejados` passa a percorrer a semana na mesma ordem do encaixe, numa passada só.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 3: a Semana no núcleo (leitura)
 
@@ -277,7 +277,7 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
   - `struct CelulaDaSemana { bloco: u8, conteudo: Conteudo, editavel: bool, tarefas: Vec<TarefaDaSemana> }`. O bloco sem célula vem com `Conteudo::Livre`;
   - `struct TarefaDaSemana { tarefa: Tarefa, nome: String, materia: String, materia_cor: String, materia_icone: String, feita: bool, presa: bool }`.
 
-- [ ] **Passo 1: testes que falham** (na fixture):
+- [x] **Passo 1: testes que falham** (na fixture):
   - `pilulas`, com hoje em 11/01:
     - mostrada 11/01: `RetaFinal`, 2 de 34, 33; o domingo vem com `de_estudo = false`;
     - mostrada 23/08: `RetaFinal`, 34 de 34, 1;
@@ -289,10 +289,10 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
   - `trocavel`: todos os dias de amanhã em diante numa fase de Conteúdo, inclusive o domingo livre; os dias da reta final não;
   - `presa_aparece`: uma agendada do "Ficou de ontem" vem na célula dela, com `presa = true`, também num dia de Folga;
   - `limites`: a semana do início não tem `anterior`, e a da data limite não tem `seguinte`.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 4: as operações da Semana e as recusas
 
@@ -312,7 +312,7 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
     - **tipo do dia:** um `DefinirTipoDia`, mais um `Desagendar` por tarefa presa **aberta** do dia (D3);
     - **recusas:** `DiaPassado`, `BlocoJaComecou` ou `DiaNaoTrocavel` (D2). Com `AteOFimDaFase` sem fase em comum, `DiaNaoTrocavel`.
 
-- [ ] **Passo 1: testes que falham** (na fixture):
+- [x] **Passo 1: testes que falham** (na fixture):
   - `forma_das_operacoes`: terça 12/01 ↔ quinta 14/01, daqui pra frente, dá exatamente `[MudarGrade(Troca { desde: 12/01, ate: Sempre, a: Ter, b: Qui })]`. A célula de terça à tarde, até o fim da fase, dá `[MudarGrade(Celula { desde: 12/01, ate: FimDaFase { inicio: 04/01, fim: 27/06 }, bloco: 1, conteudo: Materia(Física) })]`;
   - `passado_recusado`, na quarta 13/01: mudar a segunda 11/01 dá `DiaPassado`; o bloco de hoje que já começou dá `BlocoJaComecou`; trocar com um dia da reta final dá `DiaNaoTrocavel`; trocar hoje dá `DiaNaoTrocavel`;
   - `folga_solta_presa`: um dia com uma agendada aberta e uma já feita vira Folga. O lote tem o `Desagendar` só da aberta; desfeito, a agendada volta;
@@ -320,10 +320,10 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
   - `troca_leva_presa_e_tipo`: terça ↔ sábado, daqui pra frente, com uma presa na terça 12/01 e o sábado 16/01 como Simulado. A presa vai para 16/01, no mesmo bloco; 12/01 fica Simulado e 16/01 fica Normal; uma presa na terça 19/01 não muda;
   - `desfazer_um_de_cada_vez`: "daqui pra frente" numa célula, depois uma troca só esta semana, depois "só esta semana" na mesma célula. Desfazer cada um volta ao estado anterior idêntico, e refazer reaplica os três;
   - `desfazer_depois_da_meia_noite`: em 13/01, aplicar a troca quinta 14/01 ↔ sexta 15/01 só esta semana; com `dia_resolvido = 14/01`, desfazer em 15/01. As feitas ficam iguais, e o `ficou_de_ontem` continua `None`.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 5: o efeito e os alcances
 
@@ -343,7 +343,7 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
   - **`pub fn efeito(plano: &Plano, mudanca: &MudancaNaSemana, agora: DateTime) -> Result<Vec<Efeito>, Erro>`**, que aplica `operacoes` numa cópia;
   - **`pub fn alcances(plano: &Plano, troca: &Troca, agora: DateTime) -> Result<Vec<OpcaoDeAlcance>, Erro>`**, com `struct OpcaoDeAlcance { alcance: Alcance, ate: Date, fase: Option<String>, efeitos: Vec<Efeito> }`. `ate` é só para o texto: o dia, o fim que a fase tem agora ou a data limite. Sem fase em comum, não traz `AteOFimDaFase`.
 
-- [ ] **Passo 1: testes que falham** (na fixture, com hoje em 11/01):
+- [x] **Passo 1: testes que falham** (na fixture, com hoje em 11/01):
   - `adiada_uma_semana`: terça 12/01 à tarde, de Química para Física, só esta semana. Química com `dias = 7`, `blocos = 0`, `termina = 10/08` e `passa_do_evento = false`; Física com `blocos = 1`;
   - `passa_do_evento`, na mesma célula: daqui pra frente, Química com `termina = None`, `blocos = −30` e `passa_do_evento = true`; até o fim da fase, Química com `termina = 21/03/2028`, `blocos = −20` e `passa_do_evento = true`;
   - `apertada`: com 33 assuntos de Química, só esta semana. Química vai de 24/08 a 31/08, com `apertada = true` e `passa_do_evento = false`;
@@ -354,10 +354,10 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
     - numa cópia da fixture com a Base terminando na quarta 23/06, a troca terça 22/06 ↔ quinta 24/06 traz só duas opções;
   - `efeito_igual_ao_aplicado`: para seis mudanças (a célula nos três alcances, folga, simulado e terça ↔ quinta só esta semana), o `encaixar` depois de aplicar `operacoes` dá, para cada matéria do efeito, exatamente o `termina` mostrado. As matérias fora do efeito têm a previsão igual à de antes;
   - `ontem_traz_quem_nao_muda`: na fixture, uma tarefa de Química aberta em 12/01 e respondida em 13/01. Com `TempoLivre` (o domingo 17/01), o efeito ainda traz Química, com `dias = 0`; com `FilaAnda`, com `dias = 7`.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 6: comandos do app
 
@@ -374,17 +374,17 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
   - **gravação:** `mudar_semana(mudanca: MudancaNaSemana, agora: DateTime) -> Vec<Efeito>`. Monta o lote dentro de `Banco::aplicar_montando`, com o plano lido na mesma transação, e devolve o efeito calculado com esse plano e essas operações, para o cartão "Semana reorganizada";
   - `FRASES` ganha `Folga: 'Hoje é folga: nada planejado. Aproveite para descansar.'` e `Simulado: 'Hoje é dia de simulado.'`.
 
-- [ ] **Passo 1: testes que falham:**
+- [x] **Passo 1: testes que falham:**
   - (em `tests/comandos.rs`, pelo IPC de teste):
     - `troca_de_celula_de_ponta_a_ponta`: `alcances` e depois `mudar_semana` com a opção marcada. A `semana` mostra Física na terça à tarde, e o `hoje` de terça também; `desfazer` volta Química;
     - `folga_pelo_comando`: `mudar_semana(TipoDoDia Folga)`. A `semana` traz o dia com `tipo = Folga`, e o `mes` não traz pontos nesse dia;
     - `troca_de_dias_pelo_comando`: `Troca::Dias` só esta semana. A `semana` traz a terça com os assuntos da quinta; `desfazer` volta;
     - `bloco_que_comeca`: `alcances` às 13:59 e `mudar_semana` às 14:00 no bloco da tarde dão o código `bloco_ja_comecou`;
   - (Vitest) cada frase nova de `FRASES` aparece no Hoje com a situação dela.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar; o teste `gera_bindings_ts` regenera `bindings.ts`.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar; o teste `gera_bindings_ts` regenera `bindings.ts`.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 7: a tela Semana (leitura)
 
@@ -398,7 +398,7 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
   - `Casca` ganha `acoes?: ReactNode`, que substitui os atalhos do Hoje quando vem, e `larga?: boolean`, que estica a coluna (handoff: a Semana estica, o Hoje fica em 920);
   - `semana-do-banco.ts` traz `fraseDaRecusa(codigo)`, como em `ficou-de-ontem.ts`: `dia_passado` → "Esse dia já passou: o passado não muda."; `bloco_ja_comecou` → "Esse bloco já começou: escolha um bloco que ainda não começou."; `dia_nao_trocavel` → "Esse dia não pode ser trocado.".
 
-- [ ] **Passo 1: testes que falham** (Vitest):
+- [x] **Passo 1: testes que falham** (Vitest):
   - a barra traz as pílulas "Semana 2 de 34", "11 a 17 de janeiro" e "33 semanas até a reta final", e os botões Semana (marcado), Mês, Ano (desabilitado, "Em breve"), as setas e Esta semana;
   - as setas chamam `semana` da semana vizinha e ficam desabilitadas fora do plano; Esta semana volta para a de hoje; andando por todas as semanas da fixture, N nunca passa de M;
   - cada dia é uma região com nome ("Terça, 12 de janeiro"), e hoje tem o destaque amarelo. O dia livre mostra "Livre" tracejado, o de Simulado o cartão "Simulado", o de Folga "Folga", e o da reta final "Reta final · só simulados";
@@ -408,10 +408,10 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
   - o desfazer do menu e uma mudança vinda de fora (`versao_dados`) tiram o cartão e releem a semana;
   - sem plano, aparece o vazio "Sem grade semanal", e "Montar grade" volta ao Hoje vazio;
   - `fraseDaRecusa` devolve as três frases acima.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar seguindo "Semana" e "Semana — dia cheio": as colunas esticam na largura, e o dia cheio rola na página. As cenas da página de exemplo desenham as Metas, o selo do sino e o texto do cartão como no PNG, sem `mask`. Teste visual "Semana — vazio", abaixo de 2%.
-- [ ] **Passo 4:** passam; os testes visuais do Hoje continuam abaixo de 2%.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar seguindo "Semana" e "Semana — dia cheio": as colunas esticam na largura, e o dia cheio rola na página. As cenas da página de exemplo desenham as Metas, o selo do sino e o texto do cartão como no PNG, sem `mask`. Teste visual "Semana — vazio", abaixo de 2%.
+- [x] **Passo 4:** passam; os testes visuais do Hoje continuam abaixo de 2%.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 8: a navegação entre Hoje e Calendário
 
@@ -422,14 +422,14 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
 - Consome: a tarefa 7.
 - Produz: `Casca` ganha `ativo: 'Hoje' | 'Calendário'` e `aoNavegar(item)`; `CalendarioDoMes` ganha `aoEscolherDia(dia: string)`. A tela aberta fica num estado do `App`, sem biblioteca de rotas.
 
-- [ ] **Passo 1: testes que falham** (Vitest):
+- [x] **Passo 1: testes que falham** (Vitest):
   - clicar em Calendário marca o item e mostra a Semana; clicar em Hoje volta;
   - no Mês (do Hoje e da Semana), clicar num dia abre a Semana desse dia (D9), e o foco vai para o título "Semana N";
   - os outros itens do menu continuam sem fazer nada.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar.
-- [ ] **Passo 4:** passam; os testes visuais existentes continuam abaixo de 2%.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar.
+- [x] **Passo 4:** passam; os testes visuais existentes continuam abaixo de 2%.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 9: trocar a matéria de um bloco ("Aplicar a troca")
 

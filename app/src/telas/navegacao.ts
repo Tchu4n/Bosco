@@ -1,0 +1,61 @@
+// As ações do App que atravessam as telas: o menu, o dia escolhido no Mês e o histórico.
+// Fora do React, para o teste dirigir sem montar nada; o App só as liga.
+import type { ItemDoMenu } from './Casca';
+import type { LojaDaSemana } from './semana-do-banco';
+
+type Dependencias = {
+  loja: Pick<LojaDaSemana, 'estaSemana' | 'irPara' | 'voltar' | 'tirarCartao' | 'reorganizada'>;
+  /** Relê o dia do Hoje (e a situação, que diz se há plano). */
+  reler: () => Promise<unknown>;
+  desfazer: () => Promise<void>;
+  refazer: () => Promise<void>;
+  setAberta: (item: ItemDoMenu) => void;
+  /** Pede o foco no título do Hoje (ou do Hoje vazio), depois de a tela aparecer. */
+  focarHoje: () => void;
+};
+
+export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, focarHoje }: Dependencias) {
+  const abrirHoje = () => {
+    setAberta('Hoje');
+    focarHoje();
+  };
+  return {
+    /** O menu. A gravação desta conexão não muda `versao_dados`: a tela que abre relê na hora.
+     *  O Calendário abre na semana de hoje (D9); o foco vai para o título da tela nova. */
+    navegar(item: ItemDoMenu) {
+      if (item === 'Calendário') {
+        setAberta('Calendário');
+        void loja.estaSemana(true);
+      } else {
+        abrirHoje();
+        void reler();
+      }
+    },
+    /** Um dia escolhido no Mês (do Hoje ou da Semana): a semana dele, com o foco no título. */
+    abrirSemana(dia: string) {
+      setAberta('Calendário');
+      void loja.irPara(dia);
+    },
+    /** "Montar grade", na Semana sem plano: o Hoje vazio, que tem o caminho para o assistente. */
+    montarGrade: abrirHoje,
+    /** Qualquer desfazer ou refazer tira o cartão da Semana, também o feito no Hoje (D8). */
+    desfazerTudo() {
+      loja.tirarCartao();
+      return desfazer();
+    },
+    refazerTudo() {
+      loja.tirarCartao();
+      return refazer();
+    },
+    /** O desfazer e o refazer da Semana: relê também o Hoje, cuja situação diz se há plano. */
+    async voltarNaSemana(qual: 'desfazer' | 'refazer') {
+      await loja.voltar(qual);
+      await reler();
+    },
+    /** Uma mudança aplicada na Semana: o cartão e a semana relida, e também o Hoje, pelo mesmo caminho do desfazer. */
+    async reorganizada(texto: string) {
+      await loja.reorganizada(texto);
+      await reler();
+    },
+  };
+}

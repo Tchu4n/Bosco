@@ -1,4 +1,5 @@
 import type { Situacao } from '../bindings';
+import type { ItemDoMenu } from './Casca';
 
 /** Decide pela situação do dia, nunca pelo rascunho: um `rascunho.json` que sobrou depois do
  *  Começar não pode reabrir o assistente. */
@@ -6,7 +7,7 @@ export function mostraHojeVazio(situacao: Situacao): boolean {
   return situacao === 'SemPlano';
 }
 
-export type Tela = 'espera' | 'so-aviso' | 'hoje-vazio' | 'assistente' | 'hoje';
+export type Tela = 'espera' | 'so-aviso' | 'hoje-vazio' | 'assistente' | 'hoje' | 'semana';
 
 type Entrada = {
   /** `hoje` já respondeu uma vez. */
@@ -16,6 +17,8 @@ type Entrada = {
   /** `rascunho()` já respondeu uma vez (certo ou com falha). */
   rascunhoLido: boolean;
   assistenteAberto: boolean;
+  /** O item do menu clicado por último (o App começa no Hoje). */
+  aberta: ItemDoMenu;
 };
 
 /** Qual tela o app mostra. Antes da primeira leitura de `hoje` nada de convite para criar plano
@@ -24,6 +27,8 @@ type Entrada = {
  *  "Continuar configuração". */
 export function escolherTela(e: Entrada): Tela {
   if (!e.carregado) return e.erro === undefined ? 'espera' : 'so-aviso';
+  // sem plano, a Semana mostra o próprio estado vazio
+  if (e.aberta === 'Calendário') return 'semana';
   if (!mostraHojeVazio(e.situacao)) return 'hoje';
   if (e.assistenteAberto) return 'assistente';
   return e.rascunhoLido ? 'hoje-vazio' : 'espera';

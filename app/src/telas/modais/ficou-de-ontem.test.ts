@@ -11,7 +11,7 @@ const aberta = (assunto: number, materia = 'Matemática', padrao: Aberta['padrao
   minutos: 70,
   padrao,
 });
-const efeito = (nome: string, dias: number, termina: string | null = null, passa_do_limite = false): Efeito_Serialize => ({ materia: 1, nome, dias, termina, passa_do_limite });
+const efeito = (nome: string, dias: number, termina: string | null = null, passa_do_limite = false): Efeito_Serialize => ({ materia: 1, nome, dias, blocos: 0, termina, passa_do_limite, passa_do_evento: termina === null, apertada: false, perde: dias > 0 });
 
 describe('textos do efeito (só apresentação dos números do núcleo)', () => {
   it('dias = 0: não atrasa; senão, termina N dia(s) depois, com a data', () => {

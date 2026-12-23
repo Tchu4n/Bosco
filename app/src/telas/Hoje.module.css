@@ -244,3 +244,9 @@
   font-weight: 700;
   color: var(--texto-secundario);
 }
+
+/* A coluna das telas que esticam (Semana): margem de 32 dos dois lados. */
+.larga {
+  width: auto;
+  padding: 20px 32px 15px;
+}

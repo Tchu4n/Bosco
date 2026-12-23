@@ -45,3 +45,17 @@ test('Assistente — 3 Matérias fica fiel ao FigCraft', async ({ page }) => {
   await page.evaluate(() => document.fonts.ready);
   await expect(page).toHaveScreenshot('assistente-materias.png', { maxDiffPixelRatio: 0.02 });
 });
+
+// Plano 4, tarefa 7: a Semana sem plano.
+test('Semana — vazio fica fiel ao FigCraft', async ({ page }) => {
+  await page.goto('/exemplo.html?cena=semana-vazio');
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page).toHaveScreenshot('semana-vazio.png', { maxDiffPixelRatio: 0.02 });
+});
+
+// Plano 4, tarefa 9: "Aplicar a troca" aberta para a terça à tarde, com o lápis no cartão. Sem `mask` (D10).
+test('Semana — editar, aplicar mudança fica fiel ao FigCraft', async ({ page }) => {
+  await page.goto('/exemplo.html?cena=semana-editar');
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page).toHaveScreenshot('semana-editar.png', { maxDiffPixelRatio: 0.02 });
+});

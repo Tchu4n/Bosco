@@ -107,11 +107,15 @@ type Props = {
   carregar: (ano: number, mes: number, hoje: string) => Promise<Mes>;
   /** O selo do botão Mês. */
   selo: ReactNode;
+  /** Clicar num dia: abre a Semana dele (D9). Sem isto, os dias são só leitura. */
+  aoEscolherDia?: (dia: string) => void;
 };
 
-/** O Popover do botão Mês. Clicar num dia não faz nada por enquanto (na fatia 3 abre a Semana). */
-export function CalendarioDoMes({ hoje, carregar, selo }: Props) {
+/** O Popover do botão Mês; clicar num dia fecha o calendário e abre a Semana desse dia. */
+export function CalendarioDoMes({ hoje, carregar, selo, aoEscolherDia }: Props) {
   const [aberto, setAberto] = useState(false);
+  // ao escolher um dia o foco vai para o título "Semana N", não volta para o botão Mês
+  const [devolverFoco, setDevolverFoco] = useState(true);
   const [vista, setVista] = useState<[number, number]>([Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7))]);
   const [carregado, setCarregado] = useState<Carregado>();
   const [erro, setErro] = useState<string>();
@@ -136,12 +140,13 @@ export function CalendarioDoMes({ hoje, carregar, selo }: Props) {
     if (!aberto) {
       setVista([Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7))]);
       setCarregado(undefined);
+      setDevolverFoco(true);
     }
     setAberto(!aberto);
   }
 
   return (
-    <Popover opened={aberto} onChange={setAberto} position="bottom" withArrow={false} {...PROPS_DO_POPOVER} classNames={{ dropdown: c.popover }}>
+    <Popover opened={aberto} onChange={setAberto} position="bottom" withArrow={false} {...PROPS_DO_POPOVER} returnFocus={devolverFoco} classNames={{ dropdown: c.popover }}>
       <Popover.Target>
         <BotaoAdesivo type="button" selo={selo} onClick={alternar}>
           Mês
@@ -149,7 +154,22 @@ export function CalendarioDoMes({ hoje, carregar, selo }: Props) {
       </Popover.Target>
       <Popover.Dropdown aria-label="Calendário do mês">
         {erro && <Text className={c.erro}>{erro}</Text>}
-        {dados && <GradeDoMes ano={ano} mes={mes} dados={dados} aoMudar={(a, m) => setVista([a, m])} />}
+        {dados && (
+          <GradeDoMes
+            ano={ano}
+            mes={mes}
+            dados={dados}
+            aoMudar={(a, m) => setVista([a, m])}
+            aoEscolher={
+              aoEscolherDia &&
+              ((d) => {
+                setDevolverFoco(false);
+                setAberto(false);
+                aoEscolherDia(d);
+              })
+            }
+          />
+        )}
       </Popover.Dropdown>
     </Popover>
   );

@@ -454,3 +454,70 @@
   flex: none;
   white-space: nowrap;
 }
+
+/* "Aplicar a troca": a opção nos tamanhos da escala (15 e 12 px), sem mexer no "Ficou de ontem". */
+/* "Semana — editar, aplicar mudança": opção de 59 com uma linha e de 74 com duas. */
+.trocaOpcao {
+  padding: 12px 20px 10px 16px;
+}
+
+.trocaTopo {
+  font-size: 13px;
+}
+
+.trocaPilulas {
+  margin: 1px 0 -1px;
+  padding-left: 2px;
+}
+
+.trocaPilulas :global(.mantine-Badge-root) {
+  font-size: 13px;
+}
+
+.trocaOpcao :global(.mantine-Radio-label) {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.trocaOpcao :global(.mantine-Radio-description) {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* "Semana — editar, aplicar mudança": os espaços entre as partes da janela. */
+.trocaOpcoes {
+  gap: 9px;
+  margin-top: 5px;
+}
+
+/* `.ontemInfo` junto: o Alert do Mantine vem depois e ganharia na mesma especificidade */
+.ontemInfo.trocaInfo {
+  margin-top: 4px;
+  padding: 10px 16px 8px 15px;
+  border-width: 2px;
+}
+
+.trocaInfo :global(.mantine-Alert-title) {
+  margin-bottom: 2px;
+  font-weight: 900;
+  line-height: 20px;
+}
+
+.trocaInfo :global(.mantine-Alert-icon) {
+  margin-inline-end: 3px;
+}
+
+.trocaInfo :global(.mantine-Alert-message) {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.trocaNota {
+  margin-top: 4px;
+  padding-left: 2px;
+}
+
+.trocaRodape {
+  margin: 2px -2px 0 0;
+}

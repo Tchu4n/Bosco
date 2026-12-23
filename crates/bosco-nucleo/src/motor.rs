@@ -83,6 +83,19 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
     let ocupadas = ocupadas(plano, &assuntos, &agendadas, &presas, inicio);
     let blocos = blocos_do_plano(plano);
     let mut segunda = segunda_de(inicio);
+    // as semanas só ficam iguais depois do plano e do último dia que uma mudança ou um dia
+    // especial ainda mexe (o início de cada mudança e o fim das que têm fim)
+    let ultimo_mexido = plano
+        .mudancas
+        .iter()
+        .map(|m| {
+            let (MudancaNaGrade::Celula { desde, ate, .. }
+            | MudancaNaGrade::Troca { desde, ate, .. }) = m;
+            ate.ultimo_dia(plano).map_or(*desde, |u| u.max(*desde))
+        })
+        .chain(plano.dias_especiais.iter().map(|e| e.dia))
+        .chain(grades.fim_do_plano)
+        .max();
     while !filas.values().all(VecDeque::is_empty) {
         let (celulas, _) = celulas_da_semana(plano, &grades, &blocos, segunda);
 
@@ -104,7 +117,7 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
         }
         // Depois do plano as semanas são iguais: uma semana inteira (sem dias antes de `hoje`)
         // vazia quer dizer que o resto não cabe nunca.
-        let projetada = segunda >= inicio && grades.fim_do_plano.is_none_or(|fim| segunda > fim);
+        let projetada = segunda >= inicio && ultimo_mexido.is_none_or(|fim| segunda > fim);
         match segunda.checked_add(1.week()).ok() {
             Some(proxima) if encaixou || !projetada => segunda = proxima,
             _ => break,
@@ -172,7 +185,7 @@ impl<'a> Grades<'a> {
 
 /// A segunda-feira da semana de `dia`.
 // shortcut: perto de `Date::MIN` não há segunda anterior e a semana começa no próprio dia; irrelevante fora dessa borda.
-fn segunda_de(dia: Date) -> Date {
+pub(crate) fn segunda_de(dia: Date) -> Date {
     dia.iso_week_date()
         .first_of_week()
         .map_or(dia, jiff::civil::ISOWeekDate::date)
@@ -293,6 +306,11 @@ pub(crate) fn grade_do_dia(plano: &Plano, dia: Date) -> Cow<'_, [Celula]> {
     if dia_especial(plano, dia).is_some() {
         return Cow::Borrowed(&[]);
     }
+    grade_por_baixo(plano, dia)
+}
+
+/// A grade de `dia` sem olhar o dia especial: a que valeria se ele fosse normal.
+pub(crate) fn grade_por_baixo(plano: &Plano, dia: Date) -> Cow<'_, [Celula]> {
     let grades = Grades::new(plano);
     let semana = montar_semana(
         plano,
@@ -328,6 +346,11 @@ pub(crate) fn dia_de_estudo(plano: &Plano, dia: Date) -> bool {
         segunda_de(dia),
     )
     .de_estudo(plano, indice(dia.weekday()))
+}
+
+/// O bloco de `dia` já começou em `agora`: só hoje, do início do bloco em diante.
+pub(crate) fn bloco_de_hoje_comecou(dia: Date, bloco: &Bloco, agora: DateTime) -> bool {
+    dia == agora.date() && bloco.inicio <= agora.time()
 }
 
 /// O tipo do dia, se é de simulado ou de folga.
@@ -482,6 +505,7 @@ fn celulas_da_semana(
         });
         match dia_especial(plano, dia) {
             Some(TipoDia::Folga) => {
+                // shortcut: "bloco com feita" é o bloco em que a feita foi marcada, não o planejado (uma Atrasada da manhã feita à tarde poupa a tarde); trocar por `planejados` se o dono quiser o bloco planejado.
                 gasto += materias
                     .filter(|(b, _)| !plano.feitas.iter().any(|t| t.dia == dia && t.bloco == *b))
                     .map(|(b, _)| minutos(b))
@@ -602,6 +626,15 @@ pub fn proximo_evento(plano: &Plano, hoje: Date) -> (EventoRelevante, Date) {
         .map_or((EventoRelevante::DataLimite, plano.limite), |f| {
             (EventoRelevante::RetaFinal, f.inicio)
         })
+}
+
+/// O último dia que ainda recebe assunto antes do próximo evento: a véspera da reta final que
+/// ainda não começou, ou a data limite. As duas medidas do efeito (D7 do plano 4) usam ele.
+pub(crate) fn ultimo_dia_com_assunto(plano: &Plano, hoje: Date) -> Date {
+    match proximo_evento(plano, hoje) {
+        (EventoRelevante::RetaFinal, inicio) => inicio.yesterday().unwrap_or(inicio),
+        (EventoRelevante::DataLimite, limite) => limite,
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

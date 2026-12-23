@@ -8,9 +8,10 @@ use bosco_nucleo::mes::Mes;
 use bosco_nucleo::modelo::{Bloco, MateriaId, Tarefa, TipoAssunto};
 use bosco_nucleo::modelos::{self, Modelo, SugestaoDeMateria};
 use bosco_nucleo::motor::Hoje;
-use bosco_nucleo::ontem::{self, Destino, Efeitos, FicouDeOntem};
+use bosco_nucleo::ontem::{self, Destino, Efeito, Efeitos, FicouDeOntem};
 use bosco_nucleo::operacoes::{self, Autor};
 use bosco_nucleo::rascunho::{self, Conferencia, Leitura, Previa, Rascunho};
+use bosco_nucleo::semana::{self, MudancaNaSemana, OpcaoDeAlcance, Semana, Troca};
 use jiff::civil::{Date, DateTime};
 use tauri::{Manager, Runtime, State};
 
@@ -59,9 +60,14 @@ fn registrar(comando: &str, o_que: &str, e: &Erro) -> String {
 }
 
 /// Como `registrar`, mas devolve o código fixo (`Erro::tipo`) que a tela do assistente traduz em
-/// frase (`mensagemDoErro`), e não o texto do `Display`.
+/// frase (`mensagemDoErro`), e não o texto do `Display`. `LoteVazio` é recusa ("nada mudaria"),
+/// não falha: fica no nível debug.
 fn registrar_codigo(comando: &str, o_que: &str, e: &Erro) -> String {
-    registrar(comando, o_que, e);
+    if matches!(e, Erro::LoteVazio) {
+        tracing::debug!(comando, tipo = e.tipo(), "{o_que}");
+    } else {
+        registrar(comando, o_que, e);
+    }
     e.tipo().to_owned()
 }
 
@@ -357,6 +363,65 @@ fn versao_dados(dados: State<'_, Dados>) -> Result<String, String> {
         .map_err(|e| registrar("versao_dados", "ler a versão dos dados", &e))
 }
 
+/// A semana que contém `dia`, vista em `agora`, para a tela Semana.
+///
+/// # Errors
+/// O banco não pôde ser lido.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn semana(dia: Date, agora: DateTime, dados: State<'_, Dados>) -> Result<Semana, String> {
+    let mut banco = travar("semana", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("semana", "ler o plano", &e))?;
+    Ok(semana::semana(plano, dia, agora))
+}
+
+/// As opções da janela "Aplicar a troca", cada uma com o seu efeito; não grava.
+///
+/// # Errors
+/// O banco não pôde ser lido; ou a troca não pode ser feita, e o erro é o código (`Erro::tipo`,
+/// como `bloco_ja_comecou`) que a janela traduz em frase.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn alcances(
+    troca: Troca,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<Vec<OpcaoDeAlcance>, String> {
+    let mut banco = travar("alcances", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("alcances", "ler o plano", &e))?;
+    semana::alcances(plano, &troca, agora)
+        .map_err(|e| registrar_codigo("alcances", "calcular as opções da troca", &e))
+}
+
+/// Grava a mudança feita na Semana num lote da pessoa, montado com o plano relido na mesma
+/// transação, e devolve o efeito desse lote, para o cartão "Semana reorganizada".
+///
+/// # Errors
+/// O código (`Erro::tipo`) que a tela traduz: `lote_vazio` quando nada mudaria (a tela trata
+/// como "nada a fazer", não como falha), `bloco_ja_comecou`, `dia_passado`, `dia_nao_trocavel`
+/// ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn mudar_semana(
+    mudanca: MudancaNaSemana,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<Vec<Efeito>, String> {
+    let mut efeitos = Vec::new();
+    travar("mudar_semana", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            let (ops, e) = semana::mudar(p, &mudanca, agora)?;
+            efeitos = e;
+            Ok(ops)
+        })
+        .map_err(|e| registrar_codigo("mudar_semana", "mudar a semana", &e))?;
+    Ok(efeitos)
+}
+
 /// Desfaz o último passo do histórico, seja da pessoa ou da IA; `false` se não havia nada.
 ///
 /// # Errors
@@ -400,6 +465,9 @@ pub fn construtor<R: Runtime>() -> tauri_specta::Builder<R> {
         efeito,
         bloco_cheio,
         mes,
+        semana,
+        alcances,
+        mudar_semana,
         resolver_ficou_de_ontem,
         prender_no_bloco,
         marcar_feita,

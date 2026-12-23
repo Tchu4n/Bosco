@@ -57,19 +57,96 @@ pub enum Destino {
     FilaAnda,
 }
 
-/// Quanto a previsão de uma matéria muda, comparada com o plano em que as tarefas tivessem
-/// sido feitas.
+/// Quanto a previsão de uma matéria muda de um plano para outro (`comparar_previsoes`): no
+/// "Ficou de ontem", do plano em que as tarefas tivessem sido feitas para o das escolhas; na
+/// Semana, de antes para depois da mudança.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
+#[allow(clippy::struct_excessive_bools)] // marcas independentes que a janela lê; a regra fica no núcleo
 pub struct Efeito {
     pub materia: MateriaId,
     pub nome: String,
     /// Dias a mais (negativo: a menos); 0 se a matéria não termina num dos dois planos.
     pub dias: i32,
-    /// Quando a matéria termina com as escolhas; `None` se não termina.
+    /// Partes encaixadas de hoje até `ultimo_dia_com_assunto`, depois menos antes. No "Ficou de
+    /// ontem" o antes é o plano "como se tivesse feito": a tarefa reaberta conta +1, e a janela
+    /// não mostra este número.
+    pub blocos: i32,
+    /// Quando a matéria termina depois; `None` se não termina.
     pub termina: Option<Date>,
     /// `termina` vem depois da data limite do plano.
     pub passa_do_limite: bool,
+    /// `termina` vazio, ou depois de `ultimo_dia_com_assunto` (o próximo evento relevante).
+    pub passa_do_evento: bool,
+    /// Termina até `ultimo_dia_com_assunto`, mas com menos de 7 dias de sobra.
+    pub apertada: bool,
+    /// A matéria perde (D7): `dias` > 0, `blocos` < 0, ou terminava e deixou de terminar.
+    pub perde: bool,
+}
+
+/// A previsão de cada matéria de `materias` em `depois`, comparada com `antes`, vista em `hoje`;
+/// uma por matéria, mesmo as que não mudaram.
+#[must_use]
+pub fn comparar_previsoes(
+    antes: &Plano,
+    depois: &Plano,
+    hoje: Date,
+    materias: &BTreeSet<MateriaId>,
+) -> Vec<Efeito> {
+    comparar(
+        antes,
+        &motor::encaixar(antes, hoje),
+        &motor::encaixar(depois, hoje),
+        hoje,
+        materias,
+    )
+}
+
+/// `comparar_previsoes` com os encaixes já feitos (a Semana encaixa o antes uma vez só).
+pub(crate) fn comparar(
+    plano: &Plano,
+    antes: &motor::Encaixe,
+    depois: &motor::Encaixe,
+    hoje: Date,
+    materias: &BTreeSet<MateriaId>,
+) -> Vec<Efeito> {
+    let ultimo = motor::ultimo_dia_com_assunto(plano, hoje);
+    let assuntos = motor::assuntos(plano);
+    let partes = |e: &motor::Encaixe, m: MateriaId| {
+        let n = e
+            .tarefas
+            .iter()
+            .filter(|t| hoje <= t.dia && t.dia <= ultimo)
+            .filter(|t| assuntos.get(&t.assunto).is_some_and(|a| a.materia == m))
+            .count();
+        i32::try_from(n).unwrap_or(i32::MAX)
+    };
+    materias
+        .iter()
+        .map(|&m| {
+            let termina = depois.previsao.get(&m).copied();
+            let era = antes.previsao.get(&m).copied();
+            let dias = match (era, termina) {
+                (Some(a), Some(d)) => (d - a).get_days(),
+                _ => 0,
+            };
+            let blocos = partes(depois, m) - partes(antes, m);
+            Efeito {
+                materia: m,
+                nome: plano
+                    .materias
+                    .get(&m)
+                    .map_or_else(String::new, |x| x.nome.clone()),
+                dias,
+                blocos,
+                termina,
+                passa_do_limite: termina.is_some_and(|d| d > plano.limite),
+                passa_do_evento: termina.is_none_or(|d| d > ultimo),
+                apertada: termina.is_some_and(|d| d <= ultimo && (ultimo - d).get_days() < 7),
+                perde: dias > 0 || blocos < 0 || (era.is_some() && termina.is_none()),
+            }
+        })
+        .collect()
 }
 
 /// O que as escolhas gastam do tempo livre da semana.
@@ -425,34 +502,13 @@ pub fn efeito(
     for op in resolver(plano, escolhas, agora)? {
         op.aplicar(&mut escolhido)?;
     }
-    let antes = motor::encaixar(&feito, hoje).previsao;
-    let depois = motor::encaixar(&escolhido, hoje).previsao;
     let assuntos = motor::assuntos(plano);
     let materias: BTreeSet<MateriaId> = escolhas
         .iter()
         .filter_map(|(t, _)| assuntos.get(&t.assunto).map(|a| a.materia))
         .collect();
-    let efeitos = materias
-        .into_iter()
-        .map(|m| {
-            let termina = depois.get(&m).copied();
-            Efeito {
-                materia: m,
-                nome: plano
-                    .materias
-                    .get(&m)
-                    .map_or_else(String::new, |x| x.nome.clone()),
-                dias: match (antes.get(&m), termina) {
-                    (Some(a), Some(d)) => (d - *a).get_days(),
-                    _ => 0,
-                },
-                termina,
-                passa_do_limite: termina.is_some_and(|d| d > plano.limite),
-            }
-        })
-        .collect();
     Ok(Efeitos {
-        efeitos,
+        efeitos: comparar_previsoes(&feito, &escolhido, hoje, &materias),
         tempo_livre: uso_do_tempo_livre(plano, agora, escolhas),
     })
 }

@@ -3,17 +3,20 @@ import './tema/variaveis.css';
 import './global.css';
 
 import { MantineProvider } from '@mantine/core';
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { commands, type Modelo, type Rascunho_Serialize } from './bindings';
 import { tema, variaveisMantine } from './tema/mantine';
 import { Assistente } from './telas/assistente/Assistente';
-import { Casca } from './telas/Casca';
-import { escolherTela } from './telas/escolher-tela';
+import { Casca, type ItemDoMenu } from './telas/Casca';
+import { escolherTela, mostraHojeVazio } from './telas/escolher-tela';
 import { dataLocal, usarHoje } from './telas/hoje-do-banco';
 import { HojeDoBanco } from './telas/HojeDoBanco';
 import { HojeVazio } from './telas/HojeVazio';
+import { criarNavegacao } from './telas/navegacao';
+import { criarSemana } from './telas/semana-do-banco';
+import { SemanaDoBanco } from './telas/Semana';
 
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -25,8 +28,23 @@ function App() {
   const [rascunho, setRascunho] = useState<{ lido: boolean; valor?: Rascunho_Serialize }>({ lido: false });
   const [assistente, setAssistente] = useState<Rascunho_Serialize>();
   const [erroDoAssistente, setErroDoAssistente] = useState<string>();
+  // a tela aberta pelo menu; a loja da Semana vive aqui para o cartão "Semana reorganizada" durar
+  // enquanto o app está aberto (D8), indo e voltando do Hoje
+  const [aberta, setAberta] = useState<ItemDoMenu>('Hoje');
+  const [semana] = useState(() => criarSemana(commands));
 
-  const tela = escolherTela({ carregado, erro, situacao: hoje.situacao, rascunhoLido: rascunho.lido, assistenteAberto: assistente !== undefined });
+  const tela = escolherTela({ carregado, erro, situacao: hoje.situacao, rascunhoLido: rascunho.lido, assistenteAberto: assistente !== undefined, aberta });
+
+  // o título do Hoje (ou do Hoje vazio) e o pedido de foco nele, depois de a tela aparecer pelo menu
+  const tituloDoHoje = useRef<HTMLHeadingElement>(null);
+  const [focoNoHoje, setFocoNoHoje] = useState(0);
+  useEffect(() => {
+    if (focoNoHoje > 0) tituloDoHoje.current?.focus();
+  }, [focoNoHoje]);
+  const nav = useMemo(
+    () => criarNavegacao({ loja: semana, reler, desfazer, refazer, setAberta, focarHoje: () => setFocoNoHoje((n) => n + 1) }),
+    [semana, reler, desfazer, refazer],
+  );
 
   // O rascunho só importa sem plano. Lê uma vez; ao sair do assistente o app já tem o rascunho gravado.
   // Falha na leitura = sem rascunho.
@@ -80,13 +98,17 @@ function App() {
           etapa={rascunho.valor === undefined ? undefined : { atual: Math.min(rascunho.valor.passo, 5), total: 5 }}
           aoEscolher={(modelo) => void escolher(modelo)}
           aoContinuar={() => setAssistente(rascunho.valor)}
-          aoDesfazer={() => void desfazer()}
-          aoRefazer={() => void refazer()}
+          aoDesfazer={() => void nav.desfazerTudo()}
+          aoRefazer={() => void nav.refazerTudo()}
           aviso={erroDoAssistente ?? erro}
+          aoNavegar={nav.navegar}
+          refDoTitulo={tituloDoHoje}
         />
       );
     case 'hoje':
-      return <HojeDoBanco estado={estado} />;
+      return <HojeDoBanco estado={{ ...estado, desfazer: nav.desfazerTudo, refazer: nav.refazerTudo }} aoNavegar={nav.navegar} aoEscolherDia={nav.abrirSemana} refDoTitulo={tituloDoHoje} />;
+    case 'semana':
+      return <SemanaDoBanco loja={semana} voltar={nav.voltarNaSemana} reorganizada={nav.reorganizada} semPlano={mostraHojeVazio(hoje.situacao)} aoMontarGrade={nav.montarGrade} aoNavegar={nav.navegar} aoEscolherDia={nav.abrirSemana} />;
   }
 }
 

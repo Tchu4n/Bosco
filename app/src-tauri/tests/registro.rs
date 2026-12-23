@@ -75,6 +75,34 @@ fn linha_de_erro_completa(v: &Value) {
     }
 }
 
+/// A quinta já é dia normal: nada mudaria, e a recusa `lote_vazio` não é falha.
+fn recusar_lote_vazio(janela: &WebviewWindow<MockRuntime>) -> Result<(), Box<dyn Error>> {
+    let vazio = chamar(
+        janela,
+        "mudar_semana",
+        serde_json::json!({
+            "mudanca": { "TipoDoDia": { "dia": "2027-01-14", "tipo": "Normal" } },
+            "agora": "2027-01-11T08:00:00",
+        }),
+    )
+    .err()
+    .ok_or("deveria recusar")?;
+    assert!(vazio.contains("lote_vazio"), "{vazio}");
+    Ok(())
+}
+
+/// Um panic com o banco travado o deixa envenenado: o comando passa a falhar.
+fn envenenar(app: &tauri::App<MockRuntime>) {
+    let estado = app.state::<bosco_app::Dados>();
+    let _ = std::thread::scope(|s| {
+        s.spawn(|| {
+            let _trava = estado.banco.lock();
+            std::panic::panic_any("envenenar");
+        })
+        .join()
+    });
+}
+
 #[test]
 fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<dyn Error>> {
     let pasta = std::env::temp_dir().join(format!("bosco-app-registro-{}", std::process::id()));
@@ -92,17 +120,10 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
         .manage(bosco_app::Dados::novo(banco, pasta.clone()))
         .build(mock_context(noop_assets()))?;
     let janela = tauri::WebviewWindowBuilder::new(&app, "main", WebviewUrl::default()).build()?;
-    // um panic com o banco travado o deixa envenenado: o comando passa a falhar
     // o rascunho ilegível vira um aviso e `None`, sem derrubar o comando
     chamar(&janela, "rascunho", serde_json::json!({}))?;
-    let estado = app.state::<bosco_app::Dados>();
-    let _ = std::thread::scope(|s| {
-        s.spawn(|| {
-            let _trava = estado.banco.lock();
-            std::panic::panic_any("envenenar");
-        })
-        .join()
-    });
+    recusar_lote_vazio(&janela)?;
+    envenenar(&app);
     assert!(
         chamar(
             &janela,
@@ -181,6 +202,12 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
     }
     let aviso = achar("rascunho", "rascunho_ilegivel")?;
     assert_eq!(aviso["level"], "WARN");
+    assert!(
+        !linhas
+            .iter()
+            .any(|v| v["comando"] == "mudar_semana" && v["level"] == "ERROR"),
+        "{texto}"
+    );
     assert!(!texto.contains("SegredoDaPessoa"), "{texto}");
     // nenhum nome do plano de exemplo
     assert!(

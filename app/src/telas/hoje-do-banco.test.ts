@@ -90,6 +90,15 @@ describe('dadosDoDia', () => {
     expect(dados.frase).toContain(trecho);
   });
 
+  it.each([
+    ['Folga', 'Hoje é folga: nada planejado. Aproveite para descansar.'],
+    ['Simulado', 'Hoje é dia de simulado.'],
+  ] as const)('%s: a frase dela, com os blocos que têm feita ou presa', (situacao, frase) => {
+    const dados = dadosDoDia({ situacao, blocos: [bloco('Manhã', '06:00:00', '10:50:00', { tarefas: [tarefa] })], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' }, '2027-01-12');
+    expect(dados.frase).toBe(frase);
+    expect(dados.blocos.map((b) => b.nome)).toEqual(['Manhã']);
+  });
+
   it('antes do início diz quando o plano começa', () => {
     const dados = dadosDoDia({ situacao: 'AntesDoInicio', blocos: [], inicio_do_plano: '2026-12-21', arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' }, '2026-12-20');
     expect(dados.frase).toBe('Seu plano começa segunda, 21 de dezembro.');

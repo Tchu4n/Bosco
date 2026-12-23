@@ -7,6 +7,7 @@ pub mod motor;
 pub mod ontem;
 pub mod operacoes;
 pub mod rascunho;
+pub mod semana;
 pub mod tabelas;
 
 /// Versão do núcleo, a do `Cargo.toml`.

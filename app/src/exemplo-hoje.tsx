@@ -117,7 +117,7 @@ mockIPC(async (cmd, args) => {
       if (ficouFalha) throw 'o banco não pôde ser lido';
       return ficouAberto ? ficou : null;
     case 'efeito':
-      return { efeitos: [{ materia: 1, nome: 'Matemática', dias: 0, termina: null, passa_do_limite: false }], tempo_livre: { escolhidos: 70, ja_ocupados: 0, total: 240, passa: false } };
+      return { efeitos: [{ materia: 1, nome: 'Matemática', dias: 0, blocos: 0, termina: null, passa_do_limite: false, passa_do_evento: true, apertada: false, perde: false }], tempo_livre: { escolhidos: 70, ja_ocupados: 0, total: 240, passa: false } };
     case 'mes': {
       const [ano, mes] = [Number(a.ano), Number(a.mes)];
       const n = new Date(ano, mes, 0).getDate();
@@ -138,7 +138,7 @@ mockIPC(async (cmd, args) => {
 
 function Pagina() {
   const estado = usarHoje();
-  return <HojeDoBanco estado={estado} />;
+  return <HojeDoBanco estado={estado} aoNavegar={() => undefined} aoEscolherDia={() => undefined} refDoTitulo={null} />;
 }
 
 const raiz = document.getElementById('root');

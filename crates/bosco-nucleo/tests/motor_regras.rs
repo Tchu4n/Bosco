@@ -677,6 +677,55 @@ mod semana {
             matematica.windows(2).all(|w| w[0] + 1 == w[1]),
             "{matematica:?}"
         );
+        // na semana arrastada, em qualquer alcance, os assuntos vão junto (D4)
+        let sem = encaixar(&semana()?, HOJE);
+        let (terca, quinta) = (d(2027, 1, 12), d(2027, 1, 14));
+        assert_eq!(do_dia(&enc, terca), do_dia(&sem, quinta));
+        assert_eq!(do_dia(&enc, quinta), do_dia(&sem, terca));
+        Ok(())
+    }
+
+    #[test]
+    fn mudanca_depois_da_ultima_fase_nao_corta_a_projecao() -> R {
+        // sem reta final, a última fase acaba em 31/08 e a data limite é 07/11: as semanas de
+        // setembro em diante já são projeção. Só a Química (40 assuntos, terças à tarde) sobra lá.
+        let mut plano = semana()?;
+        plano.fases.pop();
+        for (m, fila) in &mut plano.filas {
+            if *m == QUI {
+                let modelo = fila.first().cloned().ok_or("Química vazia")?;
+                fila.extend((31..=40).map(|k| bosco_nucleo::modelo::Assunto {
+                    id: AssuntoId(3000 + k),
+                    nome: format!("Química {k}"),
+                    ..modelo.clone()
+                }));
+            } else {
+                fila.truncate(1);
+            }
+        }
+        let sem = encaixar(&plano, HOJE);
+        let termina = *sem.previsao.get(&QUI).ok_or("Química sem previsão")?;
+        let terca = d(2027, 9, 7);
+        assert!(termina > terca, "{termina}");
+        // "só esta semana": a terça 07/09 à tarde fica livre; a semana de 06/09 não encaixa nada
+        plano.mudancas = vec![MudancaNaGrade::Celula {
+            desde: terca,
+            ate: Ate::Dia(terca),
+            bloco: TARDE,
+            conteudo: Conteudo::Livre,
+        }];
+        let enc = encaixar(&plano, HOJE);
+        assert_eq!(
+            enc.previsao.get(&QUI),
+            Some(&termina.checked_add(jiff::ToSpan::week(1))?)
+        );
+        assert!(
+            !enc.avisos
+                .iter()
+                .any(|a| matches!(a, Aviso::PassaDoLimite { termina: None, .. })),
+            "{:?}",
+            enc.avisos
+        );
         Ok(())
     }
 

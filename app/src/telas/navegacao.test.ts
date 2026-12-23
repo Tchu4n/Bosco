@@ -1,0 +1,65 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { criarNavegacao } from './navegacao';
+
+// O falso da loja da Semana e das ações do Hoje: só registra a ordem das chamadas.
+function montar() {
+  const ordem: string[] = [];
+  const passo = (nome: string) => vi.fn(async (...a: unknown[]) => void ordem.push([nome, ...a].join(' ')));
+  const loja = { estaSemana: passo('estaSemana'), irPara: passo('irPara'), voltar: passo('voltar'), reorganizada: passo('reorganizada'), tirarCartao: vi.fn(() => void ordem.push('tirarCartao')) };
+  const deps = {
+    loja,
+    reler: passo('reler'),
+    desfazer: passo('desfazer'),
+    refazer: passo('refazer'),
+    setAberta: vi.fn((item: string) => void ordem.push(`aberta ${item}`)),
+    focarHoje: vi.fn(() => void ordem.push('focarHoje')),
+  };
+  return { nav: criarNavegacao(deps), ordem, ...deps };
+}
+
+describe('criarNavegacao', () => {
+  it('o item Calendário mostra a Semana de hoje, com o foco no título "Semana N"', () => {
+    const { nav, ordem } = montar();
+    nav.navegar('Calendário');
+    expect(ordem).toEqual(['aberta Calendário', 'estaSemana true']);
+  });
+
+  it('o item Hoje volta ao Hoje, relê o dia e pede o foco no título do Hoje', () => {
+    const { nav, ordem } = montar();
+    nav.navegar('Hoje');
+    expect(ordem).toEqual(['aberta Hoje', 'focarHoje', 'reler']);
+  });
+
+  it('um dia escolhido no Mês (do Hoje ou da Semana) abre a Semana desse dia', () => {
+    const { nav, ordem } = montar();
+    nav.abrirSemana('2027-01-27');
+    expect(ordem).toEqual(['aberta Calendário', 'irPara 2027-01-27']);
+  });
+
+  it('"Montar grade" volta ao Hoje vazio, com o foco no título', () => {
+    const { nav, ordem } = montar();
+    nav.montarGrade();
+    expect(ordem).toEqual(['aberta Hoje', 'focarHoje']);
+  });
+
+  it('o desfazer e o refazer do Hoje tiram o cartão da Semana antes de gravar', async () => {
+    const { nav, ordem } = montar();
+    await nav.desfazerTudo();
+    await nav.refazerTudo();
+    expect(ordem).toEqual(['tirarCartao', 'desfazer', 'tirarCartao', 'refazer']);
+  });
+
+  it('o desfazer e o refazer da Semana relêem também o Hoje (o "sem plano" do App)', async () => {
+    const { nav, ordem } = montar();
+    await nav.voltarNaSemana('desfazer');
+    await nav.voltarNaSemana('refazer');
+    expect(ordem).toEqual(['voltar desfazer', 'reler', 'voltar refazer', 'reler']);
+  });
+
+  it('depois de aplicar na Semana: o cartão, a semana relida e também o Hoje (a gravação desta conexão não muda versao_dados)', async () => {
+    const { nav, ordem } = montar();
+    await nav.reorganizada('Terça à tarde virou Física só nesta semana: Nenhuma matéria mudou de data.');
+    expect(ordem).toEqual(['reorganizada Terça à tarde virou Física só nesta semana: Nenhuma matéria mudou de data.', 'reler']);
+  });
+});

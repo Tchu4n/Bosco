@@ -111,6 +111,7 @@ O passado não muda; muda uma regra.
 - Escolher **Livre** num bloco de matéria gasta o tempo livre da semana, como a folga (ver [Motor](motor.md#tempo-livre-planejado)). Num bloco que já é tempo livre, trocar a matéria não muda nada.
 <a id="o-efeito-tem-duas-medidas"></a>
 - **O efeito tem duas medidas** por matéria: `dias` (diferença da data de término) e `blocos` (diferença de partes encaixadas de hoje até o último dia que ainda recebe assunto antes do próximo evento). A matéria entra no efeito se qualquer uma mudou. Quem perde mostra o tempo ("Química é adiada 1 semana", ou "Química não termina antes da reta final"); quem ganha mostra os blocos ("Física adianta 1 bloco"); quem só termina antes mostra os dias ("Física termina 2 dias antes").
+- **Quem perde** (calculado no núcleo, `perde`): `dias` > 0, ou `blocos` < 0, ou a matéria terminava e deixou de terminar.
 - Matéria que perde e passa do próximo evento fica em vermelho no efeito; é aviso, não trava.
 
 Related: [Sistema](INDEX.md) · [Motor](motor.md) · [Plano, fases e eventos](plano-fases-eventos.md) · [Dia e tarefas](dia-e-tarefas.md) · [Glossário](glossario.md)

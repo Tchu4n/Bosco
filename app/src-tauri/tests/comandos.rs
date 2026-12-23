@@ -450,8 +450,13 @@ fn ontem_de_ponta_a_ponta() -> R {
                 "materia": 1,
                 "nome": "Matemática",
                 "dias": 0,
+                // a tarefa a mais é uma parte a mais antes do próximo evento
+                "blocos": 1,
                 "termina": "2026-12-17",
-                "passa_do_limite": false
+                "passa_do_limite": false,
+                "passa_do_evento": false,
+                "apertada": false,
+                "perde": false
             }],
             "tempo_livre": null
         })
@@ -579,6 +584,205 @@ fn bloco_que_comeca() -> R {
     // o exemplo só tem tarefa na Manhã e na Noite (a Tarde é de Física, sem assunto)
     assert_eq!(atual("2026-12-14T18:59:00")?, None);
     assert_eq!(atual("2026-12-14T19:00:00")?, Some(2));
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+const SEMANA_JSON: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../crates/bosco-nucleo/tests/fixtures/semana.json"
+));
+/// Segunda 11/01/2027, 08:00, na fixture da Semana (Química na terça à tarde).
+const SEG_SEMANA: &str = "2027-01-11T08:00:00";
+const TER: &str = "2027-01-12";
+const QUI: &str = "2027-01-14";
+
+/// O app com o plano da fixture `semana.json` do núcleo, importado num lote.
+fn app_da_semana(nome: &str) -> R<(PathBuf, App<MockRuntime>, WebviewWindow<MockRuntime>)> {
+    let (pasta, mut banco) = banco_vazio(nome)?;
+    banco.importar(Autor::Pessoa, serde_json::from_str(SEMANA_JSON)?)?;
+    let (app, janela) = app(banco, &pasta)?;
+    Ok((pasta, app, janela))
+}
+
+/// O erro que o comando devolve (ele precisa falhar).
+fn recusa(janela: &WebviewWindow<MockRuntime>, cmd: &str, args: Value) -> R<Value> {
+    let pedido = InvokeRequest {
+        cmd: cmd.into(),
+        callback: CallbackFn(0),
+        error: CallbackFn(1),
+        url: ORIGEM_DO_APP.parse()?,
+        body: InvokeBody::Json(args),
+        headers: HeaderMap::default(),
+        invoke_key: INVOKE_KEY.to_string(),
+    };
+    match get_ipc_response(janela, pedido) {
+        Ok(_) => Err(format!("{cmd} devia falhar").into()),
+        Err(e) => Ok(e),
+    }
+}
+
+/// O dia `dia` da `semana` lida em `agora`.
+fn dia_da_semana(janela: &WebviewWindow<MockRuntime>, dia: &str, agora: &str) -> R<Value> {
+    let s = invocar(janela, "semana", json!({ "dia": dia, "agora": agora }))?;
+    Ok(s["dias"]
+        .as_array()
+        .and_then(|ds| ds.iter().find(|d| d["dia"] == dia))
+        .ok_or("dia fora da semana")?
+        .clone())
+}
+
+/// Cada célula do dia como (bloco, conteúdo, nomes das tarefas).
+fn celulas(d: &Value) -> R<Vec<Value>> {
+    Ok(d["celulas"]
+        .as_array()
+        .ok_or("sem células")?
+        .iter()
+        .map(|c| {
+            let nomes: Vec<Value> = c["tarefas"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|t| t["nome"].clone())
+                .collect();
+            json!([c["bloco"], c["conteudo"], nomes])
+        })
+        .collect())
+}
+
+fn conteudo_da_tarde(janela: &WebviewWindow<MockRuntime>) -> R<Value> {
+    let terca = dia_da_semana(janela, TER, SEG_SEMANA)?;
+    Ok(terca["celulas"]
+        .as_array()
+        .and_then(|cs| cs.iter().find(|c| c["bloco"] == 1))
+        .ok_or("sem a tarde")?["conteudo"]
+        .clone())
+}
+
+#[test]
+fn troca_de_celula_de_ponta_a_ponta() -> R {
+    let (pasta, _app, janela) = app_da_semana("troca-celula")?;
+    assert_eq!(conteudo_da_tarde(&janela)?, json!({ "Materia": 3 }));
+    let troca = json!({ "Celula": { "dia": TER, "bloco": 1, "conteudo": { "Materia": 2 } } });
+    let opcoes = invocar(
+        &janela,
+        "alcances",
+        json!({ "troca": troca, "agora": SEG_SEMANA }),
+    )?;
+    let quais: Vec<&Value> = opcoes
+        .as_array()
+        .ok_or("sem opções")?
+        .iter()
+        .map(|o| &o["alcance"])
+        .collect();
+    assert_eq!(quais, ["SoEstaSemana", "AteOFimDaFase", "DaquiPraFrente"]);
+    // a leitura não grava
+    assert_eq!(conteudo_da_tarde(&janela)?, json!({ "Materia": 3 }));
+    let marcada = &opcoes[0];
+    let efeitos = invocar(
+        &janela,
+        "mudar_semana",
+        json!({
+            "mudanca": { "Troca": { "troca": troca, "alcance": marcada["alcance"] } },
+            "agora": SEG_SEMANA,
+        }),
+    )?;
+    // o efeito aplicado é o que a opção mostrou
+    assert_eq!(efeitos, marcada["efeitos"]);
+    assert!(efeitos.as_array().is_some_and(|e| !e.is_empty()));
+    assert_eq!(conteudo_da_tarde(&janela)?, json!({ "Materia": 2 }));
+    let terca = invocar(
+        &janela,
+        "hoje",
+        json!({ "agora": format!("{TER}T05:00:00") }),
+    )?;
+    let tarde = terca["blocos"][1]["tarefas"]
+        .as_array()
+        .ok_or("sem a tarde")?;
+    assert_ne!(tarde.as_slice(), &[] as &[Value]);
+    assert!(tarde.iter().all(|t| t["materia"] == "Física"));
+    assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
+    assert_eq!(conteudo_da_tarde(&janela)?, json!({ "Materia": 3 }));
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn folga_pelo_comando() -> R {
+    let (pasta, _app, janela) = app_da_semana("folga")?;
+    let sab = "2027-01-16";
+    let cores = |janela: &WebviewWindow<MockRuntime>| -> R<Value> {
+        let m = invocar(
+            janela,
+            "mes",
+            json!({ "ano": 2027, "mes": 1, "hoje": &SEG_SEMANA[..10] }),
+        )?;
+        Ok(m["dias"]
+            .as_array()
+            .and_then(|ds| ds.iter().find(|d| d["dia"] == sab))
+            .ok_or("sem o sábado")?["cores"]
+            .clone())
+    };
+    assert_ne!(cores(&janela)?, json!([]));
+    invocar(
+        &janela,
+        "mudar_semana",
+        json!({
+            "mudanca": { "TipoDoDia": { "dia": sab, "tipo": "Folga" } },
+            "agora": SEG_SEMANA,
+        }),
+    )?;
+    assert_eq!(dia_da_semana(&janela, sab, SEG_SEMANA)?["tipo"], "Folga");
+    assert_eq!(cores(&janela)?, json!([]));
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn troca_de_dias_pelo_comando() -> R {
+    let (pasta, _app, janela) = app_da_semana("troca-dias")?;
+    let terca = celulas(&dia_da_semana(&janela, TER, SEG_SEMANA)?)?;
+    let quinta = celulas(&dia_da_semana(&janela, QUI, SEG_SEMANA)?)?;
+    assert_ne!(terca, quinta);
+    invocar(
+        &janela,
+        "mudar_semana",
+        json!({
+            "mudanca": { "Troca": { "troca": { "Dias": { "a": TER, "b": QUI } }, "alcance": "SoEstaSemana" } },
+            "agora": SEG_SEMANA,
+        }),
+    )?;
+    // a terça recebe as matérias e os assuntos que a quinta teria, e a quinta os da terça
+    assert_eq!(celulas(&dia_da_semana(&janela, TER, SEG_SEMANA)?)?, quinta);
+    assert_eq!(celulas(&dia_da_semana(&janela, QUI, SEG_SEMANA)?)?, terca);
+    assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
+    assert_eq!(celulas(&dia_da_semana(&janela, TER, SEG_SEMANA)?)?, terca);
+    assert_eq!(celulas(&dia_da_semana(&janela, QUI, SEG_SEMANA)?)?, quinta);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn bloco_que_comeca_entre_abrir_e_aplicar() -> R {
+    let (pasta, _app, janela) = app_da_semana("bloco-comeca")?;
+    let troca = json!({ "Celula": { "dia": TER, "bloco": 1, "conteudo": { "Materia": 2 } } });
+    // a janela abre às 13:59, antes da Tarde (14:00)
+    let opcoes = invocar(
+        &janela,
+        "alcances",
+        json!({ "troca": troca, "agora": format!("{TER}T13:59:00") }),
+    )?;
+    // e a pessoa aplica às 14:00: o núcleo recusa, com o código que a janela traduz
+    let erro = recusa(
+        &janela,
+        "mudar_semana",
+        json!({
+            "mudanca": { "Troca": { "troca": troca, "alcance": opcoes[0]["alcance"] } },
+            "agora": format!("{TER}T14:00:00"),
+        }),
+    )?;
+    assert_eq!(erro, json!("bloco_ja_comecou"));
+    assert_eq!(conteudo_da_tarde(&janela)?, json!({ "Materia": 3 }));
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }

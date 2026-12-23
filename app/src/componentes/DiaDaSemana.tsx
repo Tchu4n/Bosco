@@ -1,0 +1,252 @@
+import { Paper, Text } from "@mantine/core";
+import {
+  ArrowsClockwiseIcon,
+  CalendarBlankIcon,
+  CalendarXIcon,
+  ExamIcon,
+  PencilSimpleIcon,
+  TimerIcon,
+  type Icon,
+} from "@phosphor-icons/react";
+import type { ReactNode } from "react";
+
+import type {
+  Bloco,
+  CelulaDaSemana,
+  Conteudo,
+  DiaDaSemana_Serialize,
+  MateriaDaSemana,
+} from "../bindings";
+import { periodo, titulo } from "../telas/hoje-do-banco";
+import c from "../telas/Semana.module.css";
+import b from "./Bloco.module.css";
+import { seloDoPeriodo } from "./Bloco";
+import { coresDaMateria, iconeDaMateria } from "./materia";
+import { MenuDaCelula } from "./MenuDaCelula";
+import { Selo } from "./Selo";
+
+const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+/** "Ter 12", a partir de AAAA-MM-DD. */
+const etiqueta = (iso: string) => {
+  const [ano, mes, dia] = iso.split("-").map(Number);
+  return `${SEMANA[new Date(ano, mes - 1, dia).getDay()]} ${dia}`;
+};
+
+type Marca = { nome: string; Icone: Icon; fundo: string; texto: string };
+const REVISAO: Marca = {
+  nome: "Revisão",
+  Icone: ArrowsClockwiseIcon,
+  fundo: "var(--ligado)",
+  texto: "var(--contorno)",
+};
+const SIMULADO: Marca = {
+  nome: "Simulado",
+  Icone: ExamIcon,
+  fundo: "var(--ligado)",
+  texto: "var(--contorno)",
+};
+const atividade = (nome: string): Marca => ({
+  nome,
+  Icone: TimerIcon,
+  fundo: "var(--contorno)",
+  texto: "var(--texto-invertido)",
+});
+
+type Cartao = {
+  chave: string;
+  marca: Marca;
+  assunto?: string;
+  tracejado?: boolean;
+};
+
+/** O que a célula mostra: um cartão por tarefa; sem tarefa, a Revisão, o Simulado ou a atividade fixa.
+ *  Tempo livre e matéria sem assunto não têm cartão. */
+function cartoesDa(celula: CelulaDaSemana): Cartao[] {
+  if (celula.tarefas.length > 0)
+    return celula.tarefas.map((t) => {
+      const cores = coresDaMateria(t.materia_cor);
+      return {
+        chave: `${t.tarefa.assunto}-${t.tarefa.parte}`,
+        marca: {
+          nome: t.materia,
+          Icone: iconeDaMateria(t.materia_icone),
+          fundo: cores.fundo,
+          texto: cores.texto,
+        },
+        assunto: t.nome,
+      };
+    });
+  const conteudo = celula.conteudo;
+  if (conteudo === "Revisao")
+    return [
+      {
+        chave: "revisao",
+        marca: REVISAO,
+        assunto: "Revisão livre",
+        tracejado: true,
+      },
+    ];
+  if (conteudo === "Simulado") return [{ chave: "simulado", marca: SIMULADO }];
+  if (typeof conteudo === "object" && conteudo.AtividadeFixa !== undefined)
+    return [
+      {
+        chave: "fixa",
+        marca: atividade(conteudo.AtividadeFixa),
+        assunto: conteudo.AtividadeFixa,
+      },
+    ];
+  return [];
+}
+
+/** O cartão: a marca da matéria (ícone e cor, nunca só a cor), o nome cortado com "…", o lápis (janela aberta), o selo do bloco e o assunto. */
+function cartao(
+  { chave, marca, assunto, tracejado }: Cartao,
+  bloco: Bloco | undefined,
+  lapis = false,
+): ReactNode {
+  return (
+    <div
+      key={chave}
+      className={c.cartao}
+      data-cartao
+      data-tracejado={tracejado || undefined}
+    >
+      <div className={c.cartaoTopo}>
+        <span
+          className={c.marca}
+          style={{ background: marca.fundo, color: marca.texto }}
+        >
+          <marca.Icone size={10} weight="bold" />
+        </span>
+        <Text className={c.materia} truncate="end" title={marca.nome}>
+          {marca.nome}
+        </Text>
+        {lapis && (
+          <PencilSimpleIcon size={14} className={c.lapis} aria-hidden />
+        )}
+        {bloco && (
+          // o selo do bloco vem do horário de início, como no Hoje; o nome vai para o leitor de tela
+          <span className={c.seloDoBloco} role="img" aria-label={bloco.nome}>
+            <Selo {...seloDoPeriodo[periodo(bloco.inicio)]} tamanho={16} />
+          </span>
+        )}
+      </div>
+      {assunto && (
+        <Text className={c.assunto} lineClamp={2}>
+          {assunto}
+        </Text>
+      )}
+    </div>
+  );
+}
+
+/** O que a tela faz com as células: o menu aberto, a célula com a janela aberta e as escolhas. */
+export type AcoesDaCelula = {
+  menu?: { dia: string; bloco: number };
+  /** `dia:bloco` da célula com "Aplicar a troca" aberta. */
+  editando?: string;
+  aoAbrir: (dia: string, bloco: number) => void;
+  aoFechar: () => void;
+  aoEscolher: (conteudo: Conteudo) => void;
+};
+
+type Props = {
+  dia: DiaDaSemana_Serialize;
+  /** Os blocos do plano (nome e horário), em ordem de bloco. */
+  blocos: Bloco[];
+  /** As matérias e as atividades fixas que o menu da célula oferece (D6). */
+  materias?: MateriaDaSemana[];
+  atividades?: string[];
+  /** A edição das células; sem ela (as páginas de exemplo), nada é clicável. */
+  edicao?: AcoesDaCelula;
+};
+
+/** Um dia da Semana: a coluna com a etiqueta e um cartão por tarefa, ou a coluna do dia especial. Só mostra. */
+export function DiaDaSemana({
+  dia,
+  blocos,
+  materias = [],
+  atividades = [],
+  edicao,
+}: Props) {
+  // o dia especial fica por cima de tudo (R1); depois a reta final; depois o dia fora dos dias de estudo
+  const especial: [string, Icon | undefined] | undefined =
+    dia.tipo === "Folga"
+      ? ["Folga", CalendarXIcon]
+      : dia.tipo === "Simulado"
+        ? ["Simulado", ExamIcon]
+        : dia.reta_final
+          ? ["Reta final · só simulados", ExamIcon]
+          : !dia.de_estudo
+            ? ["Livre", undefined]
+            : undefined;
+  // no dia especial ficam só os blocos com feitas ou presas (D3)
+  const celulas = especial
+    ? dia.celulas.filter((x) => x.tarefas.length > 0)
+    : dia.celulas;
+  const Icone = especial?.[1];
+  return (
+    <Paper
+      component="section"
+      aria-label={titulo(dia.dia)}
+      className={[b.bloco, c.dia].join(" ")}
+      data-agora={dia.hoje || undefined}
+      aria-current={dia.hoje ? "date" : undefined}
+    >
+      <div className={b.etiqueta}>
+        <Selo
+          Icone={CalendarBlankIcon}
+          cor={dia.hoje ? "var(--selo-manha)" : "var(--selo-calendario)"}
+        />
+        {etiqueta(dia.dia)}
+      </div>
+      {/* o lugar da alça de arrastar o dia */}
+      <div className={c.alca} />
+      {celulas.map((x) => {
+        const chave = `${dia.dia}:${x.bloco}`;
+        const editando = edicao?.editando === chave;
+        const cartoes = cartoesDa(x).map((k, i) =>
+          cartao(k, blocos[x.bloco], editando && i === 0),
+        );
+        // o passado e o bloco que já começou não são editáveis (o núcleo diz); a coluna especial não tem alvo
+        if (!edicao || !x.editavel || especial)
+          return (
+            <div key={x.bloco} className={c.celula}>
+              {cartoes}
+            </div>
+          );
+        return (
+          <MenuDaCelula
+            key={x.bloco}
+            dia={dia.dia}
+            celula={x}
+            bloco={blocos[x.bloco]?.nome ?? ""}
+            materias={materias}
+            atividades={atividades}
+            aberto={
+              edicao.menu?.dia === dia.dia && edicao.menu.bloco === x.bloco
+            }
+            editando={editando}
+            aoAbrir={() => edicao.aoAbrir(dia.dia, x.bloco)}
+            aoFechar={edicao.aoFechar}
+            aoEscolher={edicao.aoEscolher}
+          >
+            {cartoes.length > 0 ? cartoes : null}
+          </MenuDaCelula>
+        );
+      })}
+      {especial &&
+        (dia.tipo === "Simulado" ? (
+          <div className={c.simulado} data-simulado>
+            <ExamIcon size={22} />
+            <Text className={c.simuladoTitulo}>Simulado</Text>
+          </div>
+        ) : (
+          <div className={c.tracejado} data-tracejado>
+            {Icone && <Icone size={22} />}
+            <Text className={c.livre}>{especial[0]}</Text>
+          </div>
+        ))}
+    </Paper>
+  );
+}
