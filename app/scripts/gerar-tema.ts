@@ -73,6 +73,8 @@ export const tema = createTheme({
   defaultRadius: 'xl',
   // Foco do DESIGN.md (anel navy tracejado) em toda peça do Mantine; a regra fica em global.css.
   focusClassName: 'foco',
+  // prefers-reduced-motion: Modal, Popover e afins ficam sem transição (HANDOFF), num lugar só.
+  respectReducedMotion: true,
 });
 
 // Fundo e texto do app saem dos tokens, pelo resolvedor de variáveis do Mantine.

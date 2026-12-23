@@ -1,8 +1,10 @@
 pub mod banco;
 pub mod exemplo;
+pub mod mes;
 pub mod modelo;
 pub mod modelos;
 pub mod motor;
+pub mod ontem;
 pub mod operacoes;
 pub mod rascunho;
 pub mod tabelas;

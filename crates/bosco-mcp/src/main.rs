@@ -88,7 +88,13 @@ impl Bosco {
         let n = p.nomes.len();
         let lote = self
             .travar("criar_assuntos")?
-            .criar_assuntos(Autor::IaMcp, &p.materia, p.nomes, p.blocos)
+            .criar_assuntos(
+                Autor::IaMcp,
+                &p.materia,
+                p.nomes,
+                p.blocos,
+                jiff::ZonedDateTime::now().datetime(),
+            )
             .map_err(|e| registrar("criar_assuntos", "criar os assuntos", &e))?;
         Ok(format!(
             "{n} assuntos criados em \"{}\" (lote {lote})",

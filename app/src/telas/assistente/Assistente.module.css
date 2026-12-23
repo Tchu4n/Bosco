@@ -1,5 +1,6 @@
 /* Medidas de "Assistente — 3 Matérias" (1440 × 900): perguntas em 860, margem de 64, prévia no resto. */
 .tela {
+  position: relative;
   display: grid;
   grid-template-columns: 860px minmax(0, 1fr);
   min-height: 100vh;
@@ -419,4 +420,17 @@
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+/* A barra da janela: o canto de cima da prévia, para arrastar e para os 3 botões (no fim da barra). */
+.janela {
+  position: absolute;
+  inset: 0 0 auto 860px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 11px;
+  height: 56px;
+  padding-inline: 0 18px;
 }

@@ -24,6 +24,7 @@ tags: [sistema, glossario]
 | **Curso** | Origem de uma fila, importada de um cronograma (lista colada, planilha, texto ou PDF). |
 | **Tarefa** | Um assunto encaixado num bloco de um dia: Pendente, Atual, Feita ou Atrasada. |
 | **Atrasada** | Tarefa arrastada de um bloco anterior do mesmo dia. |
+| **Tarefa presa** | Parte de um assunto presa a um dia e bloco, fora do fluxo da fila. Não é arrastada. |
 | **Assunto adiado** | Assunto adiado 3 vezes seguidas; ganha um card com saídas. Chamado de "assunto emperrado" até 2026-12-14. |
 | **Revisão sugerida** | Sugestão do que revisar num bloco de revisão (mais erros, revisões pendentes, semana anterior). |
 | **Dia completo** | Dia em que tudo o que foi proposto foi feito no mesmo dia; fica dourado. |

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { commands, type Conferencia_Serialize, type Previa_Serialize, type Rascunho_Serialize } from '../../bindings';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
+import { BotoesDaJanela } from '../../componentes/BotoesDaJanela';
 import c from './Assistente.module.css';
 import { Assuntos } from './Assuntos';
 import { Datas } from './Datas';
@@ -198,8 +199,11 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
 
   return (
     <div className={c.tela}>
+      <div className={c.janela} data-tauri-drag-region>
+        <BotoesDaJanela />
+      </div>
       <div className={c.perguntas} onBlurCapture={() => void gravador.descarregar()}>
-        <header className={c.topo}>
+        <header className={c.topo} data-tauri-drag-region>
           {resumo ? (
             <span className={c.indicador}>Tudo pronto</span>
           ) : (

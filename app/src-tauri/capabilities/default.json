@@ -1,7 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "A janela principal: só o que o assistente precisa para esperar a gravação ao fechar (ouvir o pedido de fechar e fechar a janela).",
+  "description": "A janela principal: esperar a gravação ao fechar (assistente) e os botões da barra de título própria (minimizar, maximizar, fechar, arrastar).",
   "windows": ["main"],
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "core:window:allow-destroy"]
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "core:window:allow-destroy",
+    "core:window:allow-minimize", "core:window:allow-toggle-maximize", "core:window:allow-internal-toggle-maximize", "core:window:allow-close", "core:window:allow-start-dragging", "core:window:allow-is-maximized"]
 }

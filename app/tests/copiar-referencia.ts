@@ -6,6 +6,8 @@ export default function copiarReferencia() {
   // o Playwright troca espaços e travessões do nome do snapshot por hífens: a cópia leva um nome simples.
   for (const [origem, nome] of [
     ['Hoje.png', 'Hoje.png'],
+    ['Hoje — 14_05, manhã não terminou.png', 'hoje-1405.png'],
+    ['Hoje — ficou de ontem.png', 'hoje-ficou-de-ontem.png'],
     ['Hoje — vazio.png', 'vazio.png'],
     ['Hoje — vazio, configuração pela metade.png', 'vazio-rascunho.png'],
     ['Assistente — 3 Matérias.png', 'assistente-materias.png'],

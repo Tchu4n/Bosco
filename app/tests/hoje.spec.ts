@@ -156,3 +156,26 @@ test('o aviso some quando outra conexão grava (a IA), para o Desfazer não desf
   await page.evaluate(() => (window as unknown as { __gravarFora: () => void }).__gravarFora());
   await expect(page.getByRole('status')).toBeEmpty();
 });
+
+// Plano 3, revisão final: o toast do arrasto não passa por cima do "Ficou de ontem" (nem fica
+// clicável atrás dele), e o que a resposta da janela resolveu não vira toast velho depois.
+test('com o Ficou de ontem aberto o toast do arrasto espera; depois da resposta, o toast velho some', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?ficou');
+  const janela = page.getByRole('dialog');
+  await expect(janela).toContainText('Ficou de ontem');
+  await expect(caixa(page, 'Porcentagem')).toBeVisible(); // o dia já foi lido, com o arrasto
+  await expect(page.getByText('Manhã não terminou · Porcentagem foi para Tarde')).toHaveCount(0);
+  await janela.getByRole('button', { name: 'Aplicar' }).click();
+  await expect(janela).toBeHidden();
+  await page.waitForTimeout(1500); // alguns ciclos de leitura
+  await expect(page.getByText('Manhã não terminou · Porcentagem foi para Tarde')).toHaveCount(0);
+  expect(await chamadas(page)).not.toContain('prender_no_bloco');
+});
+
+test('a falha do Ficou de ontem fica na tela, e o dia aparece mesmo assim', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?ficoufalha');
+  await expect(caixa(page, 'Porcentagem')).toBeVisible();
+  await expect(page.getByText('o banco não pôde ser lido')).toBeVisible();
+  await page.waitForTimeout(1500); // a releitura seguinte não apaga
+  await expect(page.getByText('o banco não pôde ser lido')).toBeVisible();
+});

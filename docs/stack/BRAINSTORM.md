@@ -2,7 +2,7 @@
 title: "Brainstorm: escolha da stack"
 date: 2026-12-14
 tags: [stack, arquitetura, decisao]
-status: proposta (revisada em 2026-12-14 com as respostas do dono)
+status: concluído (a decisão está em decisoes/2026-12-14-stack.md)
 ---
 
 # Brainstorm: escolha da stack

@@ -23,6 +23,7 @@ test-results/
 
 # Dados locais do app em desenvolvimento (nunca dados reais da cliente)
 *.db
+!crates/bosco-nucleo/tests/fixtures/*.db
 *.db-shm
 *.db-wal
 *.sqlite

@@ -1,0 +1,89 @@
+.popover {
+  padding: 14px 16px 12px;
+  border-radius: 22px;
+  border: 0;
+  background: var(--fundo-superficie);
+  box-shadow:
+    inset 0 0 0 1.5px var(--contorno),
+    3px 3px 0 0 var(--contorno);
+}
+
+.grade {
+  width: 288px;
+}
+
+.topo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.titulo {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--texto-primario);
+}
+
+.semana {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  row-gap: 6px;
+  justify-items: center;
+}
+
+.letra {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--texto-secundario);
+}
+
+.dia {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 99px;
+  background: var(--dia-fundo);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--texto-primario);
+}
+
+button.dia {
+  padding: 0;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+button.dia:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* o hoje: contorno (a cor nunca é a única pista; o nome acessível diz "hoje") */
+.dia[data-hoje='true'] {
+  box-shadow: inset 0 0 0 2px var(--contorno);
+}
+
+.pontos {
+  position: absolute;
+  bottom: -4px;
+  display: flex;
+  gap: 2px;
+}
+
+.ponto {
+  width: 4px;
+  height: 4px;
+  border-radius: 99px;
+}
+
+.erro {
+  font-size: 12px;
+  color: var(--alerta-cor);
+}

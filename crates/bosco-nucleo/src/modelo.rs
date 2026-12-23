@@ -144,6 +144,21 @@ pub struct Tarefa {
     pub parte: u8,
 }
 
+/// Uma parte de assunto presa a um dia e bloco: sai do fluxo da fila e o motor a põe ali
+/// (decisão D2 do plano 3). `parte` conta de 1, como em `Tarefa`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Agendada {
+    pub assunto: AssuntoId,
+    pub parte: u8,
+    pub dia: Date,
+    pub bloco: u8,
+    /// A duração do bloco para o qual a tarefa foi planejada; 0 (operação gravada antes de o
+    /// campo existir) vale a duração do bloco em que ela está presa.
+    #[serde(default)]
+    pub minutos: u16,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Plano {
     /// Como a pessoa chama o plano; vazio nos estados gravados antes de o nome existir.
@@ -173,6 +188,15 @@ pub struct Plano {
     /// `tempo_livre_blocos_semana`, que é ignorado: vira 0 (decisão D2 do plano 2).
     #[serde(default)]
     pub tempo_livre_minutos_semana: u16,
+    /// Em ordem; no máximo uma por (assunto, parte).
+    #[serde(default)]
+    pub agendadas: Vec<Agendada>,
+    /// Os dias dourados, em ordem.
+    #[serde(default)]
+    pub dias_completos: Vec<Date>,
+    /// O último dia cujas tarefas abertas já foram respondidas no "Ficou de ontem".
+    #[serde(default)]
+    pub dia_resolvido: Option<Date>,
 }
 
 /// O estado que o motor recebe e as operações alteram. As `feitas` já vivem no `Plano`,

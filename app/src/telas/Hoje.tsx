@@ -1,5 +1,5 @@
 import { Paper, Text, Title } from '@mantine/core';
-import { CalendarBlankIcon, SunIcon, TimerIcon, type Icon } from '@phosphor-icons/react';
+import { CalendarBlankIcon, MoonIcon, SunHorizonIcon, SunIcon, TimerIcon, type Icon } from '@phosphor-icons/react';
 
 import { Bloco } from '../componentes/Bloco';
 import { Casca } from './Casca';
@@ -21,7 +21,7 @@ export function Hoje({ dados, aoDesfazer, aoRefazer, aviso }: Props) {
   const pilulas: [string, Icon][] = dados.pilulas
     ? [
         [dados.pilulas.semana, CalendarBlankIcon],
-        [dados.pilulas.bloco, SunIcon],
+        [dados.pilulas.bloco, { manha: SunIcon, tarde: SunHorizonIcon, noite: MoonIcon }[dados.pilulas.periodo ?? 'manha']],
         [dados.pilulas.retaFinal, TimerIcon],
       ]
     : [];
@@ -34,7 +34,12 @@ export function Hoje({ dados, aoDesfazer, aoRefazer, aviso }: Props) {
           </Title>
           {dados.saudacao && (
             <Text className={c.saudacao}>
-              <strong>{dados.saudacao}</strong> {dados.mensagem}
+              <strong>{dados.saudacao}</strong>{dados.mensagem && (
+                <>
+                  {' '}
+                  <span className={c.mensagem}>{dados.mensagem}</span>
+                </>
+              )}
             </Text>
           )}
         </div>

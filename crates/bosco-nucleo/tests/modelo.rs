@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::modelo::{
-    Aniversario, Assunto, AssuntoId, Bloco, Estado, MateriaId, Perfil, Plano, TipoAssunto,
+    Agendada, Aniversario, Assunto, AssuntoId, Bloco, Estado, MateriaId, Perfil, Plano, TipoAssunto,
 };
 use bosco_nucleo::motor::encaixar;
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
@@ -325,5 +325,61 @@ fn modelo_novo_vai_e_volta_em_json() -> R {
     assert!(json.contains(r#""inicio":"06:00:00""#), "{json}");
     assert!(json.contains(r#""dias_ativos":[1,2,3,4,5,6]"#), "{json}");
     assert_eq!(serde_json::from_str::<Plano>(&json)?, estado);
+    Ok(())
+}
+
+#[test]
+fn validar_agendar() -> R {
+    let estado = exemplo_aplicado()?;
+    // o assunto 1 do exemplo tem 1 bloco; o plano vai de 14/12/2026 a 8/8/2027, com 3 blocos
+    let boa = Agendada {
+        assunto: AssuntoId(1),
+        parte: 1,
+        dia: date(2026, 12, 15),
+        bloco: 2,
+        minutos: 0,
+    };
+    assert!(Operacao::Agendar(boa).validar(&estado).is_ok());
+    let recusa = |a: Agendada| Operacao::Agendar(a).validar(&estado);
+    assert!(matches!(
+        recusa(Agendada {
+            assunto: AssuntoId(99),
+            ..boa
+        }),
+        Err(Erro::AssuntoInexistente(AssuntoId(99)))
+    ));
+    assert!(matches!(
+        recusa(Agendada { parte: 2, ..boa }),
+        Err(Erro::ParteInexistente(_))
+    ));
+    assert!(matches!(
+        recusa(Agendada { parte: 0, ..boa }),
+        Err(Erro::ParteInexistente(_))
+    ));
+    assert!(matches!(
+        recusa(Agendada { bloco: 3, ..boa }),
+        Err(Erro::BlocoInexistente(3))
+    ));
+    for dia in [date(2026, 12, 13), date(2027, 8, 9)] {
+        assert!(matches!(
+            recusa(Agendada { dia, ..boa }),
+            Err(Erro::DiaForaDoPlano(_))
+        ));
+    }
+    // as pontas do plano valem
+    assert!(
+        recusa(Agendada {
+            dia: date(2026, 12, 14),
+            ..boa
+        })
+        .is_ok()
+    );
+    assert!(
+        recusa(Agendada {
+            dia: date(2027, 8, 8),
+            ..boa
+        })
+        .is_ok()
+    );
     Ok(())
 }

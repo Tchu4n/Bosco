@@ -6,12 +6,13 @@ use std::error::Error;
 
 use bosco_nucleo::exemplo;
 use bosco_nucleo::modelo::{
-    Celula, Conteudo, Estado, Fase, Materia, MateriaId, Plano, Tarefa, TipoAssunto, TipoFase,
+    Agendada, Assunto, AssuntoId, Celula, Conteudo, Estado, Fase, Materia, MateriaId, Plano,
+    Tarefa, TipoAssunto, TipoFase,
 };
 use bosco_nucleo::modelos::{blocos_padrao, dias_padrao};
-use bosco_nucleo::motor::{self, EstadoTarefa, Situacao};
+use bosco_nucleo::motor::{self, Arrasto, BlocoDoDia, EstadoTarefa, Situacao};
 use bosco_nucleo::operacoes::Operacao;
-use jiff::civil::{Weekday, date, datetime};
+use jiff::civil::{Weekday, date, datetime, time};
 
 fn exemplo_pronto() -> Result<Estado, Box<dyn Error>> {
     let mut estado = Plano::default();
@@ -74,6 +75,7 @@ fn sem_plano() {
     assert_eq!(h.situacao, Situacao::SemPlano);
     assert_eq!(h.blocos.len(), 0);
     assert_eq!(h.inicio_do_plano, None);
+    assert_eq!(h.nome, "");
 }
 
 #[test]
@@ -82,6 +84,7 @@ fn dia_de_estudo_com_atual() -> R {
     // segunda-feira às 07:00: dentro da Manhã
     let h = motor::hoje(&plano, datetime(2026, 12, 14, 7, 0, 0, 0));
     assert_eq!(h.situacao, Situacao::DiaDeEstudo);
+    assert_eq!(h.nome, plano.perfil.nome);
     let nomes: Vec<_> = h.blocos.iter().map(|b| b.nome.as_str()).collect();
     assert_eq!(nomes, ["Manhã", "Tarde", "Noite"]);
     let manha = &h.blocos[0];
@@ -216,6 +219,216 @@ fn depois_do_limite() -> R {
     Ok(())
 }
 
+/// O exemplo com um assunto de Física, para a Tarde de segunda (2026-12-14) ter tarefa:
+/// Manhã = assunto 1 (Matemática), Tarde = assunto 6 (Física), Noite = assunto 5 (Biologia).
+fn exemplo_com_tarde() -> Result<Estado, Box<dyn Error>> {
+    let mut plano = exemplo_pronto()?;
+    Operacao::CriarAssunto(Assunto {
+        id: AssuntoId(6),
+        materia: MateriaId(2),
+        nome: "Fundamentos da termologia".into(),
+        blocos: 1,
+        adiamentos: 0,
+        tipo: TipoAssunto::Aula,
+    })
+    .aplicar(&mut plano)?;
+    Ok(plano)
+}
+
+const MANHA: u8 = 0;
+const TARDE: u8 = 1;
+
+fn marcar(plano: &mut Plano, bloco: u8, assunto: u32) -> R {
+    Operacao::MarcarFeita(Tarefa {
+        dia: date(2026, 12, 14),
+        bloco,
+        assunto: AssuntoId(assunto),
+        parte: 1,
+    })
+    .aplicar(plano)?;
+    Ok(())
+}
+
+fn assuntos(b: &BlocoDoDia) -> Vec<u32> {
+    b.tarefas.iter().map(|t| t.assunto.0).collect()
+}
+
+#[test]
+fn agendada_sai_da_fila() -> R {
+    let mut plano = exemplo_pronto()?;
+    // Matemática na Manhã: 1 na seg 14, 2 na ter 15, 3 na qua 16, 4 na qui 17
+    Operacao::Agendar(Agendada {
+        assunto: AssuntoId(3),
+        parte: 1,
+        dia: date(2026, 12, 19),
+        bloco: TARDE,
+        minutos: 0,
+    })
+    .aplicar(&mut plano)?;
+    let enc = motor::encaixar(&plano, date(2026, 12, 14));
+    let onde = |id: u32| {
+        enc.tarefas
+            .iter()
+            .filter(|t| t.assunto == AssuntoId(id))
+            .map(|t| (t.dia, t.bloco))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(onde(3), [(date(2026, 12, 19), TARDE)]);
+    assert_eq!(onde(4), [(date(2026, 12, 16), MANHA)]);
+    // sábado à tarde ela aparece lá (depois da Atrasada da manhã), e a Física sem assunto
+    // continua avisada
+    let h = motor::hoje(&plano, datetime(2026, 12, 19, 14, 30, 0, 0));
+    assert_eq!(assuntos(&h.blocos[1]), [1, 3]);
+    assert_eq!(h.blocos[1].tarefas[1].estado, EstadoTarefa::Atual);
+    assert_eq!(h.blocos[1].sem_assuntos.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn agendada_de_assunto_removido_e_ignorada() -> R {
+    let mut plano = exemplo_pronto()?;
+    plano.agendadas.push(Agendada {
+        assunto: AssuntoId(99),
+        parte: 1,
+        dia: date(2026, 12, 14),
+        bloco: TARDE,
+        minutos: 0,
+    });
+    let enc = motor::encaixar(&plano, date(2026, 12, 14));
+    assert!(enc.tarefas.iter().all(|t| t.assunto != AssuntoId(99)));
+    Ok(())
+}
+
+#[test]
+fn atrasada_vai_para_o_proximo_bloco() -> R {
+    let plano = exemplo_com_tarde()?;
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 14, 5, 0, 0));
+    let (manha, tarde) = (&h.blocos[0], &h.blocos[1]);
+    assert_eq!(manha.tarefas, []);
+    assert_eq!(assuntos(tarde), [1, 6]);
+    let atrasada = &tarde.tarefas[0];
+    assert_eq!(atrasada.estado, EstadoTarefa::Atrasada);
+    assert_eq!(atrasada.origem.as_deref(), Some("Manhã"));
+    assert_eq!(atrasada.bloco, TARDE);
+    assert_eq!(tarde.tarefas[1].estado, EstadoTarefa::Atual);
+    assert_eq!(tarde.tarefas[1].origem, None);
+    assert_eq!(tarde.cronometro_desde, Some(time(14, 0, 0, 0)));
+    assert_eq!(
+        h.arrastadas,
+        [Arrasto {
+            tarefa: Tarefa {
+                dia: date(2026, 12, 14),
+                bloco: MANHA,
+                assunto: AssuntoId(1),
+                parte: 1,
+            },
+            nome: "Razão e proporção — aulas 1 a 4".into(),
+            de: "Manhã".into(),
+            para: "Tarde".into(),
+        }]
+    );
+    Ok(())
+}
+
+#[test]
+fn ultimo_bloco_nao_arrasta() -> R {
+    let plano = exemplo_com_tarde()?;
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 22, 0, 0, 0));
+    let noite = &h.blocos[2];
+    let bio = noite.tarefas.iter().find(|t| t.assunto == AssuntoId(5));
+    assert_eq!(bio.map(|t| t.estado), Some(EstadoTarefa::Pendente));
+    assert_eq!(bio.and_then(|t| t.origem.clone()), None);
+    assert!(
+        h.arrastadas
+            .iter()
+            .all(|a| a.tarefa.assunto != AssuntoId(5))
+    );
+    // as abertas da Manhã e da Tarde também terminam na Noite
+    assert_eq!(assuntos(noite), [1, 6, 5]);
+    Ok(())
+}
+
+#[test]
+fn presa_nao_arrasta() -> R {
+    let mut plano = exemplo_com_tarde()?;
+    Operacao::Agendar(Agendada {
+        assunto: AssuntoId(1),
+        parte: 1,
+        dia: date(2026, 12, 14),
+        bloco: MANHA,
+        minutos: 0,
+    })
+    .aplicar(&mut plano)?;
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 11, 0, 0, 0));
+    assert_eq!(assuntos(&h.blocos[0]), [1]);
+    assert_eq!(h.blocos[0].tarefas[0].estado, EstadoTarefa::Pendente);
+    assert_eq!(assuntos(&h.blocos[1]), [6]);
+    assert_eq!(h.arrastadas, []);
+    Ok(())
+}
+
+#[test]
+fn atrasada_feita_fica_na_tarde() -> R {
+    let mut plano = exemplo_com_tarde()?;
+    marcar(&mut plano, TARDE, 1)?;
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 14, 5, 0, 0));
+    let (manha, tarde) = (&h.blocos[0], &h.blocos[1]);
+    assert_eq!(manha.tarefas, []);
+    assert_eq!(manha.minutos_planejados, 0);
+    assert_eq!(assuntos(tarde), [1, 6]);
+    assert_eq!(tarde.tarefas[0].estado, EstadoTarefa::Feita);
+    assert_eq!(tarde.tarefas[1].estado, EstadoTarefa::Atual);
+    assert_eq!(h.arrastadas, []);
+    // marcar não muda a conta: ela segue com a duração da Manhã, para a qual foi planejada
+    assert_eq!(tarde.tarefas[0].minutos, 290);
+    assert_eq!(tarde.minutos_planejados, 290 + 240);
+    assert_eq!(tarde.minutos_feitos, 290);
+    // e não é posta de novo em lugar nenhum: o 2 de Matemática fica na terça
+    let enc = motor::encaixar(&plano, date(2026, 12, 14));
+    assert_eq!(
+        enc.tarefas
+            .iter()
+            .filter(|t| t.assunto == AssuntoId(1))
+            .count(),
+        1
+    );
+    assert!(
+        enc.tarefas
+            .iter()
+            .any(|t| t.assunto == AssuntoId(2) && t.dia == date(2026, 12, 15))
+    );
+    Ok(())
+}
+
+#[test]
+fn rodape_estoura() -> R {
+    let plano = exemplo_com_tarde()?;
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 14, 5, 0, 0));
+    let tarde = &h.blocos[1];
+    assert_eq!(tarde.minutos_planejados, 290 + 240);
+    assert_eq!(tarde.minutos_feitos, 0);
+    assert_eq!(tarde.tarefas[0].minutos, 290);
+    assert_eq!(tarde.tarefas[1].minutos, 240);
+    Ok(())
+}
+
+#[test]
+fn cronometro_so_com_atual() -> R {
+    let mut plano = exemplo_com_tarde()?;
+    // entre blocos
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 12, 0, 0, 0));
+    assert!(h.blocos.iter().all(|b| b.cronometro_desde.is_none()));
+    // bloco todo feito
+    marcar(&mut plano, TARDE, 1)?;
+    marcar(&mut plano, TARDE, 6)?;
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 15, 0, 0, 0));
+    let tarde = &h.blocos[1];
+    assert!(tarde.agora);
+    assert_eq!(tarde.cronometro_desde, None);
+    assert_eq!(tarde.minutos_feitos, tarde.minutos_planejados);
+    Ok(())
+}
+
 #[test]
 fn materia_sem_assuntos() {
     // segunda às 07:00, plano do zero: nada a encaixar, e a tela diz de quem
@@ -233,4 +446,207 @@ fn materia_sem_assuntos() {
     assert_eq!(quem(1), [(MateriaId(2), "Redação")]);
     assert_eq!(h.blocos[2].sem_assuntos.len(), 0);
     assert!(h.blocos[0].agora);
+}
+
+#[test]
+fn agendada_em_dia_livre_aparece() -> R {
+    let mut plano = exemplo_pronto()?;
+    // domingo não é dia de estudo; o "Ficou de ontem" pôs o assunto 3 na tarde dele
+    Operacao::Agendar(Agendada {
+        assunto: AssuntoId(3),
+        parte: 1,
+        dia: date(2026, 12, 20),
+        bloco: TARDE,
+        minutos: 0,
+    })
+    .aplicar(&mut plano)?;
+    let h = motor::hoje(&plano, datetime(2026, 12, 20, 15, 0, 0, 0));
+    assert_eq!(h.situacao, Situacao::DiaDeEstudo);
+    assert_eq!(h.blocos.len(), 1);
+    let tarde = &h.blocos[0];
+    assert_eq!(tarde.nome, "Tarde");
+    assert_eq!(assuntos(tarde), [3]);
+    assert_eq!(tarde.tarefas[0].bloco, TARDE);
+    assert_eq!(tarde.tarefas[0].estado, EstadoTarefa::Atual);
+    assert_eq!(tarde.sem_assuntos.len(), 0);
+    // o domingo seguinte, sem agendada, continua livre e vazio
+    let h = motor::hoje(&plano, datetime(2026, 12, 27, 15, 0, 0, 0));
+    assert_eq!(h.situacao, Situacao::DiaLivre);
+    assert_eq!(h.blocos.len(), 0);
+    Ok(())
+}
+
+/// Matemática na Manhã e na Tarde de segunda: assunto 1 na Manhã, 2 na Tarde. Às 14:05 o 1 é
+/// Atrasada na Tarde; marcado ali (grava com a Tarde, R3), ele devolve a Manhã para a qual foi
+/// planejado, e o 2 segue Atual da Tarde: nada é arrastado de novo.
+#[test]
+fn atrasada_feita_com_dois_blocos_da_materia_nao_arrasta_a_seguinte() -> R {
+    let mut plano = exemplo_pronto()?;
+    if let Some(grade) = plano.fases[0].grade.as_mut() {
+        for c in grade
+            .iter_mut()
+            .filter(|c| c.dia_semana == Weekday::Monday && c.bloco == TARDE)
+        {
+            c.conteudo = Conteudo::Materia(MateriaId(1));
+        }
+    }
+    let agora = datetime(2026, 12, 14, 14, 5, 0, 0);
+    let h = motor::hoje(&plano, agora);
+    assert_eq!(assuntos(&h.blocos[1]), [1, 2]);
+    assert_eq!(h.blocos[1].tarefas[0].estado, EstadoTarefa::Atrasada);
+
+    marcar(&mut plano, TARDE, 1)?;
+    let h = motor::hoje(&plano, agora);
+    let (manha, tarde) = (&h.blocos[0], &h.blocos[1]);
+    assert_eq!(manha.tarefas, []);
+    assert_eq!(assuntos(tarde), [1, 2]);
+    assert_eq!(tarde.tarefas[0].estado, EstadoTarefa::Feita);
+    assert_eq!(tarde.tarefas[1].estado, EstadoTarefa::Atual);
+    assert_eq!(tarde.tarefas[1].origem, None);
+    assert_eq!(tarde.cronometro_desde, Some(time(14, 0, 0, 0)));
+    assert_eq!(h.arrastadas, []);
+    // a feita conta a Manhã, para a qual foi planejada
+    assert_eq!(tarde.tarefas[0].minutos, 290);
+    Ok(())
+}
+
+/// Matemática na Manhã (1) e na Tarde (2). Às 10:00 ela marca o 2 adiantado, na Tarde: ele fica
+/// com a Tarde e o 1 continua o Atual da Manhã, com o cronômetro.
+#[test]
+fn marcar_adiantada_nao_tira_a_atual_do_bloco() -> R {
+    let mut plano = exemplo_pronto()?;
+    if let Some(grade) = plano.fases[0].grade.as_mut() {
+        for c in grade
+            .iter_mut()
+            .filter(|c| c.dia_semana == Weekday::Monday && c.bloco == TARDE)
+        {
+            c.conteudo = Conteudo::Materia(MateriaId(1));
+        }
+    }
+    marcar(&mut plano, TARDE, 2)?;
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 10, 0, 0, 0));
+    let (manha, tarde) = (&h.blocos[0], &h.blocos[1]);
+    assert_eq!(assuntos(manha), [1]);
+    assert_eq!(manha.tarefas[0].estado, EstadoTarefa::Atual);
+    assert_eq!(manha.cronometro_desde, Some(time(6, 0, 0, 0)));
+    assert_eq!(assuntos(tarde), [2]);
+    assert_eq!(tarde.tarefas[0].estado, EstadoTarefa::Feita);
+    assert_eq!(tarde.tarefas[0].minutos, 240);
+    assert_eq!(h.arrastadas, []);
+    Ok(())
+}
+
+/// Duas tarefas de 70 min presas na Tarde de 4 h: o rodapé soma 2h20, não 8h. A agendada antiga
+/// (minutos 0) vale a duração do bloco.
+#[test]
+fn presas_contam_os_minutos_planejados() -> R {
+    let mut plano = exemplo_pronto()?;
+    for (assunto, minutos) in [(3, 70), (4, 70)] {
+        Operacao::Agendar(Agendada {
+            assunto: AssuntoId(assunto),
+            parte: 1,
+            dia: date(2026, 12, 14),
+            bloco: TARDE,
+            minutos,
+        })
+        .aplicar(&mut plano)?;
+    }
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 7, 0, 0, 0));
+    let tarde = &h.blocos[1];
+    assert_eq!(assuntos(tarde), [3, 4]);
+    assert!(tarde.tarefas.iter().all(|t| t.minutos == 70));
+    assert_eq!(tarde.minutos_planejados, 140);
+
+    plano.agendadas[1].minutos = 0;
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 7, 0, 0, 0));
+    assert_eq!(h.blocos[1].minutos_planejados, 70 + 240);
+    Ok(())
+}
+
+fn com_nome(mut plano: Plano, nome: &str) -> Plano {
+    plano.perfil.nome = nome.into();
+    plano
+}
+
+#[test]
+fn saudacao_muda_com_a_hora_e_leva_o_nome() {
+    let plano = com_nome(plano_sem_assuntos(), "Fulana");
+    let saudacao = |h, m| motor::hoje(&plano, datetime(2026, 12, 14, h, m, 0, 0)).saudacao;
+    assert_eq!(saudacao(0, 0), "Bom dia, Fulana");
+    assert_eq!(saudacao(11, 59), "Bom dia, Fulana");
+    assert_eq!(saudacao(12, 0), "Boa tarde, Fulana");
+    assert_eq!(saudacao(17, 59), "Boa tarde, Fulana");
+    assert_eq!(saudacao(18, 0), "Boa noite, Fulana");
+    assert_eq!(saudacao(23, 59), "Boa noite, Fulana");
+}
+
+#[test]
+fn saudacao_sem_nome_nao_tem_virgula() {
+    let h = motor::hoje(&Plano::default(), datetime(2026, 12, 14, 19, 0, 0, 0));
+    assert_eq!(h.saudacao, "Boa noite");
+    let plano = com_nome(plano_sem_assuntos(), "");
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 7, 0, 0, 0));
+    assert_eq!(h.saudacao, "Bom dia");
+}
+
+#[test]
+fn mensagem_com_bloco_em_andamento() -> R {
+    let h = motor::hoje(&exemplo_pronto()?, datetime(2026, 12, 14, 7, 0, 0, 0));
+    assert_eq!(h.mensagem, "— Manhã já começou.");
+    Ok(())
+}
+
+#[test]
+fn mensagem_com_arrasto() -> R {
+    let h = motor::hoje(&exemplo_com_tarde()?, datetime(2026, 12, 14, 14, 5, 0, 0));
+    assert_eq!(
+        h.mensagem,
+        "— Manhã não fechou: Razão e proporção — aulas 1 a 4 foi para Tarde."
+    );
+    Ok(())
+}
+
+#[test]
+fn mensagem_depois_do_ultimo_bloco() {
+    let h = motor::hoje(&plano_sem_assuntos(), datetime(2026, 12, 14, 22, 0, 0, 0));
+    assert_eq!(h.mensagem, "— os blocos de hoje já fecharam.");
+}
+
+#[test]
+fn mensagem_vazia_entre_blocos_e_fora_de_dia_de_estudo() -> R {
+    // 12:00, entre a Manhã e a Tarde, sem nada aberto
+    let h = motor::hoje(&plano_sem_assuntos(), datetime(2026, 12, 14, 12, 0, 0, 0));
+    assert_eq!(h.mensagem, "");
+    // dia livre, antes do início e sem plano: a tela usa as frases próprias
+    let plano = com_nome(exemplo_pronto()?, "Fulana");
+    for dia in [date(2026, 12, 13), date(2026, 12, 1), date(2028, 1, 1)] {
+        let h = motor::hoje(&plano, dia.at(7, 0, 0, 0));
+        assert_eq!(h.mensagem, "");
+        assert_eq!(h.saudacao, "Bom dia, Fulana");
+    }
+    assert_eq!(
+        motor::hoje(&Plano::default(), datetime(2026, 12, 14, 7, 0, 0, 0)).mensagem,
+        ""
+    );
+    Ok(())
+}
+
+#[test]
+fn mensagem_usa_os_nomes_como_escritos() -> R {
+    let mut plano = exemplo_com_tarde()?;
+    plano.blocos[0].nome = "Bloco 1".into();
+    plano.blocos[1].nome = "CS50".into();
+    for fila in plano.filas.values_mut() {
+        for a in fila.iter_mut().filter(|a| a.id == AssuntoId(1)) {
+            a.nome = "Álgebra linear".into();
+        }
+    }
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 14, 5, 0, 0));
+    assert_eq!(
+        h.mensagem,
+        "— Bloco 1 não fechou: Álgebra linear foi para CS50."
+    );
+    let h = motor::hoje(&plano, datetime(2026, 12, 14, 7, 0, 0, 0));
+    assert_eq!(h.mensagem, "— Bloco 1 já começou.");
+    Ok(())
 }

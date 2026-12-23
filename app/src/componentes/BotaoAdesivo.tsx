@@ -6,10 +6,11 @@ import a from './adesivo.module.css';
 import c from './BotaoAdesivo.module.css';
 import { Selo } from './Selo';
 
-export type TipoBotao = 'ligado' | 'normal' | 'aceitar' | 'cancelar' | 'perigo';
+export type TipoBotao = 'ligado' | 'destaque' | 'normal' | 'aceitar' | 'cancelar' | 'perigo';
 
 const fundo: Record<TipoBotao, string> = {
   ligado: 'var(--ligado)',
+  destaque: 'var(--agora-etiqueta)',
   normal: 'var(--fundo-superficie)',
   aceitar: 'var(--botao-aceitar)',
   cancelar: 'var(--botao-cancelar)',

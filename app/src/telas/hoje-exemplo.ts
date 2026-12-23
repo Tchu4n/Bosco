@@ -64,3 +64,52 @@ export const hojeExemplo: DadosHoje = {
     },
   ],
 };
+
+// "Hoje — 14_05, manhã não terminou" (docs/design/telas): às 14:05 o Cálculo mental da manhã foi
+// para a Tarde como Atrasada; a Tarde estourou (4h50 de 4h00) e a Atual conta desde as 14:00.
+export const hojeAtrasadaExemplo: DadosHoje = {
+  ...hojeExemplo,
+  pilulas: { semana: 'Semana 2 de 34', bloco: 'Bloco 2 de 3', periodo: 'tarde', retaFinal: '33 semanas até a reta final' },
+  mensagem: '— a manhã não fechou: o Cálculo mental foi para a tarde.',
+  saudacao: 'Boa tarde, Fulana',
+  relogio: '14:05',
+  blocos: [
+    {
+      periodo: 'manha',
+      nome: 'Manhã',
+      agora: false,
+      tarefas: [
+        { titulo: 'Razão e proporção — aulas 1 a 4', detalhe: 'Aula · Mente Matemática', materia: matematica, duracao: '1h40', estado: 'feita' },
+        { titulo: 'Razão e proporção — 15 questões', detalhe: 'Exercícios · PDF p. 1–4', materia: matematica, duracao: '1h10', estado: 'feita' },
+      ],
+      revisoes: [],
+      rodape: { horario: '06:00–10:50 · 4h50', planejado: '2h50 de 4h50 planejadas' },
+    },
+    {
+      periodo: 'tarde',
+      nome: 'Tarde',
+      agora: true,
+      tarefas: [
+        { titulo: 'Cálculo mental', detalhe: 'Arrastada da manhã · 20 min', materia: matematica, duracao: '0h20', estado: 'atrasada' },
+        { titulo: 'Fundamentos da termologia', detalhe: 'Aula + 10 questões · Ferretto', materia: fisica, duracao: '2h30', estado: 'atual', cronometro: '0:05 de 2h30' },
+      ],
+      revisoes: [
+        'Estequiometria · 4 erros no último simulado',
+        'Questão 12, razão e proporção · pendente há 3 dias',
+        'Dilatação linear · vista semana passada',
+      ],
+      rodape: { horario: '14:00–18:00 · 4h00', planejado: '4h50 de 4h00 — 50 min a mais', excesso: true },
+    },
+    {
+      periodo: 'noite',
+      nome: 'Noite',
+      agora: false,
+      tarefas: [
+        { titulo: 'Treinamento ENEM — lista 3', detalhe: '15 questões · meta 40 min', materia: matematica, duracao: '0h40', estado: 'pendente' },
+        { titulo: 'Membrana celular — função', detalhe: 'Aula · Ferretto', materia: biologia, duracao: '1h00', estado: 'pendente' },
+      ],
+      revisoes: [],
+      rodape: { horario: '19:00–21:00 · 2h00', planejado: '1h40 de 2h00 planejadas' },
+    },
+  ],
+};

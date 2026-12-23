@@ -35,7 +35,7 @@ test.describe('Novo assunto', () => {
     await modal.getByRole('textbox', { name: 'Quantos blocos' }).fill('3');
     await modal.getByRole('button', { name: 'Adicionar assunto' }).click();
     await expect(modal).toBeHidden();
-    expect(await chamadas(page)).toEqual([{ cmd: 'criar_assunto', args: { materia: 1, nome: 'Equilíbrio químico', tipo: 'Questoes', blocos: 3 } }]);
+    expect(await chamadas(page)).toEqual([{ cmd: 'criar_assunto', args: { materia: 1, nome: 'Equilíbrio químico', tipo: 'Questoes', blocos: 3, agora: expect.any(String) } }]);
   });
 
   test('modo rascunho: Salvar devolve o assunto e não chama comando', async ({ page }) => {
@@ -111,7 +111,7 @@ test.describe('Colar lista', () => {
     await importar.click();
     await expect(modal).toBeHidden();
     const gravacoes = (await chamadas(page)).filter((c) => c.cmd === 'colar_assuntos');
-    expect(gravacoes).toEqual([{ cmd: 'colar_assuntos', args: { materia: 1, texto: lista, tipo: 'Aula', blocos: 1 } }]);
+    expect(gravacoes).toEqual([{ cmd: 'colar_assuntos', args: { materia: 1, texto: lista, tipo: 'Aula', blocos: 1, agora: expect.any(String) } }]);
   });
 
   test('1 linha é "1 assunto"; lista de espaços deixa Importar desabilitado', async ({ page }) => {

@@ -117,7 +117,13 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
     // erro real do núcleo, cujo texto repete conteúdo: o histórico gravado tem uma operação
     // ilegível, e o serde diz "unknown variant `AlquimiaSecret`"
     let b2 = pasta.join("b2.db");
-    semeado(&b2)?.criar_assuntos(Autor::IaMcp, "Física", vec!["Óptica".into()], 1)?;
+    semeado(&b2)?.criar_assuntos(
+        Autor::IaMcp,
+        "Física",
+        vec!["Óptica".into()],
+        1,
+        jiff::civil::date(2027, 1, 11).at(7, 0, 0, 0),
+    )?;
     assert!(remendar(&b2, "RemoverAssunto", "AlquimiaSecret")? > 0);
     let app = mock_builder()
         .invoke_handler(bosco_app::construtor().invoke_handler())

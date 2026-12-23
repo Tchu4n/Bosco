@@ -7,20 +7,22 @@ use std::time::Duration;
 
 use rusqlite::{Connection, TransactionBehavior, params};
 
-use jiff::civil::DateTime;
+use jiff::civil::{Date, DateTime};
 
 use crate::exemplo;
-use crate::modelo::{AssuntoId, Estado, MateriaId, Plano, Tarefa, TipoAssunto};
+use crate::modelo::{Agendada, AssuntoId, Estado, MateriaId, Plano, Tarefa, TipoAssunto};
 use crate::motor::{self, Hoje};
+use crate::ontem;
 use crate::operacoes::{self, Autor, Lote, Operacao};
 use crate::rascunho::Rascunho;
 use crate::tabelas;
 
 /// Versão do esquema que este código usa (`PRAGMA user_version`).
-const VERSAO: u32 = 3;
+const VERSAO: u32 = 4;
 
 /// Índice, em `MIGRACOES`, da migração que leva o plano do JSON de `estado` para as tabelas:
-/// depois do SQL dela, `tabelas::copiar_estado_antigo` converte o que o banco já tinha.
+/// depois de todo o SQL, `tabelas::copiar_estado_antigo` converte o que o banco já tinha (só
+/// no fim, porque `tabelas::gravar` escreve também nas tabelas das migrações seguintes).
 const MIGRACAO_DAS_TABELAS: usize = 2;
 
 /// Migrações em ordem; a de índice `i` leva o esquema da versão `i` à `i + 1`.
@@ -101,6 +103,19 @@ const MIGRACOES: [&str; VERSAO as usize] = [
          parte INTEGER NOT NULL,
          PRIMARY KEY (dia, bloco, assunto, parte)
      );",
+    // 4: o que o plano 3 guarda de novo: partes agendadas, dias dourados e o último dia
+    // respondido no "Ficou de ontem".
+    "ALTER TABLE plano ADD COLUMN dia_resolvido TEXT;
+     CREATE TABLE agendada (
+         ordem INTEGER NOT NULL,
+         assunto INTEGER NOT NULL,
+         parte INTEGER NOT NULL,
+         dia TEXT NOT NULL,
+         bloco INTEGER NOT NULL,
+         minutos INTEGER NOT NULL DEFAULT 0,
+         PRIMARY KEY (assunto, parte)
+     );
+     CREATE TABLE dia_completo (ordem INTEGER NOT NULL, dia TEXT PRIMARY KEY);",
 ];
 
 #[derive(Debug)]
@@ -114,6 +129,19 @@ pub enum Erro {
     AssuntoInexistente(AssuntoId),
     TarefaJaFeita(Tarefa),
     TarefaNaoFeita(Tarefa),
+    /// A parte do assunto já está agendada.
+    AgendadaJaExiste(Agendada),
+    AgendadaInexistente(Agendada),
+    /// Parte 0 ou maior que os blocos do assunto.
+    ParteInexistente(Agendada),
+    /// O número do bloco não está na lista de blocos do plano.
+    BlocoInexistente(u8),
+    /// Dia antes do início ou depois da data limite do plano.
+    DiaForaDoPlano(Date),
+    /// Um bloco de hoje que já acabou, escolhido como destino no "Ficou de ontem".
+    BlocoJaAcabou(u8),
+    DiaCompletoJaExiste(Date),
+    DiaCompletoInexistente(Date),
     /// Nome vazio ou só com espaços.
     AssuntoSemNome,
     /// Com 0 blocos; leva o nome do assunto.
@@ -162,6 +190,14 @@ impl fmt::Display for Erro {
             Erro::AssuntoInexistente(id) => write!(f, "o assunto {} não existe", id.0),
             Erro::TarefaJaFeita(t) => write!(f, "a tarefa {t:?} já está feita"),
             Erro::TarefaNaoFeita(t) => write!(f, "a tarefa {t:?} não está feita"),
+            Erro::AgendadaJaExiste(a) => write!(f, "a parte {a:?} já está agendada"),
+            Erro::AgendadaInexistente(a) => write!(f, "a parte {a:?} não está agendada"),
+            Erro::ParteInexistente(a) => write!(f, "o assunto não tem a parte {}", a.parte),
+            Erro::BlocoInexistente(b) => write!(f, "o plano não tem o bloco {b}"),
+            Erro::DiaForaDoPlano(d) => write!(f, "o dia {d} está fora do plano"),
+            Erro::BlocoJaAcabou(b) => write!(f, "o bloco {b} de hoje já acabou"),
+            Erro::DiaCompletoJaExiste(d) => write!(f, "o dia {d} já está completo"),
+            Erro::DiaCompletoInexistente(d) => write!(f, "o dia {d} não está completo"),
             Erro::AssuntoSemNome => write!(f, "o assunto precisa de um nome"),
             Erro::AssuntoSemBlocos(n) => {
                 write!(f, "o assunto \"{n}\" precisa ocupar pelo menos 1 bloco")
@@ -210,6 +246,14 @@ impl Erro {
             Erro::AssuntoInexistente(_) => "assunto_inexistente",
             Erro::TarefaJaFeita(_) => "tarefa_ja_feita",
             Erro::TarefaNaoFeita(_) => "tarefa_nao_feita",
+            Erro::AgendadaJaExiste(_) => "agendada_ja_existe",
+            Erro::AgendadaInexistente(_) => "agendada_inexistente",
+            Erro::ParteInexistente(_) => "parte_inexistente",
+            Erro::BlocoInexistente(_) => "bloco_inexistente",
+            Erro::DiaForaDoPlano(_) => "dia_fora_do_plano",
+            Erro::BlocoJaAcabou(_) => "bloco_ja_acabou",
+            Erro::DiaCompletoJaExiste(_) => "dia_completo_ja_existe",
+            Erro::DiaCompletoInexistente(_) => "dia_completo_inexistente",
             Erro::AssuntoSemNome => "assunto_sem_nome",
             Erro::AssuntoSemBlocos(_) => "assunto_sem_blocos",
             Erro::NomeDeMateriaInvalido(_) => "nome_de_materia_invalido",
@@ -255,6 +299,14 @@ impl Erro {
             | Erro::AssuntoInexistente(_)
             | Erro::TarefaJaFeita(_)
             | Erro::TarefaNaoFeita(_)
+            | Erro::AgendadaJaExiste(_)
+            | Erro::AgendadaInexistente(_)
+            | Erro::ParteInexistente(_)
+            | Erro::BlocoInexistente(_)
+            | Erro::DiaForaDoPlano(_)
+            | Erro::BlocoJaAcabou(_)
+            | Erro::DiaCompletoJaExiste(_)
+            | Erro::DiaCompletoInexistente(_)
             | Erro::AssuntoSemNome
             | Erro::MateriaJaExiste(_)
             | Erro::MateriaInexistente(_)
@@ -313,6 +365,20 @@ pub struct Banco {
     estado: Estado,
 }
 
+/// `ops` de criação mais o `dia_resolvido` até ontem (`ontem::dias_sem_aberta`). Sem nada para
+/// criar é `LoteVazio`: o lote nunca leva só o `dia_resolvido`.
+fn com_dias_resolvidos(
+    estado: &Estado,
+    mut ops: Vec<Operacao>,
+    agora: DateTime,
+) -> Result<Vec<Operacao>, Erro> {
+    if ops.is_empty() {
+        return Err(Erro::LoteVazio);
+    }
+    ops.extend(ontem::dias_sem_aberta(estado, agora));
+    Ok(ops)
+}
+
 impl Banco {
     /// Abre (ou cria) o banco em modo WAL e aplica as migrações que faltam, numa transação.
     ///
@@ -327,11 +393,11 @@ impl Banco {
         if versao > VERSAO {
             return Err(Erro::VersaoNova(versao));
         }
-        for (indice, sql) in MIGRACOES.iter().enumerate().skip(versao as usize) {
+        for sql in MIGRACOES.iter().skip(versao as usize) {
             tx.execute_batch(sql)?;
-            if indice == MIGRACAO_DAS_TABELAS {
-                tabelas::copiar_estado_antigo(&tx)?;
-            }
+        }
+        if (versao as usize) <= MIGRACAO_DAS_TABELAS {
+            tabelas::copiar_estado_antigo(&tx)?;
         }
         tx.pragma_update(None, "user_version", VERSAO)?;
         let estado = tabelas::ler(&tx)?;
@@ -351,7 +417,20 @@ impl Banco {
     /// # Errors
     /// Lote vazio, operação recusada ou falha do SQLite; o estado não muda.
     pub fn aplicar(&mut self, lote: Lote) -> Result<u64, Erro> {
-        self.gravar_lote(lote.autor, |_| Ok(lote.operacoes))
+        self.aplicar_montando(lote.autor, |_| Ok(lote.operacoes))
+    }
+
+    /// Como `aplicar`, mas as operações saem do estado relido dentro da transação: o que um
+    /// comando decide (dia completo, prender no bloco) nunca vem de um estado velho.
+    ///
+    /// # Errors
+    /// `montar` falhou, lote vazio, operação recusada ou falha do SQLite; o estado não muda.
+    pub fn aplicar_montando(
+        &mut self,
+        autor: Autor,
+        montar: impl FnOnce(&Estado) -> Result<Vec<Operacao>, Erro>,
+    ) -> Result<u64, Erro> {
+        self.gravar_lote_em(autor, false, montar)
     }
 
     /// Cria os assuntos `nomes` no fim da fila da matéria com o nome exato `materia`, num lote
@@ -359,15 +438,18 @@ impl Banco {
     ///
     /// # Errors
     /// Matéria não encontrada, lote vazio ou falha do SQLite; o estado não muda.
+    /// Como `colar_assuntos`, resolve até ontem se nenhum dia passado ficou aberto.
     pub fn criar_assuntos(
         &mut self,
         autor: Autor,
         materia: &str,
         nomes: Vec<String>,
         blocos: u8,
+        agora: DateTime,
     ) -> Result<u64, Erro> {
-        self.gravar_lote(autor, |estado| {
-            operacoes::criar_assuntos(estado, materia, nomes, blocos)
+        self.aplicar_montando(autor, |estado| {
+            let ops = operacoes::criar_assuntos(estado, materia, nomes, blocos)?;
+            com_dias_resolvidos(estado, ops, agora)
         })
     }
 
@@ -384,13 +466,15 @@ impl Banco {
         nome: &str,
         tipo: TipoAssunto,
         blocos: u8,
+        agora: DateTime,
     ) -> Result<u64, Erro> {
         let linha = nome.replace(['\r', '\n'], " ");
-        self.colar_assuntos(autor, materia, &linha, tipo, blocos)
+        self.colar_assuntos(autor, materia, &linha, tipo, blocos, agora)
     }
 
     /// Cria os assuntos de uma lista colada (um por linha) no fim da fila da matéria `materia`,
-    /// num lote só (`operacoes::assuntos_colados`).
+    /// num lote só (`operacoes::assuntos_colados`). Se nenhum dia passado ficou aberto, o lote
+    /// resolve até ontem (`ontem::dias_sem_aberta`): o assunto novo não aparece num dia que passou.
     ///
     /// # Errors
     /// Matéria inexistente, lista sem linha com texto (`LoteVazio`), 0 blocos ou falha do
@@ -402,9 +486,11 @@ impl Banco {
         texto: &str,
         tipo: TipoAssunto,
         blocos: u8,
+        agora: DateTime,
     ) -> Result<u64, Erro> {
-        self.gravar_lote(autor, |estado| {
-            operacoes::assuntos_colados(estado, materia, texto, tipo, blocos)
+        self.aplicar_montando(autor, |estado| {
+            let ops = operacoes::assuntos_colados(estado, materia, texto, tipo, blocos)?;
+            com_dias_resolvidos(estado, ops, agora)
         })
     }
 
@@ -415,7 +501,7 @@ impl Banco {
     /// Fases fora de ordem, matéria ou assunto inválido ou repetido, ou falha do SQLite; o
     /// estado não muda.
     pub fn importar(&mut self, autor: Autor, plano: Plano) -> Result<u64, Erro> {
-        self.gravar_lote(autor, |estado| Ok(operacoes::importar(estado, plano)))
+        self.aplicar_montando(autor, |estado| Ok(operacoes::importar(estado, plano)))
     }
 
     /// O Começar do assistente: grava o rascunho como o plano de verdade (perfil, plano com as
@@ -473,16 +559,7 @@ impl Banco {
         Ok(&self.estado)
     }
 
-    /// Monta as operações a partir do estado relido e grava o lote, tudo numa transação.
-    fn gravar_lote(
-        &mut self,
-        autor: Autor,
-        montar: impl FnOnce(&Estado) -> Result<Vec<Operacao>, Erro>,
-    ) -> Result<u64, Erro> {
-        self.gravar_lote_em(autor, false, montar)
-    }
-
-    /// Como `gravar_lote`; com `so_virgem`, não grava (`LoteVazio`) se a tabela já teve operação.
+    /// Como `aplicar_montando`; com `so_virgem`, não grava (`LoteVazio`) se a tabela já teve operação.
     fn gravar_lote_em(
         &mut self,
         autor: Autor,

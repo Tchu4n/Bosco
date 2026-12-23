@@ -6,7 +6,9 @@ use std::time::Instant;
 
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::exemplo;
-use bosco_nucleo::modelo::{Aniversario, AssuntoId, Estado, Perfil, Plano, Tarefa, TipoAssunto};
+use bosco_nucleo::modelo::{
+    Agendada, Aniversario, AssuntoId, Estado, Perfil, Plano, Tarefa, TipoAssunto,
+};
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
 use bosco_nucleo::tabelas;
 use jiff::civil::date;
@@ -234,7 +236,7 @@ fn banco_v1_migra() -> R {
     {
         let conexao = Connection::open(&caminho)?;
         let versao: u32 = conexao.pragma_query_value(None, "user_version", |l| l.get(0))?;
-        assert_eq!(versao, 3);
+        assert_eq!(versao, 4);
         let sobrou: bool = conexao.query_row(
             "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'estado')",
             [],
@@ -318,6 +320,103 @@ fn lote_enem_mede_o_tempo() -> R {
     medidas.sort();
     // sem reprovar: o disco do CI varia; o limite de 50 ms é conferido em --release
     println!("mediana de 20 MarcarFeita no ENEM: {:?}", medidas[10]);
+    let _ = std::fs::remove_dir_all(&p);
+    Ok(())
+}
+
+fn agendada(assunto: u32, dia: i8) -> Agendada {
+    Agendada {
+        assunto: AssuntoId(assunto),
+        parte: 1,
+        dia: date(2026, 12, dia),
+        bloco: 1,
+        // a coluna nova vai e volta: 70, e não a duração do bloco
+        minutos: 70,
+    }
+}
+
+/// Uma operação gravada antes de a agendada ter `minutos` continua lendo, com 0.
+#[test]
+fn agendar_antigo_sem_minutos_le() -> R {
+    let antiga: Operacao = serde_json::from_str(
+        r#"{"Agendar":{"assunto":1,"parte":1,"dia":"2026-12-15","bloco":1}}"#,
+    )?;
+    let Operacao::Agendar(a) = antiga else {
+        return Err("não é Agendar".into());
+    };
+    assert_eq!(a.minutos, 0);
+    assert_eq!(
+        (a.assunto, a.dia, a.bloco),
+        (AssuntoId(1), date(2026, 12, 15), 1)
+    );
+    Ok(())
+}
+
+#[test]
+fn ida_e_volta_das_tabelas() -> R {
+    let mut plano = exemplo_aplicado()?;
+    plano.agendadas = vec![agendada(1, 15), agendada(2, 16)];
+    plano.dias_completos = vec![date(2026, 12, 14), date(2026, 12, 15)];
+    plano.dia_resolvido = Some(date(2026, 12, 14));
+    assert_eq!(ida_e_volta("novas", &plano)?, plano);
+    // sem as três coisas novas, voltam vazias
+    let vazio = exemplo_aplicado()?;
+    let lido = ida_e_volta("sem-novas", &vazio)?;
+    assert!(lido.agendadas.is_empty() && lido.dias_completos.is_empty());
+    assert_eq!(lido.dia_resolvido, None);
+    Ok(())
+}
+
+#[test]
+fn banco_v3_migra() -> R {
+    // fixtures/banco_v3.db: criado pelo código da versão 3, com o plano de exemplo e 4 lotes
+    // (o importado e 3 `MarcarFeita`)
+    let p = pasta("v3")?;
+    let caminho = p.join("bosco.db");
+    std::fs::copy("tests/fixtures/banco_v3.db", &caminho)?;
+    let mut banco = Banco::abrir(&caminho)?;
+    // o mesmo estado, montado do zero com o código novo
+    let q = pasta("v3-igual")?;
+    let mut igual = Banco::abrir(&q.join("bosco.db"))?;
+    igual.aplicar(Lote {
+        id: 0,
+        autor: Autor::Pessoa,
+        operacoes: exemplo::operacoes(),
+    })?;
+    for (dia, a) in [(14, 1), (14, 2), (15, 3)] {
+        let t = Tarefa {
+            dia: date(2026, 12, dia),
+            bloco: 0,
+            assunto: AssuntoId(a),
+            parte: 1,
+        };
+        igual.aplicar(Lote {
+            id: 0,
+            autor: Autor::Pessoa,
+            operacoes: vec![Operacao::MarcarFeita(t)],
+        })?;
+    }
+    assert_eq!(banco.estado(), igual.estado());
+    drop(igual);
+    let _ = std::fs::remove_dir_all(&q);
+    assert_eq!(banco.estado().feitas.len(), 3);
+    assert_eq!(banco.estado().agendadas.len(), 0);
+    assert_eq!(banco.estado().dias_completos.len(), 0);
+    assert_eq!(banco.estado().dia_resolvido, None);
+    assert_eq!(banco.historico()?, vec![1, 2, 3, 4]);
+    let versao: i64 =
+        Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
+    assert_eq!(versao, 4);
+    // o último lote antigo desfaz, e o novo vive junto do antigo
+    assert_eq!(banco.desfazer()?, Some(4));
+    assert_eq!(banco.estado().feitas.len(), 2);
+    banco.aplicar(Lote {
+        id: 0,
+        autor: Autor::Pessoa,
+        operacoes: vec![Operacao::Agendar(agendada(1, 15))],
+    })?;
+    assert_eq!(banco.estado().agendadas, vec![agendada(1, 15)]);
+    drop(banco);
     let _ = std::fs::remove_dir_all(&p);
     Ok(())
 }

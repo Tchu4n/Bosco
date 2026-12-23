@@ -4,10 +4,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use bosco_nucleo::banco::{Banco, Erro};
+use bosco_nucleo::mes::Mes;
 use bosco_nucleo::modelo::{Bloco, MateriaId, Tarefa, TipoAssunto};
 use bosco_nucleo::modelos::{self, Modelo, SugestaoDeMateria};
 use bosco_nucleo::motor::Hoje;
-use bosco_nucleo::operacoes::{self, Autor, Lote, Operacao};
+use bosco_nucleo::ontem::{self, Destino, Efeitos, FicouDeOntem};
+use bosco_nucleo::operacoes::{self, Autor};
 use bosco_nucleo::rascunho::{self, Conferencia, Leitura, Previa, Rascunho};
 use jiff::civil::{Date, DateTime};
 use tauri::{Manager, Runtime, State};
@@ -168,38 +170,128 @@ fn comecar(r: Rascunho, dados: State<'_, Dados>) -> Result<(), String> {
     Ok(())
 }
 
-fn lote_da_pessoa(operacao: Operacao) -> Lote {
-    Lote {
-        id: 0,
-        autor: Autor::Pessoa,
-        operacoes: vec![operacao],
-    }
-}
-
-/// Marca a tarefa como feita, num lote da pessoa.
+/// Marca a tarefa como feita, num lote da pessoa; se fecha o dia de `agora`, o mesmo lote o doura.
 ///
 /// # Errors
 /// Tarefa já feita, assunto que não existe ou o banco não gravou; nada muda.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
-fn marcar_feita(t: Tarefa, dados: State<'_, Dados>) -> Result<(), String> {
+fn marcar_feita(t: Tarefa, agora: DateTime, dados: State<'_, Dados>) -> Result<(), String> {
     travar("marcar_feita", &dados)?
-        .aplicar(lote_da_pessoa(Operacao::MarcarFeita(t)))
+        .aplicar_montando(Autor::Pessoa, |p| Ok(operacoes::marcar_feita(p, t, agora)))
         .map(|_| ())
         .map_err(|e| registrar("marcar_feita", "marcar a tarefa como feita", &e))
 }
 
-/// Desmarca a tarefa feita, num lote da pessoa.
+/// Desmarca a tarefa feita, num lote da pessoa; se o dia de `agora` estava dourado, tira o dourado.
 ///
 /// # Errors
 /// A tarefa não estava feita ou o banco não gravou; nada muda.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
-fn desmarcar_feita(t: Tarefa, dados: State<'_, Dados>) -> Result<(), String> {
+fn desmarcar_feita(t: Tarefa, agora: DateTime, dados: State<'_, Dados>) -> Result<(), String> {
     travar("desmarcar_feita", &dados)?
-        .aplicar(lote_da_pessoa(Operacao::DesmarcarFeita(t)))
+        .aplicar_montando(Autor::Pessoa, |p| {
+            Ok(operacoes::desmarcar_feita(p, t, agora))
+        })
         .map(|_| ())
         .map_err(|e| registrar("desmarcar_feita", "desmarcar a tarefa", &e))
+}
+
+/// O Desfazer do toast do arrasto: prende a tarefa no bloco de onde ela saiu (`t` é a célula de
+/// origem, `Arrasto.tarefa`).
+///
+/// # Errors
+/// O assunto, a parte ou o bloco não existem, ou o banco não gravou; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn prender_no_bloco(t: Tarefa, dados: State<'_, Dados>) -> Result<(), String> {
+    travar("prender_no_bloco", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| Ok(operacoes::prender_no_bloco(p, t)))
+        .map(|_| ())
+        .map_err(|e| registrar("prender_no_bloco", "prender a tarefa no bloco", &e))
+}
+
+/// O que ficou aberto nos dias anteriores a `agora`, para a janela "Ficou de ontem".
+///
+/// # Errors
+/// O banco não pôde ser lido.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn ficou_de_ontem(
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<Option<FicouDeOntem>, String> {
+    let mut banco = travar("ficou_de_ontem", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("ficou_de_ontem", "ler o plano", &e))?;
+    Ok(ontem::ficou_de_ontem(plano, agora))
+}
+
+/// O efeito das `escolhas` nas matérias, comparado com o plano em que tudo tivesse sido feito.
+///
+/// # Errors
+/// O banco não pôde ser lido; ou a escolha não pode ser gravada assim, e o erro é o código
+/// (`Erro::tipo`, como `dia_fora_do_plano`) que a janela traduz em frase.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn efeito(
+    escolhas: Vec<(Tarefa, Destino)>,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<Efeitos, String> {
+    let mut banco = travar("efeito", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("efeito", "ler o plano", &e))?;
+    // a recusa é da escolha em curso, não uma falha: não vai para o registro
+    ontem::efeito(plano, &escolhas, agora).map_err(|e| e.tipo().to_owned())
+}
+
+/// O bloco `bloco` do `dia` já tem tarefa (o aviso de "dia cheio").
+///
+/// # Errors
+/// O banco não pôde ser lido.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn bloco_cheio(dia: Date, bloco: u8, dados: State<'_, Dados>) -> Result<bool, String> {
+    let mut banco = travar("bloco_cheio", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("bloco_cheio", "ler o plano", &e))?;
+    Ok(ontem::bloco_cheio(plano, dia, bloco))
+}
+
+/// O mês `mes` de `ano`, com os dias dourados e as cores das matérias.
+///
+/// # Errors
+/// O banco não pôde ser lido.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn mes(ano: i16, mes: i8, hoje: Date, dados: State<'_, Dados>) -> Result<Mes, String> {
+    let mut banco = travar("mes", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("mes", "ler o plano", &e))?;
+    Ok(bosco_nucleo::mes::mes(plano, ano, mes, hoje))
+}
+
+/// Grava as respostas do "Ficou de ontem" e o dia resolvido, num lote só da pessoa.
+///
+/// # Errors
+/// Um dia escolhido fora do plano ou o banco não gravou; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn resolver_ficou_de_ontem(
+    escolhas: Vec<(Tarefa, Destino)>,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<(), String> {
+    travar("resolver_ficou_de_ontem", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| ontem::resolver(p, &escolhas, agora))
+        .map(|_| ())
+        .map_err(|e| registrar("resolver_ficou_de_ontem", "gravar as escolhas", &e))
 }
 
 /// Cria um assunto no fim da fila da matéria.
@@ -213,10 +305,11 @@ fn criar_assunto(
     nome: String,
     tipo: TipoAssunto,
     blocos: u8,
+    agora: DateTime,
     dados: State<'_, Dados>,
 ) -> Result<(), String> {
     travar("criar_assunto", &dados)?
-        .criar_assunto(Autor::Pessoa, materia, &nome, tipo, blocos)
+        .criar_assunto(Autor::Pessoa, materia, &nome, tipo, blocos, agora)
         .map(|_| ())
         .map_err(|e| registrar("criar_assunto", "criar o assunto", &e))
 }
@@ -233,10 +326,11 @@ fn colar_assuntos(
     texto: String,
     tipo: TipoAssunto,
     blocos: u8,
+    agora: DateTime,
     dados: State<'_, Dados>,
 ) -> Result<(), String> {
     travar("colar_assuntos", &dados)?
-        .colar_assuntos(Autor::Pessoa, materia, &texto, tipo, blocos)
+        .colar_assuntos(Autor::Pessoa, materia, &texto, tipo, blocos, agora)
         .map(|_| ())
         .map_err(|e| registrar("colar_assuntos", "colar os assuntos", &e))
 }
@@ -302,6 +396,12 @@ pub fn construtor<R: Runtime>() -> tauri_specta::Builder<R> {
         data_da_reta_final,
         salvar_rascunho,
         comecar,
+        ficou_de_ontem,
+        efeito,
+        bloco_cheio,
+        mes,
+        resolver_ficou_de_ontem,
+        prender_no_bloco,
         marcar_feita,
         desmarcar_feita,
         criar_assunto,

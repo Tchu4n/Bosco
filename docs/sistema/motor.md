@@ -77,6 +77,7 @@ flowchart TD
 ## Regras
 
 1. Só a fila da matéria afetada se move.
+1. Uma tarefa presa a um dia e bloco sai do fluxo da fila e aparece ali. No bloco da própria matéria ela ocupa o lugar do próximo assunto; em outro bloco ela é uma tarefa a mais. Uma tarefa presa de um assunto que foi removido é ignorada (Plano 3, 2026-12-21).
 2. O passado não muda: o feito fica com a data em que foi feito.
 3. A ordem da fila é a do curso, e a pessoa pode reordenar à mão (arrastando).
 4. Um assunto pode ocupar mais de um bloco.

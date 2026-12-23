@@ -15,10 +15,11 @@
   &[data-estado='atual'] {
     height: 60px;
     background: var(--cor-materia);
-    color: var(--texto-invertido);
+    color: var(--cor-texto-materia, var(--texto-invertido));
   }
 
   &[data-estado='atrasada'] {
+    height: 53px;
     box-shadow:
       inset 0 0 0 1.5px var(--atrasada-cor),
       var(--sombra) var(--sombra) 0 0 var(--contorno);
@@ -80,7 +81,7 @@
   color: var(--texto-secundario);
 
   [data-estado='atual'] & {
-    color: var(--ligado-claro);
+    color: inherit;
   }
 }
 
@@ -98,6 +99,23 @@
   white-space: nowrap;
 }
 
+/* O selo do cronômetro marca o tempo andando; com prefers-reduced-motion fica parado e só o número muda. */
+.atual svg {
+  animation: tique 1s steps(1) infinite;
+}
+
+@keyframes tique {
+  50% {
+    transform: rotate(12deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atual svg {
+    animation: none;
+  }
+}
+
 .atualRotulo {
   margin-left: 1px;
   font-weight: 900;
@@ -107,7 +125,7 @@
 .atualTempo {
   font-size: 12px;
   font-weight: 600;
-  color: var(--texto-secundario);
+  color: var(--texto-primario);
 }
 
 .materia {

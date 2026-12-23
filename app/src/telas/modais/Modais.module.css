@@ -68,3 +68,389 @@
   font-size: var(--mantine-font-size-sm);
   color: var(--alerta-cor);
 }
+
+/* "Dia completo!" (docs/design/telas/Hoje — dia completo.png): a faixa de ouro e o corpo branco. */
+.completoTopo {
+  justify-content: center;
+  padding: 28px 24px 22px;
+  border-bottom: 1.5px solid var(--contorno);
+  background: var(--ouro);
+}
+
+.completoTituloCaixa {
+  flex: none;
+}
+
+.completoTitulo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 34px;
+  font-weight: 900;
+  color: var(--texto-primario);
+}
+
+.completoCorpo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding-top: 20px;
+  text-align: center;
+}
+
+.completoParabens {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.completoFrase {
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--contorno);
+  background: var(--ligado-claro);
+}
+
+.completoFraseTexto {
+  font-size: 15px;
+  font-style: italic;
+  font-weight: 500;
+}
+
+.completoFraseAutor {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--texto-secundario);
+}
+
+.completoDourado {
+  font-size: 12px;
+  color: var(--texto-secundario);
+}
+
+/* "Ficou de ontem" (docs/design/telas/Hoje — ficou de ontem*.png). */
+.ontemTituloCaixa {
+  flex: 1;
+}
+
+.ontemTitulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+  font-weight: 900;
+  color: var(--texto-primario);
+}
+
+.ontemCorpo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ontemSub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ontemParaTodas,
+.ontemDestinos,
+.ontemBlocos {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ontemBlocos {
+  flex-wrap: wrap;
+}
+
+.ontemDestinos {
+  justify-content: flex-end;
+}
+
+.ontemLinha {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ontemCartao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 16px;
+  border-radius: 99px;
+  background: var(--fundo-superficie);
+}
+
+.ontemCartaoTextos {
+  min-width: 0;
+}
+
+.ontemCartaoTitulo {
+  line-height: 1.15;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ontemOpcao {
+  padding: 10px 14px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+  background: var(--fundo-superficie);
+}
+
+.ontemOpcao[data-marcada] {
+  background: var(--ligado-claro);
+}
+
+.ontemDia {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 0;
+}
+
+.ontemDiaLinha {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.ontemDiaLinha > :first-child {
+  flex: 1;
+}
+
+.ontemInfo,
+.ontemCheio {
+  border-radius: 16px;
+  color: var(--texto-primario);
+}
+
+.ontemInfo {
+  border: 1.5px solid var(--info-cor);
+  background: var(--info-fundo);
+}
+
+.ontemCheio {
+  border: 1.5px solid var(--alerta-cor);
+  background: var(--alerta-fundo);
+}
+
+.ontemInfo :global(.mantine-Alert-title),
+.ontemInfo :global(.mantine-Alert-icon) {
+  color: var(--info-cor);
+}
+
+.ontemCheio :global(.mantine-Alert-title),
+.ontemCheio :global(.mantine-Alert-icon) {
+  color: var(--alerta-cor);
+}
+
+.ontemJanela {
+  border: 2px solid var(--contorno);
+  border-radius: 20px;
+  background: var(--fundo-superficie);
+}
+
+.ontemTopo {
+  padding: 26px 24px 17px;
+  background: transparent;
+}
+
+.ontemCorpoJanela {
+  padding: 0 24px 24px;
+}
+
+.ontemFechar {
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--contorno);
+  border-radius: 99px;
+  background: var(--botao-cancelar);
+  color: var(--contorno);
+}
+
+.ontemBolinha {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--contorno);
+  border-radius: 99px;
+}
+
+.ontemCartao :global(.mantine-Badge-root) {
+  margin-left: auto;
+}
+
+.ontemOpcao :global(.mantine-Radio-label) {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--texto-primario);
+}
+
+.ontemOpcao :global(.mantine-Radio-description) {
+  font-size: 12px;
+  color: var(--texto-secundario);
+}
+
+.ontemSub :global(.mantine-Text-root) {
+  font-size: 13.2px;
+}
+
+
+.ontemOpcao {
+  padding: 8px 14px;
+}
+
+/* Medidas de "Hoje — ficou de ontem" (1440 × 900): cartão de 44, opções de 59, aviso de 62. */
+.ontemCartao {
+  box-sizing: border-box;
+  height: 44px;
+}
+
+.ontemOpcao {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: 59px;
+}
+
+.ontemInfo {
+  box-sizing: border-box;
+  min-height: 64px;
+  margin-top: 2px;
+}
+
+.ontemCartaoTextos {
+  flex: 1;
+}
+
+.ontemCartao :global(.mantine-Badge-root) {
+  margin-left: 0;
+}
+
+.ontemDuracao {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.ontemCartao + div,
+.ontemCartao + .ontemOpcao {
+  margin-top: 5px;
+}
+
+.ontemOpcao {
+  --radio-icon-color: var(--contorno);
+}
+
+.ontemOpcao :global(.mantine-Radio-radio) {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--contorno);
+  background: var(--fundo-superficie);
+}
+
+.ontemOpcao :global(.mantine-Radio-description) {
+  font-size: 12.25px;
+}
+
+.ontemCorpo > .ontemCartao + .ontemOpcaoCaixa {
+  margin-top: 6px;
+}
+
+.ontemOpcao :global(.mantine-Radio-root) {
+  --radio-icon-color: var(--contorno);
+}
+
+.ontemInfo :global(.mantine-Alert-title) {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ontemInfo :global(.mantine-Alert-wrapper) {
+  align-items: flex-start;
+}
+
+.ontemInfo :global(.mantine-Alert-icon) {
+  margin-inline-end: 1px;
+}
+
+.ontemInfo :global(.mantine-Alert-body) {
+  gap: 0;
+}
+
+.ontemInfo :global(.mantine-Alert-message) {
+  margin-top: 0;
+  font-size: 12px; /* escala fixa do DESIGN.md */
+  line-height: 1.35;
+  color: var(--texto-primario);
+}
+
+.ontemSub {
+  margin-bottom: 2px;
+}
+
+.ontemOpcao[data-marcada] {
+  box-shadow: inset 0 0 0 2px var(--contorno);
+}
+
+.ontemInfo[data-excede] {
+  padding: 10px 16px;
+  border: 2px solid var(--alerta-cor);
+}
+
+.ontemInfo[data-tipo] {
+  padding: 10px 16px;
+  border: 2px solid var(--info-cor);
+}
+
+.ontemOpcao :global(.mantine-Radio-label) {
+  font-size: 15.7px;
+}
+
+.ontemOpcao :global(.mantine-Radio-description) {
+  margin-top: 0;
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+
+.ontemOpcao {
+  padding-left: 15px;
+}
+
+.ontemOpcao[data-marcada] {
+  min-height: 60px;
+}
+
+.ontemOpcaoCaixa + .ontemOpcaoCaixa {
+  margin-top: -1px;
+}
+
+/* Várias tarefas: a frase numa linha e o "Para todas" com os três botões na de baixo, sem cortar. */
+.ontemSub[data-varias] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.ontemSub[data-varias] .ontemParaTodas {
+  justify-content: flex-end;
+}
+
+.ontemSub :global(.mantine-Text-root) {
+  white-space: nowrap;
+}
+
+.ontemParaTodas > *,
+.ontemDestinos > *,
+.ontemBlocos > * {
+  flex: none;
+  white-space: nowrap;
+}

@@ -1,5 +1,5 @@
 import { Badge, Checkbox, Paper, Text } from '@mantine/core';
-import { CheckIcon, TimerIcon } from '@phosphor-icons/react';
+import { CheckIcon, PersonSimpleRunIcon, TimerIcon } from '@phosphor-icons/react';
 
 import type { DadosTarefa } from '../telas/tipos';
 import a from './adesivo.module.css';
@@ -13,7 +13,7 @@ export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro, 
     <Paper
       className={[c.tarefa, estado === 'feita' ? undefined : a.adesivo].filter(Boolean).join(' ')}
       data-estado={estado}
-      style={atual ? { '--cor-materia': materia.cor } : undefined}
+      style={atual ? { '--cor-materia': materia.cor, '--cor-texto-materia': materia.corTexto } : undefined}
     >
       <Checkbox
         className={c.caixa}
@@ -34,6 +34,7 @@ export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro, 
       />
       <div className={c.textos}>
         <div className={c.linha}>
+          {estado === 'atrasada' && <Selo Icone={PersonSimpleRunIcon} cor="var(--atrasada-selo)" tamanho={22} />}
           {atual && (
             <span className={c.atual}>
               <Selo Icone={TimerIcon} cor="var(--selo-cronometro)" tamanho={22} />
@@ -53,7 +54,8 @@ export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro, 
         vars={() => ({
           root: {
             '--badge-bg': atual ? 'var(--fundo-superficie)' : materia.cor,
-            '--badge-color': atual ? materia.cor : materia.corTexto,
+            // na Atual o selo é claro: o texto é a cor da matéria escurecida (Física, azul claro, lê escuro; Matemática segue roxa)
+            '--badge-color': atual ? 'color-mix(in srgb, var(--cor-materia) 40%, var(--texto-primario))' : materia.corTexto,
             '--badge-bd': '0 solid transparent',
             '--badge-height': '27px',
             '--badge-padding-x': '8px',

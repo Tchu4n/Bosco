@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { commands } from '../../bindings';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { blocosValidos, maxBlocos, type OpcaoMateria, rotuloAssuntos } from './formulario';
+import { agoraLocal } from '../hoje-do-banco';
 import c from './Modais.module.css';
 
 type Props = {
@@ -71,7 +72,7 @@ function Formulario({ materia, aoFechar, aoSalvar, aoGravado }: Omit<Props, 'abe
         aoFechar();
         return;
       }
-      await commands.colarAssuntos(materia.id, texto, 'Aula', blocos);
+      await commands.colarAssuntos(materia.id, texto, 'Aula', blocos, agoraLocal());
       await aoGravado?.();
       aoFechar();
     } catch (e) {
