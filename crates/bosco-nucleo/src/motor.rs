@@ -4,12 +4,12 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use jiff::ToSpan;
-use jiff::civil::{Date, DateTime};
+use jiff::civil::{Date, DateTime, Weekday};
 use serde::Serialize;
 
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, Bloco, Celula, Conteudo, Fase, MateriaId, Plano, Tarefa,
-    TipoAssunto, TipoFase,
+    Agendada, Assunto, AssuntoId, Bloco, Celula, Conteudo, Fase, MateriaId, MudancaNaGrade, Plano,
+    Tarefa, TipoAssunto, TipoDia, TipoFase,
 };
 use crate::modelos;
 
@@ -38,13 +38,14 @@ pub enum Aviso {
 
 /// Encaixa o próximo assunto de cada fila nos blocos da sua matéria, de `hoje` em diante.
 ///
-/// Fases Só simulados e Folga não recebem assunto. Em cada semana, os últimos blocos de matéria
+/// A grade de cada semana é a de `montar_semana` (fase, mudanças, trocas); dias especiais, dias
+/// que não são de estudo e fases Só simulados e Folga não recebem assunto. Em cada semana, os últimos blocos de matéria
 /// da grade, do fim para o começo, ficam livres, seja qual for a matéria, até somarem pelo menos
 /// `tempo_livre_minutos_semana` minutos de duração (a de cada `Bloco`): arredonda para cima em
 /// blocos inteiros, e com 0 nenhum fica livre. Depois da última fase, repete a grade da última fase de Conteúdo.
 #[must_use]
 pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
-    let (grades, repetida, fim_do_plano) = grades_do_plano(plano);
+    let grades = Grades::new(plano);
 
     let assuntos = assuntos(plano);
     let feitas = feitas(plano);
@@ -79,27 +80,11 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
     }
 
     let inicio = hoje.max(plano.inicio);
-    let ocupadas = ocupadas(
-        plano,
-        |dia| grade_do_dia(&plano.fases, &grades, repetida, fim_do_plano, dia),
-        &assuntos,
-        &agendadas,
-        &presas,
-        inicio,
-    );
+    let ocupadas = ocupadas(plano, &assuntos, &agendadas, &presas, inicio);
     let blocos = blocos_do_plano(plano);
-    // shortcut: perto de Date::MIN não há segunda anterior e a semana começa no próprio dia; irrelevante fora dessa borda.
-    let mut segunda = inicio
-        .iso_week_date()
-        .first_of_week()
-        .map_or(inicio, jiff::civil::ISOWeekDate::date);
+    let mut segunda = segunda_de(inicio);
     while !filas.values().all(VecDeque::is_empty) {
-        let (celulas, _) = celulas_da_semana(
-            plano,
-            |dia| grade_do_dia(&plano.fases, &grades, repetida, fim_do_plano, dia),
-            &blocos,
-            segunda,
-        );
+        let (celulas, _) = celulas_da_semana(plano, &grades, &blocos, segunda);
 
         let mut encaixou = false;
         for (dia, bloco, m) in celulas {
@@ -119,7 +104,7 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
         }
         // Depois do plano as semanas são iguais: uma semana inteira (sem dias antes de `hoje`)
         // vazia quer dizer que o resto não cabe nunca.
-        let projetada = segunda >= inicio && fim_do_plano.is_none_or(|fim| segunda > fim);
+        let projetada = segunda >= inicio && grades.fim_do_plano.is_none_or(|fim| segunda > fim);
         match segunda.checked_add(1.week()).ok() {
             Some(proxima) if encaixou || !projetada => segunda = proxima,
             _ => break,
@@ -136,26 +121,222 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
 
 /// A grade em vigor em cada fase (a própria ou a herdada da anterior), a que se repete depois
 /// da última fase e o último dia do plano.
-#[allow(clippy::type_complexity)] // trio usado só por `encaixar` e `hoje`; um tipo nomeado não clareia
-fn grades_do_plano(plano: &Plano) -> (Vec<Option<&[Celula]>>, Option<&[Celula]>, Option<Date>) {
-    let mut vigente: Option<&[Celula]> = None;
-    let grades: Vec<Option<&[Celula]>> = plano
-        .fases
+struct Grades<'a> {
+    fases: &'a [Fase],
+    por_fase: Vec<Option<&'a [Celula]>>,
+    repetida: Option<&'a [Celula]>,
+    fim_do_plano: Option<Date>,
+}
+
+impl<'a> Grades<'a> {
+    fn new(plano: &'a Plano) -> Self {
+        let mut vigente: Option<&[Celula]> = None;
+        let grades: Vec<Option<&[Celula]>> = plano
+            .fases
+            .iter()
+            .map(|f| {
+                vigente = f.grade.as_deref().or(vigente);
+                vigente
+            })
+            .collect();
+        let repetida = plano
+            .fases
+            .iter()
+            .zip(&grades)
+            .rev()
+            .find(|(f, _)| f.tipo == TipoFase::Conteudo)
+            .and_then(|(_, g)| *g);
+        Grades {
+            fases: &plano.fases,
+            por_fase: grades,
+            repetida,
+            fim_do_plano: plano.fases.iter().map(|f| f.fim).max(),
+        }
+    }
+
+    /// A grade da fase de Conteúdo que contém o dia, ou a repetida depois da última fase; `None`
+    /// em fase Só simulados ou Folga e fora das fases (ali as mudanças não valem: a fase manda).
+    fn da_fase(&self, dia: Date) -> Option<&'a [Celula]> {
+        match self
+            .fases
+            .iter()
+            .zip(&self.por_fase)
+            .find(|(f, _)| f.inicio <= dia && dia <= f.fim)
+        {
+            Some((f, g)) if f.tipo == TipoFase::Conteudo => Some(g.unwrap_or_default()),
+            None if self.fim_do_plano.is_some_and(|fim| dia > fim) => self.repetida,
+            _ => None,
+        }
+    }
+}
+
+/// A segunda-feira da semana de `dia`.
+// shortcut: perto de `Date::MIN` não há segunda anterior e a semana começa no próprio dia; irrelevante fora dessa borda.
+fn segunda_de(dia: Date) -> Date {
+    dia.iso_week_date()
+        .first_of_week()
+        .map_or(dia, jiff::civil::ISOWeekDate::date)
+}
+
+/// A posição do dia da semana, de 0 (segunda) a 6.
+fn indice(dia: Weekday) -> usize {
+    usize::try_from(dia.to_monday_zero_offset()).unwrap_or(0)
+}
+
+/// O que um dia recebe depois das mudanças: as células de `origem` na `grade`.
+struct DiaMontado<'a> {
+    grade: Cow<'a, [Celula]>,
+    /// O dia da semana de onde o dia veio: o próprio, sem troca.
+    origem: Weekday,
+    /// Os blocos de matéria que uma mudança de célula trocou para Livre.
+    livres: Vec<u8>,
+}
+
+impl DiaMontado<'_> {
+    fn celulas(&self) -> impl Iterator<Item = &Celula> {
+        self.grade.iter().filter(|c| c.dia_semana == self.origem)
+    }
+
+    /// O bloco passa a ter o conteúdo; a célula que não existia passa a existir.
+    fn mudar(&mut self, bloco: u8, conteudo: &Conteudo) {
+        let mut celulas: Vec<Celula> = self.celulas().cloned().collect();
+        let era_materia = self.livres.contains(&bloco)
+            || celulas
+                .iter()
+                .any(|c| c.bloco == bloco && matches!(c.conteudo, Conteudo::Materia(_)));
+        celulas.retain(|c| c.bloco != bloco);
+        celulas.push(Celula {
+            dia_semana: self.origem,
+            bloco,
+            conteudo: conteudo.clone(),
+        });
+        self.livres.retain(|b| *b != bloco);
+        if era_materia && *conteudo == Conteudo::Livre {
+            self.livres.push(bloco);
+        }
+        self.grade = Cow::Owned(celulas);
+    }
+}
+
+/// A semana que começa em `segunda`, como `grade_do_dia` a lê (D1): a grade da fase de cada dia
+/// e, por cima, as `mudancas` que cobrem a semana, na ordem gravada (vale a última). A mudança
+/// de célula muda o bloco nos dias da semana iguais ao de `desde` (a de bloco que não existe é
+/// ignorada); a troca permuta os dois dias inteiros, só se os dois estão no período dela e em
+/// fase de Conteúdo (ou na projeção). Dentro de fase Só simulados ou Folga nada disso vale.
+struct Semana<'a> {
+    datas: [Date; 7],
+    dias: [DiaMontado<'a>; 7],
+    /// A vez de cada posição no encaixe: na semana do `desde` de uma troca, o dia trocado vai na
+    /// vez do dia de onde veio (D4); nas outras semanas, a do calendário.
+    ordem: [usize; 7],
+}
+
+fn montar_semana<'a>(
+    plano: &'a Plano,
+    grades: &Grades<'a>,
+    n_blocos: usize,
+    segunda: Date,
+) -> Semana<'a> {
+    let mut datas = [segunda; 7];
+    for (data, dia) in datas.iter_mut().zip(segunda.series(1.day())) {
+        *data = dia;
+    }
+    let da_fase = datas.map(|d| grades.da_fase(d));
+    let mut dias = std::array::from_fn(|i| DiaMontado {
+        grade: Cow::Borrowed(da_fase[i].unwrap_or_default()),
+        origem: datas[i].weekday(),
+        livres: Vec::new(),
+    });
+    let mut ordem = std::array::from_fn(|i| i);
+    for m in &plano.mudancas {
+        let (desde, ate) = match m {
+            MudancaNaGrade::Celula { desde, ate, .. }
+            | MudancaNaGrade::Troca { desde, ate, .. } => (*desde, ate),
+        };
+        let ultimo = ate.ultimo_dia(plano);
+        let vale = |i: usize| {
+            da_fase[i].is_some() && datas[i] >= desde && ultimo.is_none_or(|u| datas[i] <= u)
+        };
+        match m {
+            MudancaNaGrade::Celula {
+                bloco, conteudo, ..
+            } => {
+                let i = indice(desde.weekday());
+                if usize::from(*bloco) < n_blocos && vale(i) {
+                    dias[i].mudar(*bloco, conteudo);
+                }
+            }
+            MudancaNaGrade::Troca { a, b, .. } => {
+                let (ia, ib) = (indice(*a), indice(*b));
+                if ia != ib && vale(ia) && vale(ib) {
+                    dias.swap(ia, ib);
+                    if segunda_de(desde) == segunda {
+                        ordem.swap(ia, ib);
+                    }
+                }
+            }
+        }
+    }
+    Semana { datas, dias, ordem }
+}
+
+impl Semana<'_> {
+    /// O dia de onde a posição `i` veio está nos dias de estudo (ou não há `dias_ativos`).
+    fn de_estudo(&self, plano: &Plano, i: usize) -> bool {
+        plano.dias_ativos.is_empty() || plano.dias_ativos.contains(&self.dias[i].origem)
+    }
+}
+
+/// As células de `dia` (D1): as da sua semana montada (`Semana`); num dia especial, nenhuma.
+/// Sem mudança no dia, a grade inteira da fase (quem lê filtra pelo dia da semana).
+pub(crate) fn grade_do_dia(plano: &Plano, dia: Date) -> Cow<'_, [Celula]> {
+    if dia_especial(plano, dia).is_some() {
+        return Cow::Borrowed(&[]);
+    }
+    let grades = Grades::new(plano);
+    let semana = montar_semana(
+        plano,
+        &grades,
+        blocos_do_plano(plano).len(),
+        segunda_de(dia),
+    );
+    let Some(montado) = semana.dias.into_iter().nth(indice(dia.weekday())) else {
+        return Cow::Borrowed(&[]);
+    };
+    match montado.grade {
+        Cow::Borrowed(g) if montado.origem == dia.weekday() => Cow::Borrowed(g),
+        g => Cow::Owned(
+            g.iter()
+                .filter(|c| c.dia_semana == montado.origem)
+                .map(|c| Celula {
+                    dia_semana: dia.weekday(),
+                    ..c.clone()
+                })
+                .collect(),
+        ),
+    }
+}
+
+/// O dia de onde `dia` veio, depois das trocas que valem na semana dele, está nos `dias_ativos`
+/// (ou `dias_ativos` vazio, estado gravado antes de eles existirem).
+pub(crate) fn dia_de_estudo(plano: &Plano, dia: Date) -> bool {
+    let grades = Grades::new(plano);
+    montar_semana(
+        plano,
+        &grades,
+        blocos_do_plano(plano).len(),
+        segunda_de(dia),
+    )
+    .de_estudo(plano, indice(dia.weekday()))
+}
+
+/// O tipo do dia, se é de simulado ou de folga.
+pub(crate) fn dia_especial(plano: &Plano, dia: Date) -> Option<TipoDia> {
+    plano
+        .dias_especiais
         .iter()
-        .map(|f| {
-            vigente = f.grade.as_deref().or(vigente);
-            vigente
-        })
-        .collect();
-    let repetida = plano
-        .fases
-        .iter()
-        .zip(&grades)
-        .rev()
-        .find(|(f, _)| f.tipo == TipoFase::Conteudo)
-        .and_then(|(_, g)| *g);
-    let fim_do_plano = plano.fases.iter().map(|f| f.fim).max();
-    (grades, repetida, fim_do_plano)
+        .find(|e| e.dia == dia && e.tipo != TipoDia::Normal)
+        .map(|e| e.tipo)
 }
 
 /// Os blocos do plano; sem nenhum gravado (banco do Plano 1), os padrão, como nos dias ativos.
@@ -165,11 +346,6 @@ pub(crate) fn blocos_do_plano(plano: &Plano) -> Cow<'_, [Bloco]> {
     } else {
         Cow::Borrowed(&plano.blocos)
     }
-}
-
-/// Dia em que a pessoa estuda. Sem `dias_ativos` (estado gravado antes de eles existirem), todos.
-pub(crate) fn dia_ativo(plano: &Plano, dia: Date) -> bool {
-    plano.dias_ativos.is_empty() || plano.dias_ativos.contains(&dia.weekday())
 }
 
 /// Cada assunto das filas pelo id.
@@ -222,9 +398,8 @@ fn agendadas(plano: &Plano, assuntos: &BTreeMap<AssuntoId, &Assunto>) -> Vec<Tar
 
 /// As células (dia, bloco, matéria), de `inicio` em diante, que a fila da matéria pula: a de
 /// cada agendada e a de cada feita, no bloco para o qual foi planejada (`planejados`).
-fn ocupadas<'a>(
+fn ocupadas(
     plano: &Plano,
-    grade_do_dia: impl Fn(Date) -> &'a [Celula],
     assuntos: &BTreeMap<AssuntoId, &Assunto>,
     agendadas: &[Tarefa],
     presas: &BTreeSet<(AssuntoId, u8)>,
@@ -241,28 +416,25 @@ fn ocupadas<'a>(
         .filter(|d| *d >= inicio)
         .collect();
     for dia in dias {
-        ocupadas.extend(
-            planejados(plano, grade_do_dia(dia), dia, assuntos, presas)
-                .into_values()
-                .map(|(bloco, m)| (dia, bloco, m)),
-        );
+        ocupadas.extend(planejados(plano, dia, presas).into_iter().filter_map(
+            |((assunto, _), bloco)| Some((dia, bloco, assuntos.get(&assunto)?.materia)),
+        ));
     }
     ocupadas
 }
 
-/// O bloco para o qual cada feita de `dia` foi planejada, fora as presas (que ficam no seu): as
-/// partes da fila de cada matéria que o dia ainda tinha (nem feitas antes dele, nem presas)
-/// tomam, em ordem, os blocos da matéria no dia que nenhuma agendada ocupa, como o encaixe do
-/// começo do dia; ficam só as feitas no dia. Não importa o bloco em que foram marcadas: a
-/// Atrasada feita no bloco seguinte (D3, R3) devolve o bloco de onde veio, e a tarefa marcada
-/// adiantada fica com o seu. A feita além dos blocos da matéria no dia não ocupa nenhum.
+/// O bloco para o qual cada feita de `dia` foi planejada, fora as presas (que ficam no seu): o
+/// que o encaixe do começo do dia (o plano sem as feitas de `dia` em diante) deu à parte dela
+/// naquele dia (D4, A1). Assim vale a ordem do encaixe, inclusive a de origem de um dia trocado.
+/// Não importa o bloco em que foram marcadas: a Atrasada feita no bloco seguinte (D3, R3)
+/// devolve o bloco de onde veio, e a tarefa marcada adiantada fica com o seu. A feita que o
+/// começo do dia não punha no dia não ocupa nenhum. O encaixe de dentro não tem feitas de `dia`
+/// em diante, então não volta a chamar este.
 fn planejados(
     plano: &Plano,
-    grade: &[Celula],
     dia: Date,
-    assuntos: &BTreeMap<AssuntoId, &Assunto>,
     presas: &BTreeSet<(AssuntoId, u8)>,
-) -> BTreeMap<(AssuntoId, u8), (u8, MateriaId)> {
+) -> BTreeMap<(AssuntoId, u8), u8> {
     let feitas_no_dia: BTreeSet<(AssuntoId, u8)> = plano
         .feitas
         .iter()
@@ -270,100 +442,78 @@ fn planejados(
         .map(|t| (t.assunto, t.parte))
         .filter(|parte| !presas.contains(parte))
         .collect();
-    let mut planejados = BTreeMap::new();
     if feitas_no_dia.is_empty() {
-        return planejados;
+        return BTreeMap::new();
     }
-    let feitas_antes: BTreeSet<(AssuntoId, u8)> = plano
-        .feitas
-        .iter()
-        .filter(|t| t.dia < dia)
-        .map(|t| (t.assunto, t.parte))
-        .collect();
-    for (m, fila) in &plano.filas {
-        let agendados: Vec<u8> = plano
-            .agendadas
-            .iter()
-            .filter(|a| a.dia == dia && assuntos.get(&a.assunto).is_some_and(|x| x.materia == *m))
-            .map(|a| a.bloco)
-            .collect();
-        let livres = blocos_da_materia(grade, dia, *m)
-            .into_iter()
-            .filter(|b| !agendados.contains(b));
-        let partes = fila
-            .iter()
-            .flat_map(|a| (1..=a.blocos).map(move |p| (a.id, p)))
-            .filter(|parte| !feitas_antes.contains(parte) && !presas.contains(parte));
-        planejados.extend(
-            partes
-                .zip(livres)
-                .filter(|(parte, _)| feitas_no_dia.contains(parte))
-                .map(|(parte, bloco)| (parte, (bloco, *m))),
-        );
-    }
-    planejados
-}
-
-/// Os blocos que a grade dá à matéria `m` no `dia`, em ordem.
-fn blocos_da_materia(grade: &[Celula], dia: Date, m: MateriaId) -> Vec<u8> {
-    let mut blocos: Vec<u8> = grade
-        .iter()
-        .filter(|c| c.dia_semana == dia.weekday() && c.conteudo == Conteudo::Materia(m))
-        .map(|c| c.bloco)
-        .collect();
-    blocos.sort_unstable();
-    blocos
+    let mut comeco = plano.clone();
+    comeco.feitas.retain(|t| t.dia < dia);
+    encaixar(&comeco, dia)
+        .tarefas
+        .into_iter()
+        .filter(|t| t.dia == dia && feitas_no_dia.contains(&(t.assunto, t.parte)))
+        .map(|t| ((t.assunto, t.parte), t.bloco))
+        .collect()
 }
 
 /// As células (dia, bloco, matéria) de matéria da semana que começa em `segunda`, nos dias de
-/// estudo, em ordem de dia e bloco: as que recebem assunto e as que o tempo livre deixa livres.
+/// estudo (`dia_de_estudo`) e fora dos dias especiais: as que recebem assunto e as que o tempo
+/// livre deixa livres. A ordem é a do encaixe: por dia e bloco, salvo na semana do `desde` de
+/// uma troca, em que o dia trocado vai na vez do dia de onde veio (D4). O tempo livre da semana
+/// perde os minutos dos blocos de matéria sem feita de cada dia de folga e os dos blocos de
+/// matéria que uma mudança de célula trocou para Livre (D3, D6).
 #[allow(clippy::type_complexity)] // par usado só aqui e em `livres_da_semana`; um tipo nomeado não clareia
-fn celulas_da_semana<'a>(
+fn celulas_da_semana(
     plano: &Plano,
-    grade_do_dia: impl Fn(Date) -> &'a [Celula],
+    grades: &Grades<'_>,
     blocos: &[Bloco],
     segunda: Date,
 ) -> (Vec<(Date, u8, MateriaId)>, Vec<(Date, u8, MateriaId)>) {
-    let mut celulas: Vec<(Date, u8, MateriaId)> = segunda
-        .series(1.day())
-        .take(7)
-        .filter(|dia| dia_ativo(plano, *dia))
-        .flat_map(|dia| {
-            grade_do_dia(dia)
-                .iter()
-                .filter_map(move |c| match c.conteudo {
-                    Conteudo::Materia(m) if c.dia_semana == dia.weekday() => {
-                        Some((dia, c.bloco, m))
-                    }
-                    _ => None,
-                })
-        })
-        .collect();
+    let semana = montar_semana(plano, grades, blocos.len(), segunda);
+    let minutos = |b: u8| u32::from(blocos.get(usize::from(b)).map_or(0, Bloco::minutos));
+    let mut gasto = 0;
+    let mut celulas: Vec<(usize, Date, u8, MateriaId)> = Vec::new();
+    for (i, (&dia, montado)) in semana.datas.iter().zip(&semana.dias).enumerate() {
+        if !semana.de_estudo(plano, i) {
+            continue;
+        }
+        let materias = montado.celulas().filter_map(|c| match c.conteudo {
+            Conteudo::Materia(m) => Some((c.bloco, m)),
+            _ => None,
+        });
+        match dia_especial(plano, dia) {
+            Some(TipoDia::Folga) => {
+                gasto += materias
+                    .filter(|(b, _)| !plano.feitas.iter().any(|t| t.dia == dia && t.bloco == *b))
+                    .map(|(b, _)| minutos(b))
+                    .sum::<u32>();
+            }
+            Some(_) => {}
+            None => {
+                gasto += montado.livres.iter().map(|b| minutos(*b)).sum::<u32>();
+                celulas.extend(materias.map(|(b, m)| (semana.ordem[i], dia, b, m)));
+            }
+        }
+    }
     celulas.sort_unstable();
-    let livres = deixar_livre(
-        &mut celulas,
-        blocos,
-        u32::from(plano.tempo_livre_minutos_semana),
-    );
+    let mut celulas: Vec<(Date, u8, MateriaId)> =
+        celulas.into_iter().map(|(_, d, b, m)| (d, b, m)).collect();
+    let livre = u32::from(plano.tempo_livre_minutos_semana).saturating_sub(gasto);
+    let livres = deixar_livre(&mut celulas, blocos, livre);
     (celulas, livres)
 }
 
 /// Os blocos (dia, bloco) que o tempo livre deixa sem assunto na semana que começa em `segunda`.
-pub(crate) fn livres_da_semana(plano: &Plano, segunda: Date) -> Vec<(Date, u8)> {
-    let (grades, repetida, fim_do_plano) = grades_do_plano(plano);
-    let (_, livres) = celulas_da_semana(
-        plano,
-        |dia| grade_do_dia(&plano.fases, &grades, repetida, fim_do_plano, dia),
-        &blocos_do_plano(plano),
-        segunda,
-    );
+#[must_use]
+pub fn livres_da_semana(plano: &Plano, segunda: Date) -> Vec<(Date, u8)> {
+    let (_, livres) =
+        celulas_da_semana(plano, &Grades::new(plano), &blocos_do_plano(plano), segunda);
     livres
         .into_iter()
         .map(|(dia, bloco, _)| (dia, bloco))
         .collect()
 }
 
-/// Tira de `celulas` (em ordem de dia e bloco) as últimas, do fim para o começo, até somarem
+/// Tira de `celulas` (na ordem do encaixe) as últimas, do fim para o começo, até somarem
 /// pelo menos `livre` minutos, e as devolve; a duração do bloco `b` é a de `blocos[b]` (0 se
 /// não houver).
 fn deixar_livre(
@@ -414,27 +564,6 @@ fn avisos(
     avisos
 }
 
-/// Células do dia: as da fase que o contém (só fase de Conteúdo), ou a grade repetida
-/// depois da última fase.
-fn grade_do_dia<'a>(
-    fases: &[Fase],
-    grades: &[Option<&'a [Celula]>],
-    repetida: Option<&'a [Celula]>,
-    fim_do_plano: Option<Date>,
-    dia: Date,
-) -> &'a [Celula] {
-    let grade = match fases
-        .iter()
-        .zip(grades)
-        .find(|(f, _)| f.inicio <= dia && dia <= f.fim)
-    {
-        Some((f, g)) if f.tipo == TipoFase::Conteudo => *g,
-        None if fim_do_plano.is_some_and(|fim| dia > fim) => repetida,
-        _ => None,
-    };
-    grade.unwrap_or_default()
-}
-
 /// Como o dia de hoje se apresenta.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -443,11 +572,36 @@ pub enum Situacao {
     SemPlano,
     AntesDoInicio,
     DiaDeEstudo,
-    /// Dia fora dos `dias_ativos`, ou numa fase de Folga.
+    /// Dia que não é de estudo (`dia_de_estudo`), ou numa fase de Folga.
     DiaLivre,
     DepoisDoLimite,
     /// Dia de uma fase Só simulados (a reta final): sem assunto novo e sem blocos.
     SoSimulados,
+    /// Dia especial de folga: sem assunto novo; só os blocos com feitas ou presas.
+    Folga,
+    /// Dia especial de simulado: sem assunto novo; só os blocos com feitas ou presas.
+    Simulado,
+}
+
+/// O próximo evento relevante do plano.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum EventoRelevante {
+    /// O início de uma fase Só simulados.
+    RetaFinal,
+    DataLimite,
+}
+
+/// O início da primeira fase Só simulados que ainda não começou em `hoje`; senão, a data limite.
+#[must_use]
+pub fn proximo_evento(plano: &Plano, hoje: Date) -> (EventoRelevante, Date) {
+    plano
+        .fases
+        .iter()
+        .find(|f| f.tipo == TipoFase::SoSimulados && f.inicio > hoje)
+        .map_or((EventoRelevante::DataLimite, plano.limite), |f| {
+            (EventoRelevante::RetaFinal, f.inicio)
+        })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -528,7 +682,8 @@ pub struct MateriaSemAssuntos {
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Hoje {
     pub situacao: Situacao,
-    /// Vazio fora de `DiaDeEstudo`.
+    /// Vazio fora de `DiaDeEstudo`, salvo num dia de `Folga` ou `Simulado`, que traz os blocos
+    /// com feitas ou com presas.
     pub blocos: Vec<BlocoDoDia>,
     /// O primeiro dia do plano; `None` sem plano.
     pub inicio_do_plano: Option<Date>,
@@ -563,12 +718,19 @@ fn situacao_do_dia(plano: &Plano, data: Date) -> Situacao {
         Situacao::AntesDoInicio
     } else if data > plano.limite {
         Situacao::DepoisDoLimite
+    } else if let Some(tipo) = dia_especial(plano, data) {
+        // o dia especial vale só naquela data, por cima de tudo (D1)
+        if tipo == TipoDia::Folga {
+            Situacao::Folga
+        } else {
+            Situacao::Simulado
+        }
     } else {
         let fase = plano
             .fases
             .iter()
             .find(|f| f.inicio <= data && data <= f.fim);
-        if !dia_ativo(plano, data) || fase.is_some_and(|f| f.tipo == TipoFase::Folga) {
+        if !dia_de_estudo(plano, data) || fase.is_some_and(|f| f.tipo == TipoFase::Folga) {
             Situacao::DiaLivre
         } else if fase.is_some_and(|f| f.tipo == TipoFase::SoSimulados) {
             Situacao::SoSimulados
@@ -581,7 +743,8 @@ fn situacao_do_dia(plano: &Plano, data: Date) -> Situacao {
 /// O dia de `agora`: a situação e, num dia de estudo, os blocos com as tarefas e o estado de cada
 /// uma. Fase Só simulados tem situação própria, sem blocos nem tarefas de assunto. Sem blocos
 /// gravados no plano, valem os padrão. Um dia livre com agendada (o "Ficou de ontem" pôs ali)
-/// aparece como dia de estudo, só com os blocos que têm tarefa.
+/// aparece como dia de estudo, só com os blocos que têm tarefa. Um dia de folga ou de simulado
+/// fica com a sua situação e só os blocos com feitas ou com presas (D3).
 #[must_use]
 pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
     let data = agora.date();
@@ -597,18 +760,19 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
         saudacao: saudacao(agora.time(), &plano.perfil.nome),
         mensagem: String::new(),
     };
+    let especial = matches!(situacao, Situacao::Folga | Situacao::Simulado);
     let livre_com_agendada =
         situacao == Situacao::DiaLivre && plano.agendadas.iter().any(|a| a.dia == data);
-    if situacao != Situacao::DiaDeEstudo && !livre_com_agendada {
+    let so_com_tarefa = livre_com_agendada || especial;
+    if situacao != Situacao::DiaDeEstudo && !so_com_tarefa {
         return vazio;
     }
 
-    let (grades, repetida, fim_do_plano) = grades_do_plano(plano);
-    let grade = grade_do_dia(&plano.fases, &grades, repetida, fim_do_plano, data);
+    let grade = grade_do_dia(plano, data);
     let feitas = feitas(plano);
     let hora = agora.time();
     let blocos = blocos_do_plano(plano);
-    let (por_bloco, arrastadas) = tarefas_de_hoje(plano, grade, data, hora, &blocos);
+    let (por_bloco, arrastadas) = tarefas_de_hoje(plano, data, hora, &blocos);
     let mut blocos: Vec<BlocoDoDia> = blocos
         .iter()
         .zip(por_bloco)
@@ -632,7 +796,7 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
                     .fold(0, u16::saturating_add)
             };
             let (minutos_planejados, minutos_feitos) = (soma(false), soma(true));
-            let sem_assuntos = sem_assuntos(plano, grade, &feitas, data, numero);
+            let sem_assuntos = sem_assuntos(plano, &grade, &feitas, data, numero);
             BlocoDoDia {
                 nome: b.nome.clone(),
                 inicio: b.inicio,
@@ -646,7 +810,7 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
             }
         })
         .collect();
-    if livre_com_agendada {
+    if so_com_tarefa {
         blocos.retain(|b| !b.tarefas.is_empty());
         for b in &mut blocos {
             b.sem_assuntos.clear();
@@ -655,6 +819,9 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
         if blocos.is_empty() {
             return vazio;
         }
+    }
+    if especial {
+        return Hoje { blocos, ..vazio };
     }
     let mensagem = mensagem_do_dia(&blocos, &arrastadas, hora);
     Hoje {
@@ -703,7 +870,6 @@ fn mensagem_do_dia(
 /// As tarefas de `data` em cada bloco, com o arrasto da hora `hora` (D3), e as arrastadas.
 fn tarefas_de_hoje(
     plano: &Plano,
-    grade: &[Celula],
     data: Date,
     hora: jiff::civil::Time,
     blocos: &[Bloco],
@@ -715,13 +881,7 @@ fn tarefas_de_hoje(
         .iter()
         .map(|a| ((a.assunto, a.parte), minutos_da_agendada(a, blocos)))
         .collect();
-    let planejados = planejados(
-        plano,
-        grade,
-        data,
-        &assuntos,
-        &presas.keys().copied().collect(),
-    );
+    let planejados = planejados(plano, data, &presas.keys().copied().collect());
     let bloco = |n: u8| blocos.get(usize::from(n));
     let nome_do_bloco = |n: u8| bloco(n).map_or_else(String::new, |b| b.nome.clone());
     let acabou = |n: u8| bloco(n).is_some_and(|b| b.fim <= hora);
@@ -753,7 +913,8 @@ fn tarefas_de_hoje(
         let planejado = if feita && !presa {
             planejados
                 .get(&(t.assunto, t.parte))
-                .map_or(t.bloco, |(b, _)| *b)
+                .copied()
+                .unwrap_or(t.bloco)
         } else {
             t.bloco
         };
@@ -825,4 +986,32 @@ fn sem_assuntos(
             })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use crate::modelo::Ate;
+    use jiff::civil::date;
+
+    /// `troca_com_dia_livre` (tarefa 2 do plano 4): a quarta trocada com o domingo deixa de ser
+    /// dia de estudo, e o domingo passa a ser.
+    #[test]
+    fn troca_com_dia_livre_muda_o_dia_de_estudo() -> Result<(), Box<dyn std::error::Error>> {
+        let mut plano: Plano = serde_json::from_str(include_str!("../tests/fixtures/semana.json"))?;
+        assert!(dia_de_estudo(&plano, date(2027, 1, 13)));
+        assert!(!dia_de_estudo(&plano, date(2027, 1, 17)));
+        plano.mudancas = vec![MudancaNaGrade::Troca {
+            desde: date(2027, 1, 13),
+            ate: Ate::Dia(date(2027, 1, 17)),
+            a: Weekday::Wednesday,
+            b: Weekday::Sunday,
+        }];
+        assert!(!dia_de_estudo(&plano, date(2027, 1, 13)));
+        assert!(dia_de_estudo(&plano, date(2027, 1, 17)));
+        // a semana seguinte fica como estava
+        assert!(dia_de_estudo(&plano, date(2027, 1, 20)));
+        assert!(!dia_de_estudo(&plano, date(2027, 1, 24)));
+        Ok(())
+    }
 }

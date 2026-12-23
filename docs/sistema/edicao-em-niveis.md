@@ -11,37 +11,106 @@ Mudar o plano tem três portas, cada uma com um alcance.
 | Onde | O que muda | Alcance |
 |---|---|---|
 | Configuração → Grade semanal | o que uma célula recebe (matéria, atividade fixa, revisão, simulado, livre) | toda semana |
-| Calendário → Semana, trocar uma célula | a matéria de um bloco | a pessoa escolhe (abaixo) |
+| Calendário → Semana, trocar uma célula | a matéria de um bloco (uma **mudança de célula**) | a pessoa escolhe (abaixo) |
+| Calendário → Semana, arrastar um dia sobre outro | os dois dias trocam de lugar, com as matérias e os assuntos (**dias trocados**) | a pessoa escolhe (abaixo) |
 | Calendário → Semana, clique num dia | dia normal, simulado ou folga | só aquele dia |
-| Calendário → Semana, arrastar um dia sobre outro | as matérias dos dois dias trocam de lugar | só aqueles dois dias |
 
-## Trocar uma célula na Semana
+## Os três alcances
+
+Trocar uma célula e trocar dois dias abrem a mesma janela, "Aplicar a troca", com as mesmas três opções. "Só esta semana" vem marcada.
+
+| Alcance | Até quando vale |
+|---|---|
+| **Só esta semana** | só aquele dia (célula) ou até o mais tarde dos dois dias (troca) |
+| **Até o fim da fase** | até o fim da fase em que a mudança foi feita; **acompanha a fase** se a data de fim dela mudar depois. Se a fase for removida, vale a data de fim que ela tinha |
+| **Daqui pra frente** | sem fim: atravessa as fases de Conteúdo seguintes até a data limite, por cima da grade de cada fase, e continua na projeção depois dela, para a previsão não mudar de repente ali |
+
+"Até o fim da fase" só aparece quando o dia (ou os dois dias da troca) está numa fase, e mostra a data de fim que a fase tem agora ("Vale até 27 jun").
 
 ```mermaid
 flowchart TD
-    C[Clique na célula] --> M[Menu: matérias, + matéria,<br/>atividade fixa, revisão,<br/>simulado, livre]
+    C[Clique na célula] --> M[Menu: matérias, revisão,<br/>simulado, livre,<br/>atividades fixas já existentes]
     M --> X[Célula alterada<br/>contorno grosso + lápis]
+    DD[Arrastar um dia<br/>sobre outro] --> X2[Os dois dias ficam com<br/>contorno grosso + lápis]
     X --> A[Aplicar a troca]
+    X2 --> A
     A --> O{Alcance}
     O -->|padrão| S[Só esta semana]
     O --> D[Daqui pra frente]
-    O --> F[Até o fim da fase atual]
+    O --> F[Até o fim da fase]
     S --> EF[Cada opção mostra o efeito<br/>calculado antes de aplicar]
     D --> EF
     F --> EF
-    EF --> V{Alguma matéria passa<br/>do próximo evento?}
+    EF --> V{Alguma matéria perde e<br/>passa do próximo evento?}
     V -->|sim| VM[Efeito em vermelho;<br/>a opção continua disponível]
     V -->|não| OK[Efeito neutro]
     VM --> AP[Aplicar → motor reencaixa]
     OK --> AP
 ```
 
+## Como as mudanças valem
+
+O motor lê a Semana assim: começa com a grade da fase de cada dia e aplica as mudanças que cobrem aquela semana, **na ordem em que foram gravadas**. Vale a gravada por último.
+
+```mermaid
+flowchart TD
+    G[Grade da fase de cada dia] --> L[Mudanças gravadas,<br/>da mais antiga para a mais nova]
+    L --> Q{A mudança cobre<br/>esta semana?}
+    Q -->|não| N[Ignora]
+    Q -->|sim| T{Tipo}
+    T -->|mudança de célula| CE[Troca o conteúdo do bloco<br/>nos dias da semana iguais ao do início]
+    T -->|dias trocados| TR{Os dois dias estão no período<br/>da mudança e em fase de Conteúdo?}
+    TR -->|sim| TD2[Os dois dias trocam inteiros,<br/>com o que já estiver neles]
+    TR -->|não| IG[Naquela semana os dois dias<br/>ficam como estavam]
+    CE --> P[Próxima mudança]
+    TD2 --> P
+    N --> P
+    IG --> P
+    P --> E[Dia especial por cima de tudo:<br/>simulado ou folga, só naquela data]
+    E --> F2[Fase Só simulados ou Folga:<br/>a fase manda, nada disso vale]
+```
+
+- A mudança de célula troca a matéria do bloco inteiro (uma matéria por bloco). Se a grade da fase não tem a célula, ela passa a ter; a de um bloco que não existe mais é ignorada.
+- A troca de dois dias é guardada como **regra** ("a terça recebe o que a quinta teria"), não como cópia das células. Numa fase seguinte com grade própria, a terça recebe a quinta **da fase nova**.
+- A troca vale numa semana em que os dois dias estão dentro do período dela **e** em fase de Conteúdo (ou na projeção, depois do plano). Na semana em que a reta final começa numa quarta, por exemplo, uma troca entre terça e quinta não vale: os dois dias ficam como estavam.
+- Exemplo da ordem: "toda terça à tarde vira Física" e, depois, "terça e quinta trocam só esta semana". Nesta semana, a Física vai para a quinta.
+- Dia de simulado e de folga valem só naquela data e ficam por cima de tudo. Fase Só simulados ou Folga: a fase manda.
+
+## Trocar dois dias
+
+- Qualquer dia pode ser trocado com qualquer outro da **mesma semana**, inclusive um dia fora dos dias de estudo (o dia livre não é necessariamente o domingo; pode receber matérias, por exemplo para recuperar uma matéria atrasada). Os dois dias precisam estar numa fase de Conteúdo.
+- Troca de **amanhã em diante**.
+- **Na semana dos dois dias arrastados, em qualquer alcance:** os dias trocam de lugar inteiros, com as matérias e os assuntos. A terça recebe exatamente o que a quinta teria, e a quinta o que a terça teria. O tempo livre daquela semana segue a mesma ordem.
+- **Nas semanas seguintes** de "Até o fim da fase" ou "Daqui pra frente": as matérias trocam, mas os assuntos seguem a ordem do curso (senão a ordem do curso embaralharia por meses).
+- Vão junto, só nas duas datas mostradas: as tarefas presas (para a outra data, no mesmo bloco, com a mesma duração) e o tipo do dia (simulado ou folga).
+- Com um dia livre, troca também o fato de ser **dia de estudo**: o dia livre ganha os blocos e as matérias, e o outro fica livre. Dia de estudo é o dia de onde ele veio, depois das trocas que valem na semana dele.
+
+```mermaid
+flowchart LR
+    A[Terça 12 ⇄ quinta 14<br/>arrastados] --> B{Semana}
+    B -->|a dos dois dias| C[Trocam inteiros:<br/>matérias + assuntos,<br/>tarefas presas, tipo do dia]
+    B -->|as seguintes, se o alcance<br/>for além de uma semana| D[Trocam as matérias;<br/>cada fila segue a ordem do curso]
+```
+
+## O que pode mudar, e desde quando
+
+O passado não muda; muda uma regra.
+
+- Os dias que já passaram aparecem só com o que foi feito, sem nada clicável.
+- **Hoje:** só os blocos que ainda não começaram podem trocar de matéria. O bloco em andamento fica com a Atual e o cronômetro.
+- **Simulado ou folga:** de hoje em diante. "Hoje vai ser folga" é aceito: o que já foi feito hoje continua feito.
+- **Trocar dois dias:** de amanhã em diante.
+- **Desfazer depois da meia-noite** é aceito. O Desfazer é sempre do último lote: o que foi feito depois da mudança é desfeito antes dela. O "Ficou de ontem" já respondido não reabre.
+
 ## Regras
 
 - O padrão é **Só esta semana**, o menor alcance.
-- Os dias que já passaram não mudam.
-- Toda edição pode ser desfeita.
-- "Até o fim da fase" respeita a fase: a fase seguinte continua com a grade dela.
-- Uma mudança que vale para o resto do ano e muda a estrutura (grade nova a partir de uma data) é feita criando uma fase, não editando semana por semana.
+- Toda edição pode ser desfeita e refeita, e o Desfazer volta ao estado idêntico.
+- "Até o fim da fase" para no fim da fase (e acompanha a fase). "Daqui pra frente" atravessa as fases de Conteúdo seguintes, por cima da grade de cada uma, mas não entra na reta final nem na Folga.
+- "Daqui pra frente" não cria fases: dividir a fase a cada mudança criaria fases que a pessoa não pediu. Mudar a estrutura de uma vez (grade nova com atividades, tempo livre e metas próprios a partir de uma data) continua sendo criar uma fase.
+- Escolher **Livre** num bloco de matéria gasta o tempo livre da semana, como a folga (ver [Motor](motor.md#tempo-livre-planejado)). Num bloco que já é tempo livre, trocar a matéria não muda nada.
+<a id="o-efeito-tem-duas-medidas"></a>
+- **O efeito tem duas medidas** por matéria: `dias` (diferença da data de término) e `blocos` (diferença de partes encaixadas de hoje até o último dia que ainda recebe assunto antes do próximo evento). A matéria entra no efeito se qualquer uma mudou. Quem perde mostra o tempo ("Química é adiada 1 semana", ou "Química não termina antes da reta final"); quem ganha mostra os blocos ("Física adianta 1 bloco"); quem só termina antes mostra os dias ("Física termina 2 dias antes").
+- Matéria que perde e passa do próximo evento fica em vermelho no efeito; é aviso, não trava.
 
-Related: [Sistema](INDEX.md) · [Motor](motor.md) · [Plano, fases e eventos](plano-fases-eventos.md)
+Related: [Sistema](INDEX.md) · [Motor](motor.md) · [Plano, fases e eventos](plano-fases-eventos.md) · [Dia e tarefas](dia-e-tarefas.md) · [Glossário](glossario.md)

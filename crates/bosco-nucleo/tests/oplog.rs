@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::modelo::{
-    Agendada, Aniversario, Assunto, AssuntoId, Celula, Conteudo, Estado, Fase, Materia, MateriaId,
-    Perfil, Tarefa, TipoAssunto, TipoFase,
+    Agendada, Aniversario, Assunto, AssuntoId, Ate, Celula, Conteudo, Estado, Fase, Materia,
+    MateriaId, MudancaNaGrade, Perfil, Tarefa, TipoAssunto, TipoDia, TipoFase,
 };
 use bosco_nucleo::modelos;
 use bosco_nucleo::motor::encaixar;
@@ -479,7 +479,7 @@ fn migracao_v1_para_v2() -> R {
 
     let v2 = rusqlite::Connection::open(pasta.banco())?;
     let versao: i64 = v2.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 4);
+    assert_eq!(versao, 5);
     Ok(())
 }
 
@@ -540,6 +540,15 @@ fn inversas_novas() -> R {
         assert_eq!(banco.estado(), &antes);
         banco.desfazer()?;
     }
+    inversas_da_grade(&pasta, &mut banco)?;
+    // recusa: tirar a mudança que não está
+    assert!(matches!(
+        banco.aplicar(lote(vec![Operacao::DesfazerMudancaNaGrade(celula_mudada(
+            0,
+            Conteudo::Revisao
+        ))])),
+        Err(Erro::MudancaInexistente)
+    ));
     // recusa: agendar duas vezes a mesma parte, desagendar o que não está
     assert!(
         banco
@@ -551,6 +560,222 @@ fn inversas_novas() -> R {
             .aplicar(lote(vec![Operacao::DesmarcarDiaCompleto(d(2026, 12, 20))]))
             .is_err()
     );
+    Ok(())
+}
+
+/// As operações da fatia 3: cada uma, aplicada e desfeita, volta ao estado idêntico.
+fn inversas_da_grade(pasta: &Pasta, banco: &mut Banco) -> R {
+    let dia = d(2026, 12, 14);
+    let celula = MudancaNaGrade::Celula {
+        desde: dia,
+        ate: Ate::Dia(dia),
+        bloco: 1,
+        conteudo: Conteudo::Livre,
+    };
+    let troca = MudancaNaGrade::Troca {
+        desde: dia,
+        ate: Ate::FimDaFase {
+            inicio: d(2026, 12, 14),
+            fim: d(2027, 8, 8),
+        },
+        a: Weekday::Tuesday,
+        b: Weekday::Thursday,
+    };
+    let folga = Operacao::DefinirTipoDia {
+        dia,
+        tipo: TipoDia::Folga,
+    };
+    for op in [
+        Operacao::MudarGrade(celula.clone()),
+        Operacao::MudarGrade(troca.clone()),
+        folga.clone(),
+    ] {
+        let antes = banco.estado().clone();
+        banco.aplicar(lote(vec![op]))?;
+        let depois = banco.estado().clone();
+        assert_ne!(depois, antes);
+        banco.desfazer()?;
+        assert_eq!(banco.estado(), &antes);
+        banco.refazer()?;
+        assert_eq!(banco.estado(), &depois);
+        assert_eq!(abrir(&pasta.banco())?.estado(), &depois);
+        banco.desfazer()?;
+    }
+    // as inversas das inversas, e `Normal` tirando o dia da lista
+    banco.aplicar(lote(vec![
+        Operacao::MudarGrade(celula),
+        Operacao::MudarGrade(troca.clone()),
+        folga,
+    ]))?;
+    // a inversa só é idêntica para a última da lista (o Desfazer do app é sempre do último lote)
+    for op in [
+        Operacao::DesfazerMudancaNaGrade(troca),
+        Operacao::DefinirTipoDia {
+            dia,
+            tipo: TipoDia::Normal,
+        },
+        Operacao::DefinirTipoDia {
+            dia,
+            tipo: TipoDia::Simulado,
+        },
+    ] {
+        let antes = banco.estado().clone();
+        banco.aplicar(lote(vec![op]))?;
+        assert_ne!(banco.estado(), &antes);
+        banco.desfazer()?;
+        assert_eq!(banco.estado(), &antes);
+    }
+    banco.aplicar(lote(vec![Operacao::DefinirTipoDia {
+        dia,
+        tipo: TipoDia::Normal,
+    }]))?;
+    assert_eq!(banco.estado().dias_especiais.len(), 0);
+    banco.desfazer()?;
+    banco.desfazer()?;
+    Ok(())
+}
+
+fn celula_mudada(bloco: u8, conteudo: Conteudo) -> MudancaNaGrade {
+    MudancaNaGrade::Celula {
+        desde: d(2026, 12, 15),
+        ate: Ate::Sempre,
+        bloco,
+        conteudo,
+    }
+}
+
+/// `DesfazerMudancaNaGrade` tira a última igual: duas iguais e um desfazer deixam uma.
+#[test]
+fn desfazer_a_ultima_igual() -> R {
+    let pasta = Pasta::nova("ultima-igual");
+    let mut banco = banco_com_plano(&pasta)?;
+    let a = celula_mudada(0, Conteudo::Revisao);
+    let b = celula_mudada(1, Conteudo::Livre);
+    banco.aplicar(lote(vec![
+        Operacao::MudarGrade(a.clone()),
+        Operacao::MudarGrade(b.clone()),
+        Operacao::MudarGrade(a.clone()),
+    ]))?;
+    assert_eq!(
+        banco.estado().mudancas,
+        vec![a.clone(), b.clone(), a.clone()]
+    );
+    banco.aplicar(lote(vec![Operacao::DesfazerMudancaNaGrade(a.clone())]))?;
+    assert_eq!(banco.estado().mudancas, vec![a.clone(), b.clone()]);
+    // o desfazer do lote devolve a que saiu, no fim
+    banco.desfazer()?;
+    assert_eq!(banco.estado().mudancas, vec![a.clone(), b, a]);
+    Ok(())
+}
+
+/// As regras de entrada das operações novas.
+#[test]
+fn validar() -> R {
+    let pasta = Pasta::nova("validar-grade");
+    let mut banco = banco_com_plano(&pasta)?;
+    let (dia, inicio) = (d(2026, 12, 15), d(2026, 12, 14));
+    let mut recusa = |op: Operacao| {
+        let antes = banco.estado().clone();
+        let erro = banco.aplicar(lote(vec![op])).err();
+        assert_eq!(banco.estado(), &antes);
+        erro
+    };
+    // bloco que não existe (a Celula) e matéria que não existe
+    assert!(matches!(
+        recusa(Operacao::MudarGrade(celula_mudada(3, Conteudo::Livre))),
+        Some(Erro::BlocoInexistente(3))
+    ));
+    assert!(matches!(
+        recusa(Operacao::MudarGrade(celula_mudada(
+            0,
+            Conteudo::Materia(MateriaId(9))
+        ))),
+        Some(Erro::MateriaInexistente(MateriaId(9)))
+    ));
+    // `Ate::Dia` antes de `desde`
+    assert!(
+        recusa(Operacao::MudarGrade(MudancaNaGrade::Celula {
+            desde: dia,
+            ate: Ate::Dia(inicio),
+            bloco: 0,
+            conteudo: Conteudo::Livre,
+        }))
+        .is_some()
+    );
+    // `FimDaFase` cujo início não é o de uma fase
+    assert!(
+        recusa(Operacao::MudarGrade(MudancaNaGrade::Celula {
+            desde: dia,
+            ate: Ate::FimDaFase {
+                inicio: dia,
+                fim: d(2027, 8, 8),
+            },
+            bloco: 0,
+            conteudo: Conteudo::Livre,
+        }))
+        .is_some()
+    );
+    // `desde` fora do plano, nos dois tipos
+    for desde in [d(2026, 12, 13), d(2027, 8, 9)] {
+        assert!(matches!(
+            recusa(Operacao::MudarGrade(MudancaNaGrade::Celula {
+                desde,
+                ate: Ate::Sempre,
+                bloco: 0,
+                conteudo: Conteudo::Livre,
+            })),
+            Some(Erro::DiaForaDoPlano(x)) if x == desde
+        ));
+        assert!(matches!(
+            recusa(Operacao::MudarGrade(MudancaNaGrade::Troca {
+                desde,
+                ate: Ate::Sempre,
+                a: Weekday::Tuesday,
+                b: Weekday::Thursday,
+            })),
+            Some(Erro::DiaForaDoPlano(x)) if x == desde
+        ));
+        assert!(matches!(
+            recusa(Operacao::DefinirTipoDia {
+                dia: desde,
+                tipo: TipoDia::Folga,
+            }),
+            Some(Erro::DiaForaDoPlano(x)) if x == desde
+        ));
+    }
+    // `Troca` com `a == b`
+    assert!(
+        recusa(Operacao::MudarGrade(MudancaNaGrade::Troca {
+            desde: dia,
+            ate: Ate::Sempre,
+            a: Weekday::Tuesday,
+            b: Weekday::Tuesday,
+        }))
+        .is_some()
+    );
+    // as que valem entram
+    banco.aplicar(lote(vec![
+        Operacao::MudarGrade(MudancaNaGrade::Celula {
+            desde: dia,
+            ate: Ate::FimDaFase {
+                inicio,
+                fim: d(2027, 8, 8),
+            },
+            bloco: 2,
+            conteudo: Conteudo::Materia(MateriaId(2)),
+        }),
+        Operacao::MudarGrade(MudancaNaGrade::Troca {
+            desde: dia,
+            ate: Ate::Dia(dia),
+            a: Weekday::Tuesday,
+            b: Weekday::Thursday,
+        }),
+        Operacao::DefinirTipoDia {
+            dia,
+            tipo: TipoDia::Simulado,
+        },
+    ]))?;
+    assert_eq!(banco.estado().mudancas.len(), 2);
     Ok(())
 }
 
@@ -611,6 +836,28 @@ fn operacao() -> impl Strategy<Value = Operacao> {
         1 => (1..3i8).prop_map(|dia| Operacao::MarcarDiaCompleto(d(2027, 1, dia))),
         1 => (1..3i8).prop_map(|dia| Operacao::DesmarcarDiaCompleto(d(2027, 1, dia))),
         1 => prop::option::of(1..3i8).prop_map(|dia| Operacao::DefinirDiaResolvido(dia.map(|n| d(2027, 1, n)))),
+        // só passam com um plano que cobre 1º e 2 de janeiro; `DesfazerMudancaNaGrade` fica
+        // fora: a inversa dela põe a mudança no fim, e só é idêntica quando era a última
+        1 => (1..3i8, 0..3u8, prop::bool::ANY).prop_map(|(dia, bloco, livre)| {
+            Operacao::MudarGrade(MudancaNaGrade::Celula {
+                desde: d(2027, 1, dia),
+                ate: Ate::Sempre,
+                bloco,
+                conteudo: if livre { Conteudo::Livre } else { Conteudo::Revisao },
+            })
+        }),
+        1 => (1..3i8, prop::bool::ANY).prop_map(|(dia, fim)| {
+            Operacao::MudarGrade(MudancaNaGrade::Troca {
+                desde: d(2027, 1, dia),
+                ate: if fim { Ate::Dia(d(2027, 1, 2)) } else { Ate::Sempre },
+                a: Weekday::Tuesday,
+                b: Weekday::Thursday,
+            })
+        }),
+        1 => (1..3i8, 0..3u8).prop_map(|(dia, tipo)| Operacao::DefinirTipoDia {
+            dia: d(2027, 1, dia),
+            tipo: [TipoDia::Normal, TipoDia::Simulado, TipoDia::Folga][usize::from(tipo)],
+        }),
         // com e sem aniversário; o nome de 42 caracteres é recusado e o lote inteiro sai
         1 => (0..3usize, prop::option::of((1..29i8, 1..13i8))).prop_map(|(n, aniversario)| {
             Operacao::DefinirPerfil(Perfil {

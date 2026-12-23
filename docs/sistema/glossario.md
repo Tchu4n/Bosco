@@ -14,7 +14,7 @@ tags: [sistema, glossario]
 | **Reta final** | Uma fase do tipo Só simulados, antes da data limite. Opcional. |
 | **Evento** | Data com nome (prova, entrega, inscrição), do plano todo ou de uma matéria. |
 | **Próximo evento relevante** | A reta final, se existir; senão a data limite. Referência das previsões e das pílulas "N semanas até…". |
-| **Tempo livre planejado** | Horas por período que o motor deixa sem assunto novo; absorve atrasos antes de empurrar a fila. |
+| **Tempo livre planejado** | Horas por período que o motor deixa sem assunto novo; absorve atrasos antes de empurrar a fila. Ver **tempo livre**. |
 | **Bloco** | Faixa de horário do dia (ex.: Manhã 06:00–10:50). Quantidade e horários configuráveis. |
 | **Grade semanal** | O que cada célula (dia × bloco) recebe: matéria, atividade fixa, revisão, simulado ou livre. Pertence a uma fase. |
 | **Atividade fixa** | Célula que não vem da fila e volta toda semana no mesmo bloco (ex.: Treino). |
@@ -32,7 +32,13 @@ tags: [sistema, glossario]
 | **Pendência / lembrete** | Algo a fazer, com categoria criada pela pessoa, data limite e recorrência opcional; insiste depois do prazo. |
 | **Categoria de simulado** | Agrupamento de provas comparáveis, com nível, partes da prova e forma de nota. |
 | **Partes da prova** | Divisões de uma prova (nome, cor, questões), como as 4 áreas do ENEM. |
-| **Edição em níveis** | Mudar a grade com alcance escolhido: só esta semana, daqui pra frente ou até o fim da fase. |
+| **Edição em níveis** | Mudar a grade com alcance escolhido: só esta semana, até o fim da fase ou daqui pra frente. |
+| **Mudança de célula** | Trocar o conteúdo de um bloco na Semana, com um dos três alcances. |
+| **Dias trocados** | Dois dias da mesma semana que trocam de lugar inteiros, com as matérias e os assuntos, com um dos três alcances. |
+| **Dia de folga** | Um dia marcado na Semana como folga: sem assunto, e gasta o tempo livre da semana. |
+| **Fase Folga** | Um trecho inteiro do plano sem estudo. Diferente do dia de folga. |
+| **Dia livre** | Dia fora dos dias de estudo: sem bloco de matéria. Pode receber matérias numa troca de dias. |
+| **Tempo livre** | Os minutos por semana sem assunto novo (o tempo livre planejado). Folga e "Livre" num bloco gastam esse tempo. |
 | **Operação** | Cada mudança registrada no histórico; tudo pode ser desfeito. |
 
 Related: [Sistema](INDEX.md) · [Modelo de dados](modelo-de-dados.md)

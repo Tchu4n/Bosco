@@ -37,18 +37,19 @@ flowchart LR
 | Simulado | não |
 | Livre | não |
 
-Dias de **simulado** e de **folga**, fases do tipo **Só simulados** e **Folga** também não recebem assuntos.
+Dias de **simulado** e de **folga**, fases do tipo **Só simulados** e **Folga** também não recebem assuntos. Esses dias nunca viram "próximo tempo livre": a pessoa acabou de dizer o que vai fazer neles. A grade de cada dia é lida nesta ordem (ver [Edição em níveis](edicao-em-niveis.md)): grade da fase, mudanças gravadas (célula e dias trocados), e por cima o dia especial; dentro de fase Só simulados ou Folga a fase manda.
 
 ## Tempo livre planejado
 
 Folga que a pessoa reserva por período (ex.: 4 h por semana), configurada no passo 4 do assistente e em Configuração → Blocos e dias. Pedido do dono em 2026-12-14.
 
 - Guardado em minutos por semana (decisão D2 do Plano 2, 2026-12-18). O motor deixa sem assunto novo os últimos blocos de matéria da semana, do fim para o começo, até somar pelo menos esses minutos, em blocos inteiros. "Por mês" e "por fase" ainda não existem.
-- Dias fora dos dias de estudo não recebem assunto.
+- Dias fora dos dias de estudo não recebem assunto, **depois das trocas**: um dia livre que recebeu a troca com outro dia vira dia de estudo, e o outro fica livre. Uma função só diz isso para todo o núcleo: o dia de onde ele veio, depois das trocas que valem na semana dele, está nos dias de estudo.
+- **A folga gasta o tempo livre da semana; o simulado não.** Contam os minutos dos blocos de matéria do dia de folga que não têm feita, pela duração de cada bloco. O motor deixa livres nos outros dias só os minutos que faltarem. Se a folga passa do tempo livre da semana, nenhum outro bloco fica livre, e o que sobra não passa para a semana seguinte. Escolher **Livre** num bloco de matéria faz a mesma conta (decisão do dono em 2026-12-22).
 
 - O motor **não encaixa assunto novo** nesse tempo: a previsão das matérias é calculada com a capacidade menos o tempo livre.
 - Quando uma tarefa fica aberta no fim do dia, o Bosco **pergunta** se ela vai para o próximo tempo livre, para um dia escolhido ou se a fila anda (ver [Dia e tarefas](dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta)). O tempo livre que sobra continua livre.
-- Fica nos **últimos blocos de matéria do período** (a pessoa pode mover pela edição em níveis).
+- Fica nos **últimos blocos de matéria do período** (a pessoa move escolhendo "Livre" num bloco, ou marcando uma folga, na [edição em níveis](edicao-em-niveis.md)).
 - Cada fase pode mudar o tempo livre, como muda o resto (ver [Plano, fases e eventos](plano-fases-eventos.md)).
 - Diferente da fase **Folga** (trecho inteiro sem estudo) e dos **dias livres** (dias sem bloco).
 
@@ -59,8 +60,8 @@ flowchart TD
     E{Evento}
     E -->|bloco acabou com<br/>tarefa aberta| A1[Tarefa vai para o próximo<br/>bloco do mesmo dia]
     E -->|dia terminou com<br/>assunto não feito| A2[Pergunta: próximo tempo livre,<br/>dia escolhido ou a fila anda]
-    E -->|dia virou simulado<br/>ou folga| A3[Os assuntos daquele dia<br/>voltam às filas]
-    E -->|dois dias trocados| A4[As matérias dos dois<br/>dias trocam de lugar]
+    E -->|dia virou simulado<br/>ou folga| A3[Os assuntos daquele dia<br/>voltam às filas; folga gasta<br/>o tempo livre da semana]
+    E -->|dois dias trocados| A4[Os dois dias trocam de lugar,<br/>com os assuntos na semana arrastada]
     E -->|edição em níveis| A5[A grade muda no<br/>alcance escolhido]
     E -->|assunto novo,<br/>importação, data| A6[A fila ou o plano muda]
     A1 --> R
@@ -82,7 +83,8 @@ flowchart TD
 3. A ordem da fila é a do curso, e a pessoa pode reordenar à mão (arrastando).
 4. Um assunto pode ocupar mais de um bloco.
 5. O recálculo não é um passo próprio do histórico: desfazer a ação desfaz o recálculo junto.
-6. Antes de salvar um assunto, importar um cronograma ou aplicar uma edição, a tela mostra o efeito na previsão ("Química termina 1 semana depois").
-7. Um assunto adiado 3 vezes seguidas vira **assunto adiado** (ver [Revisão](revisao.md#assunto-adiado)).
+6. Antes de salvar um assunto, importar um cronograma ou aplicar uma edição, a tela mostra o efeito na previsão ("Química é adiada 1 semana", "Física adianta 1 bloco"; ver [Edição em níveis](edicao-em-niveis.md#o-efeito-tem-duas-medidas)).
+7. Na troca de dois dias, a semana dos dois dias arrastados encaixa os dias na ordem "de origem": o dia trocado é encaixado na vez do dia de onde veio, então a fila de cada matéria anda como antes e a terça recebe exatamente os assuntos da quinta. Nas outras semanas a ordem é a do calendário. O bloco para o qual uma feita foi planejada sai do encaixe do começo do dia dela (o plano sem as feitas daquele dia); marcar a tarefa num dia trocado não faz aparecer outra tarefa no mesmo bloco.
+8. Um assunto adiado 3 vezes seguidas vira **assunto adiado** (ver [Revisão](revisao.md#assunto-adiado)).
 
 Related: [Sistema](INDEX.md) · [Modelo de dados](modelo-de-dados.md) · [Edição em níveis](edicao-em-niveis.md) · [Dia e tarefas](dia-e-tarefas.md)

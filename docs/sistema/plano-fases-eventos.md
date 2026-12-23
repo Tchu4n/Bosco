@@ -34,6 +34,7 @@ flowchart LR
 ```
 
 - Fase nova (ao dividir) começa herdando tudo.
+- Uma mudança "até o fim da fase" na [edição em níveis](edicao-em-niveis.md) acompanha a fase: se a data de fim dela mudar, a mudança muda junto. "Daqui pra frente" atravessa as fases de Conteúdo, por cima da grade de cada uma; fase Só simulados ou Folga manda e nada disso vale nela.
 - Um plano pode começar no meio do ano: a faixa de fases começa no início do plano.
 
 ## Eventos

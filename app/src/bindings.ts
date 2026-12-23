@@ -495,7 +495,10 @@ export type Hoje = Hoje_Serialize | Hoje_Deserialize;
 
 export type Hoje_Deserialize = {
 	situacao: Situacao,
-	/**  Vazio fora de `DiaDeEstudo`. */
+	/**
+	 *  Vazio fora de `DiaDeEstudo`, salvo num dia de `Folga` ou `Simulado`, que traz os blocos
+	 *  com feitas ou com presas.
+	 */
 	blocos: BlocoDoDia_Deserialize[],
 	/**  O primeiro dia do plano; `None` sem plano. */
 	inicio_do_plano?: string | null,
@@ -516,7 +519,10 @@ export type Hoje_Deserialize = {
 
 export type Hoje_Serialize = {
 	situacao: Situacao,
-	/**  Vazio fora de `DiaDeEstudo`. */
+	/**
+	 *  Vazio fora de `DiaDeEstudo`, salvo num dia de `Folga` ou `Simulado`, que traz os blocos
+	 *  com feitas ou com presas.
+	 */
 	blocos: BlocoDoDia_Serialize[],
 	/**  O primeiro dia do plano; `None` sem plano. */
 	inicio_do_plano: string | null,
@@ -744,10 +750,14 @@ export type RetaFinal =
 export type Situacao = 
 /**  Plano sem fases: nada começou, ou o Começar foi desfeito. */
 "SemPlano" | "AntesDoInicio" | "DiaDeEstudo" | 
-/**  Dia fora dos `dias_ativos`, ou numa fase de Folga. */
+/**  Dia que não é de estudo (`dia_de_estudo`), ou numa fase de Folga. */
 "DiaLivre" | "DepoisDoLimite" | 
 /**  Dia de uma fase Só simulados (a reta final): sem assunto novo e sem blocos. */
-"SoSimulados";
+"SoSimulados" | 
+/**  Dia especial de folga: sem assunto novo; só os blocos com feitas ou presas. */
+"Folga" | 
+/**  Dia especial de simulado: sem assunto novo; só os blocos com feitas ou presas. */
+"Simulado";
 
 /**  Ícone e cor sugeridos para uma matéria nova. */
 export type SugestaoDeMateria = {

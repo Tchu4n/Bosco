@@ -53,6 +53,27 @@ Decisão D3 do Plano 3, 2026-12-21.
 - Se o bloco passa a ter mais tarefa do que tempo, o rodapé avisa com o ícone de alerta: "4h50 de 4h00 — 50 min a mais". É aviso, não trava.
 - A Atrasada marcada como feita fica feita no bloco em que foi marcada.
 
+## Dia de folga, de simulado e dia trocado
+
+Decisões do Plano 4, 2026-12-22.
+
+- No Hoje, o dia de folga diz "Hoje é folga: nada planejado. Aproveite para descansar." e o de simulado "Hoje é dia de simulado.". Os dois mostram os blocos que têm feitas ou tarefas presas, como o dia livre com tarefa presa já faz.
+- Ao marcar um dia como simulado ou folga, as **tarefas presas abertas** daquele dia são soltas no mesmo lote e voltam para a fila; a presa já feita fica. O Desfazer as prende de novo. "Hoje vai ser folga" mantém o que já foi feito hoje.
+- Na troca de dois dias, as tarefas presas vão junto para a outra data, no mesmo bloco e com a mesma duração.
+- Marcar a tarefa feita num dia trocado não cria tarefa nova no bloco, o dia fica dourado quando tudo foi feito, e o "Ficou de ontem" não pergunta por ela: o bloco da feita sai do plano do começo daquele dia (ver [Motor](motor.md)).
+- Um dia livre que recebeu a troca é dia de estudo no Hoje, no encaixe e no "Ficou de ontem".
+
+```mermaid
+flowchart TD
+    A[Dia marcado como simulado ou folga] --> B[Os assuntos do dia voltam às filas]
+    A --> C{Tarefa presa do dia}
+    C -->|aberta| D[Solta e volta para a fila,<br/>no mesmo lote]
+    C -->|já feita| E[Fica]
+    A --> F{Tipo}
+    F -->|folga| G[Gasta o tempo livre da semana]
+    F -->|simulado| H[Não gasta]
+```
+
 ## Fim do dia com tarefa aberta
 
 Decisão do dono em 2026-12-14. Tela: "Hoje — ficou de ontem".

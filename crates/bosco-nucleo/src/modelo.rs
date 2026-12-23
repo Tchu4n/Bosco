@@ -159,6 +159,80 @@ pub struct Agendada {
     pub minutos: u16,
 }
 
+/// Até quando uma `MudancaNaGrade` vale (decisão D1 do plano 4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum Ate {
+    /// Só até este dia (o próprio dia, ou o mais tarde dos dois de uma troca).
+    Dia(Date),
+    /// Até o fim da fase que começa em `inicio`; `fim` é a data de fim que ela tinha quando a
+    /// mudança foi gravada, e vale quando nenhuma fase começa mais em `inicio`.
+    FimDaFase { inicio: Date, fim: Date },
+    /// Sem fim: vale até a data limite e também na projeção depois dela.
+    Sempre,
+}
+
+impl Ate {
+    /// O último dia em que a mudança vale: `None` em `Sempre`. Em `FimDaFase`, o `fim` atual da
+    /// fase que começa em `inicio`, ou o `fim` guardado se nenhuma fase começa mais ali.
+    #[must_use]
+    pub fn ultimo_dia(&self, plano: &Plano) -> Option<Date> {
+        match self {
+            Ate::Dia(dia) => Some(*dia),
+            Ate::FimDaFase { inicio, fim } => Some(
+                plano
+                    .fases
+                    .iter()
+                    .find(|f| f.inicio == *inicio)
+                    .map_or(*fim, |f| f.fim),
+            ),
+            Ate::Sempre => None,
+        }
+    }
+}
+
+/// Uma regra por cima da grade da fase, guardada na ordem em que foi gravada; vale a última.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum MudancaNaGrade {
+    /// Neste bloco, nos dias da semana iguais ao de `desde`, vale este conteúdo.
+    Celula {
+        desde: Date,
+        ate: Ate,
+        bloco: u8,
+        conteudo: Conteudo,
+    },
+    /// Cada um dos dois dias da semana recebe o que o outro teria, na mesma semana.
+    Troca {
+        desde: Date,
+        ate: Ate,
+        /// O dia da semana como número ISO 8601 (1 = segunda), como em `Celula`.
+        #[serde(with = "dia_iso")]
+        #[cfg_attr(feature = "specta", specta(type = u8))]
+        a: Weekday,
+        #[serde(with = "dia_iso")]
+        #[cfg_attr(feature = "specta", specta(type = u8))]
+        b: Weekday,
+    },
+}
+
+/// O que um dia é por cima da grade: o dia normal não é gravado.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum TipoDia {
+    Normal,
+    Simulado,
+    Folga,
+}
+
+/// Um dia que não segue a grade: só vale naquela data.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct DiaEspecial {
+    pub dia: Date,
+    pub tipo: TipoDia,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Plano {
     /// Como a pessoa chama o plano; vazio nos estados gravados antes de o nome existir.
@@ -197,6 +271,12 @@ pub struct Plano {
     /// O último dia cujas tarefas abertas já foram respondidas no "Ficou de ontem".
     #[serde(default)]
     pub dia_resolvido: Option<Date>,
+    /// As mudanças na grade, em ordem de gravação.
+    #[serde(default)]
+    pub mudancas: Vec<MudancaNaGrade>,
+    /// Os dias de simulado ou folga, em ordem de dia; o dia normal não entra.
+    #[serde(default)]
+    pub dias_especiais: Vec<DiaEspecial>,
 }
 
 /// O estado que o motor recebe e as operações alteram. As `feitas` já vivem no `Plano`,

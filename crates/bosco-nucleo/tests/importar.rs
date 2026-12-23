@@ -3,11 +3,13 @@
 use std::error::Error;
 
 use bosco_nucleo::banco::Banco;
-use bosco_nucleo::modelo::{Aniversario, AssuntoId, Perfil, Plano, Tarefa};
+use bosco_nucleo::modelo::{
+    Aniversario, AssuntoId, Ate, Conteudo, MudancaNaGrade, Perfil, Plano, Tarefa, TipoDia,
+};
 use bosco_nucleo::modelos;
 use bosco_nucleo::motor::encaixar;
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
-use jiff::civil::date;
+use jiff::civil::{Weekday, date};
 
 #[test]
 fn importar_enem_por_cima_do_exemplo_e_desfazer() -> Result<(), Box<dyn Error>> {
@@ -86,6 +88,77 @@ fn importar_o_json_do_plano_1() -> Result<(), Box<dyn Error>> {
     assert_eq!(depois.perfil, perfil);
     assert_eq!(depois.filas.values().map(Vec::len).sum::<usize>(), 642);
     assert_eq!(encaixar(&depois, depois.inicio).tarefas.len(), 642);
+    drop(banco);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+/// Importar por cima de um plano com mudanças e dias especiais deixa só os do plano novo, e
+/// desfazer devolve os antigos.
+#[test]
+fn importar_troca_tudo() -> Result<(), Box<dyn Error>> {
+    let pasta = std::env::temp_dir().join(format!("bosco-importar-grade-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    std::fs::create_dir_all(&pasta)?;
+    let mut banco = Banco::abrir(&pasta.join("bosco.db"))?;
+    banco.semear_exemplo()?;
+    let antigas = [
+        MudancaNaGrade::Celula {
+            desde: date(2026, 12, 15),
+            ate: Ate::Sempre,
+            bloco: 0,
+            conteudo: Conteudo::Livre,
+        },
+        MudancaNaGrade::Troca {
+            desde: date(2026, 12, 16),
+            ate: Ate::Dia(date(2026, 12, 18)),
+            a: Weekday::Tuesday,
+            b: Weekday::Thursday,
+        },
+        // repetida: o desfazer volta as duas, na mesma ordem
+        MudancaNaGrade::Celula {
+            desde: date(2026, 12, 15),
+            ate: Ate::Sempre,
+            bloco: 0,
+            conteudo: Conteudo::Livre,
+        },
+    ];
+    let mut ops: Vec<_> = antigas.iter().cloned().map(Operacao::MudarGrade).collect();
+    ops.push(Operacao::DefinirTipoDia {
+        dia: date(2026, 12, 19),
+        tipo: TipoDia::Folga,
+    });
+    banco.aplicar(Lote {
+        id: 0,
+        autor: Autor::Pessoa,
+        operacoes: ops,
+    })?;
+    let antes = banco.estado().clone();
+    assert_eq!(antes.mudancas.len(), 3);
+    assert_eq!(antes.dias_especiais.len(), 1);
+
+    let mut plano: Plano = include_str!("fixtures/enem_medicina.json").parse()?;
+    let nova = MudancaNaGrade::Celula {
+        desde: plano.inicio,
+        ate: Ate::Sempre,
+        bloco: 1,
+        conteudo: Conteudo::Revisao,
+    };
+    plano.mudancas = vec![nova];
+    plano.dias_especiais = vec![bosco_nucleo::modelo::DiaEspecial {
+        dia: plano.inicio,
+        tipo: TipoDia::Simulado,
+    }];
+    banco.importar(Autor::Pessoa, plano.clone())?;
+    let depois = banco.recarregar()?.clone();
+    assert_eq!(depois.mudancas, plano.mudancas);
+    assert_eq!(depois.dias_especiais, plano.dias_especiais);
+    assert_eq!(depois, plano);
+
+    banco.desfazer()?;
+    assert_eq!(banco.estado(), &antes);
+    assert_eq!(banco.estado().mudancas, antigas);
+    assert_eq!(Banco::abrir(&pasta.join("bosco.db"))?.estado(), &antes);
     drop(banco);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())

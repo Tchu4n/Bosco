@@ -18,7 +18,7 @@ use crate::rascunho::Rascunho;
 use crate::tabelas;
 
 /// Versão do esquema que este código usa (`PRAGMA user_version`).
-const VERSAO: u32 = 4;
+const VERSAO: u32 = 5;
 
 /// Índice, em `MIGRACOES`, da migração que leva o plano do JSON de `estado` para as tabelas:
 /// depois de todo o SQL, `tabelas::copiar_estado_antigo` converte o que o banco já tinha (só
@@ -116,6 +116,25 @@ const MIGRACOES: [&str; VERSAO as usize] = [
          PRIMARY KEY (assunto, parte)
      );
      CREATE TABLE dia_completo (ordem INTEGER NOT NULL, dia TEXT PRIMARY KEY);",
+    // 5: o que o plano 4 guarda de novo: as mudanças na grade e os dias de simulado ou folga.
+    // `especie` é Celula ou Troca; `ate_tipo` é Dia, FimDaFase ou Sempre (`ate` leva o dia, ou o
+    // fim que a fase tinha, e `fase_inicio` o início da fase seguida); o conteúdo da célula
+    // (`tipo`, `materia`, `texto`) é guardado como na `celula`.
+    "CREATE TABLE mudanca_na_grade (
+         ordem INTEGER PRIMARY KEY,
+         especie TEXT NOT NULL,
+         desde TEXT NOT NULL,
+         ate_tipo TEXT NOT NULL,
+         ate TEXT,
+         fase_inicio TEXT,
+         bloco INTEGER,
+         tipo TEXT,
+         materia INTEGER,
+         texto TEXT,
+         dia_a INTEGER,
+         dia_b INTEGER
+     );
+     CREATE TABLE dia_especial (dia TEXT PRIMARY KEY, tipo TEXT NOT NULL);",
 ];
 
 #[derive(Debug)]
@@ -142,6 +161,14 @@ pub enum Erro {
     BlocoJaAcabou(u8),
     DiaCompletoJaExiste(Date),
     DiaCompletoInexistente(Date),
+    /// `DesfazerMudancaNaGrade` de uma mudança que não está na lista.
+    MudancaInexistente,
+    /// Mudar um dia que já passou.
+    DiaPassado(Date),
+    /// Mudar o bloco de hoje que já começou.
+    BlocoJaComecou(u8),
+    /// Trocar um dia que não pode ser trocado (fora de uma fase de Conteúdo, ou com ele mesmo).
+    DiaNaoTrocavel(Date),
     /// Nome vazio ou só com espaços.
     AssuntoSemNome,
     /// Com 0 blocos; leva o nome do assunto.
@@ -198,6 +225,10 @@ impl fmt::Display for Erro {
             Erro::BlocoJaAcabou(b) => write!(f, "o bloco {b} de hoje já acabou"),
             Erro::DiaCompletoJaExiste(d) => write!(f, "o dia {d} já está completo"),
             Erro::DiaCompletoInexistente(d) => write!(f, "o dia {d} não está completo"),
+            Erro::MudancaInexistente => write!(f, "essa mudança na grade não existe"),
+            Erro::DiaPassado(d) => write!(f, "o dia {d} já passou"),
+            Erro::BlocoJaComecou(b) => write!(f, "o bloco {b} de hoje já começou"),
+            Erro::DiaNaoTrocavel(d) => write!(f, "o dia {d} não pode ser trocado"),
             Erro::AssuntoSemNome => write!(f, "o assunto precisa de um nome"),
             Erro::AssuntoSemBlocos(n) => {
                 write!(f, "o assunto \"{n}\" precisa ocupar pelo menos 1 bloco")
@@ -254,6 +285,10 @@ impl Erro {
             Erro::BlocoJaAcabou(_) => "bloco_ja_acabou",
             Erro::DiaCompletoJaExiste(_) => "dia_completo_ja_existe",
             Erro::DiaCompletoInexistente(_) => "dia_completo_inexistente",
+            Erro::MudancaInexistente => "mudanca_inexistente",
+            Erro::DiaPassado(_) => "dia_passado",
+            Erro::BlocoJaComecou(_) => "bloco_ja_comecou",
+            Erro::DiaNaoTrocavel(_) => "dia_nao_trocavel",
             Erro::AssuntoSemNome => "assunto_sem_nome",
             Erro::AssuntoSemBlocos(_) => "assunto_sem_blocos",
             Erro::NomeDeMateriaInvalido(_) => "nome_de_materia_invalido",
@@ -307,6 +342,10 @@ impl Erro {
             | Erro::BlocoJaAcabou(_)
             | Erro::DiaCompletoJaExiste(_)
             | Erro::DiaCompletoInexistente(_)
+            | Erro::MudancaInexistente
+            | Erro::DiaPassado(_)
+            | Erro::BlocoJaComecou(_)
+            | Erro::DiaNaoTrocavel(_)
             | Erro::AssuntoSemNome
             | Erro::MateriaJaExiste(_)
             | Erro::MateriaInexistente(_)

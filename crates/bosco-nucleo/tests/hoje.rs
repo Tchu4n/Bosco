@@ -650,3 +650,233 @@ fn mensagem_usa_os_nomes_como_escritos() -> R {
     assert_eq!(h.mensagem, "— Bloco 1 já começou.");
     Ok(())
 }
+
+/// Plano 4, tarefa 2: o Hoje com dias trocados e dias especiais, na fixture `semana.json`.
+mod semana {
+    use std::error::Error;
+
+    use bosco_nucleo::modelo::{
+        Agendada, AssuntoId, Ate, DiaEspecial, MudancaNaGrade, Plano, Tarefa, TipoDia,
+    };
+    use bosco_nucleo::motor::{self, Situacao};
+    use bosco_nucleo::ontem;
+    use bosco_nucleo::operacoes::Operacao;
+    use jiff::civil::{Date, Weekday, date, time};
+
+    type R = Result<(), Box<dyn Error>>;
+
+    const SABADO: Date = date(2027, 1, 16);
+
+    fn semana() -> Result<Plano, Box<dyn Error>> {
+        Ok(serde_json::from_str(include_str!("fixtures/semana.json"))?)
+    }
+
+    fn especial(plano: &mut Plano, dia: Date, tipo: TipoDia) -> R {
+        Operacao::DefinirTipoDia { dia, tipo }.aplicar(plano)?;
+        Ok(())
+    }
+
+    /// As matérias das tarefas de cada bloco do dia, pelo nome do bloco.
+    fn materias(hoje: &motor::Hoje) -> Vec<(String, Vec<String>)> {
+        hoje.blocos
+            .iter()
+            .map(|b| {
+                (
+                    b.nome.clone(),
+                    b.tarefas.iter().map(|t| t.materia.clone()).collect(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn troca_com_dia_livre() -> R {
+        let mut plano = semana()?;
+        plano.mudancas = vec![MudancaNaGrade::Troca {
+            desde: date(2027, 1, 13),
+            ate: Ate::Dia(date(2027, 1, 17)),
+            a: Weekday::Wednesday,
+            b: Weekday::Sunday,
+        }];
+        let quarta = motor::hoje(&plano, date(2027, 1, 13).at(8, 0, 0, 0));
+        assert_eq!(quarta.situacao, Situacao::DiaLivre);
+        assert_eq!(quarta.blocos.len(), 0);
+        let domingo = motor::hoje(&plano, date(2027, 1, 17).at(8, 0, 0, 0));
+        assert_eq!(domingo.situacao, Situacao::DiaDeEstudo);
+        assert_eq!(
+            materias(&domingo),
+            [
+                ("Manhã".to_string(), vec!["Matemática".to_string()]),
+                ("Tarde".to_string(), vec![]),
+                ("Noite".to_string(), vec!["Física".to_string()]),
+            ]
+        );
+        // com as tarefas de 12/01 abertas, o próximo tempo livre é a quarta, que virou dia livre
+        let janela = ontem::ficou_de_ontem(&plano, date(2027, 1, 13).at(8, 0, 0, 0));
+        assert_eq!(
+            janela.and_then(|j| j.tempo_livre),
+            Some((date(2027, 1, 13), 0))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn feita_no_dia_trocado() -> R {
+        let terca = date(2027, 1, 12);
+        let mut plano = semana()?;
+        // gravada em 11/01
+        Operacao::MudarGrade(MudancaNaGrade::Troca {
+            desde: terca,
+            ate: Ate::Dia(date(2027, 1, 14)),
+            a: Weekday::Tuesday,
+            b: Weekday::Thursday,
+        })
+        .aplicar(&mut plano)?;
+        let agora = terca.at(7, 0, 0, 0);
+        let manha = motor::hoje(&plano, agora)
+            .blocos
+            .first()
+            .and_then(|b| b.tarefas.first())
+            .map(|t| (t.assunto, t.parte))
+            .ok_or("sem tarefa na manhã")?;
+        let marcar = |plano: &mut Plano, bloco: u8, (assunto, parte): (AssuntoId, u8)| {
+            Operacao::MarcarFeita(Tarefa {
+                dia: terca,
+                bloco,
+                assunto,
+                parte,
+            })
+            .aplicar(plano)
+        };
+        marcar(&mut plano, 0, manha)?;
+        let hoje = motor::hoje(&plano, agora);
+        let tarefas = &hoje.blocos.first().ok_or("sem manhã")?.tarefas;
+        assert_eq!(tarefas.len(), 1, "{tarefas:?}");
+        assert!(tarefas.iter().all(|t| t.feita));
+        for bloco in [1, 2] {
+            let t = motor::hoje(&plano, agora)
+                .blocos
+                .get(usize::from(bloco))
+                .and_then(|b| b.tarefas.first())
+                .map(|t| (t.assunto, t.parte))
+                .ok_or("bloco sem tarefa")?;
+            marcar(&mut plano, bloco, t)?;
+        }
+        let hoje = motor::hoje(&plano, agora);
+        assert!(hoje.blocos.iter().all(|b| b.tarefas.len() == 1), "{hoje:?}");
+        assert!(hoje.tudo_feito());
+        assert_eq!(
+            ontem::ficou_de_ontem(&plano, date(2027, 1, 13).at(8, 0, 0, 0)),
+            None
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn folga_sem_assunto() -> R {
+        let segunda = date(2027, 1, 18);
+        let hoje = date(2027, 1, 11);
+        let sem = motor::encaixar(&semana()?, hoje);
+        let mut plano = semana()?;
+        especial(&mut plano, SABADO, TipoDia::Folga)?;
+        let presa = Agendada {
+            assunto: AssuntoId(2100),
+            parte: 1,
+            dia: SABADO,
+            bloco: 1,
+            minutos: 150,
+        };
+        plano.agendadas.push(presa);
+        let enc = motor::encaixar(&plano, hoje);
+        let no_sabado: Vec<&Tarefa> = enc.tarefas.iter().filter(|t| t.dia == SABADO).collect();
+        assert_eq!(
+            no_sabado,
+            [&Tarefa {
+                dia: SABADO,
+                bloco: 1,
+                assunto: AssuntoId(2100),
+                parte: 1
+            }]
+        );
+        // a Matemática do sábado vai para a manhã de segunda
+        let manha = |e: &motor::Encaixe, dia: Date| {
+            e.tarefas
+                .iter()
+                .find(|t| t.dia == dia && t.bloco == 0)
+                .map(|t| t.assunto)
+        };
+        assert_eq!(manha(&enc, segunda), manha(&sem, SABADO));
+
+        let dia = motor::hoje(&plano, SABADO.at(8, 0, 0, 0));
+        assert_eq!(dia.situacao, Situacao::Folga);
+        assert_eq!(
+            dia.blocos
+                .iter()
+                .map(|b| (
+                    b.nome.as_str(),
+                    b.tarefas.iter().map(|t| t.assunto).collect()
+                ))
+                .collect::<Vec<(&str, Vec<AssuntoId>)>>(),
+            [("Tarde", vec![AssuntoId(2100)])]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn presa_em_dia_especial_aparece() -> R {
+        let mut plano = semana()?;
+        plano.dias_especiais = vec![DiaEspecial {
+            dia: SABADO,
+            tipo: TipoDia::Simulado,
+        }];
+        plano.agendadas.push(Agendada {
+            assunto: AssuntoId(1050),
+            parte: 1,
+            dia: SABADO,
+            bloco: 0,
+            minutos: 290,
+        });
+        let dia = motor::hoje(&plano, SABADO.at(8, 0, 0, 0));
+        assert_eq!(dia.situacao, Situacao::Simulado);
+        assert_eq!(dia.blocos.len(), 1);
+        assert_eq!(
+            dia.blocos
+                .first()
+                .map(|b| b.tarefas.iter().map(|t| t.assunto).collect::<Vec<_>>()),
+            Some(vec![AssuntoId(1050)])
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn folga_hoje_com_feitas() -> R {
+        let mut plano = semana()?;
+        let manha = motor::hoje(&plano, SABADO.at(7, 0, 0, 0))
+            .blocos
+            .first()
+            .and_then(|b| b.tarefas.first())
+            .map(|t| (t.assunto, t.parte))
+            .ok_or("sem tarefa na manhã")?;
+        Operacao::MarcarFeita(Tarefa {
+            dia: SABADO,
+            bloco: 0,
+            assunto: manha.0,
+            parte: manha.1,
+        })
+        .aplicar(&mut plano)?;
+        especial(&mut plano, SABADO, TipoDia::Folga)?;
+        let dia = motor::hoje(&plano, SABADO.to_datetime(time(14, 5, 0, 0)));
+        assert_eq!(dia.situacao, Situacao::Folga);
+        assert_eq!(dia.blocos.len(), 1);
+        let bloco = dia.blocos.first().ok_or("sem bloco")?;
+        assert_eq!(bloco.nome, "Manhã");
+        assert_eq!(bloco.tarefas.len(), 1);
+        assert!(
+            bloco
+                .tarefas
+                .iter()
+                .all(|t| t.feita && t.assunto == manha.0)
+        );
+        Ok(())
+    }
+}

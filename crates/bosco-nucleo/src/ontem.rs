@@ -214,8 +214,8 @@ fn tempo_livre(plano: &Plano, agora: DateTime) -> Option<(Date, u8)> {
 
 /// O tempo livre da semana do próximo tempo livre, em ordem: os blocos liberados pelo tempo
 /// livre, de `agora` até a data limite e sem os blocos de hoje que já acabaram, e o primeiro
-/// bloco de cada dia fora dos dias de estudo (hoje, o primeiro que não acabou). Vazio se não há
-/// nenhum até a data limite.
+/// bloco de cada dia que não é de estudo (`motor::dia_de_estudo`, depois das trocas) nem especial
+/// (hoje, o primeiro que não acabou). Vazio se não há nenhum até a data limite.
 fn tempo_livre_da_semana(plano: &Plano, agora: DateTime) -> Vec<(Date, u8)> {
     let hoje = agora.date();
     let desde = hoje.max(plano.inicio);
@@ -237,7 +237,9 @@ fn tempo_livre_da_semana(plano: &Plano, agora: DateTime) -> Vec<(Date, u8)> {
             segunda
                 .series(1.day())
                 .take(7)
-                .filter(|dia| !motor::dia_ativo(plano, *dia))
+                .filter(|dia| {
+                    !motor::dia_de_estudo(plano, *dia) && motor::dia_especial(plano, *dia).is_none()
+                })
                 .filter_map(|dia| (0..n).map(|b| (dia, b)).find(serve)),
         );
         if !livres.is_empty() {
