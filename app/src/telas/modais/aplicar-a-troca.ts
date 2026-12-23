@@ -3,6 +3,7 @@
 import type { Alcance, commands, Efeito_Serialize, EventoRelevante, OpcaoDeAlcance_Serialize, Troca } from '../../bindings';
 import { rotuloCurto, tituloDoDia } from '../assistente/formato-data';
 import { agoraLocal } from '../hoje-do-banco';
+import { RECUSAS } from '../semana-do-banco';
 import { diaCurto } from './ficou-de-ontem';
 
 /** Os nomes que a tela passa para os textos: o bloco e o novo conteúdo da célula, e se o bloco era tempo livre. */
@@ -111,15 +112,6 @@ export function cartaoDaTroca(troca: Troca, o: OpcaoDeAlcance_Serialize, r: Rotu
 /** O que a janela mostra depois de uma recusa: "nada a fazer" não é erro. */
 export type Aviso = { tipo: 'nada' | 'recusa' | 'falha'; frase: string };
 
-// os códigos (`Erro::tipo`) com que o núcleo recusa uma mudança na Semana
-const RECUSAS: Record<string, string> = {
-  dia_passado: 'Esse dia já passou: os dias que já passaram não mudam.',
-  bloco_ja_comecou: 'Esse bloco já começou: só os blocos que ainda não começaram podem trocar.',
-  dia_nao_trocavel: 'Esses dias não podem trocar: os dois precisam ser de amanhã em diante, numa fase de Conteúdo.',
-  materia_inexistente: 'Essa matéria não existe mais: feche a janela e escolha de novo.',
-  bloco_inexistente: 'Esse bloco não existe mais na grade: feche a janela e escolha de novo.',
-  dia_fora_do_plano: 'Esse dia está fora do plano.',
-};
 
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

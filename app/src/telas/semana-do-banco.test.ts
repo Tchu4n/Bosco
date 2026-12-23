@@ -34,6 +34,11 @@ describe('fraseDaRecusa', () => {
     expect(fraseDaRecusa('bloco_ja_comecou')).toBe('Esse bloco já começou: escolha um bloco que ainda não começou.');
     expect(fraseDaRecusa('dia_nao_trocavel')).toBe('Esse dia não pode ser trocado.');
   });
+  it('traduz também as recusas que a janela "Aplicar a troca" recebe', () => {
+    expect(fraseDaRecusa('materia_inexistente')).toBe('Essa matéria não existe mais: feche a janela e escolha de novo.');
+    expect(fraseDaRecusa('bloco_inexistente')).toBe('Esse bloco não existe mais na grade: feche a janela e escolha de novo.');
+    expect(fraseDaRecusa('dia_fora_do_plano')).toBe('Esse dia está fora do plano.');
+  });
   it('uma falha que não é código conhecido vira o pedido para tentar de novo', () => {
     expect(fraseDaRecusa('database is locked')).toBe('Não deu para gravar. Tente de novo.');
   });

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Efeito_Serialize, OpcaoDeAlcance_Serialize, Troca } from '../../bindings';
+import { fraseDaRecusa } from '../semana-do-banco';
 import { aplicar, avisoDaOpcao, cartaoDaTroca, criarAlcances, cabecalho, fraseDoEfeito, linhaDaOpcao, quemMaisPerde, respostaDoErro, rotuloDaOpcao, tempo, umaVez, vermelho } from './aplicar-a-troca';
 
 const efeito = (nome: string, e: Partial<Efeito_Serialize> = {}): Efeito_Serialize => {
@@ -125,13 +126,15 @@ describe('gravar', () => {
   it('a recusa vira frase: lote_vazio é "nada a fazer"; outro código, a frase dele; texto, o fallback', async () => {
     const falha = (m: string) => ({ mudarSemana: vi.fn(async () => Promise.reject(m)) });
     expect(await aplicar(falha('lote_vazio'), celula, 'SoEstaSemana', '')).toEqual({ tipo: 'nada', frase: 'Nada a fazer: a semana já está assim.' });
-    expect(await aplicar(falha('bloco_ja_comecou'), celula, 'SoEstaSemana', '')).toEqual({ tipo: 'recusa', frase: 'Esse bloco já começou: só os blocos que ainda não começaram podem trocar.' });
+    // a mesma frase da Semana (`fraseDaRecusa`): o bloco começou entre abrir a janela e aplicar
+    expect(await aplicar(falha('bloco_ja_comecou'), celula, 'SoEstaSemana', '')).toEqual({ tipo: 'recusa', frase: fraseDaRecusa('bloco_ja_comecou') });
     expect(await aplicar(falha('database is locked'), celula, 'SoEstaSemana', '')).toEqual({ tipo: 'falha', frase: 'Não deu para gravar. Tente de novo.' });
     // `mudar_semana` devolve todo erro como código: falha do banco também chega como código
     expect(respostaDoErro('sqlite')).toEqual({ tipo: 'falha', frase: 'Não deu para gravar. Tente de novo.' });
     expect(respostaDoErro('io').tipo).toBe('falha');
     expect(respostaDoErro('codigo_novo').tipo).toBe('falha');
-    expect(respostaDoErro('dia_passado').frase).toBe('Esse dia já passou: os dias que já passaram não mudam.');
+    expect(respostaDoErro('dia_passado').frase).toBe(fraseDaRecusa('dia_passado'));
+    expect(respostaDoErro('materia_inexistente').frase).toBe('Essa matéria não existe mais: feche a janela e escolha de novo.');
     expect(respostaDoErro(new Error('dia_nao_trocavel')).tipo).toBe('recusa');
   });
 

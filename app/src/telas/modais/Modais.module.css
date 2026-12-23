@@ -493,7 +493,7 @@
 /* `.ontemInfo` junto: o Alert do Mantine vem depois e ganharia na mesma especificidade */
 .ontemInfo.trocaInfo {
   margin-top: 4px;
-  padding: 10px 16px 8px 15px;
+  padding: 10px 16px 10px 15px;
   border-width: 2px;
 }
 
@@ -514,7 +514,7 @@
 }
 
 .trocaNota {
-  margin-top: 5px;
+  margin-top: 3px;
   padding-left: 2px;
 }
 

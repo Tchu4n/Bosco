@@ -1,63 +1,43 @@
 // Página de exemplo (exemplo.html): a tela Hoje com os dados do FigCraft, para o teste visual.
 // Fica fora do app: o app (index.html) só lê o banco.
-import "@mantine/core/styles.css";
-import "./tema/variaveis.css";
-import "./global.css";
+import '@mantine/core/styles.css';
+import './tema/variaveis.css';
+import './global.css';
 
-import { MantineProvider } from "@mantine/core";
-import { mockIPC } from "@tauri-apps/api/mocks";
-import { StrictMode, useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { createRoot } from "react-dom/client";
+import { MantineProvider } from '@mantine/core';
+import { mockIPC } from '@tauri-apps/api/mocks';
+import { StrictMode, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { createRoot } from 'react-dom/client';
 
-import { tema, variaveisMantine } from "./tema/mantine";
-import { Hoje } from "./telas/Hoje";
-import { Aviso } from "./componentes/Aviso";
-import { BotoesView } from "./componentes/BotoesDaJanela";
-import type {
-  DiaDoMes,
-  Efeito_Serialize,
-  OpcaoDeAlcance_Serialize,
-} from "./bindings";
-import { frases } from "./telas/frases";
-import { DiaCompleto } from "./telas/modais/DiaCompleto";
-import { JanelaFicouDeOntem } from "./telas/modais/FicouDeOntem";
-import { hojeAtrasadaExemplo, hojeExemplo } from "./telas/hoje-exemplo";
-import { Semana } from "./telas/Semana";
-import {
-  semanaCheiaExemplo,
-  semanaEditarExemplo,
-  semanaExemplo,
-} from "./telas/semana-exemplo";
-import { JanelaAplicarATroca } from "./telas/modais/AplicarATroca";
-import { Selo } from "./componentes/Selo";
-import blocoCss from "./componentes/Bloco.module.css";
-import { ChartBarIcon } from "@phosphor-icons/react";
+import { tema, variaveisMantine } from './tema/mantine';
+import { Hoje } from './telas/Hoje';
+import { Aviso } from './componentes/Aviso';
+import { BotoesView } from './componentes/BotoesDaJanela';
+import type { DiaDoMes, Efeito_Serialize, OpcaoDeAlcance_Serialize } from './bindings';
+import { frases } from './telas/frases';
+import { DiaCompleto } from './telas/modais/DiaCompleto';
+import { JanelaFicouDeOntem } from './telas/modais/FicouDeOntem';
+import { hojeAtrasadaExemplo, hojeExemplo } from './telas/hoje-exemplo';
+import { Semana } from './telas/Semana';
+import { semanaCheiaExemplo, semanaEditarExemplo, semanaExemplo } from './telas/semana-exemplo';
+import { JanelaAplicarATroca } from './telas/modais/AplicarATroca';
+import { Selo } from './componentes/Selo';
+import blocoCss from './componentes/Bloco.module.css';
+import { ChartBarIcon } from '@phosphor-icons/react';
 
 // `?cena=1405`: "Hoje — 14_05, manhã não terminou", com o toast do arrasto.
-const cena1405 =
-  new URLSearchParams(window.location.search).get("cena") === "1405";
+const cena1405 = new URLSearchParams(window.location.search).get('cena') === '1405';
 
 // `?cena=ficou`: "Hoje — ficou de ontem", a janela de uma tarefa sobre o Hoje de terça, 12 de janeiro.
-const cenaFicou =
-  new URLSearchParams(window.location.search).get("cena") === "ficou";
+const cenaFicou = new URLSearchParams(window.location.search).get('cena') === 'ficou';
 const ficouExemplo = {
-  dia: "2027-01-11",
-  tarefas: [
-    {
-      tarefa: { dia: "2027-01-11", bloco: 0, assunto: 1, parte: 1 },
-      nome: "Razão e proporção — 15 questões",
-      materia: "Matemática",
-      materia_cor: "materia/mat",
-      minutos: 70,
-      padrao: "TempoLivre" as const,
-      tempo_livre: ["2027-01-16", 1] satisfies [string, number],
-    },
-  ],
-  tempo_livre: ["2027-01-16", 1] satisfies [string, number],
-  blocos: ["Manhã", "Tarde", "Noite"],
+  dia: '2027-01-11',
+  tarefas: [{ tarefa: { dia: '2027-01-11', bloco: 0, assunto: 1, parte: 1 }, nome: 'Razão e proporção — 15 questões', materia: 'Matemática', materia_cor: 'materia/mat', minutos: 70, padrao: 'TempoLivre' as const, tempo_livre: ['2027-01-16', 1] satisfies [string, number] }],
+  tempo_livre: ['2027-01-16', 1] satisfies [string, number],
+  blocos: ['Manhã', 'Tarde', 'Noite'],
   blocos_acabados: [],
-  limite: "2027-08-08",
+  limite: '2027-08-08',
 };
 
 // `?cena=calendario`: "Hoje — calendário aberto" (janeiro de 2027). O calendário abre no mês de hoje, que
@@ -65,8 +45,8 @@ const ficouExemplo = {
 // um clique no botão Mês (o script de captura clica).
 // `?cena=completo`: "Hoje — dia completo", a janela aberta. `?cena=ficouvarias`: "Hoje — ficou de ontem,
 // várias tarefas". `?cena=janela`: a barra de título com os botões da janela, que o modo `teste` esconde (D8).
-const cena = new URLSearchParams(window.location.search).get("cena");
-if (cena === "calendario") {
+const cena = new URLSearchParams(window.location.search).get('cena');
+if (cena === 'calendario') {
   const RealDate = Date;
   const fixa = new RealDate(2027, 0, 11, 6, 12).getTime();
   class DataFixa extends RealDate {
@@ -79,81 +59,38 @@ if (cena === "calendario") {
     }
   }
   window.Date = DataFixa as DateConstructor;
-  const cores = ["materia/mat", "materia/fis", "materia/bio"];
+  const cores = ['materia/mat', 'materia/fis', 'materia/bio'];
   const dias: DiaDoMes[] = Array.from({ length: 31 }, (_, i) => {
     const n = i + 1;
     const semana = new RealDate(2027, 0, n).getDay(); // 0 = domingo
     return {
-      dia: `2027-01-${String(n).padStart(2, "0")}`,
+      dia: `2027-01-${String(n).padStart(2, '0')}`,
       dourado: [4, 5, 7].includes(n),
       hoje: n === 11,
-      cores:
-        semana === 0
-          ? []
-          : semana === 6
-            ? ["materia/mat"]
-            : cores.slice(0, 1 + ((n + semana) % 3)),
+      cores: semana === 0 ? [] : semana === 6 ? ['materia/mat'] : cores.slice(0, 1 + ((n + semana) % 3)),
     };
   });
-  mockIPC((cmd) =>
-    cmd === "mes" ? { dias, anterior: false, seguinte: true } : null,
-  );
+  mockIPC((cmd) => (cmd === 'mes' ? { dias, anterior: false, seguinte: true } : null));
 }
 
 const ficouVarias = {
-  dia: "2027-01-11",
+  dia: '2027-01-11',
   tarefas: [
-    {
-      tarefa: { dia: "2027-01-11", bloco: 0, assunto: 1, parte: 1 },
-      nome: "Razão e proporção — 15 questões",
-      materia: "Matemática",
-      materia_cor: "materia/mat",
-      minutos: 70,
-      padrao: "TempoLivre" as const,
-      tempo_livre: ["2027-01-16", 1] satisfies [string, number],
-    },
-    {
-      tarefa: { dia: "2027-01-11", bloco: 0, assunto: 2, parte: 1 },
-      nome: "Escalas termométricas",
-      materia: "Física",
-      materia_cor: "materia/fis",
-      minutos: 60,
-      padrao: "FilaAnda" as const,
-      tempo_livre: null,
-    },
-    {
-      tarefa: { dia: "2027-01-11", bloco: 1, assunto: 3, parte: 1 },
-      nome: "Citoplasma 1 e 2",
-      materia: "Biologia",
-      materia_cor: "materia/bio",
-      minutos: 90,
-      padrao: "TempoLivre" as const,
-      tempo_livre: ["2027-01-16", 1] satisfies [string, number],
-    },
+    { tarefa: { dia: '2027-01-11', bloco: 0, assunto: 1, parte: 1 }, nome: 'Razão e proporção — 15 questões', materia: 'Matemática', materia_cor: 'materia/mat', minutos: 70, padrao: 'TempoLivre' as const, tempo_livre: ['2027-01-16', 1] satisfies [string, number] },
+    { tarefa: { dia: '2027-01-11', bloco: 0, assunto: 2, parte: 1 }, nome: 'Escalas termométricas', materia: 'Física', materia_cor: 'materia/fis', minutos: 60, padrao: 'FilaAnda' as const, tempo_livre: null },
+    { tarefa: { dia: '2027-01-11', bloco: 1, assunto: 3, parte: 1 }, nome: 'Citoplasma 1 e 2', materia: 'Biologia', materia_cor: 'materia/bio', minutos: 90, padrao: 'TempoLivre' as const, tempo_livre: ['2027-01-16', 1] satisfies [string, number] },
   ],
-  tempo_livre: ["2027-01-16", 1] satisfies [string, number],
-  blocos: ["Manhã", "Tarde", "Noite"],
+  tempo_livre: ['2027-01-16', 1] satisfies [string, number],
+  blocos: ['Manhã', 'Tarde', 'Noite'],
   blocos_acabados: [],
-  limite: "2027-08-08",
+  limite: '2027-08-08',
 };
 
 // Os botões da janela entram no cabeçalho por um portal: o `BotoesDaJanela` de verdade some em `teste`.
 function BotoesNoCabecalho() {
   const [alvo, setAlvo] = useState<Element | null>(null);
   useEffect(() => setAlvo(document.querySelector('[class*="acoes"]')), []); // só existe depois do primeiro desenho do Hoje
-  return alvo
-    ? createPortal(
-        <BotoesView
-          janela={{
-            minimize: () => undefined,
-            toggleMaximize: () => undefined,
-            close: () => undefined,
-          }}
-          maximizada={false}
-        />,
-        alvo,
-      )
-    : null;
+  return alvo ? createPortal(<BotoesView janela={{ minimize: () => undefined, toggleMaximize: () => undefined, close: () => undefined }} maximizada={false} />, alvo) : null;
 }
 
 // `?cena=semana` ("Semana", sem o menu do dia), `?cena=semana-cheio` ("Semana — dia cheio") e
@@ -162,180 +99,52 @@ function BotoesNoCabecalho() {
 // As Metas da semana do PNG (a fatia das Metas ainda não existe): três barras de 220.
 function MetasDoExemplo() {
   const barras: [string, number, number, string, number?][] = [
-    ["Questões da semana", 20, 60, "var(--grafico-serie-2)", 10],
-    ["Questões de Mat", 12, 30, "var(--materia-mat)", 5],
-    ["Isolada de humanas", 0, 1, "var(--materia-hum)"],
+    ['Questões da semana', 20, 60, 'var(--grafico-serie-2)', 10],
+    ['Questões de Mat', 12, 30, 'var(--materia-mat)', 5],
+    ['Isolada de humanas', 0, 1, 'var(--materia-hum)'],
   ];
   return (
-    <section
-      className={blocoCss.bloco}
-      style={{
-        width: 742,
-        boxSizing: "border-box",
-        display: "flex",
-        gap: 24,
-        paddingBottom: 14,
-      }}
-    >
+    <section className={blocoCss.bloco} style={{ width: 742, boxSizing: 'border-box', display: 'flex', gap: 24, paddingBottom: 14 }}>
       <div className={blocoCss.etiqueta}>
         <Selo Icone={ChartBarIcon} cor="var(--selo-metas)" />
         Metas da semana
       </div>
       {barras.map(([nome, feito, total, cor, esperado]) => (
         <div key={nome} style={{ width: 220 }}>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              fontSize: 15,
-              fontWeight: 800,
-              lineHeight: "20px",
-            }}
-          >
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, fontWeight: 800, lineHeight: '20px' }}>
             <span>{nome}</span>
             <span>
               {feito} / {total}
             </span>
           </div>
-          <div
-            style={{
-              position: "relative",
-              height: 16,
-              marginTop: 6,
-              borderRadius: 99,
-              overflow: "visible",
-              background: "var(--fundo-superficie)",
-            }}
-          >
-            <div
-              style={{
-                width: Math.max(Math.round((220 * feito) / total), 8),
-                height: 16,
-                borderRadius: "99px 0 0 99px",
-                background: cor,
-              }}
-            />
-            <div
-              style={{
-                position: "absolute",
-                inset: 0,
-                borderRadius: 99,
-                boxShadow: "inset 0 0 0 2px var(--contorno)",
-              }}
-            />
-            {esperado !== undefined && (
-              <div
-                style={{
-                  position: "absolute",
-                  left: Math.round((220 * esperado) / total) - 1,
-                  top: -5,
-                  width: 3,
-                  height: 26,
-                  borderRadius: 2,
-                  background: "var(--contorno)",
-                }}
-              />
-            )}
+          <div style={{ position: 'relative', height: 16, marginTop: 6, borderRadius: 99, overflow: 'visible', background: 'var(--fundo-superficie)' }}>
+            <div style={{ width: Math.max(Math.round((220 * feito) / total), 8), height: 16, borderRadius: '99px 0 0 99px', background: cor }} />
+            <div style={{ position: 'absolute', inset: 0, borderRadius: 99, boxShadow: 'inset 0 0 0 2px var(--contorno)' }} />
+            {esperado !== undefined && <div style={{ position: 'absolute', left: Math.round((220 * esperado) / total) - 1, top: -5, width: 3, height: 26, borderRadius: 2, background: 'var(--contorno)' }} />}
           </div>
-          {esperado !== undefined && (
-            <div
-              style={{
-                marginTop: 6,
-                fontSize: 12,
-                fontWeight: 600,
-                color: "var(--texto-secundario)",
-              }}
-            >
-              esperado até hoje: {esperado}
-            </div>
-          )}
+          {esperado !== undefined && <div style={{ marginTop: 6, fontSize: 12, fontWeight: 600, color: 'var(--texto-secundario)' }}>esperado até hoje: {esperado}</div>}
         </div>
       ))}
     </section>
   );
 }
 
-const cenaSemana =
-  cena === "semana" ||
-  cena === "semana-cheio" ||
-  cena === "semana-vazio" ||
-  cena === "semana-editar";
+const cenaSemana = cena === 'semana' || cena === 'semana-cheio' || cena === 'semana-vazio' || cena === 'semana-editar';
 // `?cena=semana-editar`: "Semana — editar, aplicar mudança", a janela aberta para a terça à tarde (Química › Física).
-const efeitoDaTroca = (
-  nome: string,
-  materia: number,
-  e: Partial<Efeito_Serialize>,
-): Efeito_Serialize => ({
-  materia,
-  nome,
-  dias: 0,
-  blocos: 0,
-  termina: null,
-  passa_do_limite: false,
-  passa_do_evento: false,
-  apertada: false,
-  perde: false,
-  ...e,
-});
-const fisicaAdianta = efeitoDaTroca("Física", 2, {
-  dias: -2,
-  blocos: 1,
-  termina: "2027-08-20",
-});
-const quimicaPassa = (termina: string) =>
-  efeitoDaTroca("Química", 3, {
-    dias: 60,
-    termina,
-    passa_do_evento: true,
-    perde: true,
-  });
+const efeitoDaTroca = (nome: string, materia: number, e: Partial<Efeito_Serialize>): Efeito_Serialize => ({ materia, nome, dias: 0, blocos: 0, termina: null, passa_do_limite: false, passa_do_evento: false, apertada: false, perde: false, ...e });
+const fisicaAdianta = efeitoDaTroca('Física', 2, { dias: -2, blocos: 1, termina: '2027-08-20' });
+const quimicaPassa = (termina: string) => efeitoDaTroca('Química', 3, { dias: 60, termina, passa_do_evento: true, perde: true });
 const opcoesDaTroca: OpcaoDeAlcance_Serialize[] = [
-  {
-    alcance: "SoEstaSemana",
-    ate: "2027-01-12",
-    fase: null,
-    evento: "RetaFinal",
-    efeitos: [
-      efeitoDaTroca("Química", 3, {
-        dias: 7,
-        termina: "2027-09-01",
-        apertada: true,
-        perde: true,
-      }),
-      fisicaAdianta,
-    ],
-  },
-  {
-    alcance: "DaquiPraFrente",
-    ate: "2027-11-07",
-    fase: null,
-    evento: "RetaFinal",
-    efeitos: [quimicaPassa("2027-11-03"), fisicaAdianta],
-  },
-  {
-    alcance: "AteOFimDaFase",
-    ate: "2027-06-27",
-    fase: "Base",
-    evento: "RetaFinal",
-    efeitos: [quimicaPassa("2027-10-06"), fisicaAdianta],
-  },
+  { alcance: 'SoEstaSemana', ate: '2027-01-12', fase: null, evento: 'RetaFinal', efeitos: [efeitoDaTroca('Química', 3, { dias: 7, termina: '2027-09-01', apertada: true, perde: true }), fisicaAdianta] },
+  { alcance: 'DaquiPraFrente', ate: '2027-11-07', fase: null, evento: 'RetaFinal', efeitos: [quimicaPassa('2027-11-03'), fisicaAdianta] },
+  { alcance: 'AteOFimDaFase', ate: '2027-06-27', fase: 'Base', evento: 'RetaFinal', efeitos: [quimicaPassa('2027-10-06'), fisicaAdianta] },
 ];
 const telaDaSemana = cenaSemana && (
   <>
-    <style>
-      {
-        '[data-simulado]::after { content: "ENEM 2009 · 08:00"; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--texto-secundario); }'
-      }
-    </style>
+    <style>{'[data-simulado]::after { content: "ENEM 2009 · 08:00"; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--texto-secundario); }'}</style>
     <Semana
-      semPlano={cena === "semana-vazio"}
-      semana={
-        cena === "semana-cheio"
-          ? semanaCheiaExemplo
-          : cena === "semana-editar"
-            ? semanaEditarExemplo
-            : semanaExemplo
-      }
+      semPlano={cena === 'semana-vazio'}
+      semana={cena === 'semana-cheio' ? semanaCheiaExemplo : cena === 'semana-editar' ? semanaEditarExemplo : semanaExemplo}
       cartao="Sábado virou folga na semana 1: Química foi adiada 1 semana."
       metas={<MetasDoExemplo />}
       naoLidas={3}
@@ -346,24 +155,13 @@ const telaDaSemana = cenaSemana && (
       aoMontarGrade={() => undefined}
       aoNavegar={() => undefined}
       aoEscolherDia={() => undefined}
-      edicao={
-        cena === "semana-editar"
-          ? {
-              editando: "2027-01-12:1",
-              aoAbrir: () => undefined,
-              aoFechar: () => undefined,
-              aoEscolher: () => undefined,
-            }
-          : undefined
-      }
+      edicao={cena === 'semana-editar' ? { editando: '2027-01-12:1', aoAbrir: () => undefined, aoFechar: () => undefined, aoEscolher: () => undefined } : undefined}
     />
-    {cena === "semana-editar" && (
+    {cena === 'semana-editar' && (
       <JanelaAplicarATroca
-        troca={{
-          Celula: { dia: "2027-01-12", bloco: 1, conteudo: { Materia: 2 } },
-        }}
-        de={{ nome: "Química", icone: "flask", cor: "materia/qui" }}
-        para={{ nome: "Física", icone: "atom", cor: "materia/fis" }}
+        troca={{ Celula: { dia: '2027-01-12', bloco: 1, conteudo: { Materia: 2 } } }}
+        de={{ nome: 'Química', icone: 'flask', cor: 'materia/qui' }}
+        para={{ nome: 'Física', icone: 'atom', cor: 'materia/fis' }}
         bloco="Tarde"
         opcoes={opcoesDaTroca}
         marcado="SoEstaSemana"
@@ -375,58 +173,20 @@ const telaDaSemana = cenaSemana && (
   </>
 );
 
-const raiz = document.getElementById("root");
+const raiz = document.getElementById('root');
 if (raiz) {
   createRoot(raiz).render(
     <StrictMode>
-      <MantineProvider
-        theme={tema}
-        cssVariablesResolver={variaveisMantine}
-        forceColorScheme="light"
-      >
+      <MantineProvider theme={tema} cssVariablesResolver={variaveisMantine} forceColorScheme="light">
         {telaDaSemana}
-        {!cenaSemana && (
-          <Hoje
-            dados={
-              cena1405
-                ? hojeAtrasadaExemplo
-                : cenaFicou || cena === "ficouvarias"
-                  ? { ...hojeExemplo, data: "Terça, 12 de janeiro" }
-                  : hojeExemplo
-            }
-          />
-        )}
-        {cena === "janela" && <BotoesNoCabecalho />}
-        {cena === "completo" && (
-          <DiaCompleto
-            aberto
-            nome="Fulana"
-            frase={frases[1]}
-            dia="Segunda, 11 de janeiro"
-            aoFechar={() => undefined}
-          />
-        )}
-        {cena === "ficouvarias" && (
+        {!cenaSemana && <Hoje dados={cena1405 ? hojeAtrasadaExemplo : cenaFicou || cena === 'ficouvarias' ? { ...hojeExemplo, data: 'Terça, 12 de janeiro' } : hojeExemplo} />}
+        {cena === 'janela' && <BotoesNoCabecalho />}
+        {cena === 'completo' && <DiaCompleto aberto nome="Fulana" frase={frases[1]} dia="Segunda, 11 de janeiro" aoFechar={() => undefined} />}
+        {cena === 'ficouvarias' && (
           <JanelaFicouDeOntem
             dados={ficouVarias}
-            escolhas={[
-              { tipo: "TempoLivre", bloco: 0 },
-              { tipo: "FilaAnda", bloco: 0 },
-              { tipo: "TempoLivre", bloco: 0 },
-            ]}
-            efeitos={[
-              {
-                materia: 2,
-                nome: "Física",
-                dias: 1,
-                blocos: 0,
-                termina: "2027-08-09",
-                passa_do_limite: false,
-                passa_do_evento: false,
-                apertada: false,
-                perde: true,
-              },
-            ]}
+            escolhas={[{ tipo: 'TempoLivre', bloco: 0 }, { tipo: 'FilaAnda', bloco: 0 }, { tipo: 'TempoLivre', bloco: 0 }]}
+            efeitos={[{ materia: 2, nome: 'Física', dias: 1, blocos: 0, termina: '2027-08-09', passa_do_limite: false, passa_do_evento: false, apertada: false, perde: true }]}
             cheios={[false, false, false]}
             podeAplicar
             marcar={() => undefined}
@@ -437,45 +197,14 @@ if (raiz) {
           />
         )}
         {/* D4 esconde a caixa "Não perguntar de novo", mas a imagem do design ainda a tem: a cena guarda o lugar dela */}
-        {cenaFicou && (
-          <style>
-            {".mantine-Modal-body > div > div:last-child { margin-top: 42px; }"}
-          </style>
-        )}
+        {cenaFicou && <style>{'.mantine-Modal-body > div > div:last-child { margin-top: 42px; }'}</style>}
         {cenaFicou && (
           <JanelaFicouDeOntem
             dados={ficouExemplo}
-            escolhas={[{ tipo: "TempoLivre", bloco: 0 }]}
-            efeitos={[
-              {
-                materia: 1,
-                nome: "Matemática",
-                dias: 0,
-                blocos: 0,
-                termina: null,
-                passa_do_limite: false,
-                passa_do_evento: true,
-                apertada: false,
-                perde: false,
-              },
-            ]}
-            tempoLivre={{
-              escolhidos: 70,
-              ja_ocupados: 0,
-              total: 240,
-              passa: false,
-            }}
-            efeitoFila={{
-              materia: 1,
-              nome: "Matemática",
-              dias: 1,
-              blocos: 0,
-              termina: "2027-08-12",
-              passa_do_limite: false,
-              passa_do_evento: false,
-              apertada: false,
-              perde: true,
-            }}
+            escolhas={[{ tipo: 'TempoLivre', bloco: 0 }]}
+            efeitos={[{ materia: 1, nome: 'Matemática', dias: 0, blocos: 0, termina: null, passa_do_limite: false, passa_do_evento: true, apertada: false, perde: false }]}
+            tempoLivre={{ escolhidos: 70, ja_ocupados: 0, total: 240, passa: false }}
+            efeitoFila={{ materia: 1, nome: 'Matemática', dias: 1, blocos: 0, termina: '2027-08-12', passa_do_limite: false, passa_do_evento: false, apertada: false, perde: true }}
             cheios={[false]}
             podeAplicar
             marcar={() => undefined}
@@ -485,15 +214,7 @@ if (raiz) {
             aoFechar={() => undefined}
           />
         )}
-        {cena1405 && (
-          <Aviso
-            aviso={{
-              texto: "Manhã não terminou · Cálculo mental foi para a tarde",
-              aoDesfazer: () => undefined,
-            }}
-            aoFechar={() => undefined}
-          />
-        )}
+        {cena1405 && <Aviso aviso={{ texto: 'Manhã não terminou · Cálculo mental foi para a tarde', aoDesfazer: () => undefined }} aoFechar={() => undefined} />}
       </MantineProvider>
     </StrictMode>,
   );

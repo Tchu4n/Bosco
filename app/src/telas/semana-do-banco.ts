@@ -6,11 +6,14 @@ import { type commands, type Conteudo, type MateriaDaSemana, type Semana_Seriali
 import { agoraLocal, chaveDeLeitura, dataLocal } from './hoje-do-banco';
 import type { Pilula } from './modais/AplicarATroca';
 
-// os códigos (`Erro::tipo`) com que o núcleo recusa uma mudança na Semana
-const RECUSAS: Record<string, string> = {
+// os códigos (`Erro::tipo`) com que o núcleo recusa uma mudança na Semana (também na janela "Aplicar a troca")
+export const RECUSAS: Record<string, string> = {
   dia_passado: 'Esse dia já passou: o passado não muda.',
   bloco_ja_comecou: 'Esse bloco já começou: escolha um bloco que ainda não começou.',
   dia_nao_trocavel: 'Esse dia não pode ser trocado.',
+  materia_inexistente: 'Essa matéria não existe mais: feche a janela e escolha de novo.',
+  bloco_inexistente: 'Esse bloco não existe mais na grade: feche a janela e escolha de novo.',
+  dia_fora_do_plano: 'Esse dia está fora do plano.',
 };
 
 /** Por que o núcleo recusou a mudança; a falha de banco ou de trava chega como texto e pede outra tentativa. */
