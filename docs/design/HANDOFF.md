@@ -81,7 +81,7 @@ Regra do [ADR-006](../stack/adr/ADR-006-mantine.md): usar o componente do Mantin
 
 ## Movimento
 
-Tudo está em [DESIGN.md → Para o código](DESIGN.md): o botão de tecla (hover 120 ms, pressionar 80 ms, soltar 160 ms com quique), o cronômetro e o sino que pulsa. Com `prefers-reduced-motion`, nada se desloca.
+Tudo está em [DESIGN.md → Para o código](DESIGN.md): o botão de tecla (hover 120 ms, pressionar 80 ms, soltar 160 ms com quique), a marca que desliza nos painéis de seleção, o conteúdo que desliza ao passar páginas, o cronômetro e o sino que pulsa. Com `prefers-reduced-motion`, nada se desloca.
 
 ## Acessibilidade
 

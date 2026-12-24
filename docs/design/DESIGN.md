@@ -109,6 +109,17 @@ Card com 30 de espaço em cima (a etiqueta sai da borda) e 16 nas laterais e emb
   - **soltar:** volta ao hover em 160 ms, com um pequeno quique (`cubic-bezier(.34, 1.56, .64, 1)`);
   - só `transform` e `box-shadow`, para rodar leve; desabilitado não se mexe;
   - com `prefers-reduced-motion`, nada se desloca: só a sombra muda, sem transição.
+- **Painel de seleção: a marca desliza.** Vale para lista ou troca em que um só item fica marcado e escolher outro muda o que a tela mostra, como o menu lateral. Pedido do dono em 2026-12-24:
+  - a marca (fundo, contorno e sombra) é uma peça só, que vai do item de antes até o novo em 200 ms, `ease-out`, por trás dos nomes. O conteúdo troca na hora, sem esperar a marca;
+  - outra escolha no meio do caminho: ela segue de onde está, sem pular;
+  - ao abrir a tela, nada desliza;
+  - não vale para respostas dentro de janelas e formulários, nem onde dá para marcar vários: ali o botão só muda de cor.
+- **Passar páginas: o conteúdo desliza para o lado da seta.** Vale para setas de anterior e seguinte, como as do mês. Pedido do dono em 2026-12-24:
+  - o conteúdo novo entra do lado da seta, com 16 px de deslize e opacidade de 0,35 a 1, em 200 ms, `ease-out`. De 0, piscava;
+  - o conteúdo de antes fica na tela até o novo chegar: nada some nem fica em branco;
+  - se a altura muda, ela acompanha nos mesmos 200 ms;
+  - só o conteúdo se mexe: título e setas ficam parados, e o foco continua na seta.
+- **Nas duas,** com `prefers-reduced-motion` a troca é na hora. Os modelos são `MarcaDoItem.tsx` e `CalendarioDoMes.tsx`, em `app/src/componentes/`.
 - **Foco:** contorno de foco `outline: 2.5px dashed` na cor do contorno, `outline-offset: 3px`, em toda peça clicável.
 - O selo do cronômetro na pílula ATUAL marca o tempo andando. Com `prefers-reduced-motion`, fica parado.
 - A saudação muda com o período ("Bom dia", "Boa tarde", "Boa noite"), e a mensagem acompanha.
