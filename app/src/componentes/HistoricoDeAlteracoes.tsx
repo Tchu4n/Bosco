@@ -105,12 +105,11 @@ export function HistoricoDeAlteracoes({ historico, hoje, aoDesfazer, aoMostrarMa
     // o segundo Enter no mesmo Desfazer (a loja o ignora) não toma o lugar do primeiro pedido
     if (pedido.lote !== undefined && foco.current?.lote === pedido.lote) return;
     foco.current = pedido;
-    // num `setTimeout`, depois de o React redesenhar com o que foi relido
-    void feito.finally(() =>
-      setTimeout(() => {
-        if (foco.current === pedido) foco.current = undefined;
-      }),
-    );
+    // sem `setTimeout`, que atrasa numa máquina lenta: a loja avisa o React antes de a promessa acabar,
+    // e ele redesenha com o que foi relido numa microtarefa que vem antes desta
+    void feito.finally(() => {
+      if (foco.current === pedido) foco.current = undefined;
+    });
   };
   // a linha (ou o "Mostrar mais") saiu da tela na releitura: o foco não se perde, vai para quem tomou o lugar
   useEffect(() => {

@@ -37,7 +37,8 @@ cotas() {
 }
 ler_cotas() { COTAS=$(cotas) || sai 10 "não li a cota: o agy está sem login ou sem rede"; }
 familia() { [[ $1 == claude-* ]] && echo claude || echo gemini; }
-tem_cota() { local r; r=$(awk -v f="$(familia "$1")" '$1 == f { print $2 }' <<< "$COTAS"); ((${r:-0} >= $2)); }
+resta() { awk -v f="$(familia "$1")" '$1 == f { n = $2 } END { print n + 0 }' <<< "$COTAS"; }
+tem_cota() { (($(resta "$1") >= $2)); }
 
 # escolher TAREFA NOTA EQUIPE: grava MODELO.
 escolher() {
@@ -47,6 +48,10 @@ escolher() {
   [[ -n $linha ]] || sai 2 "a tarefa $1 não está em modelos.tsv"
   read -r primeiro reserva daqui <<< "$linha"
   [[ $primeiro != - ]] || sai 15 "$1 · nota $2 → fica no Claude Code ($daqui)"
+  # Cota da primeira opção baixa e a da reserva mais cheia: a reserva vai na frente.
+  if [[ $3 == 0 && $reserva != - ]] && ! tem_cota "$primeiro" 30 && (($(resta "$reserva") > $(resta "$primeiro"))); then
+    m=$primeiro; primeiro=$reserva; reserva=$m
+  fi
   for m in "$primeiro" "$reserva"; do
     [[ $m != - ]] && tem_cota "$m" "$([[ $3 == 1 ]] && echo "$COTA_EQUIPE" || echo "$COTA_MINIMA")" || continue
     # O chefe Claude só oferece aos agentes o próprio modelo; o Gemini deixa escolher.

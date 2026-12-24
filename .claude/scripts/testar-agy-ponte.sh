@@ -54,6 +54,9 @@ quero "registra o uso sem o texto" "$(grep -c pergunta .claude/state/agy-uso.jso
 
 fingir 0.71 1; ponte consultar explorar 3; quero "nota baixa fica com o Claude Code" "$CODIGO/$(wc -c < "$VISTO")" "15/0"
 fingir 0.71 1; ponte consultar explorar 10 --equipe; tem "equipe recebe as regras" "Regras para dividir trabalho"; tem "e a tabela" "gemini-4-hydrogen-medium"; tem "a nota da ordem é o teto das partes" "não passa de 10"; tem "equipe tem prazo maior" 900s
+fingir 0.20 0.88; ponte consultar explorar 10; tem "Gemini baixo: prefere a cota mais cheia" claude-sonnet-5-5-medium
+fingir 0.20 0.10; ponte consultar explorar 10; tem "as duas baixas: fica com a mais cheia" gemini-4-carbon-medium
+fingir 0.20 0.88; ponte revisar 7; tem "revisão continua no Gemini" gemini-4-neon-high
 fingir 0.20 1; ponte consultar explorar 10 --equipe; quero "pouca cota: sem equipe" "$CODIGO/$(wc -c < "$VISTO")" "11/0"
 fingir 0.20 1; ponte consultar explorar 10; quero "pouca cota: sozinho ainda vai" "$CODIGO/$(tail -1 .claude/state/agy-uso.jsonl | jq -c .cota_antes)" '0/{"gemini":20,"claude":100}'
 fingir 0.02 1; ponte consultar explorar 9; tem "Gemini acabou: usa o Claude 5.5" claude-sonnet-5-5

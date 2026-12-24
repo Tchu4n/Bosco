@@ -136,7 +136,7 @@ test('com a gravação demorando, o Ctrl+Z não desfaz nada por baixo da janela'
   const salvar = janela(page).getByRole('button', { name: 'Adicionar assunto' });
   await salvar.click();
   await expect(salvar).toBeDisabled();
-  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true); // o botão desabilitado perde o foco
+  await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true); // o botão desabilitado perde o foco, no quadro seguinte
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+Shift+z');
   await expect(salvar).toBeEnabled(); // a recusa chegou
@@ -377,6 +377,11 @@ test('Desfazer uma do meio: ela fica apagada, com o foco, entra o "Desfez", e o 
 });
 
 test('a linha que ficou não puxa o foco quando sair, mais tarde', async ({ page }) => {
+  // os temporizadores sem espera atrasam, como numa máquina lenta: o pedido de foco não pode depender deles
+  await page.addInitScript(() => {
+    const original = window.setTimeout;
+    window.setTimeout = ((f: () => void, ms?: number, ...resto: unknown[]) => original(f, ms || 3000, ...resto)) as typeof window.setTimeout;
+  });
   await abrir(page, '?historico');
   await desfazer(page, CRIOU).press('Enter');
   await expect(linhasDoHistorico(page)).toHaveCount(5);
