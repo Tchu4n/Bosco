@@ -16,7 +16,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 export const tempo = (dias: number) => (dias % 7 === 0 ? plural(dias / 7, 'semana', 'semanas') : plural(dias, 'dia', 'dias'));
 
 /** "1º set", "3 nov"; "14 jan 2028" se o ano não é o de hoje. */
-const data = (iso: string, hoje?: string) => rotuloCurto(iso, hoje).replace(/^1 /, '1º ');
+export const data = (iso: string, hoje?: string) => rotuloCurto(iso, hoje).replace(/^1 /, '1º ');
 
 /** A matéria perde e passa do próximo evento: a linha fica vermelha (avisa, não bloqueia). */
 export const vermelho = (e: Efeito_Serialize) => e.perde && e.passa_do_evento;
@@ -47,7 +47,7 @@ const masculino = (iso: string) => /^(Sábado|Domingo)/.test(semana(iso));
 const toda = (iso: string) => `${masculino(iso) ? 'Todo' : 'Toda'} ${minusculo(semana(iso))}`;
 const artigo = (iso: string) => `${masculino(iso) ? 'o' : 'a'} ${minusculo(semana(iso))}`;
 // shortcut: só manhã, tarde e noite viram locução; outro nome de bloco fica "no bloco <nome>"
-const noBloco = (bloco: string) => ({ manhã: 'de manhã', tarde: 'à tarde', noite: 'à noite' })[bloco.toLowerCase()] ?? `no bloco ${bloco}`;
+export const noBloco = (bloco: string) => ({ manhã: 'de manhã', tarde: 'à tarde', noite: 'à noite' })[bloco.toLowerCase()] ?? `no bloco ${bloco}`;
 
 /** O topo: "terça 12 · tarde" (célula) ou "terça 12 ⇄ quinta 14" (dias). */
 export const cabecalho = (troca: Troca, bloco = '') =>
@@ -101,24 +101,29 @@ function efeitoNoCartao(efeitos: Efeito_Serialize[], evento: EventoRelevante, ho
   return ordem.length > 0 ? `${ordem.map((e) => fraseDoEfeito(e, evento, hoje).replace(' é adiada ', ' foi adiada ')).join('; ')}.` : 'Nenhuma matéria mudou de data.';
 }
 
-/** O cartão "Semana reorganizada" (D8): o que mudou, até quando, e o efeito no passado para quem foi adiada. */
-export function cartaoDaTroca(troca: Troca, o: OpcaoDeAlcance_Serialize, r: Rotulos): string {
+/** O que a troca fez, no passado e sem o efeito; o Histórico usa a mesma frase. */
+export function oQueMudou(troca: Troca, o: { alcance: Alcance; fase?: string | null }, r: Rotulos): string {
   const ate = o.alcance === 'SoEstaSemana' ? ' só nesta semana' : o.alcance === 'AteOFimDaFase' ? (o.fase ? ` até o fim da fase "${o.fase}"` : ' até o fim da fase') : '';
-  let oQue = '';
   if (troca.Celula) {
     const { dia } = troca.Celula;
     const quando = `${noBloco(r.bloco ?? '')} virou ${r.para ?? ''}`;
-    oQue = o.alcance === 'DaquiPraFrente' ? `${toda(dia)} ${quando}` : `${semana(dia)} ${quando}${ate}`;
-  } else if (troca.Dias) {
-    const { a, b } = troca.Dias;
-    oQue = o.alcance === 'DaquiPraFrente' ? `${toda(a)} troca com ${artigo(b)}` : `${toastDaTroca(troca)}${ate}`;
+    return o.alcance === 'DaquiPraFrente' ? `${toda(dia)} ${quando}` : `${semana(dia)} ${quando}${ate}`;
   }
-  return `${oQue}: ${efeitoNoCartao(o.efeitos, o.evento, r.hoje)}`;
+  if (!troca.Dias) return '';
+  const { a, b } = troca.Dias;
+  return o.alcance === 'DaquiPraFrente' ? `${toda(a)} troca com ${artigo(b)}` : `${toastDaTroca(troca)}${ate}`;
 }
+
+/** O cartão "Semana reorganizada" (D8): o que mudou, até quando, e o efeito no passado para quem foi adiada. */
+export function cartaoDaTroca(troca: Troca, o: OpcaoDeAlcance_Serialize, r: Rotulos): string {
+  return `${oQueMudou(troca, o, r)}: ${efeitoNoCartao(o.efeitos, o.evento, r.hoje)}`;
+}
+
+export const virouTipo = (tipo: TipoDia) => (tipo === 'Normal' ? 'voltou a ser dia normal' : `virou ${tipo.toLowerCase()}`);
 
 /** O cartão e o toast do dia que mudou de tipo (D8), com o número da semana mostrada. */
 export function cartaoDoTipo(dia: string, tipo: TipoDia, s: Pick<Semana_Serialize, 'numero' | 'evento'>, efeitos: Efeito_Serialize[], hoje?: string): { cartao: string; toast: string } {
-  const toast = `${semana(dia)} ${tipo === 'Normal' ? 'voltou a ser dia normal' : `virou ${tipo.toLowerCase()}`}`;
+  const toast = `${semana(dia)} ${virouTipo(tipo)}`;
   // `mudar_semana` não diz o evento do efeito (o de hoje), e o da semana mostrada pode já ser a data
   // limite; quem passa do evento sem passar do limite mostra que ele é a reta final
   const evento = efeitos.some((e) => e.termina && e.passa_do_evento && !e.passa_do_limite) ? 'RetaFinal' : s.evento;

@@ -1,0 +1,47 @@
+// Os textos da fila: a situação de cada linha e a recusa de uma gravação. Só formato; quem decide é o núcleo.
+import type { LinhaDaFila } from '../bindings';
+import { rotuloCurto } from './assistente/formato-data';
+
+const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+
+/** "4 jan", "1º set"; com o ano quando não é o de hoje. */
+export const dataCurta = (iso: string, hoje: string) => rotuloCurto(iso, hoje).replace(/^1 /, '1º ');
+
+/** "sáb 16"; com o mês quando não é o de hoje ("sáb 6 fev"), para o número não apontar para o mês errado. */
+function diaMarcado(iso: string, hoje: string): string {
+  const [a, m, d] = iso.split('-').map(Number);
+  const semana = SEMANA[new Date(a, m - 1, d).getDay()];
+  return `${semana} ${iso.slice(0, 7) === hoje.slice(0, 7) ? d : dataCurta(iso, hoje)}`;
+}
+
+const blocos = (n: number) => `${n} ${n === 1 ? 'bloco' : 'blocos'}`;
+
+/** O texto à direita da linha; `hoje` é AAAA-MM-DD. */
+export function situacaoNaFila({ situacao: s, blocos: total }: Pick<LinhaDaFila, 'situacao' | 'blocos'>, hoje: string): string {
+  if (s === 'Espera') return blocos(total);
+  if (s.Concluido) return `concluído ${dataCurta(s.Concluido.dia, hoje)}`;
+  if (s.Marcado) return `marcado para ${diaMarcado(s.Marcado.dia, hoje)}`;
+  if (s.Agora) return `agora · ${blocos(s.Agora.faltam)}`;
+  return `${s.EmParte.feitos} de ${total} blocos feitos`;
+}
+
+/** O aviso de quem reordenou. */
+export const filaReordenada = (materia: string) => `Fila de ${materia} reordenada`;
+
+export const ONTEM = 'Primeiro responda o que ficou de ontem.';
+
+// os códigos (`Erro::tipo`) com que o núcleo recusa uma mudança na fila ou no Histórico
+const RECUSAS: Record<string, string> = {
+  ontem_sem_resposta: ONTEM,
+  assunto_com_parte_feita: 'Já tem parte feita. Para encerrar, diminua os blocos.',
+  blocos_abaixo_do_feito: 'Não dá para ter menos blocos do que os já feitos.',
+  assunto_inexistente: 'Esse assunto não existe mais.',
+  materia_inexistente: 'Essa matéria não existe mais.',
+  nao_desfaz: 'Essa mudança não pode mais ser desfeita sozinha: confira o Histórico.',
+};
+
+/** A frase de uma gravação recusada; `undefined` quando não havia nada a fazer. */
+export function fraseDaFalha(codigo: string): string | undefined {
+  if (codigo === 'lote_vazio') return undefined;
+  return Object.hasOwn(RECUSAS, codigo) ? RECUSAS[codigo] : 'Não deu para gravar. Tente de novo.';
+}

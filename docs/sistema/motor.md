@@ -50,6 +50,7 @@ Folga que a pessoa reserva por período (ex.: 4 h por semana), configurada no pa
 - O motor **não encaixa assunto novo** nesse tempo: a previsão das matérias é calculada com a capacidade menos o tempo livre.
 - Quando uma tarefa fica aberta no fim do dia, o Bosco **pergunta** se ela vai para o próximo tempo livre, para um dia escolhido ou se a fila anda (ver [Dia e tarefas](dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta)). O tempo livre que sobra continua livre.
 - Fica nos **últimos blocos de matéria do período** (a pessoa move escolhendo "Livre" num bloco, ou marcando uma folga, na [edição em níveis](edicao-em-niveis.md)).
+- **Um bloco de matéria que a pessoa trocou por Livre** na Semana também é próximo tempo livre (ver [Dia e tarefas](dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta)). Treino ou Revisão trocados por Livre, e o bloco que já nasceu livre na grade, não (decisão do dono em 2026-12-24).
 - Cada fase pode mudar o tempo livre, como muda o resto (ver [Plano, fases e eventos](plano-fases-eventos.md)).
 - Diferente da fase **Folga** (trecho inteiro sem estudo) e dos **dias livres** (dias sem bloco).
 
@@ -78,13 +79,24 @@ flowchart TD
 ## Regras
 
 1. Só a fila da matéria afetada se move.
-1. Uma tarefa presa a um dia e bloco sai do fluxo da fila e aparece ali. No bloco da própria matéria ela ocupa o lugar do próximo assunto; em outro bloco ela é uma tarefa a mais. Uma tarefa presa de um assunto que foi removido é ignorada (Plano 3, 2026-12-21).
-2. O passado não muda: o feito fica com a data em que foi feito.
-3. A ordem da fila é a do curso, e a pessoa pode reordenar à mão (arrastando).
+1. Uma tarefa presa a um dia e bloco sai do fluxo da fila e aparece ali. No bloco da própria matéria ela ocupa o lugar do próximo assunto; em outro bloco ela é uma tarefa a mais. Uma tarefa presa de um assunto que foi removido é ignorada (Plano 3, 2026-12-21). Apagar um assunto, trocar a matéria dele ou tirar uma parte solta as tarefas presas correspondentes no mesmo lote, e o Desfazer as prende de novo (2026-12-24).
+2. O passado não muda: o feito fica com o dia, o bloco e a parte em que foi feito. Por isso o assunto com parte feita não é apagado, não troca de matéria nem de lugar e não fica com menos blocos que a última parte feita; o concluído só muda nome e tipo ou ganha blocos (e volta a ter o que fazer). A única exceção ao passado é a pessoa desfazer a própria conclusão.
+3. A ordem da fila é da pessoa: começa na ordem em que os assuntos entraram (a do curso importado), e ela reordena à mão (arrastando ou pelo teclado) e escolhe onde o assunto novo entra. Só se reordenam os assuntos sem parte feita. Reordenar não muda a data em que a matéria termina, nem num dia em que já houve tarefa feita (decisão de 2026-12-24).
 4. Um assunto pode ocupar mais de um bloco.
 5. O recálculo não é um passo próprio do histórico: desfazer a ação desfaz o recálculo junto.
-6. Antes de salvar um assunto, importar um cronograma ou aplicar uma edição, a tela mostra o efeito na previsão ("Química é adiada 1 semana", "Física adianta 1 bloco"; ver [Edição em níveis](edicao-em-niveis.md#o-efeito-tem-duas-medidas)).
+6. Antes de salvar ou apagar um assunto, importar um cronograma ou aplicar uma edição, a tela mostra o efeito na previsão, calculado pelo núcleo com as mesmas operações que serão gravadas. Na Semana valem as [duas medidas](edicao-em-niveis.md#o-efeito-tem-duas-medidas) ("Química é adiada 1 semana", "Física adianta 1 bloco"); na fila só conta a data em que a matéria termina ("Química termina 1 semana depois"; frases na [spec](../specs/2026-12-24-configuracao-filas-design.md), decisão de 2026-12-24). Na fila, o efeito só fica em vermelho quando a mudança faz a matéria terminar mais tarde, ou passar a ter data, e ela passa do evento, ou quando a matéria tinha data e deixa de terminar; avisa e deixa salvar. Reordenar grava na hora, sem efeito a mostrar.
 7. Na troca de dois dias, a semana dos dois dias arrastados encaixa os dias na ordem "de origem": o dia trocado é encaixado na vez do dia de onde veio, então a fila de cada matéria anda como antes e a terça recebe exatamente os assuntos da quinta. Nas outras semanas a ordem é a do calendário. O bloco para o qual uma feita foi planejada sai do encaixe do começo do dia dela (o plano sem as feitas daquele dia); marcar a tarefa num dia trocado não faz aparecer outra tarefa no mesmo bloco.
 8. Um assunto adiado 3 vezes seguidas vira **assunto adiado** (ver [Revisão](revisao.md#assunto-adiado)).
+
+## Mexer na fila com o dia em andamento
+
+Decisão de 2026-12-24. Vale para reordenar, criar, editar, apagar, importar e para desfazer uma linha do Histórico.
+
+- **Nos blocos de hoje que já começaram e tinham tarefa, nenhuma tarefa sai e nenhuma entra.** A tarefa aberta que sairia é presa ali no mesmo lote, como a Semana faz.
+- **Bloco com tarefa já feita continua ocupado.** O motor calcula em que bloco a feita estava pela ordem atual da fila (regra 7). Por isso, a tarefa feita hoje que perderia o bloco para o qual foi planejada é presa nele no mesmo lote, e o bloco não ganha outra no lugar. Nada novo é guardado no banco.
+- **Bloco vazio pode receber.** O bloco que já começou e estava sem assunto recebe o assunto novo na hora, como no Hoje.
+- **O que a pessoa tira, sai.** Se ela apaga o assunto do bloco, o muda de matéria ou tira a parte que estava ali, o próximo da fila entra no lugar. O que já foi feito nunca sai.
+- Os dias passados sem pendência são marcados como respondidos no mesmo lote, para a nova ordem não inventar tarefa aberta em ontem. Com o "Ficou de ontem" por responder, ver [Dia e tarefas](dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta).
+- O que não muda nada não é gravado.
 
 Related: [Sistema](INDEX.md) · [Modelo de dados](modelo-de-dados.md) · [Edição em níveis](edicao-em-niveis.md) · [Dia e tarefas](dia-e-tarefas.md)

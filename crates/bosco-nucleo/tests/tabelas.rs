@@ -180,6 +180,10 @@ fn como_no_plano_1(json: &mut serde_json::Value) {
                     tirar(m, &["icone", "cor"]);
                 }
             }
+            // o Plano 1 gravava `CriarAssunto`, sem a posição
+            if let Some(mut i) = o.remove("InserirAssunto") {
+                o.insert("CriarAssunto".into(), i["assunto"].take());
+            }
             if let Some(a) = o.get_mut("CriarAssunto") {
                 tirar(a, &["tipo"]);
             }
@@ -237,7 +241,7 @@ fn banco_v1_migra() -> R {
     {
         let conexao = Connection::open(&caminho)?;
         let versao: u32 = conexao.pragma_query_value(None, "user_version", |l| l.get(0))?;
-        assert_eq!(versao, 5);
+        assert_eq!(versao, 6);
         let sobrou: bool = conexao.query_row(
             "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'estado')",
             [],
@@ -457,7 +461,7 @@ fn banco_v3_migra() -> R {
     assert_eq!(banco.historico()?, vec![1, 2, 3, 4]);
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 5);
+    assert_eq!(versao, 6);
     // o último lote antigo desfaz, e o novo vive junto do antigo
     assert_eq!(banco.desfazer()?, Some(4));
     assert_eq!(banco.estado().feitas.len(), 2);
@@ -521,7 +525,7 @@ fn banco_v4_migra() -> R {
     assert_eq!(banco.historico()?, vec![1, 2, 3, 4, 5, 6]);
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 5);
+    assert_eq!(versao, 6);
     // o último lote antigo desfaz, e as tabelas novas vivem junto do histórico antigo
     assert_eq!(banco.desfazer()?, Some(6));
     assert_eq!(banco.estado().dias_completos.len(), 0);
@@ -546,6 +550,50 @@ fn banco_v4_migra() -> R {
     })?;
     assert_eq!(banco.estado().mudancas, vec![mudanca]);
     assert_eq!(Banco::abrir(&caminho)?.estado(), banco.estado());
+    drop(banco);
+    let _ = std::fs::remove_dir_all(&p);
+    Ok(())
+}
+
+#[test]
+fn banco_v5_migra() -> R {
+    // fixtures/banco_v5.db: criado pelo código da versão 5, com o plano de exemplo e 11 lotes:
+    // assuntos criados e removidos do meio, feitas, mudanças na grade (a do meio tirada), presa e
+    // folga. fixtures/banco_v5_passos.json: o estado do banco e, em ordem, o de cada desfazer até
+    // o vazio e de cada refazer até o fim, como o código da versão 5 os deixou.
+    let p = pasta("v5")?;
+    let caminho = p.join("bosco.db");
+    std::fs::copy("tests/fixtures/banco_v5.db", &caminho)?;
+    let passos: Vec<Estado> = serde_json::from_str(include_str!("fixtures/banco_v5_passos.json"))?;
+    let mut passos = passos.iter();
+    let mut banco = Banco::abrir(&caminho)?;
+    let versao: i64 =
+        Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
+    assert_eq!(versao, 6);
+    assert_eq!(banco.historico()?, (1..=11).collect::<Vec<_>>());
+    assert_eq!(Some(banco.estado()), passos.next());
+    while let Some(lote) = banco.desfazer()? {
+        assert_eq!(Some(banco.estado()), passos.next(), "desfazer {lote}");
+    }
+    assert_eq!(banco.estado(), &Estado::default());
+    while let Some(lote) = banco.refazer()? {
+        assert_eq!(Some(banco.estado()), passos.next(), "refazer {lote}");
+    }
+    assert_eq!(passos.next(), None);
+    // o novo vive junto do antigo: mover na fila migrada e desfazer
+    let antes = banco.estado().clone();
+    banco.aplicar(Lote {
+        id: 0,
+        autor: Autor::Pessoa,
+        operacoes: vec![Operacao::MoverAssunto {
+            assunto: AssuntoId(9),
+            antes_de: Some(AssuntoId(1)),
+        }],
+    })?;
+    assert_eq!(banco.estado().filas[&MateriaId(1)][0].id, AssuntoId(9));
+    assert_eq!(Banco::abrir(&caminho)?.estado(), banco.estado());
+    banco.desfazer()?;
+    assert_eq!(banco.estado(), &antes);
     drop(banco);
     let _ = std::fs::remove_dir_all(&p);
     Ok(())

@@ -15,8 +15,23 @@ use crate::ontem;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Operacao {
+    /// Só para ler, desfazer e refazer o histórico gravado até a versão 5 do banco (a fila em
+    /// ordem de número). Nada novo a grava: é `InserirAssunto`.
     CriarAssunto(Assunto),
+    /// Põe o assunto na fila da matéria dele, antes de `antes_de`; sem vizinho, no fim.
+    InserirAssunto {
+        assunto: Assunto,
+        antes_de: Option<AssuntoId>,
+    },
+    /// A inversa de `InserirAssunto`; a dela guarda o vizinho seguinte de agora.
     RemoverAssunto(AssuntoId),
+    /// Muda o assunto de lugar na fila da própria matéria; a inversa é o vizinho de antes.
+    MoverAssunto {
+        assunto: AssuntoId,
+        antes_de: Option<AssuntoId>,
+    },
+    /// Troca nome, blocos e tipo do assunto com esse id, na mesma matéria; a inversa é o de antes.
+    DefinirAssunto(Assunto),
     MarcarFeita(Tarefa),
     /// A inversa de `MarcarFeita`.
     DesmarcarFeita(Tarefa),
@@ -53,13 +68,21 @@ pub enum Operacao {
     /// Grava uma mudança na grade, no fim da lista (vale a última).
     MudarGrade(MudancaNaGrade),
     /// A inversa de `MudarGrade`: tira a última mudança igual.
-    /// shortcut: a inversa (`MudarGrade`) só é idêntica se a mudança removida era a última da lista (vale no desfazer do app, último lote primeiro, e em `importar`); desfazer fora de ordem (Histórico, fatia 4) precisa rever.
     DesfazerMudancaNaGrade(MudancaNaGrade),
+    /// A inversa de `DesfazerMudancaNaGrade`: devolve a mudança à posição que tinha na lista (no
+    /// fim, se a lista encolheu). Com uma igual mais adiante, entra logo depois dela, e não em
+    /// `posicao`: a inversa tira a última igual, e tiraria a outra.
+    InserirMudancaNaGrade {
+        mudanca: MudancaNaGrade,
+        posicao: u32,
+    },
     /// O tipo do dia; `Normal` tira o dia da lista. A inversa volta o tipo que o dia tinha.
     DefinirTipoDia {
         dia: Date,
         tipo: TipoDia,
     },
+    /// Marca que este lote desfez, pelo Histórico, o lote desse número. Não muda o plano.
+    DesfezLote(u64),
 }
 
 /// Limite do nome da matéria, em caracteres (`docs/sistema/modelo-de-dados.md`).
@@ -69,6 +92,7 @@ pub(crate) const NOME_MATERIA: usize = 24;
 const NOME_PESSOA: usize = 40;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum Autor {
     Pessoa,
     IaMcp,
@@ -89,13 +113,27 @@ impl Operacao {
     #[must_use]
     pub fn inversa(&self, antes: &Estado) -> Operacao {
         match self {
-            Operacao::CriarAssunto(a) => Operacao::RemoverAssunto(a.id),
-            Operacao::RemoverAssunto(id) => antes
-                .filas
-                .values()
-                .flatten()
-                .find(|a| a.id == *id)
-                .map_or_else(|| self.clone(), |a| Operacao::CriarAssunto(a.clone())),
+            Operacao::CriarAssunto(a) | Operacao::InserirAssunto { assunto: a, .. } => {
+                Operacao::RemoverAssunto(a.id)
+            }
+            Operacao::RemoverAssunto(id) => na_fila(antes, *id).map_or_else(
+                || self.clone(),
+                |(a, antes_de)| Operacao::InserirAssunto {
+                    assunto: a.clone(),
+                    antes_de,
+                },
+            ),
+            Operacao::MoverAssunto { assunto, .. } => na_fila(antes, *assunto).map_or_else(
+                || self.clone(),
+                |(_, antes_de)| Operacao::MoverAssunto {
+                    assunto: *assunto,
+                    antes_de,
+                },
+            ),
+            Operacao::DefinirAssunto(a) => na_fila(antes, a.id).map_or_else(
+                || self.clone(),
+                |(a, _)| Operacao::DefinirAssunto(a.clone()),
+            ),
             Operacao::MarcarFeita(t) => Operacao::DesmarcarFeita(*t),
             Operacao::DesmarcarFeita(t) => Operacao::MarcarFeita(*t),
             Operacao::CriarMateria(id, _) => Operacao::RemoverMateria(*id),
@@ -118,8 +156,18 @@ impl Operacao {
             Operacao::MarcarDiaCompleto(d) => Operacao::DesmarcarDiaCompleto(*d),
             Operacao::DesmarcarDiaCompleto(d) => Operacao::MarcarDiaCompleto(*d),
             Operacao::DefinirDiaResolvido(_) => Operacao::DefinirDiaResolvido(antes.dia_resolvido),
-            Operacao::MudarGrade(m) => Operacao::DesfazerMudancaNaGrade(m.clone()),
-            Operacao::DesfazerMudancaNaGrade(m) => Operacao::MudarGrade(m.clone()),
+            Operacao::MudarGrade(m) | Operacao::InserirMudancaNaGrade { mudanca: m, .. } => {
+                Operacao::DesfazerMudancaNaGrade(m.clone())
+            }
+            Operacao::DesfazerMudancaNaGrade(m) => {
+                antes.mudancas.iter().rposition(|x| x == m).map_or_else(
+                    || self.clone(),
+                    |i| Operacao::InserirMudancaNaGrade {
+                        mudanca: m.clone(),
+                        posicao: u32::try_from(i).unwrap_or(u32::MAX),
+                    },
+                )
+            }
             Operacao::DefinirTipoDia { dia, .. } => Operacao::DefinirTipoDia {
                 dia: *dia,
                 tipo: antes
@@ -128,6 +176,7 @@ impl Operacao {
                     .find(|e| e.dia == *dia)
                     .map_or(TipoDia::Normal, |e| e.tipo),
             },
+            Operacao::DesfezLote(_) => self.clone(),
         }
     }
 
@@ -140,7 +189,9 @@ impl Operacao {
     /// se sobrepõem, ou com fases fora de ordem.
     pub fn validar(&self, estado: &Estado) -> Result<(), Erro> {
         match self {
-            Operacao::CriarAssunto(a) => {
+            Operacao::CriarAssunto(a)
+            | Operacao::InserirAssunto { assunto: a, .. }
+            | Operacao::DefinirAssunto(a) => {
                 if a.nome.trim().is_empty() {
                     return Err(Erro::AssuntoSemNome);
                 }
@@ -174,7 +225,9 @@ impl Operacao {
                     return Err(Erro::DiaForaDoPlano(a.dia));
                 }
             }
-            Operacao::MudarGrade(m) => conferir_mudanca(m, estado)?,
+            Operacao::MudarGrade(m) | Operacao::InserirMudancaNaGrade { mudanca: m, .. } => {
+                conferir_mudanca(m, estado)?;
+            }
             Operacao::DefinirTipoDia { dia, .. } => conferir_dia(*dia, estado)?,
             Operacao::DefinirPlano {
                 inicio,
@@ -253,6 +306,18 @@ impl Operacao {
                     .ok_or(Erro::MudancaInexistente)?;
                 estado.mudancas.remove(i);
             }
+            Operacao::InserirMudancaNaGrade { mudanca, posicao } => {
+                // depois da última igual: é a última igual que a inversa tira
+                let minimo = estado
+                    .mudancas
+                    .iter()
+                    .rposition(|x| x == mudanca)
+                    .map_or(0, |i| i + 1);
+                let i = usize::try_from(*posicao)
+                    .unwrap_or(usize::MAX)
+                    .clamp(minimo, estado.mudancas.len());
+                estado.mudancas.insert(i, mudanca.clone());
+            }
             Operacao::DefinirTipoDia { dia, tipo } => {
                 let i = estado.dias_especiais.partition_point(|e| e.dia < *dia);
                 let existe = estado.dias_especiais.get(i).is_some_and(|e| e.dia == *dia);
@@ -272,26 +337,24 @@ impl Operacao {
         Ok(())
     }
 
-    /// Aplica no estado, ou recusa sem mudar nada. Só recusa o que deixaria o estado
-    /// incoerente; as regras de entrada ficam em `validar`.
-    ///
-    /// Filas e feitas ficam em ordem (de id e de tarefa), e é a ordem que devolve um item
-    /// removido ao lugar certo ao desfazer.
-    /// shortcut: a fila em ordem de id não deixa reordenar; quando existir `MoverAssunto`,
-    /// `CriarAssunto` precisa levar a posição.
-    ///
-    /// # Errors
-    /// Assunto repetido ou inexistente; tarefa já feita ou não feita; matéria repetida ou
-    /// inexistente.
-    pub fn aplicar(&self, estado: &mut Estado) -> Result<(), Erro> {
+    /// As operações dos assuntos: a ordem da fila é a da lista, e não a dos números.
+    fn aplicar_fila(&self, estado: &mut Estado) -> Result<(), Erro> {
         match self {
-            Operacao::CriarAssunto(a) => {
-                if estado.filas.values().flatten().any(|b| b.id == a.id) {
+            Operacao::CriarAssunto(a) | Operacao::InserirAssunto { assunto: a, .. } => {
+                if na_fila(estado, a.id).is_some() {
                     return Err(Erro::AssuntoJaExiste(a.id));
                 }
-                let fila = estado.filas.entry(a.materia).or_default();
-                let i = fila.partition_point(|b| b.id < a.id);
-                fila.insert(i, a.clone());
+                let fila = estado.filas.get(&a.materia).map_or(&[][..], Vec::as_slice);
+                let i = match self {
+                    Operacao::InserirAssunto { antes_de, .. } => posicao(fila, *antes_de)?,
+                    // o histórico antigo: em ordem de número
+                    _ => fila.partition_point(|b| b.id < a.id),
+                };
+                estado
+                    .filas
+                    .entry(a.materia)
+                    .or_default()
+                    .insert(i, a.clone());
             }
             Operacao::RemoverAssunto(id) => {
                 let materia = estado
@@ -308,6 +371,55 @@ impl Operacao {
                     estado.filas.remove(&m);
                 }
             }
+            Operacao::MoverAssunto { assunto, antes_de } => {
+                let (fila, de) = estado
+                    .filas
+                    .values_mut()
+                    .find_map(|fila| {
+                        let i = fila.iter().position(|a| a.id == *assunto)?;
+                        Some((fila, i))
+                    })
+                    .ok_or(Erro::AssuntoInexistente(*assunto))?;
+                let para = posicao(fila, *antes_de)?;
+                // para a frente, os do caminho andam um para trás, e o vizinho com eles
+                if para > de {
+                    fila[de..para].rotate_left(1);
+                } else {
+                    fila[para..=de].rotate_right(1);
+                }
+            }
+            Operacao::DefinirAssunto(novo) => {
+                let atual = estado
+                    .filas
+                    .get_mut(&novo.materia)
+                    .and_then(|fila| fila.iter_mut().find(|a| a.id == novo.id))
+                    .ok_or(Erro::AssuntoInexistente(novo.id))?;
+                atual.nome.clone_from(&novo.nome);
+                atual.blocos = novo.blocos;
+                atual.tipo = novo.tipo;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Aplica no estado, ou recusa sem mudar nada. Só recusa o que deixaria o estado
+    /// incoerente; as regras de entrada ficam em `validar`.
+    ///
+    /// As feitas ficam em ordem de tarefa, e é ela que devolve uma removida ao lugar certo ao
+    /// desfazer; na fila, quem diz o lugar é o vizinho (`antes_de`).
+    ///
+    /// # Errors
+    /// Assunto repetido ou inexistente (também o vizinho de `antes_de` que não está na fila da
+    /// matéria, e `DefinirAssunto` com outra matéria); tarefa já feita ou não feita;
+    /// matéria repetida ou inexistente.
+    pub fn aplicar(&self, estado: &mut Estado) -> Result<(), Erro> {
+        match self {
+            Operacao::CriarAssunto(_)
+            | Operacao::InserirAssunto { .. }
+            | Operacao::RemoverAssunto(_)
+            | Operacao::MoverAssunto { .. }
+            | Operacao::DefinirAssunto(_) => self.aplicar_fila(estado)?,
             Operacao::MarcarFeita(t) => {
                 let i = estado.feitas.partition_point(|f| f < t);
                 if estado.feitas.get(i) == Some(t) {
@@ -360,10 +472,29 @@ impl Operacao {
             | Operacao::DefinirDiaResolvido(_)
             | Operacao::MudarGrade(_)
             | Operacao::DesfazerMudancaNaGrade(_)
+            | Operacao::InserirMudancaNaGrade { .. }
             | Operacao::DefinirTipoDia { .. } => self.aplicar_agenda(estado)?,
+            Operacao::DesfezLote(_) => {}
         }
         Ok(())
     }
+}
+
+/// O assunto `id` e o vizinho seguinte na fila (`None`: é o último).
+fn na_fila(estado: &Estado, id: AssuntoId) -> Option<(&Assunto, Option<AssuntoId>)> {
+    estado.filas.values().find_map(|fila| {
+        let i = fila.iter().position(|a| a.id == id)?;
+        Some((&fila[i], fila.get(i + 1).map(|a| a.id)))
+    })
+}
+
+/// A posição de `antes_de` na fila; sem vizinho, o fim.
+fn posicao(fila: &[Assunto], antes_de: Option<AssuntoId>) -> Result<usize, Erro> {
+    antes_de.map_or(Ok(fila.len()), |id| {
+        fila.iter()
+            .position(|a| a.id == id)
+            .ok_or(Erro::AssuntoInexistente(id))
+    })
 }
 
 fn conferir_dia(dia: Date, estado: &Estado) -> Result<(), Erro> {
@@ -587,7 +718,10 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
                 .filas
                 .into_values()
                 .flatten()
-                .map(Operacao::CriarAssunto),
+                .map(|assunto| Operacao::InserirAssunto {
+                    assunto,
+                    antes_de: None,
+                }),
         )
         .chain(plano.feitas.into_iter().map(Operacao::MarcarFeita))
         .chain(plano.agendadas.into_iter().map(Operacao::Agendar))
@@ -624,7 +758,7 @@ pub fn proximo_assunto(estado: &Estado) -> AssuntoId {
         .chain(estado.feitas.iter().map(|t| t.assunto.0))
         .chain(estado.agendadas.iter().map(|a| a.assunto.0))
         .max();
-    // no teto do u32, repete o id e `CriarAssunto` recusa, em vez de estourar
+    // no teto do u32, repete o id e `InserirAssunto` recusa, em vez de estourar
     AssuntoId(maior.map_or(1, |m| m.saturating_add(1)))
 }
 
@@ -675,30 +809,60 @@ pub fn criar_assuntos(
     Ok(nomes
         .into_iter()
         .zip(primeiro..)
-        .map(|(nome, n)| {
-            Operacao::CriarAssunto(Assunto {
+        .map(|(nome, n)| Operacao::InserirAssunto {
+            assunto: Assunto {
                 id: AssuntoId(n),
                 materia: id,
                 nome,
                 blocos,
                 adiamentos: 0,
                 tipo: TipoAssunto::Aula,
-            })
+            },
+            antes_de: None,
         })
         .collect())
 }
 
-/// As linhas de uma lista colada que viram assuntos: sem as vazias e sem os espaços das pontas
-/// (nome repetido fica). A regra de `assuntos_colados`; a interface a usa para a contagem e a
-/// prévia antes de gravar. Só lê.
+/// As linhas de uma lista colada que viram assuntos: sem as vazias, sem os espaços das pontas e
+/// sem a contagem do começo (nome repetido fica). A regra de `assuntos_colados`; a interface a
+/// usa para a contagem e a prévia antes de gravar. Só lê.
 #[must_use]
 pub fn linhas_da_lista(texto: &str) -> Vec<String> {
     texto
         .lines()
         .map(str::trim)
         .filter(|linha| !linha.is_empty())
-        .map(str::to_owned)
+        .map(|linha| sem_contagem(linha).to_owned())
         .collect()
+}
+
+/// A linha sem "Semana 1 —" e depois sem "1.", uma vez cada; inteira se não sobraria nada.
+fn sem_contagem(linha: &str) -> &str {
+    let sem_semana = linha
+        .split_at_checked("semana".len())
+        .filter(|(semana, _)| semana.eq_ignore_ascii_case("semana"))
+        .and_then(|(_, resto)| sem_numero(resto.trim_start()))
+        .unwrap_or(linha);
+    let nome = sem_numero(sem_semana).unwrap_or(sem_semana);
+    if nome.is_empty() { linha } else { nome }
+}
+
+/// O que vem depois de um número de 1 a 3 algarismos e do separador dele. Sem o espaço depois do
+/// separador (menos no `)`) o número é do nome: "1.1 Razões".
+fn sem_numero(texto: &str) -> Option<&str> {
+    let resto = texto.trim_start_matches(|c: char| c.is_ascii_digit());
+    if !(1..=3).contains(&(texto.len() - resto.len())) {
+        return None;
+    }
+    let mut sinais = resto.trim_start().chars();
+    let sinal = sinais.next()?;
+    let depois = sinais.as_str();
+    let separa = match sinal {
+        ')' => true,
+        '.' | '-' | '–' | '—' | ':' => depois.starts_with(char::is_whitespace),
+        _ => false,
+    };
+    separa.then(|| depois.trim_start())
 }
 
 /// As operações de uma lista colada, um assunto por linha, no fim da fila da matéria `materia`:
@@ -725,7 +889,7 @@ pub fn assuntos_colados(
     }
     let mut operacoes = criar_assuntos(estado, nome_da_materia, nomes, blocos)?;
     for operacao in &mut operacoes {
-        if let Operacao::CriarAssunto(assunto) = operacao {
+        if let Operacao::InserirAssunto { assunto, .. } = operacao {
             assunto.tipo = tipo;
         }
     }

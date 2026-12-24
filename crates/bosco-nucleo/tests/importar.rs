@@ -4,7 +4,8 @@ use std::error::Error;
 
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::modelo::{
-    Aniversario, AssuntoId, Ate, Conteudo, MudancaNaGrade, Perfil, Plano, Tarefa, TipoDia,
+    Aniversario, AssuntoId, Ate, Conteudo, MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa,
+    TipoDia,
 };
 use bosco_nucleo::modelos;
 use bosco_nucleo::motor::encaixar;
@@ -159,6 +160,45 @@ fn importar_troca_tudo() -> Result<(), Box<dyn Error>> {
     assert_eq!(banco.estado(), &antes);
     assert_eq!(banco.estado().mudancas, antigas);
     assert_eq!(Banco::abrir(&pasta.join("bosco.db"))?.estado(), &antes);
+    drop(banco);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+/// A ordem da fila do plano é a que fica, e não a dos números.
+#[test]
+fn importar_mantem_a_ordem() -> Result<(), Box<dyn Error>> {
+    let pasta = std::env::temp_dir().join(format!("bosco-importar-ordem-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    std::fs::create_dir_all(&pasta)?;
+    let mut banco = Banco::abrir(&pasta.join("bosco.db"))?;
+    banco.semear_exemplo()?;
+    let fila =
+        |plano: &Plano| -> Vec<u32> { plano.filas[&MateriaId(1)].iter().map(|a| a.id.0).collect() };
+    // o plano de antes também está fora da ordem dos números
+    banco.aplicar(Lote {
+        id: 0,
+        autor: Autor::Pessoa,
+        operacoes: vec![Operacao::MoverAssunto {
+            assunto: AssuntoId(4),
+            antes_de: Some(AssuntoId(2)),
+        }],
+    })?;
+    let antes = banco.estado().clone();
+    assert_eq!(fila(&antes), [1, 4, 2, 3]);
+
+    let mut plano = antes.clone();
+    let da_materia = plano.filas.entry(MateriaId(1)).or_default();
+    da_materia.truncate(3);
+    for (a, id) in da_materia.iter_mut().zip([3, 1, 2]) {
+        a.id = AssuntoId(id);
+    }
+    banco.importar(Autor::Pessoa, plano.clone())?;
+    assert_eq!(fila(banco.estado()), [3, 1, 2]);
+    assert_eq!(banco.estado(), &plano);
+    assert_eq!(Banco::abrir(&pasta.join("bosco.db"))?.estado(), &plano);
+    banco.desfazer()?;
+    assert_eq!(banco.estado(), &antes);
     drop(banco);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())

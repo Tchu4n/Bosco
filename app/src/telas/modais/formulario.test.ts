@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { blocosValidos, podeSalvarNovo, rotuloAssuntos, tiposDeAssunto, valoresIniciais } from './formulario';
+import type { LinhaDaFila } from '../../bindings';
+import { blocosValidos, lugarAtual, opcoesDeLugar, paraLugar, podeSalvarNovo, rotuloAssuntos, tiposDeAssunto, valoresIniciais } from './formulario';
 
 const materias = [
   { id: 1, nome: 'Física' },
@@ -41,5 +42,26 @@ describe('formulário do Novo assunto', () => {
     expect(rotuloAssuntos(0)).toBe('0 assuntos');
     expect(rotuloAssuntos(1)).toBe('1 assunto');
     expect(rotuloAssuntos(44)).toBe('44 assuntos');
+  });
+});
+
+const linha = (assunto: number, nome: string, situacao: LinhaDaFila['situacao'] = 'Espera'): LinhaDaFila => ({ assunto, nome, tipo: 'Aula', blocos: 1, situacao, minimo_de_blocos: 1, solto: true });
+const fila = [linha(1, 'Mol', { Concluido: { dia: '2027-01-05' } }), linha(2, 'Gases', { Agora: { faltam: 1 } }), linha(3, 'Soluções'), linha(4, 'Estequiometria')];
+
+describe('onde entra na fila', () => {
+  it('No fim, No começo e "Depois de" para cada aberto, menos o próprio', () => {
+    expect(opcoesDeLugar(fila, 3).map((o) => o.label)).toEqual(['No fim', 'No começo', 'Depois de Gases', 'Depois de Estequiometria']);
+    expect(opcoesDeLugar([]).map((o) => o.value)).toEqual(['fim', 'comeco']);
+  });
+
+  it('o lugar de agora entre os abertos; concluído não tem lugar', () => {
+    expect(lugarAtual(fila, 2)).toBe('comeco');
+    expect(lugarAtual(fila, 3)).toBe('2');
+    expect(lugarAtual(fila, 4)).toBe('fim');
+    expect(lugarAtual(fila, 1)).toBeNull();
+  });
+
+  it('o valor da caixa vira o Lugar do núcleo', () => {
+    expect([paraLugar('fim'), paraLugar('comeco'), paraLugar('7')]).toEqual(['Fim', 'Comeco', { DepoisDe: 7 }]);
   });
 });

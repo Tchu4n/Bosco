@@ -4,8 +4,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use bosco_nucleo::banco::{Banco, Erro};
+use bosco_nucleo::configuracao::{self, Configuracao};
+use bosco_nucleo::fila::{self, EfeitoNaFila, MudancaNaFila};
+use bosco_nucleo::historico::Historico;
 use bosco_nucleo::mes::Mes;
-use bosco_nucleo::modelo::{Bloco, MateriaId, Tarefa, TipoAssunto};
+use bosco_nucleo::modelo::{Bloco, MateriaId, Tarefa};
 use bosco_nucleo::modelos::{self, Modelo, SugestaoDeMateria};
 use bosco_nucleo::motor::Hoje;
 use bosco_nucleo::ontem::{self, Destino, Efeito, Efeitos, FicouDeOntem};
@@ -60,10 +63,17 @@ fn registrar(comando: &str, o_que: &str, e: &Erro) -> String {
 }
 
 /// Como `registrar`, mas devolve o código fixo (`Erro::tipo`) que a tela do assistente traduz em
-/// frase (`mensagemDoErro`), e não o texto do `Display`. `LoteVazio` é recusa ("nada mudaria"),
-/// não falha: fica no nível debug.
+/// frase (`mensagemDoErro`), e não o texto do `Display`. As recusas do dia a dia (`LoteVazio`,
+/// "nada mudaria", e as da fila e do Histórico) não são falha: ficam no nível debug.
 fn registrar_codigo(comando: &str, o_que: &str, e: &Erro) -> String {
-    if matches!(e, Erro::LoteVazio) {
+    if matches!(
+        e,
+        Erro::LoteVazio
+            | Erro::AssuntoComParteFeita(_)
+            | Erro::BlocosAbaixoDoFeito(_)
+            | Erro::OntemSemResposta
+            | Erro::NaoDesfaz(_)
+    ) {
         tracing::debug!(comando, tipo = e.tipo(), "{o_que}");
     } else {
         registrar(comando, o_que, e);
@@ -300,49 +310,9 @@ fn resolver_ficou_de_ontem(
         .map_err(|e| registrar("resolver_ficou_de_ontem", "gravar as escolhas", &e))
 }
 
-/// Cria um assunto no fim da fila da matéria.
-///
-/// # Errors
-/// Matéria que não existe, nome vazio, 0 blocos ou o banco não gravou; nada muda.
-#[tauri::command]
-#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
-fn criar_assunto(
-    materia: MateriaId,
-    nome: String,
-    tipo: TipoAssunto,
-    blocos: u8,
-    agora: DateTime,
-    dados: State<'_, Dados>,
-) -> Result<(), String> {
-    travar("criar_assunto", &dados)?
-        .criar_assunto(Autor::Pessoa, materia, &nome, tipo, blocos, agora)
-        .map(|_| ())
-        .map_err(|e| registrar("criar_assunto", "criar o assunto", &e))
-}
-
-/// Cria os assuntos de uma lista colada, um por linha, num lote só.
-///
-/// # Errors
-/// Matéria que não existe, lista sem nenhuma linha com texto, 0 blocos ou o banco não gravou;
-/// nada muda.
-#[tauri::command]
-#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
-fn colar_assuntos(
-    materia: MateriaId,
-    texto: String,
-    tipo: TipoAssunto,
-    blocos: u8,
-    agora: DateTime,
-    dados: State<'_, Dados>,
-) -> Result<(), String> {
-    travar("colar_assuntos", &dados)?
-        .colar_assuntos(Autor::Pessoa, materia, &texto, tipo, blocos, agora)
-        .map(|_| ())
-        .map_err(|e| registrar("colar_assuntos", "colar os assuntos", &e))
-}
-
-/// As linhas de uma lista colada que virariam assuntos (vazias fora, pontas cortadas), para a
-/// interface contar e mostrar antes de salvar. Só lê; não grava nada.
+/// As linhas de uma lista colada que virariam assuntos (vazias fora, pontas cortadas e sem a
+/// contagem do começo, como "Semana 1 —" e "1."), para a interface contar e mostrar antes de
+/// salvar. Só lê; não grava nada.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
 fn linhas_da_lista(texto: String) -> Vec<String> {
@@ -422,6 +392,95 @@ fn mudar_semana(
     Ok(efeitos)
 }
 
+/// A tela Configuração com a fila de `materia` (sem ela, a da tarefa atual); `None` sem plano.
+///
+/// # Errors
+/// O banco não pôde ser lido.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn configuracao(
+    materia: Option<MateriaId>,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<Option<Configuracao>, String> {
+    let mut banco = travar("configuracao", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("configuracao", "ler o plano", &e))?;
+    Ok(configuracao::configuracao(plano, materia, agora))
+}
+
+/// O efeito que a mudança na fila teria; não grava.
+///
+/// # Errors
+/// O código (`Erro::tipo`) que a janela traduz: `lote_vazio` quando nada mudaria,
+/// `assunto_com_parte_feita`, `blocos_abaixo_do_feito`, `ontem_sem_resposta`.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn efeito_na_fila(
+    mudanca: MudancaNaFila,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<Vec<EfeitoNaFila>, String> {
+    let mut banco = travar("efeito_na_fila", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("efeito_na_fila", "ler o plano", &e))?;
+    // a recusa é da escolha em curso, não uma falha: não vai para o registro
+    fila::mudar(plano, &mudanca, agora)
+        .map(|(_, efeitos)| efeitos)
+        .map_err(|e| e.tipo().to_owned())
+}
+
+/// Grava a mudança na fila num lote da pessoa, montado com o plano relido na mesma transação, e
+/// devolve o efeito desse lote.
+///
+/// # Errors
+/// Os códigos de `efeito_na_fila`, ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn mudar_fila(
+    mudanca: MudancaNaFila,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<Vec<EfeitoNaFila>, String> {
+    let mut efeitos = Vec::new();
+    travar("mudar_fila", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            let (ops, e) = fila::mudar(p, &mudanca, agora)?;
+            efeitos = e;
+            Ok(ops)
+        })
+        .map_err(|e| registrar_codigo("mudar_fila", "mudar a fila", &e))?;
+    Ok(efeitos)
+}
+
+/// As `quantas` linhas mais novas do Histórico.
+///
+/// # Errors
+/// O banco não pôde ser lido.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn historico(quantas: u32, agora: DateTime, dados: State<'_, Dados>) -> Result<Historico, String> {
+    travar("historico", &dados)?
+        .linhas_do_historico(quantas, agora)
+        .map_err(|e| registrar("historico", "ler o histórico", &e))
+}
+
+/// Desfaz só a mudança `lote` do Histórico.
+///
+/// # Errors
+/// O código `nao_desfaz` quando ela não pode mais ser desfeita sozinha (a tela relê e mostra o
+/// motivo na linha), ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn desfazer_lote(lote: u32, agora: DateTime, dados: State<'_, Dados>) -> Result<(), String> {
+    travar("desfazer_lote", &dados)?
+        .desfazer_lote(u64::from(lote), agora)
+        .map(|_| ())
+        .map_err(|e| registrar_codigo("desfazer_lote", "desfazer uma mudança", &e))
+}
+
 /// Desfaz o último passo do histórico, seja da pessoa ou da IA; `false` se não havia nada.
 ///
 /// # Errors
@@ -472,10 +531,13 @@ pub fn construtor<R: Runtime>() -> tauri_specta::Builder<R> {
         prender_no_bloco,
         marcar_feita,
         desmarcar_feita,
-        criar_assunto,
-        colar_assuntos,
         linhas_da_lista,
         versao_dados,
+        configuracao,
+        efeito_na_fila,
+        mudar_fila,
+        historico,
+        desfazer_lote,
         desfazer,
         refazer
     ])

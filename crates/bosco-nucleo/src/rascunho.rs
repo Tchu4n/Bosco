@@ -406,14 +406,17 @@ impl Rascunho {
                 },
             ));
             for nome in nomes(&m.assuntos) {
-                assuntos.push(Operacao::CriarAssunto(Assunto {
-                    id: AssuntoId(proximo),
-                    materia: id,
-                    nome: nome.to_owned(),
-                    blocos: 1,
-                    adiamentos: 0,
-                    tipo: TipoAssunto::Aula,
-                }));
+                assuntos.push(Operacao::InserirAssunto {
+                    assunto: Assunto {
+                        id: AssuntoId(proximo),
+                        materia: id,
+                        nome: nome.to_owned(),
+                        blocos: 1,
+                        adiamentos: 0,
+                        tipo: TipoAssunto::Aula,
+                    },
+                    antes_de: None,
+                });
                 proximo = proximo.saturating_add(1);
             }
         }

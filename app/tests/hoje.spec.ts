@@ -71,12 +71,11 @@ test('Adicionar assuntos escolhe entre Digitar e Colar lista, com a matéria, e 
   await expect(lista.getByText('2 assuntos', { exact: true })).toBeVisible();
   await lista.getByRole('button', { name: 'Importar 2 assuntos' }).click();
   await expect(lista).toBeHidden();
-  expect(await chamadas(page)).toContain('colar_assuntos');
-  expect((await argumentos(page, 'colar_assuntos')).materia).toBe(7);
+  expect((await argumentos(page, 'mudar_fila')).mudanca).toEqual({ Importar: { materia: 7, texto: 'Ondas\n\n  Óptica  ', blocos: 1, lugar: 'Fim' } });
 });
 
 test('o assunto colado aparece no bloco na hora, sem esperar o minuto virar', async ({ page }) => {
-  // o relógio parado: nem a virada do minuto nem o tempo real releem o dia; só o `aoGravado`
+  // o relógio parado: nem a virada do minuto nem o tempo real releem o dia; só a janela (`aoGravado` e o fechar)
   await page.clock.install({ time: new Date(2027, 0, 11, 9, 30, 10) });
   await page.goto('/exemplo-hoje.html');
   await expect(page.getByText('Física · sem assuntos ainda')).toBeVisible();
@@ -102,7 +101,7 @@ test('o assunto digitado aparece no bloco na hora', async ({ page }) => {
   await expect(caixa(page, 'Ondas')).toBeVisible();
 });
 
-test('Adicionar assuntos > Digitar grava criar_assunto com o id da matéria do bloco', async ({ page }) => {
+test('Adicionar assuntos > Digitar põe o assunto no fim da fila da matéria do bloco', async ({ page }) => {
   await page.goto('/exemplo-hoje.html');
   await page.getByRole('button', { name: 'Adicionar assuntos' }).click();
   await page.getByRole('button', { name: 'Digitar' }).click();
@@ -111,7 +110,7 @@ test('Adicionar assuntos > Digitar grava criar_assunto com o id da matéria do b
   await modal.getByRole('textbox', { name: 'Assunto' }).fill('Ondas');
   await modal.getByRole('button', { name: 'Adicionar assunto' }).click();
   await expect(modal).toBeHidden();
-  expect(await argumentos(page, 'criar_assunto')).toMatchObject({ materia: 7, nome: 'Ondas' });
+  expect((await argumentos(page, 'mudar_fila')).mudanca).toMatchObject({ Criar: { dados: { materia: 7, nome: 'Ondas' }, lugar: 'Fim' } });
 });
 
 for (const [situacao, frase] of [
@@ -178,4 +177,39 @@ test('a falha do Ficou de ontem fica na tela, e o dia aparece mesmo assim', asyn
   await expect(page.getByText('o banco não pôde ser lido')).toBeVisible();
   await page.waitForTimeout(1500); // a releitura seguinte não apaga
   await expect(page.getByText('o banco não pôde ser lido')).toBeVisible();
+});
+
+test('clique duplo em Adicionar assunto e em Importar grava uma vez só', async ({ page }) => {
+  for (const [como, janela, campo, botao] of [
+    ['Digitar', 'Novo assunto', 'Assunto', 'Adicionar assunto'],
+    ['Colar lista', 'Colar lista', 'Lista de assuntos', 'Importar 1 assunto'],
+  ]) {
+    await page.goto('/exemplo-hoje.html');
+    await page.getByRole('button', { name: 'Adicionar assuntos' }).click();
+    await page.getByRole('button', { name: como }).click();
+    const modal = page.getByRole('dialog', { name: janela });
+    await modal.getByRole('textbox', { name: campo }).fill('Ondas');
+    await page.waitForTimeout(400);
+    const alvo = await modal.getByRole('button', { name: botao }).boundingBox();
+    if (!alvo) throw new Error('sem botão');
+    await page.mouse.click(alvo.x + alvo.width / 2, alvo.y + alvo.height / 2);
+    await page.waitForTimeout(50);
+    await page.mouse.click(alvo.x + alvo.width / 2, alvo.y + alvo.height / 2);
+    await expect(modal).toBeHidden();
+    expect((await chamadas(page)).filter((c) => c === 'mudar_fila')).toHaveLength(1);
+  }
+});
+
+test('a IA desfaz a resposta do "Ficou de ontem" com o app aberto: fechada a janela recusada, a pergunta volta', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html');
+  await expect(page.getByText('Física · sem assuntos ainda')).toBeVisible();
+  await page.evaluate(() => (window as unknown as { __iaDesfaz: () => void }).__iaDesfaz());
+  await page.getByRole('button', { name: 'Adicionar assuntos' }).click();
+  await page.getByRole('button', { name: 'Digitar' }).click();
+  const modal = page.getByRole('dialog', { name: 'Novo assunto' });
+  await modal.getByRole('textbox', { name: 'Assunto' }).fill('Ondas');
+  await modal.getByRole('button', { name: 'Adicionar assunto' }).click();
+  await expect(modal.getByText('Primeiro responda o que ficou de ontem.')).toBeVisible();
+  await modal.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Ficou de ontem');
 });

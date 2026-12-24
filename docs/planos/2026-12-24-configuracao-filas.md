@@ -2,7 +2,7 @@
 title: "Plano 5: Configuração, parte A (filas e histórico)"
 date: 2026-12-24
 tags: [plano, configuracao, filas, historico]
-status: aguardando o dono
+status: concluído no Linux; falta o teste no Windows
 ---
 
 # Plano 5: Configuração, parte A (filas e histórico)
@@ -92,12 +92,12 @@ status: aguardando o dono
 
 ### Tarefa 0: a fonte da verdade
 
-- [ ] `docs/sistema/motor.md`: a ordem da fila é da pessoa; D3 e D5; o bloco de matéria trocado por Livre é próximo tempo livre.
-- [ ] `docs/sistema/dia-e-tarefas.md`: o próximo tempo livre inclui esse bloco; D4.
-- [ ] `docs/sistema/operacoes-desfazer-ia.md`: D6 e a tabela de D7.
-- [ ] `docs/sistema/modelo-de-dados.md`: posição por vizinho e versão 6.
-- [ ] `docs/design/mapa-telas.md`: título com seta, seções "Em breve", tipo no lugar do curso, sem material nem prazo, Histórico sem efeito.
-- [ ] Pronto: portões em 0; nenhuma frase de `docs/sistema/` contradiz a spec ou este plano.
+- [x] `docs/sistema/motor.md`: a ordem da fila é da pessoa; D3 e D5; o bloco de matéria trocado por Livre é próximo tempo livre.
+- [x] `docs/sistema/dia-e-tarefas.md`: o próximo tempo livre inclui esse bloco; D4.
+- [x] `docs/sistema/operacoes-desfazer-ia.md`: D6 e a tabela de D7.
+- [x] `docs/sistema/modelo-de-dados.md`: posição por vizinho e versão 6.
+- [x] `docs/design/mapa-telas.md`: título com seta, seções "Em breve", tipo no lugar do curso, sem material nem prazo, Histórico sem efeito.
+- [x] Pronto: portões em 0; nenhuma frase de `docs/sistema/` contradiz a spec ou este plano.
 
 ### Tarefa 1: operações com posição
 
@@ -113,7 +113,7 @@ status: aguardando o dono
 - `antes_de` que não existe na fila da matéria é recusado por `aplicar` com `Erro::AssuntoInexistente`.
 - `criar_assuntos`, `assuntos_colados`, `importar`, o rascunho e o exemplo passam a gravar `InserirAssunto` com `antes_de: None`.
 
-- [ ] **Passo 1, testes que falham:**
+- [x] **Passo 1, testes que falham:**
   - `mover_e_desfazer`: fila [A, B, C, D]; mover D antes de B dá [A, D, B, C]; desfazer dá [A, B, C, D]; mover A para o fim dá [B, C, D, A];
   - `remover_volta_ao_lugar`: numa fila fora da ordem de número, remover o do meio e desfazer dá a mesma fila;
   - `criar_entra_no_fim`: numa fila [3, 1, 2], `criar_assuntos` dá [3, 1, 2, 4];
@@ -122,9 +122,9 @@ status: aguardando o dono
   - `definir_assunto`: troca nome, blocos e tipo, e desfaz; recusa nome vazio (`AssuntoSemNome`), 0 blocos (`AssuntoSemBlocos`) e outra matéria;
   - `banco_v5_migra`: a fixture abre, fica na versão 6, e desfazer **tudo** e refazer **tudo** dão os mesmos estados de hoje;
   - as operações novas entram no gerador de `aplicar_e_desfazer_volta_igual`.
-- [ ] **Passo 2:** `cargo test -p bosco-nucleo --test oplog --test tabelas --test importar` → falham.
-- [ ] **Passo 3:** implementar. Tirar os dois comentários `shortcut` que esta tarefa resolve.
-- [ ] **Passo 4:** passam; portões em 0.
+- [x] **Passo 2:** `cargo test -p bosco-nucleo --test oplog --test tabelas --test importar` → falham.
+- [x] **Passo 3:** implementar. Tirar os dois comentários `shortcut` que esta tarefa resolve.
+- [x] **Passo 4:** passam; portões em 0.
 
 ### Tarefa 2: mudar a fila
 
@@ -159,7 +159,7 @@ pub(crate) fn proteger(antes: &Plano, depois: &mut Plano, agora: DateTime) -> Re
 - `proteger`, nesta ordem: recusa `OntemSemResposta` se `ontem::abertas` muda; prende a feita de hoje que perdeu o bloco planejado; chama `manter_no_bloco`, que passa a ignorar parte que não existe mais ou trocou de matéria. `mudar` ainda acrescenta `ontem::dias_sem_aberta`.
 - Erros novos e códigos: `AssuntoComParteFeita` (`assunto_com_parte_feita`), `BlocosAbaixoDoFeito(u8)` (`blocos_abaixo_do_feito`, com o mínimo aceito), `OntemSemResposta` (`ontem_sem_resposta`).
 
-- [ ] **Passo 1, testes que falham:**
+- [x] **Passo 1, testes que falham:**
   - `fila_e_dia_em_andamento` (proptest, sobre `semana.json`): sorteia dia, hora, feitas (inclusive adiantadas), blocos por assunto, uma troca de dias e uma presa; aplica um `Mover`. As abertas dos blocos que já começaram são as mesmas, `previsao` da matéria é a mesma, `feitas` é igual e desfazer dá o estado idêntico;
   - o mesmo sorteio com `Criar`, `Editar`, `Apagar` e `Importar`: nenhuma aberta some nem aparece em bloco começado que tinha tarefa, salvo a do próprio assunto mexido;
   - `bloco_feito_nao_ganha_tarefa`: matéria com um bloco hoje, de manhã, já feito; pôr outro assunto no começo às 10:00 deixa a manhã sem tarefa aberta;
@@ -169,9 +169,9 @@ pub(crate) fn proteger(antes: &Plano, depois: &mut Plano, agora: DateTime) -> Re
   - `nada_muda`: mover para onde já está e editar sem mudar nada dão `LoteVazio`;
   - `ontem_sem_resposta`: dia não respondido com tarefa aberta; pôr outro na frente recusa; criar no fim passa;
   - `efeitos`: apagar um assunto termina antes e não é vermelho; apagar o último dá `vazia`; importar em fila vazia dá `antes: None`; trocar de matéria dá dois efeitos; passar da reta final por terminar mais tarde é vermelho.
-- [ ] **Passo 2:** `cargo test -p bosco-nucleo --test fila` → falham.
-- [ ] **Passo 3:** implementar.
-- [ ] **Passo 4:** passam; portões em 0. O proptest roda em menos de 20 s.
+- [x] **Passo 2:** `cargo test -p bosco-nucleo --test fila` → falham.
+- [x] **Passo 3:** implementar.
+- [x] **Passo 4:** passam; portões em 0. O proptest roda em menos de 20 s.
 
 ### Tarefa 3: ler a fila e limpar a lista colada
 
@@ -194,12 +194,12 @@ pub fn configuracao(plano: &Plano, materia: Option<MateriaId>, agora: DateTime) 
 - `materia: None` ou inexistente: a da tarefa atual do Hoje; sem ela, a primeira.
 - `linhas_da_lista` tira do começo, nesta ordem e uma vez cada: "Semana" + número de 1 a 3 algarismos + separador; depois número de 1 a 3 algarismos + separador. Separador: `.`, `)`, `-`, `–`, `—` ou `:`, com espaços antes opcionais; depois dele tem de vir espaço, menos no `)`. Se não sobra nada, a linha fica como estava. Maiúsculas não importam. Sem dependência de regex.
 
-- [ ] **Passo 1, testes que falham:**
+- [x] **Passo 1, testes que falham:**
   - `limpa_o_comeco`: `"Semana 1 — Termologia"`, `"1. Termologia"`, `"01) Termologia"`, `"1 - Termologia"`, `"Semana 12: 3. Termologia"` e `"01)Termologia"` → `"Termologia"`; ficam iguais `"3 leis de Newton"`, `"1914 - Primeira Guerra"`, `"1.1 Razões"`, `"2ª lei"`, `"Semana de Arte Moderna"` e `"1."`;
   - `ordem_e_situacao`: concluído no meio da fila aparece no topo; o preso inteiro é `Marcado` e o seguinte é `Agora`; `EmParte` com 1 de 3 feitos;
   - `materia_que_abre`: a da tarefa atual; sem tarefa, a primeira; `None` sem plano;
   - o rascunho do assistente usa os nomes limpos.
-- [ ] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; portões em 0.
+- [x] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; portões em 0.
 
 ### Tarefa 4: o Histórico
 
@@ -230,7 +230,7 @@ pub fn desfazer_lote(&mut self, lote: u64, agora: DateTime) -> Result<u64, Erro>
 - "Mudou depois" se decide pelo **estado** (o valor de agora é o que o lote deixou). A exceção é a posição e o número reusado: um lote posterior com `MoverAssunto`, `RemoverAssunto` ou `InserirAssunto` do mesmo número impede.
 - `desfazer_lote` decide tudo dentro da transação, inclusive se o lote ainda é o mais novo. Desmarcar uma conclusão tira também o dia dourado daquele dia, se houver.
 
-- [ ] **Passo 1, testes que falham:**
+- [x] **Passo 1, testes que falham:**
   - `tira_so_aquela`: segunda, folga no sábado; depois três conclusões; desfazer a folga mantém as três e o sábado volta; a linha nova é `Desfez(MudouDia)`; Ctrl+Z devolve a folga;
   - `a_mais_nova_e_o_desfazer`: `desfazer_lote` da última não cria linha, e o Refazer a traz de volta;
   - `numero_reusado`: criar X, mover X, apagar X, criar Y (mesmo número): desfazer o mover dá `AssuntoMudou`; desfazer o apagar traz X com número novo e Y intacto;
@@ -243,8 +243,8 @@ pub fn desfazer_lote(&mut self, lote: u64, agora: DateTime) -> Result<u64, Erro>
   - `um_de_cada` (tabela): o lote gravado por cada comando do app dá a ação esperada, com autor `IaMcp` no do conector;
   - `sorteio` (proptest): mudanças da fila, da Semana e feitas, depois desfazer uma linha qualquer: ou recusa sem mudar nada, ou as feitas das outras linhas ficam iguais, os blocos começados não ganham nem perdem tarefa (regra 2) e o Ctrl+Z volta ao estado idêntico;
   - `banco_v5.db` lista o histórico antigo sem erro.
-- [ ] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; portões em 0.
-- [ ] **Passo 5:** com 642 assuntos e 2.000 lotes, `linhas_do_historico(50)` em versão otimizada leva menos de 200 ms; o número vai no relatório.
+- [x] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; portões em 0.
+- [x] **Passo 5:** com 642 assuntos e 2.000 lotes, `linhas_do_historico(50)` em versão otimizada leva menos de 200 ms; o número vai no relatório.
 
 ### Tarefa 5: "Livre" como próximo tempo livre
 
@@ -252,8 +252,8 @@ pub fn desfazer_lote(&mut self, lote: u64, agora: DateTime) -> Result<u64, Erro>
 
 **Produz:** `pub(crate) fn livres_escolhidos(plano: &Plano, segunda: Date) -> Vec<(Date, u8)>`: os blocos de matéria trocados por Livre (`DiaMontado::livres`) nos dias de estudo e sem tipo especial. `tempo_livre_da_semana` os soma aos outros.
 
-- [ ] **Passo 1, testes que falham:** quinta à tarde de Química trocada por Livre é o próximo tempo livre da quarta; a mesma num dia de folga ou simulado, não; o bloco que já acabou, não; Treino trocado por Livre e o Livre da grade, não; com 60 min presos num bloco de 150, a tarefa de 120 não vem marcada ali; numa troca de dias, o livre vai junto; a tarefa presa nele aparece no Hoje e na Semana.
-- [ ] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; portões em 0.
+- [x] **Passo 1, testes que falham:** quinta à tarde de Química trocada por Livre é o próximo tempo livre da quarta; a mesma num dia de folga ou simulado, não; o bloco que já acabou, não; Treino trocado por Livre e o Livre da grade, não; com 60 min presos num bloco de 150, a tarefa de 120 não vem marcada ali; numa troca de dias, o livre vai junto; a tarefa presa nele aparece no Hoje e na Semana.
+- [x] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; portões em 0.
 
 ### Tarefa 6: comandos
 
@@ -261,8 +261,8 @@ pub fn desfazer_lote(&mut self, lote: u64, agora: DateTime) -> Result<u64, Erro>
 
 **Produz:** `configuracao(materia: Option<MateriaId>, agora) -> Option<Configuracao>`; `efeito_na_fila(mudanca: MudancaNaFila, agora) -> Vec<EfeitoNaFila>` (não grava); `mudar_fila(mudanca, agora) -> Vec<EfeitoNaFila>`; `historico(quantas: u32, agora) -> Historico`; `desfazer_lote(lote, agora)`. Recusa volta como código, sem ir para o registro de erros; `lote` segue o mesmo cuidado de número grande de `versao_dados`.
 
-- [ ] **Passo 1:** teste no crate do app: `mudar_fila` grava o mesmo que `efeito_na_fila` mostrou; `bindings.ts` em dia.
-- [ ] **Passo 2:** implementar; portões em 0.
+- [x] **Passo 1:** teste no crate do app: `mudar_fila` grava o mesmo que `efeito_na_fila` mostrou; `bindings.ts` em dia.
+- [x] **Passo 2:** implementar; portões em 0.
 
 ### Tarefa 7: a tela
 
@@ -273,12 +273,12 @@ pub fn desfazer_lote(&mut self, lote: u64, agora: DateTime) -> Result<u64, Erro>
 - A loja relê quando `versao_dados` muda e depois de cada gravação; o Hoje também é relido, como em `navegacao.reorganizada`.
 - Sem plano: o mesmo convite do Hoje vazio. Matéria sem assunto: "Química ainda não tem assuntos.", com os mesmos dois botões.
 
-- [ ] **Passo 1, testes que falham:**
+- [x] **Passo 1, testes que falham:**
   - frases da situação: "concluído 5 jan", "marcado para sáb 26", "agora · 1 bloco", "1 de 3 blocos feitos", "2 blocos"; com o ano quando não é o de hoje;
   - loja: trocar de matéria relê; resposta velha não vence a nova; erro aparece e a lista anterior fica;
   - navegador: abrir pelo menu, trocar a matéria pelo teclado, seção apagada não abre, clicar em Histórico foca o cartão; em 1280 × 720 nada transborda;
   - visual: `?cena=configuracao`, 11/01/2027, abaixo de 2%.
-- [ ] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; portões em 0.
+- [x] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; portões em 0.
 
 ### Tarefa 8: reordenar
 
@@ -288,8 +288,8 @@ pub fn desfazer_lote(&mut self, lote: u64, agora: DateTime) -> Result<u64, Erro>
 - A alça é um botão que abre o menu: "Uma acima", "Uma abaixo", "Para o começo", "Para o fim". O foco volta à alça do mesmo assunto, na posição nova. Só linha com `solto` tem alça.
 - Aviso "Fila de Química reordenada", com Desfazer.
 
-- [ ] **Passo 1, testes que falham:** arrastar a 5ª para antes da "agora" manda `Lugar::Comeco`, e para baixo da 3ª manda `DepoisDe(3ª)`; soltar no próprio lugar não grava; "Uma acima" na primeira aberta fica desabilitada; arquivo ou dia da Semana solto na lista não faz nada; assunto que sumiu relê a fila e avisa; `ontem_sem_resposta` mostra a frase e o botão de D4; tudo o que o mouse faz, o teclado faz (navegador).
-- [ ] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; portões em 0.
+- [x] **Passo 1, testes que falham:** arrastar a 5ª para antes da "agora" manda `Lugar::Comeco`, e para baixo da 3ª manda `DepoisDe(3ª)`; soltar no próprio lugar não grava; "Uma acima" na primeira aberta fica desabilitada; arquivo ou dia da Semana solto na lista não faz nada; assunto que sumiu relê a fila e avisa; `ontem_sem_resposta` mostra a frase e o botão de D4; tudo o que o mouse faz, o teclado faz (navegador).
+- [x] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; portões em 0.
 
 ### Tarefa 9: as janelas
 
@@ -302,8 +302,8 @@ pub fn desfazer_lote(&mut self, lote: u64, agora: DateTime) -> Result<u64, Erro>
 - "Apagar assunto" pede confirmação na própria janela, com o efeito de apagar; o foco vai para "Cancelar".
 - No Hoje, acrescentar assunto passa a usar `mudar_fila` com `Lugar::Fim`; `criar_assunto` e `colar_assuntos` saem dos comandos se ninguém mais os usa.
 
-- [ ] **Passo 1, testes que falham:** cada linha da tabela de frases, com ano e vermelho; efeito de uma digitação antiga ignorado; desabilitados conforme `solto` e `minimo_de_blocos`; apagar só depois de confirmar; a prévia da lista mostra o nome limpo; o assistente continua devolvendo as linhas sem gravar; Esc fecha e o foco volta à linha.
-- [ ] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; capturas das duas janelas ao lado do PNG no relatório; portões em 0.
+- [x] **Passo 1, testes que falham:** cada linha da tabela de frases, com ano e vermelho; efeito de uma digitação antiga ignorado; desabilitados conforme `solto` e `minimo_de_blocos`; apagar só depois de confirmar; a prévia da lista mostra o nome limpo; o assistente continua devolvendo as linhas sem gravar; Esc fecha e o foco volta à linha.
+- [x] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; capturas das duas janelas ao lado do PNG no relatório; portões em 0.
 
 ### Tarefa 10: o Histórico na tela
 
@@ -313,8 +313,8 @@ pub fn desfazer_lote(&mut self, lote: u64, agora: DateTime) -> Result<u64, Erro>
 - O botão impedido usa `aria-disabled` e mostra a frase de D7 como dica, no mouse e no foco.
 - 50 linhas; "Mostrar mais" pede mais 50 e mantém o foco.
 
-- [ ] **Passo 1, testes que falham:** uma frase por `Acao` e por `Impedimento`; desfazer relê a fila, o Histórico e o Hoje; recusa por mudança vinda da IA relê e mostra o motivo; teclado; a cena visual da tarefa 7 com o Histórico, abaixo de 2%.
-- [ ] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; portões em 0.
+- [x] **Passo 1, testes que falham:** uma frase por `Acao` e por `Impedimento`; desfazer relê a fila, o Histórico e o Hoje; recusa por mudança vinda da IA relê e mostra o motivo; teclado; a cena visual da tarefa 7 com o Histórico, abaixo de 2%.
+- [x] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; portões em 0.
 
 ### Tarefa 11: o menu recolhe com animação
 
@@ -323,16 +323,16 @@ pub fn desfazer_lote(&mut self, lote: u64, agora: DateTime) -> Result<u64, Erro>
 - 200 ms, `ease-out`, em largura do menu, recuo do conteúdo e posição do aviso, juntos. Os nomes ficam na página e mudam de opacidade; recolhidos, saem do leitor de tela como hoje.
 - Com `prefers-reduced-motion`, instantâneo. Ao abrir o app já recolhido, não anima.
 
-- [ ] **Passo 1, testes que falham:** no meio da animação a largura está entre 72 e 232 e o conteúdo começa onde o menu acaba; clicar de novo no meio inverte sem pular; com movimento reduzido, a largura final vem no primeiro quadro; os testes de hoje do menu continuam passando.
-- [ ] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; portões em 0.
+- [x] **Passo 1, testes que falham:** no meio da animação a largura está entre 72 e 232 e o conteúdo começa onde o menu acaba; clicar de novo no meio inverte sem pular; com movimento reduzido, a largura final vem no primeiro quadro; os testes de hoje do menu continuam passando.
+- [x] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; portões em 0.
 
 ### Tarefa 12: conferir no app e fechar
 
-- [ ] Revisão da branch inteira por um agente novo (Opus), com o foco acima; correções e nova conferência.
-- [ ] No app compilado, com uma **cópia** do plano ENEM Medicina: reordenar com mouse e teclado, criar no começo com o bloco da manhã feito, editar, diminuir blocos, apagar, importar 40 linhas numeradas, trocar de matéria, desfazer pelo Histórico uma mudança do meio, e "Ficou de ontem" num bloco Livre. Comparar o banco antes e depois de desfazer.
-- [ ] Um banco da versão 5 real (cópia) abre e desfaz; o `bosco-mcp` novo cria assunto com o app aberto, e a tela atualiza.
-- [ ] Química, a maior fila do plano (155 assuntos): abrir a tela leva menos de 300 ms e arrastar não engasga; 1280 × 720 e 4K em 150%.
-- [ ] `docs/INDEX.md`, `docs/planos/INDEX.md` e uma nota em `docs/decisoes/` com o que foi decidido no caminho.
+- [x] Revisão da branch inteira por um agente novo (Opus), com o foco acima; correções e nova conferência.
+- [x] No app compilado, com uma **cópia** do plano ENEM Medicina: reordenar com mouse e teclado, criar no começo com o bloco da manhã feito, editar, diminuir blocos, apagar, importar 40 linhas numeradas, trocar de matéria, desfazer pelo Histórico uma mudança do meio, e "Ficou de ontem" num bloco Livre. Comparar o banco antes e depois de desfazer.
+- [x] Um banco da versão 5 real (cópia) abre e desfaz; o `bosco-mcp` novo cria assunto com o app aberto, e a tela atualiza.
+- [x] Química, a maior fila do plano (155 assuntos): abrir a tela leva menos de 300 ms e arrastar não engasga; 1280 × 720 e 4K em 150%.
+- [x] `docs/INDEX.md`, `docs/planos/INDEX.md` e uma nota em `docs/decisoes/` com o que foi decidido no caminho.
 - [ ] Mensagem de commit sugerida ao dono. **Windows:** arrastar na lista entra no teste que já está pendente antes de o instalador ir para a cliente; o `bosco-mcp.exe` precisa ser trocado junto (versão 6).
 
 Related: [Spec](../specs/2026-12-24-configuracao-filas-design.md) · [Fatia 3, a Semana](2026-12-22-fatia-3-a-semana.md) · [Motor](../sistema/motor.md) · [Operações, desfazer e IA](../sistema/operacoes-desfazer-ia.md)

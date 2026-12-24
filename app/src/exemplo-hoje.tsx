@@ -3,6 +3,7 @@
 // `?situacao=DiaLivre` (ou AntesDoInicio, DepoisDoLimite, SoSimulados) mostra o dia sem blocos.
 // `?ficou`: abre com o "Ficou de ontem" e uma tarefa arrastada da Manhã; responder a janela tira o arrasto.
 // `?ficoufalha`: o comando do "Ficou de ontem" falha.
+// `__iaDesfaz()`: a IA desfaz a resposta com a página aberta; a pergunta volta a valer e o núcleo recusa a fila.
 const ficouFalha = new URLSearchParams(window.location.search).has('ficoufalha');
 import '@mantine/core/styles.css';
 import './tema/variaveis.css';
@@ -13,7 +14,7 @@ import { mockIPC } from '@tauri-apps/api/mocks';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import type { Arrasto, BlocoDoDia, FicouDeOntem_Serialize, Hoje, Situacao, TarefaDeHoje } from './bindings';
+import type { Arrasto, BlocoDoDia, FicouDeOntem_Serialize, Hoje, MudancaNaFila_Serialize, Situacao, TarefaDeHoje } from './bindings';
 import { tema, variaveisMantine } from './tema/mantine';
 import { HojeDoBanco } from './telas/HojeDoBanco';
 import { usarHoje } from './telas/hoje-do-banco';
@@ -30,6 +31,10 @@ let versao = 0;
 // `?lento` atrasa a gravação; `__gravarFora()` imita a IA gravando de outra conexão (a versão muda).
 const lento = new URLSearchParams(window.location.search).has('lento');
 (window as unknown as { __gravarFora: () => void }).__gravarFora = () => void versao++;
+(window as unknown as { __iaDesfaz: () => void }).__iaDesfaz = () => {
+  ficouAberto = true;
+  versao++;
+};
 // Os assuntos de Física que a pessoa criou ou colou; como no núcleo, gravar não muda `versao_dados`.
 const novos: string[] = [];
 const desfeitos: [number, boolean][] = [];
@@ -107,12 +112,13 @@ mockIPC(async (cmd, args) => {
       passo(p);
       return true;
     }
-    case 'colar_assuntos':
-      novos.push(...String(a.texto).split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== ''));
-      return null;
-    case 'criar_assunto':
-      novos.push(String(a.nome));
-      return null;
+    case 'mudar_fila': {
+      if (ficouAberto) throw 'ontem_sem_resposta'; // como o núcleo, para o assunto que troca as perguntas
+      const { Criar, Importar } = a.mudanca as MudancaNaFila_Serialize;
+      if (Criar) novos.push(Criar.dados.nome);
+      if (Importar) novos.push(...Importar.texto.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== ''));
+      return [];
+    }
     case 'ficou_de_ontem':
       if (ficouFalha) throw 'o banco não pôde ser lido';
       return ficouAberto ? ficou : null;

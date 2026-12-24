@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::modelo::{Conteudo, Plano, TipoFase};
 use bosco_nucleo::modelos::{Modelo, RetaFinal};
-use bosco_nucleo::operacoes::Autor;
+use bosco_nucleo::operacoes::{self, Autor};
 use bosco_nucleo::rascunho::{self, AvisoRascunho, MateriaDoRascunho, Rascunho};
 use jiff::ToSpan;
 use jiff::civil::{Weekday, date as d, time};
@@ -593,4 +593,21 @@ fn apagar_materia_do_meio_nao_desloca_as_outras() {
         })
         .collect();
     assert_eq!(grade_por_nome(&r), esperada);
+}
+
+/// O que a lista colada do assistente guarda (`linhas_da_lista`) já vem sem a contagem.
+#[test]
+fn comecar_com_a_lista_colada_usa_os_nomes_limpos() -> R {
+    let pasta = Pasta::nova("colada")?;
+    let mut banco = Banco::abrir(&pasta.banco())?;
+    let mut r = enem();
+    r.materias[0].assuntos =
+        operacoes::linhas_da_lista("Semana 1 — Funções\n2) Logaritmos\n3 leis de Newton");
+    banco.criar_plano(&r)?;
+    let fila = banco.estado().filas.values().next().ok_or("sem fila")?;
+    assert_eq!(
+        fila.iter().map(|a| a.nome.as_str()).collect::<Vec<_>>(),
+        ["Funções", "Logaritmos", "3 leis de Newton"]
+    );
+    Ok(())
 }

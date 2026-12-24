@@ -1,0 +1,80 @@
+/* Medidas do FigCraft ("Configuração — filas e histórico"). O cartão rola por dentro quando a tela lhe dá a altura. */
+section.cartao {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 0;
+  max-height: 100%;
+  padding-bottom: 21px;
+}
+
+h2.etiqueta {
+  top: -20px;
+  left: 15px;
+  margin: 0;
+  padding: 0 18px 0 7px;
+}
+
+/* a folga (com a margem negativa) deixa a sombra e o anel de foco dos botões inteiros dentro da rolagem */
+.rolagem {
+  min-height: 0;
+  overflow-y: auto;
+  margin: -6px;
+  padding: 6px;
+}
+
+.nota,
+.quem {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
+
+.nota {
+  line-height: 16px;
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linha {
+  /* segura o motivo oculto (`position: absolute`) dentro da rolagem */
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.texto {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.frase {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.quem {
+  line-height: 18px;
+}
+
+/* no desenho, o botão fica 1 px acima do meio exato da linha */
+.desfazer {
+  position: relative;
+  top: -1px;
+}
+
+/* sem selo, o recuo é o mesmo dos dois lados (o do BotaoAdesivo conta com o selo à esquerda) */
+.rolagem .mais {
+  margin-top: 18px;
+  padding-inline: 13px;
+}

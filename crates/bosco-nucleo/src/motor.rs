@@ -84,6 +84,7 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
     let blocos = blocos_do_plano(plano);
     let mut segunda = segunda_de(inicio);
     let ultimo_mexido = ultimo_mexido(plano);
+    let mut fim_da_fila: BTreeMap<MateriaId, Date> = BTreeMap::new();
     while !filas.values().all(VecDeque::is_empty) {
         let (celulas, _) = celulas_da_semana(plano, &grades, &blocos, segunda);
 
@@ -99,7 +100,9 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
                     assunto,
                     parte,
                 });
-                previsao.insert(m, dia);
+                // na semana de uma troca, o último a encaixar pode não ser o dia mais tarde
+                let ultimo = fim_da_fila.entry(m).or_insert(dia);
+                *ultimo = (*ultimo).max(dia);
                 encaixou = true;
             }
         }
@@ -111,6 +114,7 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
             _ => break,
         }
     }
+    previsao.extend(fim_da_fila);
     tarefas.sort_unstable();
     let avisos = avisos(plano, &filas, &mut previsao);
     Encaixe {
@@ -380,6 +384,13 @@ pub(crate) fn assuntos(plano: &Plano) -> BTreeMap<AssuntoId, &Assunto> {
     plano.filas.values().flatten().map(|a| (a.id, a)).collect()
 }
 
+/// O assunto existe e tem essa parte.
+pub(crate) fn tem_parte(plano: &Plano, assunto: AssuntoId, parte: u8) -> bool {
+    assuntos(plano)
+        .get(&assunto)
+        .is_some_and(|a| (1..=a.blocos).contains(&parte))
+}
+
 /// As partes feitas, como (assunto, parte).
 pub(crate) fn feitas(plano: &Plano) -> BTreeSet<(AssuntoId, u8)> {
     plano.feitas.iter().map(|t| (t.assunto, t.parte)).collect()
@@ -457,7 +468,7 @@ fn ocupadas(
 /// devolve o bloco de onde veio, e a tarefa marcada adiantada fica com o seu. A feita que o
 /// começo do dia não punha no dia não ocupa nenhum. O encaixe de dentro não tem feitas de `dia`
 /// em diante, então não volta a chamar este.
-fn planejados(
+pub(crate) fn planejados(
     plano: &Plano,
     dia: Date,
     presas: &BTreeSet<(AssuntoId, u8)>,
@@ -533,6 +544,16 @@ fn celulas_da_semana(
     (celulas, livres)
 }
 
+/// O bloco de `dia` recebe assunto de `materia`: está na grade, em dia de estudo e sem tipo
+/// especial, e o tempo livre não o deixou livre.
+pub(crate) fn recebe_assunto(plano: &Plano, dia: Date, bloco: u8, materia: MateriaId) -> bool {
+    let grades = Grades::new(plano);
+    let blocos = blocos_do_plano(plano);
+    celulas_da_semana(plano, &grades, &blocos, segunda_de(dia))
+        .0
+        .contains(&(dia, bloco, materia))
+}
+
 /// Os blocos (dia, bloco) que o tempo livre deixa sem assunto na semana que começa em `segunda`.
 #[must_use]
 pub fn livres_da_semana(plano: &Plano, segunda: Date) -> Vec<(Date, u8)> {
@@ -542,6 +563,20 @@ pub fn livres_da_semana(plano: &Plano, segunda: Date) -> Vec<(Date, u8)> {
         .into_iter()
         .map(|(dia, bloco, _)| (dia, bloco))
         .collect()
+}
+
+/// Os blocos (dia, bloco) de matéria que uma mudança de célula trocou para Livre na semana que
+/// começa em `segunda`, nos dias de estudo e sem tipo especial: também são próximo tempo livre.
+pub(crate) fn livres_escolhidos(plano: &Plano, segunda: Date) -> Vec<(Date, u8)> {
+    let grades = Grades::new(plano);
+    let semana = montar_semana(plano, &grades, blocos_do_plano(plano).len(), segunda);
+    let mut livres = Vec::new();
+    for (i, (&dia, montado)) in semana.datas.iter().zip(&semana.dias).enumerate() {
+        if semana.de_estudo(plano, i) && dia_especial(plano, dia).is_none() {
+            livres.extend(montado.livres.iter().map(|b| (dia, *b)));
+        }
+    }
+    livres
 }
 
 /// Tira de `celulas` (na ordem do encaixe) as últimas, do fim para o começo, até somarem

@@ -222,7 +222,7 @@ pub fn ficou_de_ontem(plano: &Plano, agora: DateTime) -> Option<FicouDeOntem> {
 /// de depois, de hoje inclusive, não mudam o passado) e com as abertas dos dias anteriores da
 /// conta presas onde estavam, para a fila não voltar a pôr a mesma parte no dia seguinte.
 /// Aberta é a tarefa do dia, agendadas incluídas, cuja parte não foi feita em data nenhuma.
-fn abertas(plano: &Plano, hoje: Date) -> Vec<Tarefa> {
+pub(crate) fn abertas(plano: &Plano, hoje: Date) -> Vec<Tarefa> {
     let Ok(ontem) = hoje.yesterday() else {
         return Vec::new();
     };
@@ -290,8 +290,9 @@ fn tempo_livre(plano: &Plano, agora: DateTime) -> Option<(Date, u8)> {
 }
 
 /// O tempo livre da semana do próximo tempo livre, em ordem: os blocos liberados pelo tempo
-/// livre, de `agora` até a data limite e sem os blocos de hoje que já acabaram, e o primeiro
-/// bloco de cada dia que não é de estudo (`motor::dia_de_estudo`, depois das trocas) nem especial
+/// livre e os de matéria trocados por Livre (`motor::livres_escolhidos`), de `agora` até a data
+/// limite e sem os blocos de hoje que já acabaram, e o primeiro bloco de cada dia que não é de
+/// estudo (`motor::dia_de_estudo`, depois das trocas) nem especial
 /// (hoje, o primeiro que não acabou). Vazio se não há nenhum até a data limite.
 fn tempo_livre_da_semana(plano: &Plano, agora: DateTime) -> Vec<(Date, u8)> {
     let hoje = agora.date();
@@ -308,6 +309,7 @@ fn tempo_livre_da_semana(plano: &Plano, agora: DateTime) -> Vec<(Date, u8)> {
     while segunda <= plano.limite {
         let mut livres: Vec<(Date, u8)> = motor::livres_da_semana(plano, segunda)
             .into_iter()
+            .chain(motor::livres_escolhidos(plano, segunda))
             .filter(serve)
             .collect();
         livres.extend(

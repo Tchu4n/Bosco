@@ -1,0 +1,543 @@
+//! A fila de uma matéria: mudar a ordem, criar, editar, apagar e importar assuntos (Plano 5). O
+//! efeito mostrado e o lote gravado saem da mesma função, `mudar`.
+
+use std::collections::BTreeMap;
+
+use jiff::civil::{Date, DateTime};
+use serde::{Deserialize, Serialize};
+
+use crate::banco::Erro;
+use crate::modelo::{
+    Agendada, Assunto, AssuntoId, Bloco, Conteudo, MateriaId, Plano, Tarefa, TipoAssunto,
+};
+use crate::motor::{self, EventoRelevante};
+use crate::ontem;
+use crate::operacoes::{self, Operacao};
+use crate::semana;
+
+/// Onde o assunto entra, entre os abertos da fila.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum Lugar {
+    /// Antes do primeiro aberto.
+    Comeco,
+    Fim,
+    /// Logo depois de um aberto da mesma matéria.
+    DepoisDe(AssuntoId),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct DadosDoAssunto {
+    pub nome: String,
+    pub materia: MateriaId,
+    pub tipo: TipoAssunto,
+    pub blocos: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum MudancaNaFila {
+    Mover {
+        assunto: AssuntoId,
+        lugar: Lugar,
+    },
+    Criar {
+        dados: DadosDoAssunto,
+        lugar: Lugar,
+    },
+    /// Sem `lugar`, fica onde está (ou no fim, se mudou de matéria).
+    Editar {
+        assunto: AssuntoId,
+        dados: DadosDoAssunto,
+        lugar: Option<Lugar>,
+    },
+    Apagar {
+        assunto: AssuntoId,
+    },
+    /// Uma lista colada, um assunto por linha.
+    Importar {
+        materia: MateriaId,
+        texto: String,
+        blocos: u8,
+        lugar: Lugar,
+    },
+}
+
+/// O que a mudança faz com a data em que uma matéria termina.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct EfeitoNaFila {
+    pub materia: MateriaId,
+    pub nome: String,
+    pub antes: Option<Date>,
+    pub termina: Option<Date>,
+    /// Não sobrou nenhum assunto aberto.
+    pub vazia: bool,
+    pub evento: EventoRelevante,
+    /// Não cabe: termina depois do evento, e mais tarde do que antes ou sem ter data antes; ou
+    /// tinha data e deixa de terminar.
+    pub vermelho: bool,
+}
+
+/// O lote da mudança e o efeito dele: as matérias cuja data mudou, a que ficou vazia e a mexida
+/// que não termina. O lote leva a proteção do dia em andamento (`proteger`) e, se nenhum dia
+/// passado ficou aberto, o `dia_resolvido` até ontem (`ontem::dias_sem_aberta`).
+///
+/// # Errors
+/// `LoteVazio` se nada mudaria; `AssuntoComParteFeita`, `BlocosAbaixoDoFeito`,
+/// `OntemSemResposta`, `MateriaInexistente`, e o que as operações recusam.
+pub fn mudar(
+    plano: &Plano,
+    mudanca: &MudancaNaFila,
+    agora: DateTime,
+) -> Result<(Vec<Operacao>, Vec<EfeitoNaFila>), Erro> {
+    let mut ops = montar(plano, mudanca)?;
+    if ops.is_empty() {
+        return Err(Erro::LoteVazio);
+    }
+    // como `Banco::aplicar_montando`: cada operação valida no estado deixado pela anterior
+    let mut depois = plano.clone();
+    for op in &ops {
+        op.validar(&depois)?;
+        op.aplicar(&mut depois)?;
+    }
+    ops.extend(proteger(plano, &mut depois, agora)?);
+    ops.extend(ontem::dias_sem_aberta(plano, agora));
+    let efeitos = efeitos(plano, &depois, &mexidas(plano, mudanca), agora.date());
+    Ok((ops, efeitos))
+}
+
+fn montar(plano: &Plano, mudanca: &MudancaNaFila) -> Result<Vec<Operacao>, Erro> {
+    match mudanca {
+        MudancaNaFila::Mover { assunto, lugar } => {
+            let a = achar(plano, *assunto)?;
+            Ok(mover(plano, a, *lugar)?.into_iter().collect())
+        }
+        MudancaNaFila::Criar { dados, lugar } => {
+            let assunto = com_dados(plano, operacoes::proximo_assunto(plano), 0, dados)?;
+            let antes_de = vizinho(plano, dados.materia, *lugar, None)?;
+            Ok(vec![Operacao::InserirAssunto { assunto, antes_de }])
+        }
+        MudancaNaFila::Editar {
+            assunto,
+            dados,
+            lugar,
+        } => editar(plano, achar(plano, *assunto)?, dados, *lugar),
+        MudancaNaFila::Apagar { assunto } => {
+            achar(plano, *assunto)?;
+            conferir_sem_feita(plano, *assunto)?;
+            let mut ops = soltar(plano, *assunto, 0);
+            ops.push(Operacao::RemoverAssunto(*assunto));
+            Ok(ops)
+        }
+        MudancaNaFila::Importar {
+            materia,
+            texto,
+            blocos,
+            lugar,
+        } => {
+            let tipo = TipoAssunto::default();
+            let mut ops = operacoes::assuntos_colados(plano, *materia, texto, tipo, *blocos)?;
+            let vizinho = vizinho(plano, *materia, *lugar, None)?;
+            for op in &mut ops {
+                if let Operacao::InserirAssunto { antes_de, .. } = op {
+                    *antes_de = vizinho;
+                }
+            }
+            Ok(ops)
+        }
+    }
+}
+
+fn editar(
+    plano: &Plano,
+    atual: &Assunto,
+    dados: &DadosDoAssunto,
+    lugar: Option<Lugar>,
+) -> Result<Vec<Operacao>, Erro> {
+    let novo = com_dados(plano, atual.id, atual.adiamentos, dados)?;
+    if novo.materia != atual.materia {
+        conferir_sem_feita(plano, atual.id)?;
+        let antes_de = vizinho(plano, novo.materia, lugar.unwrap_or(Lugar::Fim), None)?;
+        let mut ops = soltar(plano, atual.id, 0);
+        ops.push(Operacao::RemoverAssunto(atual.id));
+        ops.push(Operacao::InserirAssunto {
+            assunto: novo,
+            antes_de,
+        });
+        return Ok(ops);
+    }
+    let feitas = plano.feitas.iter().filter(|t| t.assunto == atual.id);
+    if let Some(ultima) = feitas.map(|t| t.parte).max()
+        && novo.blocos < ultima
+    {
+        return Err(Erro::BlocosAbaixoDoFeito(ultima));
+    }
+    let mut ops = soltar(plano, atual.id, novo.blocos);
+    if novo != *atual {
+        ops.push(Operacao::DefinirAssunto(novo));
+    }
+    if let Some(lugar) = lugar {
+        ops.extend(mover(plano, atual, lugar)?);
+    }
+    Ok(ops)
+}
+
+/// `None` se o assunto já está ali, entre os abertos.
+fn mover(plano: &Plano, a: &Assunto, lugar: Lugar) -> Result<Option<Operacao>, Erro> {
+    conferir_sem_feita(plano, a.id)?;
+    let op = Operacao::MoverAssunto {
+        assunto: a.id,
+        antes_de: vizinho(plano, a.materia, lugar, Some(a.id))?,
+    };
+    let mut depois = plano.clone();
+    op.aplicar(&mut depois)?;
+    // passar só por concluídos não muda a ordem que a pessoa vê
+    Ok((abertos(plano, a.materia) != abertos(&depois, a.materia)).then_some(op))
+}
+
+fn achar(plano: &Plano, id: AssuntoId) -> Result<&Assunto, Erro> {
+    motor::assuntos(plano)
+        .remove(&id)
+        .ok_or(Erro::AssuntoInexistente(id))
+}
+
+fn conferir_sem_feita(plano: &Plano, id: AssuntoId) -> Result<(), Erro> {
+    if plano.feitas.iter().any(|t| t.assunto == id) {
+        return Err(Erro::AssuntoComParteFeita(id));
+    }
+    Ok(())
+}
+
+/// O assunto com o que a janela mandou; uma quebra de linha no nome vira espaço.
+fn com_dados(
+    plano: &Plano,
+    id: AssuntoId,
+    adiamentos: u8,
+    dados: &DadosDoAssunto,
+) -> Result<Assunto, Erro> {
+    // as operações não conferem a matéria
+    if !plano.materias.contains_key(&dados.materia) {
+        return Err(Erro::MateriaInexistente(dados.materia));
+    }
+    Ok(Assunto {
+        id,
+        materia: dados.materia,
+        nome: dados.nome.replace(['\r', '\n'], " ").trim().to_owned(),
+        blocos: dados.blocos,
+        adiamentos,
+        tipo: dados.tipo,
+    })
+}
+
+/// Solta as partes presas do assunto que passam de `blocos`.
+fn soltar(plano: &Plano, id: AssuntoId, blocos: u8) -> Vec<Operacao> {
+    plano
+        .agendadas
+        .iter()
+        .filter(|x| x.assunto == id && x.parte > blocos)
+        .map(|x| Operacao::Desagendar(*x))
+        .collect()
+}
+
+/// Os assuntos da matéria que ainda têm parte a fazer, na ordem da fila.
+fn abertos(plano: &Plano, materia: MateriaId) -> Vec<AssuntoId> {
+    plano
+        .filas
+        .get(&materia)
+        .into_iter()
+        .flatten()
+        .filter(|a| operacoes::partes_feitas(plano, a) < usize::from(a.blocos))
+        .map(|a| a.id)
+        .collect()
+}
+
+/// O assunto que fica logo depois do `lugar` na fila de `materia`, sem contar o `mexido`; `None`
+/// é o fim.
+fn vizinho(
+    plano: &Plano,
+    materia: MateriaId,
+    lugar: Lugar,
+    mexido: Option<AssuntoId>,
+) -> Result<Option<AssuntoId>, Erro> {
+    let mut abertos = abertos(plano, materia);
+    abertos.retain(|id| Some(*id) != mexido);
+    match lugar {
+        Lugar::Comeco => Ok(abertos.first().copied()),
+        Lugar::Fim => Ok(None),
+        Lugar::DepoisDe(id) if !abertos.contains(&id) => Err(Erro::AssuntoInexistente(id)),
+        Lugar::DepoisDe(id) => Ok(plano
+            .filas
+            .get(&materia)
+            .into_iter()
+            .flatten()
+            .map(|a| a.id)
+            .filter(|x| Some(*x) != mexido)
+            .skip_while(|x| *x != id)
+            .nth(1)),
+    }
+}
+
+/// As matérias que a mudança mexe: a do assunto e a de destino.
+fn mexidas(plano: &Plano, mudanca: &MudancaNaFila) -> Vec<MateriaId> {
+    let (assunto, destino) = match mudanca {
+        MudancaNaFila::Mover { assunto, .. } | MudancaNaFila::Apagar { assunto } => {
+            (Some(assunto), None)
+        }
+        MudancaNaFila::Criar { dados, .. } => (None, Some(dados.materia)),
+        MudancaNaFila::Editar { assunto, dados, .. } => (Some(assunto), Some(dados.materia)),
+        MudancaNaFila::Importar { materia, .. } => (None, Some(*materia)),
+    };
+    assunto
+        .and_then(|id| achar(plano, *id).ok())
+        .map(|a| a.materia)
+        .into_iter()
+        .chain(destino)
+        .collect()
+}
+
+fn efeitos(antes: &Plano, depois: &Plano, mexidas: &[MateriaId], hoje: Date) -> Vec<EfeitoNaFila> {
+    let (evento, _) = motor::proximo_evento(antes, hoje);
+    let ultimo = motor::ultimo_dia_com_assunto(antes, hoje);
+    let previsoes = [antes, depois].map(|p| motor::encaixar(p, hoje).previsao);
+    antes
+        .materias
+        .iter()
+        .filter_map(|(id, materia)| {
+            let [estava_vazia, vazia] = [antes, depois].map(|p| abertos(p, *id).is_empty());
+            // sem nada aberto, a previsão é o dia da última feita: não é quando termina
+            let era = previsoes[0].get(id).copied().filter(|_| !estava_vazia);
+            let termina = previsoes[1].get(id).copied().filter(|_| !vazia);
+            let esvaziou = vazia && !estava_vazia;
+            let nao_termina = !vazia && termina.is_none() && mexidas.contains(id);
+            (era != termina || esvaziou || nao_termina).then(|| EfeitoNaFila {
+                materia: *id,
+                nome: materia.nome.clone(),
+                antes: era,
+                termina,
+                vazia,
+                evento,
+                vermelho: match termina {
+                    Some(t) => t > ultimo && era.is_none_or(|e| t > e),
+                    None => era.is_some() && !vazia,
+                },
+            })
+        })
+        .collect()
+}
+
+/// Mantém em `depois` os blocos de hoje que já começaram e tinham tarefa, e devolve o que
+/// prendeu: a feita que perderia o bloco para o qual foi planejada, para ele não ganhar outra, e
+/// a aberta que sairia (`semana::manter_no_bloco`).
+///
+/// Se nenhum dia passado ficou aberto em `antes`, não há o que perguntar e nada é recusado: quem
+/// grava põe `ontem::dias_sem_aberta(antes)` no mesmo lote, para a nova ordem não abrir ontem.
+///
+/// # Errors
+/// `OntemSemResposta` se mudam as tarefas que o "Ficou de ontem" ainda vai perguntar.
+pub(crate) fn proteger(
+    antes: &Plano,
+    depois: &mut Plano,
+    agora: DateTime,
+) -> Result<Vec<Operacao>, Erro> {
+    let hoje = agora.date();
+    let mut ops = Vec::new();
+    // o `Agendar` pede blocos gravados e um dia do plano; fora disso o Hoje não mostra a fila
+    if !antes.blocos.is_empty() && (antes.inicio..=antes.limite).contains(&hoje) {
+        // repete: a aberta presa muda a conta do bloco das feitas
+        loop {
+            let presas = ops.len();
+            ops.extend(prender_feitas(antes, depois, hoje)?);
+            ops.extend(semana::manter_no_bloco(antes, depois, agora, true)?);
+            if ops.len() == presas {
+                break;
+            }
+        }
+    }
+    // depois de prender: a presa em hoje também sai do que ontem mostraria
+    let perguntas = ontem::abertas(antes, hoje);
+    if !perguntas.is_empty() && perguntas != ontem::abertas(depois, hoje) {
+        return Err(Erro::OntemSemResposta);
+    }
+    Ok(ops)
+}
+
+/// Prende as feitas de hoje para elas ocuparem em `depois` os mesmos blocos que em `antes`: a que
+/// perderia o bloco para o qual foi planejada fica nele; e a que não ocupava nenhum (adiantada de
+/// outro dia, ou de um bloco que a Semana trocou) e tomaria a vez de outra fica fora do caminho.
+/// Se o bloco só existe em `depois` (o Histórico devolveu a grade do dia), ela não toma a vez de
+/// ninguém: volta a ocupar o dela.
+fn prender_feitas(antes: &Plano, depois: &mut Plano, hoje: Date) -> Result<Vec<Operacao>, Erro> {
+    let planejadas = motor::planejados(antes, hoje, &motor::presas(antes));
+    let de_hoje = |p: &Plano, assunto, parte| {
+        p.feitas
+            .iter()
+            .find(|t| (t.dia, t.assunto, t.parte) == (hoje, assunto, parte))
+            .copied()
+    };
+    let mut ops = Vec::new();
+    loop {
+        let presas = motor::presas(depois);
+        let ficaram = motor::planejados(depois, hoje, &presas);
+        let perdeu = planejadas.iter().find_map(|(&(assunto, parte), &bloco)| {
+            let feita = de_hoje(depois, assunto, parte)?;
+            (ficaram.get(&(assunto, parte)) != Some(&bloco)
+                && !presas.contains(&(assunto, parte))
+                && motor::tem_parte(depois, assunto, parte))
+            .then_some((feita, bloco, bloco))
+        });
+        let ganhou = || {
+            let assuntos = motor::assuntos(depois);
+            ficaram
+                .iter()
+                .filter(|(parte, _)| !planejadas.contains_key(parte))
+                .filter(|((assunto, _), bloco)| {
+                    assuntos
+                        .get(assunto)
+                        .is_some_and(|a| motor::recebe_assunto(antes, hoje, **bloco, a.materia))
+                })
+                .find_map(|(&(assunto, parte), _)| {
+                    let feita = de_hoje(antes, assunto, parte)?;
+                    Some((
+                        feita,
+                        fora_do_caminho(depois, &planejadas, feita)?,
+                        feita.bloco,
+                    ))
+                })
+        };
+        let Some((feita, bloco, duracao)) = perdeu.or_else(ganhou) else {
+            return Ok(ops);
+        };
+        let op = Operacao::Agendar(Agendada {
+            assunto: feita.assunto,
+            parte: feita.parte,
+            dia: hoje,
+            bloco,
+            // a duração que o Hoje mostrava nela
+            minutos: depois
+                .blocos
+                .get(usize::from(duracao))
+                .map_or(0, Bloco::minutos),
+        });
+        op.validar(depois)?;
+        op.aplicar(depois)?;
+        ops.push(op);
+    }
+}
+
+/// Um bloco do dia em que a `feita`, presa, não tira a vez de ninguém: sem a matéria dela na
+/// grade, ou já ocupado por outra feita ou presa da matéria. Primeiro, o bloco em que foi marcada.
+// shortcut: sem nenhum bloco assim (a matéria no dia inteiro e nada feito no bloco dela), a feita
+// toma a vez de uma tarefa e a matéria pode terminar um bloco depois; o mesmo limite muda a
+// duração mostrada da feita (150 min em vez de 120) e pode aparecer ao apagar. Se incomodar,
+// guardar na feita o bloco planejado.
+fn fora_do_caminho(
+    plano: &Plano,
+    planejadas: &BTreeMap<(AssuntoId, u8), u8>,
+    feita: Tarefa,
+) -> Option<u8> {
+    let assuntos = motor::assuntos(plano);
+    let materia = |id: AssuntoId| assuntos.get(&id).map(|a| a.materia);
+    let da_feita = materia(feita.assunto)?;
+    let grade = motor::grade_do_dia(plano, feita.dia);
+    let serve = |bloco: &u8| {
+        !grade.iter().any(|c| {
+            (c.dia_semana, c.bloco) == (feita.dia.weekday(), *bloco)
+                && c.conteudo == Conteudo::Materia(da_feita)
+        }) || planejadas
+            .iter()
+            .any(|((id, _), b)| b == bloco && materia(*id) == Some(da_feita))
+            || plano.agendadas.iter().any(|a| {
+                (a.dia, a.bloco) == (feita.dia, *bloco) && materia(a.assunto) == Some(da_feita)
+            })
+    };
+    let blocos = (0..=u8::MAX).take(plano.blocos.len());
+    std::iter::once(feita.bloco).chain(blocos).find(serve)
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use crate::modelo::{Ate, DiaEspecial, MudancaNaGrade, TipoDia};
+    use jiff::civil::date;
+
+    type R = Result<(), Box<dyn std::error::Error>>;
+
+    const SEG: Date = date(2027, 1, 4);
+
+    /// Matemática na Manhã (1001...) e Física na Tarde (2001...) da segunda.
+    fn plano() -> Result<Plano, Box<dyn std::error::Error>> {
+        let mut p: Plano = serde_json::from_str(include_str!("../tests/fixtures/semana.json"))?;
+        p.dia_resolvido = Some(date(2027, 1, 3));
+        Ok(p)
+    }
+
+    fn na(bloco: u8, id: u32) -> Tarefa {
+        Tarefa {
+            dia: SEG,
+            bloco,
+            assunto: AssuntoId(id),
+            parte: 1,
+        }
+    }
+
+    fn celula(bloco: u8, conteudo: Conteudo) -> MudancaNaGrade {
+        MudancaNaGrade::Celula {
+            desde: SEG,
+            ate: Ate::Sempre,
+            bloco,
+            conteudo,
+        }
+    }
+
+    fn hoje(p: &Plano) -> Vec<Tarefa> {
+        let mut tarefas = motor::encaixar(p, SEG).tarefas;
+        tarefas.retain(|t| t.dia == SEG);
+        tarefas
+    }
+
+    /// Um lote que troca dois de lugar (o do Histórico): prender a aberta da Manhã tira da feita
+    /// da Tarde o bloco dela, e a proteção volta a olhar as feitas.
+    #[test]
+    fn proteger_repete_ate_nada_mudar() -> R {
+        let mut antes = plano()?;
+        antes.mudancas = [1, 2]
+            .map(|bloco| celula(bloco, Conteudo::Materia(MateriaId(1))))
+            .to_vec();
+        antes.feitas = vec![na(1, 1002)];
+        let mut depois = antes.clone();
+        let fila = depois.filas.get_mut(&MateriaId(1)).ok_or("sem fila")?;
+        fila.swap(0, 2);
+        proteger(&antes, &mut depois, SEG.at(15, 0, 0, 0))?;
+        assert_eq!(hoje(&depois), [na(0, 1001), na(1, 1002), na(2, 1003)]);
+        Ok(())
+    }
+
+    /// Às 9:00, com a Manhã e a Tarde já feitas, desfazer o que tirou a Tarde da grade: a feita
+    /// volta a ocupar o bloco dela, sem ser presa em outro e sem chamar a próxima da fila.
+    #[test]
+    fn bloco_que_volta_a_grade_e_da_feita() -> R {
+        let mut inteiro = plano()?;
+        inteiro.feitas = vec![na(0, 1001), na(1, 2001)];
+        let previsao = motor::encaixar(&inteiro, SEG).previsao;
+        let mut livre = inteiro.clone();
+        livre.mudancas = vec![celula(1, Conteudo::Livre)];
+        let mut folga = inteiro.clone();
+        folga.dias_especiais = vec![DiaEspecial {
+            dia: SEG,
+            tipo: TipoDia::Folga,
+        }];
+        // o tempo livre da semana chegava até a Tarde de hoje
+        let mut tempo_livre = inteiro.clone();
+        tempo_livre.tempo_livre_minutos_semana = 60 * 60;
+        for antes in [livre, folga, tempo_livre] {
+            let mut depois = inteiro.clone();
+            let ops = proteger(&antes, &mut depois, SEG.at(9, 0, 0, 0))?;
+            assert_eq!(ops, []);
+            assert_eq!(hoje(&depois), [na(0, 1001), na(1, 2001)]);
+            assert_eq!(motor::encaixar(&depois, SEG).previsao, previsao);
+        }
+        Ok(())
+    }
+}

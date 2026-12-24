@@ -1,0 +1,231 @@
+//! O que a tela Configuração lê (tarefa 3 do plano 5), na fixture `semana.json`, e a limpeza das
+//! linhas coladas.
+
+use std::error::Error;
+
+use bosco_nucleo::configuracao::{LinhaDaFila, SituacaoNaFila, configuracao};
+use bosco_nucleo::modelo::{Agendada, AssuntoId, MateriaId, Plano, Tarefa};
+use bosco_nucleo::operacoes::linhas_da_lista;
+use jiff::civil::{Date, DateTime, date};
+
+type R = Result<(), Box<dyn Error>>;
+
+fn plano() -> Result<Plano, Box<dyn Error>> {
+    Ok(serde_json::from_str(include_str!("fixtures/semana.json"))?)
+}
+
+/// Segunda 11/01/2027, 08:00.
+fn agora() -> DateTime {
+    date(2027, 1, 11).at(8, 0, 0, 0)
+}
+
+fn feita(assunto: u32, parte: u8, dia: Date) -> Tarefa {
+    Tarefa {
+        dia,
+        bloco: 1,
+        assunto: AssuntoId(assunto),
+        parte,
+    }
+}
+
+fn presa(assunto: u32, parte: u8, dia: Date) -> Agendada {
+    Agendada {
+        assunto: AssuntoId(assunto),
+        parte,
+        dia,
+        bloco: 1,
+        minutos: 150,
+    }
+}
+
+fn linha(linhas: &[LinhaDaFila], assunto: u32) -> Result<&LinhaDaFila, Box<dyn Error>> {
+    linhas
+        .iter()
+        .find(|l| l.assunto == AssuntoId(assunto))
+        .ok_or_else(|| "assunto fora da fila".into())
+}
+
+#[test]
+fn limpa_o_comeco() {
+    for suja in [
+        "Semana 1 — Termologia",
+        "1. Termologia",
+        "01) Termologia",
+        "1 - Termologia",
+        "Semana 12: 3. Termologia",
+        "01)Termologia",
+        "SEMANA 100 – Termologia",
+        "  2 : Termologia ",
+    ] {
+        assert_eq!(linhas_da_lista(suja), ["Termologia"], "{suja}");
+    }
+    for fica in [
+        "3 leis de Newton",
+        "1914 - Primeira Guerra",
+        "1.1 Razões",
+        "2ª lei",
+        "Semana de Arte Moderna",
+        "1.",
+        "1)",
+        "Semana 2 - 5)",
+        "Semana 1 —",
+        "10:30 Aula",
+        "Ótica",
+        "Semaná 1 - Ótica",
+    ] {
+        assert_eq!(linhas_da_lista(fica), [fica], "{fica}");
+    }
+    // cada contagem sai uma vez só
+    assert_eq!(linhas_da_lista("1. 2. Guerra"), ["2. Guerra"]);
+}
+
+#[test]
+fn ordem_e_situacao() -> R {
+    let mut p = plano()?;
+    let quimica = p.filas.get_mut(&MateriaId(3)).ok_or("sem Química")?;
+    quimica.get_mut(3).ok_or("fila curta")?.blocos = 3; // 3004
+    p.feitas = vec![
+        feita(3003, 1, date(2027, 1, 6)),
+        feita(3004, 2, date(2027, 1, 7)),
+        feita(3006, 1, date(2027, 1, 5)),
+        feita(3007, 1, date(2027, 1, 6)),
+    ];
+    p.agendadas = vec![presa(3001, 1, date(2027, 1, 16))];
+
+    let c = configuracao(&p, Some(MateriaId(3)), agora()).ok_or("sem tela")?;
+    assert_eq!(
+        (c.nome.as_str(), c.inicio, c.reta_final, c.limite),
+        (
+            "Semana",
+            date(2027, 1, 4),
+            Some(date(2027, 9, 1)),
+            date(2027, 11, 7)
+        )
+    );
+    assert_eq!(c.materia, MateriaId(3));
+    let materias: Vec<_> = c
+        .materias
+        .iter()
+        .map(|m| (m.id.0, m.nome.as_str(), m.icone.as_str(), m.cor.as_str()))
+        .collect();
+    assert_eq!(materias.len(), 5);
+    assert_eq!(
+        materias.get(2),
+        Some(&(3, "Química", "flask", "materia/qui"))
+    );
+
+    // concluídos pelo dia da última parte (empate: a ordem da fila), depois os abertos
+    let ordem: Vec<_> = c.linhas.iter().map(|l| l.assunto.0).take(7).collect();
+    assert_eq!(ordem, [3006, 3003, 3007, 3001, 3002, 3004, 3005]);
+    assert_eq!(c.linhas.len(), 30);
+    for (assunto, situacao, minimo, solto) in [
+        (
+            3003,
+            SituacaoNaFila::Concluido {
+                dia: date(2027, 1, 6),
+            },
+            1,
+            false,
+        ),
+        (
+            3001,
+            SituacaoNaFila::Marcado {
+                dia: date(2027, 1, 16),
+            },
+            1,
+            true,
+        ),
+        (3002, SituacaoNaFila::Agora { faltam: 1 }, 1, true),
+        (3004, SituacaoNaFila::EmParte { feitos: 1 }, 2, false),
+        (3005, SituacaoNaFila::Espera, 1, true),
+    ] {
+        let l = linha(&c.linhas, assunto)?;
+        assert_eq!(
+            (l.situacao, l.minimo_de_blocos, l.solto),
+            (situacao, minimo, solto),
+            "{assunto}"
+        );
+    }
+
+    // o "agora" pode ter parte feita; o que falta todo preso mostra o dia mais próximo
+    p.agendadas.push(presa(3002, 1, date(2027, 1, 23)));
+    let c = configuracao(&p, Some(MateriaId(3)), agora()).ok_or("sem tela")?;
+    assert_eq!(
+        linha(&c.linhas, 3004)?.situacao,
+        SituacaoNaFila::Agora { faltam: 2 }
+    );
+    p.agendadas.push(presa(3004, 1, date(2027, 1, 30)));
+    p.agendadas.push(presa(3004, 3, date(2027, 2, 6)));
+    let c = configuracao(&p, Some(MateriaId(3)), agora()).ok_or("sem tela")?;
+    assert_eq!(
+        linha(&c.linhas, 3004)?.situacao,
+        SituacaoNaFila::Marcado {
+            dia: date(2027, 1, 30)
+        }
+    );
+    Ok(())
+}
+
+#[test]
+fn materia_que_abre() -> R {
+    let mut p = plano()?;
+    let abre = |p: &Plano, m: Option<u32>, agora| {
+        configuracao(p, m.map(MateriaId), agora).map(|c| c.materia.0)
+    };
+    // segunda à tarde a tarefa atual é de Física; no domingo não há tarefa
+    let tarde = date(2027, 1, 11).at(15, 0, 0, 0);
+    let domingo = date(2027, 1, 10).at(15, 0, 0, 0);
+    assert_eq!(abre(&p, None, tarde), Some(2));
+    assert_eq!(abre(&p, Some(99), tarde), Some(2));
+    assert_eq!(abre(&p, Some(4), tarde), Some(4));
+    assert_eq!(abre(&p, None, domingo), Some(1));
+    // matéria sem fila: a lista vem vazia
+    p.filas.remove(&MateriaId(4));
+    let c = configuracao(&p, Some(MateriaId(4)), tarde).ok_or("sem tela")?;
+    assert_eq!(c.linhas, []);
+    assert_eq!(configuracao(&Plano::default(), None, tarde), None);
+    Ok(())
+}
+
+#[test]
+fn situacao_com_varias_partes() -> R {
+    let mut p = plano()?;
+    let quimica = p.filas.get_mut(&MateriaId(3)).ok_or("sem Química")?;
+    for a in quimica.iter_mut().take(3) {
+        a.blocos = 3;
+    }
+    p.feitas = vec![
+        feita(3001, 2, date(2027, 1, 5)),
+        feita(3001, 3, date(2027, 1, 6)),
+        feita(3001, 1, date(2027, 1, 8)),
+        feita(3002, 1, date(2027, 1, 7)),
+    ];
+    p.agendadas = vec![
+        presa(3002, 2, date(2027, 1, 16)),
+        presa(3003, 1, date(2027, 1, 23)),
+        presa(3003, 2, date(2027, 1, 16)),
+        presa(3003, 3, date(2027, 1, 30)),
+    ];
+
+    let c = configuracao(&p, Some(MateriaId(3)), agora()).ok_or("sem tela")?;
+    // o que falta conta a parte presa do mesmo assunto
+    assert_eq!(
+        linha(&c.linhas, 3002)?.situacao,
+        SituacaoNaFila::Agora { faltam: 2 }
+    );
+    // o dia mais próximo, não o da parte de menor número
+    assert_eq!(
+        linha(&c.linhas, 3003)?.situacao,
+        SituacaoNaFila::Marcado {
+            dia: date(2027, 1, 16)
+        }
+    );
+    // concluído no dia da última a ser feita, não no da parte de maior número
+    assert_eq!(
+        linha(&c.linhas, 3001)?.situacao,
+        SituacaoNaFila::Concluido {
+            dia: date(2027, 1, 8)
+        }
+    );
+    Ok(())
+}

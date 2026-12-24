@@ -11,14 +11,18 @@ import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
 import { tema, variaveisMantine } from './tema/mantine';
+import { Configuracao } from './telas/Configuracao';
+import { configuracaoExemplo } from './telas/configuracao-exemplo';
 import { Hoje } from './telas/Hoje';
 import { Aviso } from './componentes/Aviso';
+import { HistoricoDeAlteracoes } from './componentes/HistoricoDeAlteracoes';
 import { BotoesView } from './componentes/BotoesDaJanela';
-import type { DiaDoMes, Efeito_Serialize, OpcaoDeAlcance_Serialize } from './bindings';
+import type { Acao, DiaDoMes, Efeito_Serialize, LinhaDoHistorico, OpcaoDeAlcance_Serialize } from './bindings';
 import { frases } from './telas/frases';
 import { DiaCompleto } from './telas/modais/DiaCompleto';
 import { JanelaFicouDeOntem } from './telas/modais/FicouDeOntem';
 import { hojeAtrasadaExemplo, hojeExemplo } from './telas/hoje-exemplo';
+import { Casca } from './telas/Casca';
 import { Semana } from './telas/Semana';
 import { semanaCheiaExemplo, semanaEditarExemplo, semanaExemplo, semanaTrocadaExemplo } from './telas/semana-exemplo';
 import { JanelaAplicarATroca } from './telas/modais/AplicarATroca';
@@ -185,13 +189,54 @@ const telaDaSemana = cenaSemana && (
   </>
 );
 
+// `?cena=historico`: o cartão da "Configuração — filas e histórico", com os textos do PNG (o efeito e o curso não
+// existem nos dados, D8). `&vivo` responde aos botões, para o teste de teclado: a 3ª linha não desfaz e há mais uma.
+const linha = (lote: number, autor: LinhaDoHistorico['autor'], dia: number, hora: number, minuto: number, acao: Acao): LinhaDoHistorico => ({ lote, autor, quando: new Date(2027, 0, dia, hora, minuto).toISOString(), acao, impedimento: null });
+const linhasDoHistorico: [LinhaDoHistorico, string][] = [
+  [linha(5, 'Pessoa', 9, 8, 12, { MudouDia: { dia: '2027-01-09', tipo: 'Folga' } }), 'Sábado 9 virou folga · Química foi adiada 1 semana'],
+  [linha(4, 'IaMcp', 8, 21, 40, { ImportouAssuntos: { quantos: 44, materia: 'Física' } }), 'Importou 44 semanas do cronograma Ferretto (Física)'],
+  [linha(3, 'Pessoa', 8, 21, 55, { ReordenouFila: { materia: 'Química' } }), 'Reordenou fila de Química'],
+  [linha(2, 'Pessoa', 11, 8, 1, { Concluiu: { nome: 'Razão e proporção — aulas 1 a 4' } }), 'Concluiu "Razão e proporção — aulas 1 a 4"'],
+];
+const textoDoPng = new Map(linhasDoHistorico.map(([l, texto]) => [l.acao, texto]));
+textoDoPng.set('CriouPlano', 'Criou o plano');
+const vivo = new URLSearchParams(window.location.search).has('vivo');
+
+function CenaDoHistorico() {
+  const [linhas, setLinhas] = useState(() => linhasDoHistorico.map(([l], i) => (vivo && i === 2 ? { ...l, impedimento: 'AssuntoMudou' as const } : l)));
+  const [temMais, setTemMais] = useState(vivo);
+  return (
+    <Casca larga pilulas={[]} naoLidas={3} atalhos={false}>
+      <div style={{ margin: '87px 0 0 718px', width: 420 }}>
+        <HistoricoDeAlteracoes
+          historico={{ linhas, tem_mais: temMais }}
+          hoje="2027-01-11"
+          frase={(acao) => textoDoPng.get(acao) ?? ''}
+          aoDesfazer={async (lote) => setLinhas((ls) => ls.filter((l) => l.lote !== lote))}
+          aoMostrarMais={async () => {
+            setLinhas((ls) => [...ls, linha(1, 'Pessoa', 4, 9, 0, 'CriouPlano')]);
+            setTemMais(false);
+          }}
+        />
+      </div>
+    </Casca>
+  );
+}
+
+// `?cena=configuracao`: "Configuração — filas e histórico", em 11/01/2027, com as linhas de `?cena=historico`.
+const telaDaConfiguracao = cena === 'configuracao' && (
+  <Configuracao config={configuracaoExemplo} hoje="2027-01-11" naoLidas={3} tipoComo="Ferretto" aoNavegar={nada} aoEscolherMateria={nada} aoImportar={nada} aoNovoAssunto={nada} historico={{ linhas: linhasDoHistorico.map(([l]) => l), tem_mais: false }} fraseComo={(acao) => textoDoPng.get(acao) ?? ''} aoDesfazerLote={async () => undefined} aoMostrarMais={async () => undefined} />
+);
+
 const raiz = document.getElementById('root');
 if (raiz) {
   createRoot(raiz).render(
     <StrictMode>
       <MantineProvider theme={tema} cssVariablesResolver={variaveisMantine} forceColorScheme="light">
         {telaDaSemana}
-        {!cenaSemana && <Hoje dados={cena1405 ? hojeAtrasadaExemplo : cenaFicou || cena === 'ficouvarias' ? { ...hojeExemplo, data: 'Terça, 12 de janeiro' } : hojeExemplo} />}
+        {cena === 'historico' && <CenaDoHistorico />}
+        {telaDaConfiguracao}
+        {!cenaSemana && !telaDaConfiguracao && cena !== 'historico' && <Hoje dados={cena1405 ? hojeAtrasadaExemplo : cenaFicou || cena === 'ficouvarias' ? { ...hojeExemplo, data: 'Terça, 12 de janeiro' } : hojeExemplo} />}
         {cena === 'janela' && <BotoesNoCabecalho />}
         {cena === 'completo' && <DiaCompleto aberto nome="Fulana" frase={frases[1]} dia="Segunda, 11 de janeiro" aoFechar={() => undefined} />}
         {cena === 'ficouvarias' && (

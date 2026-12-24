@@ -1403,6 +1403,59 @@ fn presa_nao_tira_outra_do_bloco() -> R {
     Ok(())
 }
 
+/// A Atrasada da Manhã que passa a ser a da Tarde, onde já aparecia, não é presa: a Semana olha o
+/// bloco em que ela aparece.
+#[test]
+fn atrasada_que_continua_onde_aparecia_nao_e_presa() -> R {
+    let mut p = plano()?;
+    // a quarta recebe o sábado, com Matemática na Manhã e na Tarde, e encaixa depois da sexta
+    p.mudancas = vec![
+        MudancaNaGrade::Celula {
+            desde: SAB,
+            ate: Ate::Sempre,
+            bloco: 1,
+            conteudo: Conteudo::Materia(MateriaId(1)),
+        },
+        MudancaNaGrade::Troca {
+            desde: QUA,
+            ate: Ate::Dia(SAB),
+            a: Weekday::Wednesday,
+            b: Weekday::Saturday,
+        },
+    ];
+    p.feitas = vec![Tarefa {
+        dia: QUA,
+        bloco: 1,
+        assunto: AssuntoId(1005),
+        parte: 1,
+    }];
+    let agora = QUA.at(15, 52, 0, 0);
+    let na_tarde = |p: &Plano| -> Vec<_> {
+        abertas_no_hoje(p, agora)
+            .into_iter()
+            .filter(|t| t.0 == 1)
+            .collect()
+    };
+    assert_eq!(na_tarde(&p), [(1, AssuntoId(1004), EstadoTarefa::Atrasada)]);
+    let ops = operacoes(&p, &tipo(QUI, TipoDia::Folga), agora)?;
+    assert_eq!(
+        ops,
+        [Operacao::DefinirTipoDia {
+            dia: QUI,
+            tipo: TipoDia::Folga
+        }]
+    );
+    aplicar(&mut p, &ops)?;
+    assert_eq!(
+        na_tarde(&p),
+        [
+            (1, AssuntoId(1003), EstadoTarefa::Atrasada),
+            (1, AssuntoId(1004), EstadoTarefa::Atual)
+        ]
+    );
+    Ok(())
+}
+
 #[test]
 fn nao_prende_bloco_que_nao_comecou_nem_hoje_que_vira_folga() -> R {
     let mut p = plano()?;

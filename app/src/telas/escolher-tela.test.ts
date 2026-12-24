@@ -37,6 +37,12 @@ describe('escolherTela', () => {
     expect(escolherTela({ ...lido, aberta: 'Hoje', situacao: 'SemPlano' })).toBe('hoje-vazio');
   });
 
+  it('com Configuração aberta mostra a tela; sem plano, o mesmo convite do Hoje vazio', () => {
+    expect(escolherTela({ ...lido, aberta: 'Configuração', situacao: 'DiaDeEstudo' })).toBe('configuracao');
+    expect(escolherTela({ ...lido, aberta: 'Configuração', situacao: 'SemPlano' })).toBe('hoje-vazio');
+    expect(escolherTela({ ...lido, aberta: 'Configuração', assistenteAberto: true, situacao: 'SemPlano' })).toBe('assistente');
+  });
+
   it('antes da primeira leitura de hoje, nem a Semana aparece', () => {
     expect(escolherTela({ ...lido, aberta: 'Calendário', carregado: false, situacao: 'SemPlano' })).toBe('espera');
   });

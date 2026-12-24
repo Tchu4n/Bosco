@@ -468,14 +468,19 @@ fn lote(
     }
     // "hoje vai ser folga" solta as abertas (D3)
     if !matches!(mudanca, MudancaNaSemana::TipoDoDia { dia, .. } if *dia == agora.date()) {
-        ops.extend(manter_no_bloco(plano, &mut depois, agora)?);
+        ops.extend(manter_no_bloco(plano, &mut depois, agora, false)?);
     }
     Ok((ops, depois))
 }
 
-/// As abertas que o Hoje mostra em `agora` nos blocos que já começaram: o bloco em que cada uma
-/// aparece e como prendê-la, no bloco para o qual foi planejada (o de origem, na Atrasada).
-fn abertas_nos_blocos_comecados(plano: &Plano, agora: DateTime) -> Vec<(u8, Agendada)> {
+/// As abertas de hoje nos blocos que já começaram: o bloco em que cada uma aparece e como
+/// prendê-la, no bloco para o qual foi planejada (o de origem, na Atrasada). No intervalo entre dois blocos, a Atrasada já aparece no
+/// seguinte, que não começou: só entra com `pela_origem`, que olha o bloco de onde ela veio.
+fn abertas_nos_blocos_comecados(
+    plano: &Plano,
+    agora: DateTime,
+    pela_origem: bool,
+) -> Vec<(u8, Agendada)> {
     let hoje = motor::hoje(plano, agora);
     let origem = |t: &TarefaDeHoje| {
         hoje.arrastadas
@@ -485,10 +490,12 @@ fn abertas_nos_blocos_comecados(plano: &Plano, agora: DateTime) -> Vec<(u8, Agen
     };
     hoje.blocos
         .iter()
-        .filter(|b| b.inicio <= agora.time())
-        .flat_map(|b| &b.tarefas)
-        .filter(|t| !t.feita)
-        .map(|t| {
+        .flat_map(|b| b.tarefas.iter().map(move |t| (b.inicio, t)))
+        // a Atrasada só anda para a frente: o bloco de origem dela já acabou
+        .filter(|(inicio, t)| {
+            !t.feita && (*inicio <= agora.time() || (pela_origem && t.origem.is_some()))
+        })
+        .map(|(_, t)| {
             let presa = Agendada {
                 assunto: t.assunto,
                 parte: t.parte,
@@ -503,24 +510,38 @@ fn abertas_nos_blocos_comecados(plano: &Plano, agora: DateTime) -> Vec<(u8, Agen
 
 /// Prende em `depois` as abertas que a mudança tiraria de um bloco de hoje que já começou, e
 /// devolve as operações (decisão do dono em 2026-12-23). A Atrasada fica no bloco de onde veio,
-/// como no Desfazer do arrasto: no bloco para onde foi, ela tomaria a vez da Atual.
-fn manter_no_bloco(
+/// como no Desfazer do arrasto: no bloco para onde foi, ela tomaria a vez da Atual. A parte que
+/// deixou de existir ou trocou de matéria não volta: foi a pessoa que a tirou.
+///
+/// Na Semana, a aberta fica se continua no bloco em que aparecia ou no de origem; na fila, com
+/// `pela_origem`, só no de origem: a nova ordem poria outra tarefa numa Manhã que já acabou.
+pub(crate) fn manter_no_bloco(
     plano: &Plano,
     depois: &mut Plano,
     agora: DateTime,
+    pela_origem: bool,
 ) -> Result<Vec<Operacao>, Erro> {
     // o banco do Plano 1 não tem blocos gravados, e o `Agendar` os exige
     if plano.blocos.is_empty() {
         return Ok(Vec::new());
     }
-    let antes = abertas_nos_blocos_comecados(plano, agora);
+    let mut antes = abertas_nos_blocos_comecados(plano, agora, pela_origem);
+    let materia = |p: &Plano, a: &Agendada| motor::assuntos(p).get(&a.assunto).map(|x| x.materia);
+    antes.retain(|(_, a)| {
+        motor::tem_parte(depois, a.assunto, a.parte) && materia(plano, a) == materia(depois, a)
+    });
     let mut ops = Vec::new();
     // repete: a presa ocupa a célula da sua matéria e pode tirar dali outra que tinha ficado
     loop {
-        let ficaram = abertas_nos_blocos_comecados(depois, agora);
+        let ficaram = abertas_nos_blocos_comecados(depois, agora, pela_origem);
         let sairam = antes.iter().filter(|(bloco, a)| {
             !ficaram.iter().any(|(b, f)| {
-                (f.assunto, f.parte) == (a.assunto, a.parte) && (b == bloco || *b == a.bloco)
+                (f.assunto, f.parte) == (a.assunto, a.parte)
+                    && if pela_origem {
+                        f.bloco == a.bloco
+                    } else {
+                        b == bloco || *b == a.bloco
+                    }
             })
         });
         let prender: Vec<Operacao> = sairam.map(|(_, a)| Operacao::Agendar(*a)).collect();

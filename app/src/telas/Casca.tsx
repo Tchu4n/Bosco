@@ -29,8 +29,8 @@ const calendarioCor = new URL('../assets/icones/calendario-cor.svg', import.meta
 const metasCor = new URL('../assets/icones/metas-cor.svg', import.meta.url).href;
 
 /** Os itens do menu que já abrem uma tela; os outros chegam com as próximas fatias. */
-export type ItemDoMenu = 'Hoje' | 'Calendário';
-const navegavel = (rotulo: string): rotulo is ItemDoMenu => rotulo === 'Hoje' || rotulo === 'Calendário';
+export type ItemDoMenu = 'Hoje' | 'Calendário' | 'Configuração';
+const navegavel = (rotulo: string): rotulo is ItemDoMenu => rotulo === 'Hoje' || rotulo === 'Calendário' || rotulo === 'Configuração';
 
 const menu: [string, Icon][] = [
   ['Hoje', HouseIcon],
@@ -60,7 +60,7 @@ type Props = {
   acoes?: ReactNode;
   /** O item do menu da tela aberta (padrão: Hoje). */
   ativo?: ItemDoMenu;
-  /** Clicar em Hoje ou Calendário no menu; os outros itens não fazem nada. */
+  /** Clicar em Hoje, Calendário ou Configuração no menu; os outros itens não fazem nada. */
   aoNavegar?: (item: ItemDoMenu) => void;
   /** Clicar num dia do Mês do Hoje: abre a Semana desse dia. */
   aoEscolherDia?: (dia: string) => void;
@@ -84,16 +84,14 @@ export function Casca(props: Props) {
 /** Menu lateral, barra superior e a coluna central de 920 (ou larga). */
 export function CascaView({ recolhido, aoRecolher, pilulas, naoLidas, atalhos = true, acoes, ativo = 'Hoje', aoNavegar, aoEscolherDia, larga, aoDesfazer, aoRefazer, aviso, children }: Props & { recolhido: boolean; aoRecolher: () => void }) {
   return (
-    // sem transição: o Mantine só anima o conteúdo, não a largura do menu, e os dois se separariam
-    <AppShell navbar={{ width: recolhido ? 72 : 232, breakpoint: 0 }} transitionDuration={0} withBorder={false}>
+    // o Mantine anima o recuo do conteúdo; a largura do menu e o resto vão junto pelo Hoje.module.css
+    <AppShell className={c.casca} navbar={{ width: recolhido ? 72 : 232, breakpoint: 0 }} transitionDuration={200} transitionTimingFunction="ease-out" withBorder={false}>
       <AppShell.Navbar className={c.menu} data-recolhido={recolhido || undefined}>
         <div className={c.marca} data-tauri-drag-region>
-          {!recolhido && (
-            <div>
-              <Text className={c.logo}>Bosco</Text>
-              <Text className={c.lema}>Tudo por amor, nada por força.</Text>
-            </div>
-          )}
+          <div className={c.nome}>
+            <Text className={c.logo}>Bosco</Text>
+            <Text className={c.lema}>Tudo por amor, nada por força.</Text>
+          </div>
           <BotaoRedondo rotulo={recolhido ? 'Abrir o menu' : 'Recolher o menu'} Icone={ListIcon} icone={24} aoClicar={aoRecolher} />
         </div>
         <nav className={c.itens}>
@@ -121,8 +119,12 @@ export function CascaView({ recolhido, aoRecolher, pilulas, naoLidas, atalhos = 
           ))}
         </nav>
         <div className={c.historico}>
-          <BotaoRedondo rotulo="Desfazer" Icone={ArrowUUpLeftIcon} aoClicar={aoDesfazer} />
-          <BotaoRedondo rotulo="Refazer" Icone={ArrowUUpRightIcon} aoClicar={aoRefazer} />
+          <span>
+            <BotaoRedondo rotulo="Desfazer" Icone={ArrowUUpLeftIcon} aoClicar={aoDesfazer} />
+          </span>
+          <span>
+            <BotaoRedondo rotulo="Refazer" Icone={ArrowUUpRightIcon} aoClicar={aoRefazer} />
+          </span>
         </div>
       </AppShell.Navbar>
 

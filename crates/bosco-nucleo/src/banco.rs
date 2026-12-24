@@ -5,11 +5,12 @@ use std::fmt;
 use std::path::Path;
 use std::time::Duration;
 
-use rusqlite::{Connection, TransactionBehavior, params};
+use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 
 use jiff::civil::{Date, DateTime};
 
 use crate::exemplo;
+use crate::historico::{Gravado, Historico, Impedimento, Registro};
 use crate::modelo::{Agendada, AssuntoId, Estado, MateriaId, Plano, Tarefa, TipoAssunto};
 use crate::motor::{self, Hoje};
 use crate::ontem;
@@ -18,7 +19,7 @@ use crate::rascunho::Rascunho;
 use crate::tabelas;
 
 /// Versão do esquema que este código usa (`PRAGMA user_version`).
-const VERSAO: u32 = 5;
+const VERSAO: u32 = 6;
 
 /// Índice, em `MIGRACOES`, da migração que leva o plano do JSON de `estado` para as tabelas:
 /// depois de todo o SQL, `tabelas::copiar_estado_antigo` converte o que o banco já tinha (só
@@ -135,6 +136,9 @@ const MIGRACOES: [&str; VERSAO as usize] = [
          dia_b INTEGER
      );
      CREATE TABLE dia_especial (dia TEXT PRIMARY KEY, tipo TEXT NOT NULL);",
+    // 6: nenhuma tabela nova. A versão sobe para um `bosco-mcp` antigo recusar o banco, em vez de
+    // não entender as operações com posição na fila e desfazer errado.
+    "",
 ];
 
 #[derive(Debug)]
@@ -169,6 +173,14 @@ pub enum Erro {
     BlocoJaComecou(u8),
     /// Trocar um dia que não pode ser trocado (fora de uma fase de Conteúdo, ou com ele mesmo).
     DiaNaoTrocavel(Date),
+    /// O assunto já tem parte feita: não muda de lugar nem de matéria, e não é apagado.
+    AssuntoComParteFeita(AssuntoId),
+    /// Menos blocos do que a última parte feita, que é o mínimo aceito.
+    BlocosAbaixoDoFeito(u8),
+    /// A mudança trocaria as tarefas que o "Ficou de ontem" ainda vai perguntar.
+    OntemSemResposta,
+    /// O lote do Histórico não pode ser desfeito sozinho.
+    NaoDesfaz(Impedimento),
     /// Nome vazio ou só com espaços.
     AssuntoSemNome,
     /// Com 0 blocos; leva o nome do assunto.
@@ -229,6 +241,14 @@ impl fmt::Display for Erro {
             Erro::DiaPassado(d) => write!(f, "o dia {d} já passou"),
             Erro::BlocoJaComecou(b) => write!(f, "o bloco {b} de hoje já começou"),
             Erro::DiaNaoTrocavel(d) => write!(f, "o dia {d} não pode ser trocado"),
+            Erro::AssuntoComParteFeita(id) => {
+                write!(f, "o assunto {} já tem parte feita", id.0)
+            }
+            Erro::BlocosAbaixoDoFeito(n) => {
+                write!(f, "o assunto precisa de pelo menos {n} blocos, já feitos")
+            }
+            Erro::OntemSemResposta => write!(f, "o \"Ficou de ontem\" ainda não foi respondido"),
+            Erro::NaoDesfaz(i) => write!(f, "a mudança não pode ser desfeita sozinha: {i:?}"),
             Erro::AssuntoSemNome => write!(f, "o assunto precisa de um nome"),
             Erro::AssuntoSemBlocos(n) => {
                 write!(f, "o assunto \"{n}\" precisa ocupar pelo menos 1 bloco")
@@ -289,6 +309,10 @@ impl Erro {
             Erro::DiaPassado(_) => "dia_passado",
             Erro::BlocoJaComecou(_) => "bloco_ja_comecou",
             Erro::DiaNaoTrocavel(_) => "dia_nao_trocavel",
+            Erro::AssuntoComParteFeita(_) => "assunto_com_parte_feita",
+            Erro::BlocosAbaixoDoFeito(_) => "blocos_abaixo_do_feito",
+            Erro::OntemSemResposta => "ontem_sem_resposta",
+            Erro::NaoDesfaz(_) => "nao_desfaz",
             Erro::AssuntoSemNome => "assunto_sem_nome",
             Erro::AssuntoSemBlocos(_) => "assunto_sem_blocos",
             Erro::NomeDeMateriaInvalido(_) => "nome_de_materia_invalido",
@@ -346,6 +370,10 @@ impl Erro {
             | Erro::DiaPassado(_)
             | Erro::BlocoJaComecou(_)
             | Erro::DiaNaoTrocavel(_)
+            | Erro::AssuntoComParteFeita(_)
+            | Erro::BlocosAbaixoDoFeito(_)
+            | Erro::OntemSemResposta
+            | Erro::NaoDesfaz(_)
             | Erro::AssuntoSemNome
             | Erro::MateriaJaExiste(_)
             | Erro::MateriaInexistente(_)
@@ -614,38 +642,10 @@ impl Banco {
         // outra conexão (o app ou o bosco-mcp) pode ter gravado: a base é o banco, não o cache
         let mut estado = tabelas::ler(&tx)?;
         let operacoes = montar(&estado)?;
-        if operacoes.is_empty() {
-            return Err(Erro::LoteVazio);
-        }
-        tx.execute("DELETE FROM operacao WHERE desfeita = 1", [])?;
-        let id: i64 = tx.query_row("SELECT COALESCE(MAX(lote), 0) + 1 FROM operacao", [], |l| {
-            l.get(0)
-        })?;
-        let autor = match autor {
-            Autor::Pessoa => "Pessoa",
-            Autor::IaMcp => "IaMcp",
-        };
-        let quando = jiff::Timestamp::now().to_string();
-        for op in operacoes {
-            // só aqui: desfazer e refazer reaplicam sem validar (`Operacao::validar`)
-            op.validar(&estado)?;
-            let inversa = op.inversa(&estado);
-            op.aplicar(&mut estado)?;
-            tx.execute(
-                "INSERT INTO operacao (lote, autor, quando, dados, inversa) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![
-                    id,
-                    autor,
-                    quando,
-                    serde_json::to_string(&op)?,
-                    serde_json::to_string(&inversa)?
-                ],
-            )?;
-        }
-        tabelas::gravar(&tx, &estado)?;
+        let id = gravar_lote(&tx, &mut estado, autor, operacoes)?;
         tx.commit()?;
         self.estado = estado;
-        Ok(natural(id)?)
+        Ok(id)
     }
 
     /// Desfaz o último lote feito, com as inversas na ordem contrária.
@@ -687,42 +687,167 @@ impl Banco {
         Ok(lotes.collect::<Result<_, _>>()?)
     }
 
-    fn voltar(&mut self, desfazer: bool) -> Result<Option<u64>, Erro> {
-        let (qual, operacoes) = if desfazer {
-            (
-                "SELECT MAX(lote) FROM operacao WHERE desfeita = 0",
-                "SELECT inversa FROM operacao WHERE lote = ?1 ORDER BY id DESC",
-            )
+    /// As `quantas` linhas mais novas do Histórico.
+    ///
+    /// # Errors
+    /// Falha do `SQLite` ou registro ilegível.
+    pub fn linhas_do_historico(
+        &mut self,
+        quantas: u32,
+        agora: DateTime,
+    ) -> Result<Historico, Erro> {
+        let tx = self.conexao.transaction()?;
+        let estado = tabelas::ler(&tx)?;
+        let lotes = ler_lotes(&tx)?;
+        tx.commit()?;
+        self.estado = estado;
+        let quantas = usize::try_from(quantas).unwrap_or(usize::MAX);
+        Ok(Historico {
+            linhas: Registro::novo(&self.estado, &lotes, agora).linhas(quantas),
+            tem_mais: lotes.len() > quantas,
+        })
+    }
+
+    /// Desfaz só o lote `lote`: se é o mais novo, é o `desfazer`; senão grava um lote novo com as
+    /// inversas dele. Devolve o número do lote desfeito ou do gravado.
+    ///
+    /// Se ele ainda é o mais novo, e se dá para desfazê-lo, é decidido dentro da transação: a IA
+    /// pode ter gravado enquanto a tela estava aberta.
+    ///
+    /// # Errors
+    /// `NaoDesfaz` com o motivo, `OntemSemResposta`, ou falha do `SQLite`; nada muda.
+    pub fn desfazer_lote(&mut self, lote: u64, agora: DateTime) -> Result<u64, Erro> {
+        let tx = self
+            .conexao
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let mut estado = tabelas::ler(&tx)?;
+        let lotes = ler_lotes(&tx)?;
+        let feito = if lotes.last().is_some_and(|l| l.lote == lote) {
+            voltar_lote(&tx, &mut estado, true)?.ok_or(Erro::NaoDesfaz(Impedimento::JaDesfeita))?
         } else {
-            (
-                "SELECT MIN(lote) FROM operacao WHERE desfeita = 1",
-                "SELECT dados FROM operacao WHERE lote = ?1 ORDER BY id",
-            )
+            let operacoes = Registro::novo(&estado, &lotes, agora).desfazer(lote)?;
+            gravar_lote(&tx, &mut estado, Autor::Pessoa, operacoes)?
         };
+        tx.commit()?;
+        self.estado = estado;
+        Ok(feito)
+    }
+
+    fn voltar(&mut self, desfazer: bool) -> Result<Option<u64>, Erro> {
         let tx = self
             .conexao
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         // outra conexão (o app ou o bosco-mcp) pode ter gravado: a base é o banco, não o cache
         let mut estado = tabelas::ler(&tx)?;
-        let Some(lote) = tx.query_row(qual, [], |l| l.get::<_, Option<i64>>(0))? else {
-            self.estado = estado;
-            return Ok(None);
-        };
-        {
-            let mut consulta = tx.prepare(operacoes)?;
-            for json in consulta.query_map([lote], |l| l.get::<_, String>(0))? {
-                serde_json::from_str::<Operacao>(&json?)?.aplicar(&mut estado)?;
-            }
-        }
-        tx.execute(
-            "UPDATE operacao SET desfeita = ?1 WHERE lote = ?2",
-            params![desfazer, lote],
-        )?;
-        tabelas::gravar(&tx, &estado)?;
+        let lote = voltar_lote(&tx, &mut estado, desfazer)?;
         tx.commit()?;
         self.estado = estado;
-        Ok(Some(natural(lote)?))
+        Ok(lote)
     }
+}
+
+/// Grava `operacoes` como um lote novo na transação `tx` e as aplica em `estado`, que foi lido
+/// nela; apaga o que podia ser refeito.
+fn gravar_lote(
+    tx: &Transaction<'_>,
+    estado: &mut Estado,
+    autor: Autor,
+    operacoes: Vec<Operacao>,
+) -> Result<u64, Erro> {
+    if operacoes.is_empty() {
+        return Err(Erro::LoteVazio);
+    }
+    // antes de apagar: uma tela aberta ainda pode pedir para desfazer o lote que sai aqui
+    let id: i64 = tx.query_row("SELECT COALESCE(MAX(lote), 0) + 1 FROM operacao", [], |l| {
+        l.get(0)
+    })?;
+    tx.execute("DELETE FROM operacao WHERE desfeita = 1", [])?;
+    let autor = match autor {
+        Autor::Pessoa => "Pessoa",
+        Autor::IaMcp => "IaMcp",
+    };
+    let quando = jiff::Timestamp::now().to_string();
+    for op in operacoes {
+        // só aqui: desfazer e refazer reaplicam sem validar (`Operacao::validar`)
+        op.validar(estado)?;
+        let inversa = op.inversa(estado);
+        op.aplicar(estado)?;
+        tx.execute(
+            "INSERT INTO operacao (lote, autor, quando, dados, inversa) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                id,
+                autor,
+                quando,
+                serde_json::to_string(&op)?,
+                serde_json::to_string(&inversa)?
+            ],
+        )?;
+    }
+    tabelas::gravar(tx, estado)?;
+    Ok(natural(id)?)
+}
+
+/// Desfaz o último lote feito, ou refaz o desfeito mais antigo, na transação `tx`.
+fn voltar_lote(
+    tx: &Transaction<'_>,
+    estado: &mut Estado,
+    desfazer: bool,
+) -> Result<Option<u64>, Erro> {
+    let (qual, operacoes) = if desfazer {
+        (
+            "SELECT MAX(lote) FROM operacao WHERE desfeita = 0",
+            "SELECT inversa FROM operacao WHERE lote = ?1 ORDER BY id DESC",
+        )
+    } else {
+        (
+            "SELECT MIN(lote) FROM operacao WHERE desfeita = 1",
+            "SELECT dados FROM operacao WHERE lote = ?1 ORDER BY id",
+        )
+    };
+    let Some(lote) = tx.query_row(qual, [], |l| l.get::<_, Option<i64>>(0))? else {
+        return Ok(None);
+    };
+    let mut consulta = tx.prepare(operacoes)?;
+    for json in consulta.query_map([lote], |l| l.get::<_, String>(0))? {
+        serde_json::from_str::<Operacao>(&json?)?.aplicar(estado)?;
+    }
+    tx.execute(
+        "UPDATE operacao SET desfeita = ?1 WHERE lote = ?2",
+        params![desfazer, lote],
+    )?;
+    tabelas::gravar(tx, estado)?;
+    Ok(Some(natural(lote)?))
+}
+
+/// Os lotes feitos (não desfeitos pelo Ctrl+Z), do mais antigo ao mais novo.
+fn ler_lotes(tx: &Transaction<'_>) -> Result<Vec<Gravado>, Erro> {
+    let mut consulta = tx.prepare(
+        "SELECT lote, autor, quando, dados, inversa FROM operacao WHERE desfeita = 0 ORDER BY id",
+    )?;
+    let mut linhas = consulta.query([])?;
+    let mut lotes: Vec<Gravado> = Vec::new();
+    while let Some(l) = linhas.next()? {
+        let lote = natural(l.get(0)?)?;
+        let passo = (
+            serde_json::from_str(l.get_ref(3)?.as_str().map_err(rusqlite::Error::from)?)?,
+            serde_json::from_str(l.get_ref(4)?.as_str().map_err(rusqlite::Error::from)?)?,
+        );
+        if let Some(ultimo) = lotes.last_mut().filter(|x| x.lote == lote) {
+            ultimo.passos.push(passo);
+            continue;
+        }
+        lotes.push(Gravado {
+            lote,
+            autor: if l.get_ref(1)?.as_str().is_ok_and(|a| a == "IaMcp") {
+                Autor::IaMcp
+            } else {
+                Autor::Pessoa
+            },
+            quando: l.get(2)?,
+            passos: vec![passo],
+        });
+    }
+    Ok(lotes)
 }
 
 /// Os números de lote são `u64` na interface e `INTEGER` (com sinal) no SQLite.

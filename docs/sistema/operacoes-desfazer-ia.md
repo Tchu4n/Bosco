@@ -28,7 +28,7 @@ sequenceDiagram
 
 ## Regras
 
-- **Desfazer universal:** de um check numa tarefa a uma importação inteira.
+- **Desfazer universal:** de um check numa tarefa a uma importação inteira. O Desfazer do rodapé, o do toast e o Ctrl+Z voltam sempre o último passo; a linha do Histórico tira uma mudança do meio (abaixo).
 - A IA também pode desfazer: o último passo, seja dela ou da pessoa (decisão do dono em 2026-12-15).
 - Um **lote** (importação, pedido à IA) é desfeito de uma vez, como um passo só.
 - O recálculo do motor não é passo próprio: desfazer a causa desfaz o recálculo.
@@ -37,5 +37,40 @@ sequenceDiagram
 - A **IA via MCP** é a IA da própria pessoa (Claude, Gemini): manipula os dados do app, nunca o código. Chat dentro do app fica para o futuro.
 - Gerar relatório (Desempenho) produz um texto para levar a uma IA.
 - **Ligar a IA:** a IA roda no computador da pessoa (Gemini pelo Antigravity, grátis, ou Claude a partir do Pro, em app ou terminal) e se liga ao Bosco por um conector local, sem conta nem servidor. O assistente que ensina a instalar e ligar está na [spec](../specs/2026-12-14-assistente-ia-design.md); depois, a ligação fica em Configuração → IA. Uma IA ligada por vez.
+
+## Desfazer uma linha do Histórico
+
+Decisão do dono em 2026-12-24. **Tira só aquela mudança:** o que foi feito depois fica, inclusive as tarefas concluídas. Só vale se o que ela mudou continua como ela deixou.
+
+- Se a linha é a mais nova, é o Desfazer de sempre (o Refazer a traz de volta).
+- Senão, grava um **lote novo** com as inversas dela, mais a marca `DesfezLote(n)`, que não muda o plano e faz o Histórico dizer "Desfez: …". Esse lote também pode ser desfeito.
+- Se a linha é a mais nova e se dá para desfazê-la são decididos dentro da transação da gravação: a IA pode ter gravado enquanto a tela estava aberta. A tela relê. O número de um lote desfeito não volta a ser usado pelo lote que o substitui: o clique numa linha antiga nunca alcança outra mudança.
+
+Dentro do lote novo:
+
+- "Dias respondidos" do "Ficou de ontem" não volta;
+- a tarefa que voltaria presa a um dia passado volta para a fila (presa ali, nunca mais seria oferecida);
+- o assunto apagado volta antes do vizinho que tinha, ou no fim se esse vizinho não existe mais; se o número dele já foi reusado, volta com um número novo;
+- o assunto reordenado, ou que mudou de matéria, volta antes do vizinho que tinha, ou no fim se estava no fim. Se esse vizinho foi apagado, trocou de matéria, foi movido depois ou o número dele já é de outro assunto, não se sabe mais para onde voltar, e a linha não se desfaz. Concluir, renomear ou mudar os blocos do vizinho não impede;
+- desfazer uma conclusão desmarca aquela tarefa, seja de que dia for, e tira o dia dourado que dependia dela;
+- desfazer uma desmarcação marca a tarefa de novo. Se o dia era dourado e nenhuma outra tarefa dele foi desmarcada depois, o dourado volta: em um dia que passou, mesmo que a fila tenha mudado; em hoje, só se nada ficou aberto;
+- valem as proteções da fila: os blocos de hoje que já começaram não mudam (ver [Motor](motor.md#mexer-na-fila-com-o-dia-em-andamento)) e o que trocaria o "Ficou de ontem" por responder é recusado (ver [Dia e tarefas](dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta)).
+
+"Mudou depois" olha o **estado de agora**, não só se houve outra mudança: se a coisa voltou a ficar como a linha a deixou, o botão volta. A exceção é a posição na fila e o número reusado: a linha que criou, moveu, editou ou trocou de matéria um assunto não se desfaz se um lote posterior moveu, apagou ou inseriu um assunto com o mesmo número. Só a linha de Apagar assunto escapa dessa regra: continua podendo ser desfeita, e o assunto volta com número novo.
+
+O que não dá para desfazer sozinho deixa o botão apagado, com a frase:
+
+| Caso | Frase |
+|---|---|
+| o assunto foi editado, movido, apagado ou trocado de matéria depois | "Este assunto mudou depois" |
+| assunto criado que já tem parte feita | "Este assunto já tem parte feita" ou "3 destes assuntos já têm parte feita" |
+| o vizinho de antes do assunto reordenado, ou que mudou de matéria, saiu do lugar | "A fila mudou depois" |
+| a tarefa foi marcada, desmarcada ou presa em outro lugar depois | "Esta tarefa mudou depois" |
+| o tipo do dia mudou depois | "Este dia mudou depois" |
+| a mudança na grade já não está lá | "A grade mudou depois" |
+| o dia, ou o período inteiro da mudança, já passou | "Este dia já passou" |
+| a mudança era só em um bloco de hoje, que já começou com tarefa (o vazio ainda a recebe de volta) | "Este bloco já começou" |
+| já desfeita por outra linha | "Já foi desfeita" |
+| criou o plano e não é a mais nova | "Esta mudança criou o plano" |
 
 Related: [Sistema](INDEX.md) · [Motor](motor.md) · [Decisão: IA via MCP](../decisoes/2026-12-08-ia-via-mcp.md)

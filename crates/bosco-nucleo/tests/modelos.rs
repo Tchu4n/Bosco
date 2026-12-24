@@ -372,7 +372,7 @@ fn estado_com_fisica() -> Estado {
 fn nomes_das_operacoes(ops: &[Operacao]) -> Vec<(String, TipoAssunto, u8)> {
     ops.iter()
         .filter_map(|o| match o {
-            Operacao::CriarAssunto(a) => Some((a.nome.clone(), a.tipo, a.blocos)),
+            Operacao::InserirAssunto { assunto: a, .. } => Some((a.nome.clone(), a.tipo, a.blocos)),
             _ => None,
         })
         .collect()
@@ -401,7 +401,7 @@ fn colar_lista_suja() -> R {
     let ids: Vec<u32> = ops
         .iter()
         .filter_map(|o| match o {
-            Operacao::CriarAssunto(a) => Some(a.id.0),
+            Operacao::InserirAssunto { assunto: a, .. } => Some(a.id.0),
             _ => None,
         })
         .collect();

@@ -80,3 +80,10 @@ for (const [nome, cena, png] of [
     await expect(page).toHaveScreenshot(png, { maxDiffPixelRatio: 0.02 });
   });
 }
+
+// Plano 5: a Configuração inteira, com a fila de Química e as quatro linhas do Histórico. Sem `mask` (D10).
+test('Configuração — filas e histórico fica fiel ao FigCraft', async ({ page }) => {
+  await page.goto('/exemplo.html?cena=configuracao');
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page).toHaveScreenshot('configuracao.png', { maxDiffPixelRatio: 0.02 });
+});

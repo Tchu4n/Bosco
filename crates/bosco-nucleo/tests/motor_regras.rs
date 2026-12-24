@@ -628,6 +628,24 @@ mod semana {
         Ok(())
     }
 
+    /// Na semana arrastada, a terça é encaixada na vez da quinta: a fila acaba nela, mas a última
+    /// tarefa da matéria é a de quinta.
+    #[test]
+    fn previsao_na_semana_da_troca_e_o_dia_mais_tarde() -> R {
+        let mut plano = com(vec![troca(
+            d(2027, 1, 12),
+            Ate::Dia(d(2027, 1, 14)),
+            Weekday::Tuesday,
+            Weekday::Thursday,
+        )])?;
+        // segunda, quinta (na vez da terça), quarta e terça (na vez da quinta)
+        plano.filas.get_mut(&MAT).ok_or("sem fila")?.truncate(4);
+        let enc = encaixar(&plano, HOJE);
+        assert!(tarefa_em(&enc, d(2027, 1, 12), MANHA).is_some_and(|t| t.assunto.0 == 1004));
+        assert_eq!(enc.previsao.get(&MAT), Some(&d(2027, 1, 14)));
+        Ok(())
+    }
+
     #[test]
     fn troca_daqui_pra_frente_na_fase_nova() -> R {
         let enc = encaixar(

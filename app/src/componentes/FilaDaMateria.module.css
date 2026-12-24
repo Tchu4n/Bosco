@@ -1,0 +1,46 @@
+/* O que a fila tem além de Configuracao.module.css: a alça, a linha de onde o assunto vai cair e o menu longo. */
+.alca {
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: grab;
+
+  &:focus-visible {
+    outline-offset: -4px;
+  }
+}
+
+/* no meio do vão de 8 entre as linhas */
+.linha {
+  position: relative;
+
+  &[data-cair]::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    height: 3px;
+    border-radius: 99px;
+    background: var(--contorno);
+    pointer-events: none;
+  }
+
+  &[data-cair='antes']::after {
+    top: -5.5px;
+  }
+
+  &[data-cair='depois']::after {
+    bottom: -5.5px;
+  }
+}
+
+/* a mesma posição das linhas, com espaço para a marca acima da primeira */
+.lista {
+  margin-top: 2px;
+  padding-top: 6px;
+}
+
+/* a altura que cabe na janela vem do `size` do Popover */
+.materias {
+  overflow-y: auto;
+}

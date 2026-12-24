@@ -9,9 +9,19 @@
 
 .marca {
   display: flex;
-  justify-content: space-between;
   align-items: flex-start;
   padding: 30px 4px 0 8px;
+}
+
+/* A marca fica na página para sumir aos poucos; visibility a tira do leitor de tela. */
+.nome {
+  flex: 1;
+  min-width: 0;
+  margin-right: -34px; /* o lema passa por baixo do botão, como no desenho */
+  height: 57.6px; /* logo 34 + 5 + lema 18,6: altura fixa para poder animar */
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none; /* o clique cai na marca, que arrasta a janela */
 }
 
 .logo {
@@ -25,7 +35,6 @@
   font-size: 12px;
   font-style: italic;
   font-weight: 500;
-  white-space: nowrap;
 }
 
 .itens {
@@ -49,6 +58,11 @@
   margin-inline-end: 9px;
 }
 
+.item .itemCorpo {
+  white-space: nowrap;
+  text-overflow: clip; /* sem "Calen…" enquanto o nome some */
+}
+
 .itemRotulo {
   font-size: 15px;
   font-weight: 700;
@@ -60,18 +74,30 @@
 
 .historico {
   display: flex;
+  align-items: flex-end;
   gap: 8px;
   margin-top: auto;
   padding-left: 6px;
+
+  /* cada botão numa caixa: a margem os empilha aos poucos, sem mexer nas transições do adesivo */
+  & > span {
+    display: flex;
+  }
 }
 
-/* O menu recolhido, como em "Hoje — menu recolhido": 72 de largura, e o item de 48 com o ícone no meio. */
+/* O menu recolhido, como em "Hoje — menu recolhido": 72 de largura, e o item de 48 com o ícone no meio.
+   Os recuos põem cada peça no meio sem justify-content, que não anima e daria um pulo no primeiro quadro. */
 .menu[data-recolhido] {
   padding-inline: 12px;
 
   & .marca {
-    justify-content: center;
-    padding: 28px 0 0;
+    padding: 28px 7px 0; /* (48 - 34) / 2: o botão no meio */
+  }
+
+  & .nome {
+    height: 34px; /* a do botão */
+    opacity: 0;
+    visibility: hidden;
   }
 
   & .itens {
@@ -79,28 +105,72 @@
   }
 
   & .item {
-    justify-content: center;
-    padding: 0;
+    padding: 0 0 0 13px; /* (48 - 22) / 2: o ícone no meio */
   }
 
-  & .itemIcone {
-    margin: 0;
-  }
-
-  /* fora da vista, mas ainda o nome do link para o leitor de tela */
+  /* invisível, mas ainda o nome do link para o leitor de tela */
   & .itemCorpo {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    opacity: 0;
   }
 
   & .historico {
-    flex-direction: column;
-    align-items: center;
-    padding: 0;
+    padding-left: 7px;
+  }
+
+  /* o Refazer passa para baixo do Desfazer: recua a largura de um botão e o vão, e o Desfazer sobe o mesmo */
+  & .historico > :first-child {
+    margin-bottom: 42px;
+  }
+
+  & .historico > :last-child {
+    margin-left: -42px;
+  }
+}
+
+/* Abrir e recolher: tudo com a duração e a curva do AppShell, que o Mantine zera ao montar
+   (abrir o app já recolhido não anima). O recuo do conteúdo ele mesmo anima. */
+.casca .menu {
+  transition-property: width, padding;
+}
+
+.marca {
+  transition-property: padding;
+}
+
+.nome {
+  transition-property: height, opacity, visibility;
+}
+
+.itens {
+  transition-property: margin-top;
+}
+
+.itemCorpo {
+  transition-property: opacity;
+}
+
+.historico {
+  transition-property: padding;
+}
+
+.historico > span {
+  transition-property: margin;
+}
+
+.marca,
+.nome,
+.itens,
+.itemCorpo,
+.historico,
+.historico > span {
+  transition-duration: var(--app-shell-transition-duration);
+  transition-timing-function: var(--app-shell-transition-timing-function);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* !important: a variável do Mantine vem no style do elemento */
+  .casca {
+    --app-shell-transition-duration: 0ms !important;
   }
 }
 

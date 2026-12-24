@@ -153,7 +153,7 @@ test.describe('Assuntos (passo 5)', () => {
     const gravado = (await chamadas(page, 'salvar_rascunho')).at(-1)?.args.r?.materias;
     expect(gravado?.find((m) => m.nome === 'Física')?.assuntos).toEqual(['Ondas']);
     expect(gravado?.find((m) => m.nome === 'Química')?.assuntos).toEqual(['Ligações', 'Soluções']);
-    expect((await chamadas(page)).filter((c) => c.cmd === 'criar_assunto' || c.cmd === 'colar_assuntos')).toEqual([]);
+    expect((await chamadas(page)).filter((c) => c.cmd === 'mudar_fila')).toEqual([]);
   });
 
   test('o cartão de IA tem só o texto, sem botão', async ({ page }) => {

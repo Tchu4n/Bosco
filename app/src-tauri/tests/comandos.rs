@@ -4,6 +4,7 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 
 use bosco_nucleo::banco::Banco;
+use bosco_nucleo::modelo::MateriaId;
 use bosco_nucleo::motor;
 use bosco_nucleo::operacoes::Autor;
 use jiff::civil::datetime;
@@ -153,7 +154,7 @@ fn marcar_e_desmarcar() -> R {
 }
 
 #[test]
-fn colar_assuntos_um_lote() -> R {
+fn importar_e_criar_um_lote_cada() -> R {
     let (caminho, banco) = banco("colar")?;
     let pasta = caminho.parent().ok_or("sem pasta")?.to_path_buf();
     let materia = banco
@@ -167,12 +168,14 @@ fn colar_assuntos_um_lote() -> R {
     let (_app, janela) = app(banco, &pasta)?;
     let linhas: Vec<String> = (1..=10).map(|n| format!("  Assunto {n}  ")).collect();
     let texto = linhas.join("\n\n");
-    let r = invocar(
+    invocar(
         &janela,
-        "colar_assuntos",
-        json!({ "materia": materia.0, "texto": texto, "tipo": "Questoes", "blocos": 2, "agora": "2026-12-14T07:00:00" }),
+        "mudar_fila",
+        json!({
+            "mudanca": { "Importar": { "materia": materia.0, "texto": texto, "blocos": 2, "lugar": "Fim" } },
+            "agora": "2026-12-14T07:00:00",
+        }),
     )?;
-    assert_eq!(r, Value::Null);
     let depois = Banco::abrir(&caminho)?;
     assert_eq!(depois.historico()?.len(), antes.0 + 1);
     assert_eq!(fila(&depois), antes.1 + 10);
@@ -184,8 +187,11 @@ fn colar_assuntos_um_lote() -> R {
     // um assunto só, e um só desfazer desfaz o assunto
     invocar(
         &janela,
-        "criar_assunto",
-        json!({ "materia": materia.0, "nome": "Um", "tipo": "Leitura", "blocos": 1, "agora": "2026-12-14T07:00:00" }),
+        "mudar_fila",
+        json!({
+            "mudanca": { "Criar": { "dados": assunto("Um", materia.0, 1), "lugar": "Fim" } },
+            "agora": "2026-12-14T07:00:00",
+        }),
     )?;
     assert_eq!(fila(&Banco::abrir(&caminho)?), antes.1 + 11);
     assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
@@ -783,6 +789,363 @@ fn bloco_que_comeca_entre_abrir_e_aplicar() -> R {
     )?;
     assert_eq!(erro, json!("bloco_ja_comecou"));
     assert_eq!(conteudo_da_tarde(&janela)?, json!({ "Materia": 3 }));
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+/// Segunda 04/01/2027, 05:00: o primeiro dia da fixture da Semana, sem nada para trás nem
+/// começado.
+const INICIO: &str = "2027-01-04T05:00:00";
+
+/// Tudo o que a tela Configuração lê: a fila de `materia` e o Histórico inteiro.
+fn tela(janela: &WebviewWindow<MockRuntime>, materia: u32, agora: &str) -> R<(Value, Value)> {
+    Ok((
+        invocar(
+            janela,
+            "configuracao",
+            json!({ "materia": materia, "agora": agora }),
+        )?,
+        invocar(
+            janela,
+            "historico",
+            json!({ "quantas": 1000, "agora": agora }),
+        )?,
+    ))
+}
+
+fn nomes_da_fila(janela: &WebviewWindow<MockRuntime>, materia: u32) -> R<Vec<String>> {
+    Ok(tela(janela, materia, INICIO)?.0["linhas"]
+        .as_array()
+        .ok_or("sem linhas")?
+        .iter()
+        .filter_map(|l| l["nome"].as_str().map(str::to_owned))
+        .collect())
+}
+
+fn linhas_do_historico(janela: &WebviewWindow<MockRuntime>) -> R<Vec<Value>> {
+    Ok(tela(janela, 1, INICIO)?.1["linhas"]
+        .as_array()
+        .ok_or("sem histórico")?
+        .clone())
+}
+
+fn assunto(nome: &str, materia: u32, blocos: u8) -> Value {
+    json!({ "nome": nome, "materia": materia, "tipo": "Aula", "blocos": blocos })
+}
+
+fn criar_na_fila(janela: &WebviewWindow<MockRuntime>, nome: &str, materia: u32) -> R {
+    invocar(
+        janela,
+        "mudar_fila",
+        json!({
+            "mudanca": { "Criar": { "dados": assunto(nome, materia, 1), "lugar": "Fim" } },
+            "agora": INICIO,
+        }),
+    )?;
+    Ok(())
+}
+
+#[test]
+fn efeito_na_fila_nao_grava_e_mudar_fila_faz_o_que_ele_mostrou() -> R {
+    let (pasta, _app, janela) = app_da_semana("fila-efeito")?;
+    // outra conexão: a `versao_dados` dela muda com qualquer gravação do app, a do app não
+    let mut fora = Banco::abrir(&pasta.join("bosco.db"))?;
+    let previsao = |banco: &mut Banco| -> R<Value> {
+        let hoje = jiff::civil::date(2027, 1, 4);
+        let encaixe = motor::encaixar(banco.recarregar()?, hoje);
+        Ok(json!(encaixe.previsao.get(&MateriaId(1))))
+    };
+    // cada mudança, com o começo que a fila passa a ter
+    let (m1, m3) = ("Matemática 1", "Matemática 3");
+    let mudancas = [
+        (
+            json!({ "Mover": { "assunto": 1003, "lugar": "Comeco" } }),
+            vec![m3, m1],
+        ),
+        (
+            json!({ "Criar": { "dados": assunto("Matrizes", 1, 6), "lugar": { "DepoisDe": 1001 } } }),
+            vec![m3, m1, "Matrizes", "Matemática 2"],
+        ),
+        (
+            json!({ "Editar": { "assunto": 1002, "dados": assunto("Razões", 1, 6), "lugar": null } }),
+            vec![m3, m1, "Matrizes", "Razões"],
+        ),
+        (
+            json!({ "Apagar": { "assunto": 1002 } }),
+            vec![m3, m1, "Matrizes", "Matemática 4"],
+        ),
+        (
+            json!({ "Importar": { "materia": 1, "texto": "1. Vetores\n2. Cônicas", "blocos": 3, "lugar": { "DepoisDe": 1001 } } }),
+            vec![m3, m1, "Vetores", "Cônicas", "Matrizes"],
+        ),
+    ];
+    for (i, (mudanca, comeco)) in mudancas.iter().enumerate() {
+        let args = json!({ "mudanca": mudanca, "agora": INICIO });
+        let antes = tela(&janela, 1, INICIO)?;
+        let versao = invocar(&janela, "versao_dados", json!({}))?;
+        let versao_de_fora = fora.versao_dados()?;
+        let previa = previsao(&mut fora)?;
+
+        let efeito = invocar(&janela, "efeito_na_fila", args.clone())?;
+        assert_eq!(tela(&janela, 1, INICIO)?, antes, "{mudanca}");
+        assert_eq!(invocar(&janela, "versao_dados", json!({}))?, versao);
+        assert_eq!(fora.versao_dados()?, versao_de_fora, "{mudanca}");
+
+        assert_eq!(invocar(&janela, "mudar_fila", args)?, efeito, "{mudanca}");
+        assert_ne!(fora.versao_dados()?, versao_de_fora, "{mudanca}");
+        let depois = tela(&janela, 1, INICIO)?;
+        assert_ne!(depois.0["linhas"], antes.0["linhas"], "{mudanca}");
+        let nomes = nomes_da_fila(&janela, 1)?;
+        assert_eq!(nomes.get(..comeco.len()).ok_or("fila curta")?, comeco);
+        assert_eq!(
+            depois.1["linhas"].as_array().map(Vec::len),
+            antes.1["linhas"].as_array().map(|l| l.len() + 1),
+        );
+        // `configuracao` não traz a previsão: ela sai do banco que o comando gravou
+        let termina = previsao(&mut fora)?;
+        if i == 0 {
+            // reordenar não muda a data em que a matéria termina
+            assert_eq!((efeito, termina), (json!([]), previa));
+        } else {
+            assert_ne!(termina, previa, "{mudanca}");
+            assert_eq!(efeito[0]["materia"], 1, "{mudanca}");
+            assert_eq!(efeito[0]["antes"], previa, "{mudanca}");
+            assert_eq!(efeito[0]["termina"], termina, "{mudanca}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn mostrado_e_gravado_com_tarefa_feita_em_bloco_ja_comecado() -> R {
+    let (pasta, _app, janela) = app_da_semana("fila-comecado")?;
+    let mut fora = Banco::abrir(&pasta.join("bosco.db"))?;
+    // segunda 08:00: só a Manhã (Matemática) começou
+    let agora = "2027-01-04T08:00:00";
+    let manha = || -> R<Vec<Value>> {
+        let hoje = invocar(&janela, "hoje", json!({ "agora": agora }))?;
+        Ok(hoje["blocos"][0]["tarefas"]
+            .as_array()
+            .ok_or("sem a manhã")?
+            .iter()
+            .map(|t| json!([t["assunto"], t["parte"], t["estado"]]))
+            .collect())
+    };
+    // com 3 blocos o 1001 continua aberto depois da parte feita, e "no começo" é antes dele
+    let editar = json!({ "Editar": { "assunto": 1001, "dados": assunto("Matemática 1", 1, 3), "lugar": null } });
+    invocar(
+        &janela,
+        "mudar_fila",
+        json!({ "mudanca": editar, "agora": INICIO }),
+    )?;
+    let t = json!({ "dia": "2027-01-04", "bloco": 0, "assunto": 1001, "parte": 1 });
+    invocar(&janela, "marcar_feita", json!({ "t": t, "agora": agora }))?;
+    let antes = manha()?;
+    assert_eq!(antes, [json!([1001, 1, "Feita"])]);
+
+    let args = json!({
+        "mudanca": { "Criar": { "dados": assunto("Matrizes", 1, 6), "lugar": "Comeco" } },
+        "agora": agora,
+    });
+    let efeito = invocar(&janela, "efeito_na_fila", args.clone())?;
+    assert_eq!(invocar(&janela, "mudar_fila", args)?, efeito);
+    // a feita fica presa no bloco dela, e a nova não entra na Manhã
+    assert_eq!(manha()?, antes);
+    let gravado = motor::encaixar(fora.recarregar()?, jiff::civil::date(2027, 1, 4));
+    assert_eq!(
+        efeito[0]["termina"],
+        json!(gravado.previsao.get(&MateriaId(1)))
+    );
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn recusa_da_fila_volta_como_codigo_sem_gravar() -> R {
+    let (pasta, _app, janela) = app_da_semana("fila-recusa")?;
+    let fora = Banco::abrir(&pasta.join("bosco.db"))?;
+    let recusar = |cmd: &str, args: Value, codigo: &str| -> R {
+        let agora = args["agora"].as_str().ok_or("sem agora")?.to_owned();
+        let antes = (tela(&janela, 1, &agora)?, fora.versao_dados()?);
+        assert_eq!(recusa(&janela, cmd, args)?, json!(codigo), "{cmd}");
+        assert_eq!((tela(&janela, 1, &agora)?, fora.versao_dados()?), antes);
+        Ok(())
+    };
+    let nas_duas = |mudanca: Value, agora: &str, codigo: &str| -> R {
+        let args = json!({ "mudanca": mudanca, "agora": agora });
+        recusar("efeito_na_fila", args.clone(), codigo)?;
+        recusar("mudar_fila", args, codigo)
+    };
+    // a segunda ficou sem resposta, e a mudança trocaria o que ela vai perguntar
+    nas_duas(
+        json!({ "Mover": { "assunto": 1003, "lugar": "Comeco" } }),
+        "2027-01-05T08:00:00",
+        "ontem_sem_resposta",
+    )?;
+    // já está logo depois do 1001
+    nas_duas(
+        json!({ "Mover": { "assunto": 1002, "lugar": { "DepoisDe": 1001 } } }),
+        INICIO,
+        "lote_vazio",
+    )?;
+
+    // o 1001 passa a ter 3 blocos, e a parte 2 é feita
+    let editar = |blocos| json!({ "Editar": { "assunto": 1001, "dados": assunto("Matemática 1", 1, blocos), "lugar": null } });
+    invocar(
+        &janela,
+        "mudar_fila",
+        json!({ "mudanca": editar(3), "agora": INICIO }),
+    )?;
+    let t = json!({ "dia": "2027-01-04", "bloco": 0, "assunto": 1001, "parte": 2 });
+    invocar(&janela, "marcar_feita", json!({ "t": t, "agora": INICIO }))?;
+    nas_duas(
+        json!({ "Apagar": { "assunto": 1001 } }),
+        INICIO,
+        "assunto_com_parte_feita",
+    )?;
+    nas_duas(editar(1), INICIO, "blocos_abaixo_do_feito")?;
+
+    // o assunto criado foi editado depois: a criação não sai sozinha
+    criar_na_fila(&janela, "Alfa", 2)?;
+    let criacao = linhas_do_historico(&janela)?[0]["lote"].clone();
+    invocar(
+        &janela,
+        "mudar_fila",
+        json!({ "mudanca": editar(4), "agora": INICIO }),
+    )?;
+    let alfa = tela(&janela, 2, INICIO)?.0["linhas"]
+        .as_array()
+        .and_then(|ls| ls.iter().find(|l| l["nome"] == "Alfa"))
+        .ok_or("sem Alfa")?["assunto"]
+        .clone();
+    invocar(
+        &janela,
+        "mudar_fila",
+        json!({
+            "mudanca": { "Editar": { "assunto": alfa, "dados": assunto("Beta", 2, 1), "lugar": null } },
+            "agora": INICIO,
+        }),
+    )?;
+    recusar(
+        "desfazer_lote",
+        json!({ "lote": criacao, "agora": INICIO }),
+        "nao_desfaz",
+    )?;
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn desfazer_lote_tira_so_aquele_e_recusa_o_que_ja_saiu() -> R {
+    let (pasta, _app, janela) = app_da_semana("fila-desfazer")?;
+    let matematica = nomes_da_fila(&janela, 1)?;
+    criar_na_fila(&janela, "Alfa", 1)?;
+    criar_na_fila(&janela, "Beta", 2)?;
+    let linhas = linhas_do_historico(&janela)?;
+    let (alfa, beta) = (linhas[1]["lote"].clone(), linhas[0]["lote"].clone());
+
+    // um lote do meio: sai só ele
+    let desfazer = |lote: &Value| json!({ "lote": lote, "agora": INICIO });
+    assert_eq!(
+        invocar(&janela, "desfazer_lote", desfazer(&alfa))?,
+        Value::Null
+    );
+    assert_eq!(nomes_da_fila(&janela, 1)?, matematica);
+    assert!(nomes_da_fila(&janela, 2)?.contains(&"Beta".to_owned()));
+    let linhas = linhas_do_historico(&janela)?;
+    assert_eq!(
+        linhas[0]["acao"],
+        json!({ "Desfez": { "CriouAssunto": { "nome": "Alfa", "materia": "Matemática" } } })
+    );
+    assert_eq!((&linhas[1]["lote"], &linhas[2]["lote"]), (&beta, &alfa));
+    assert_eq!(linhas[1]["impedimento"], Value::Null);
+    assert_eq!(linhas[2]["impedimento"], "JaDesfeita");
+    assert_eq!(
+        recusa(&janela, "desfazer_lote", desfazer(&alfa))?,
+        json!("nao_desfaz")
+    );
+
+    // um lote que o Ctrl+Z já tirou: o plano fica como está, e o Refazer continua de pé
+    criar_na_fila(&janela, "Gama", 1)?;
+    let gama = linhas_do_historico(&janela)?[0]["lote"].clone();
+    assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
+    let sem_gama = tela(&janela, 1, INICIO)?;
+    assert_eq!(
+        recusa(&janela, "desfazer_lote", desfazer(&gama))?,
+        json!("nao_desfaz")
+    );
+    assert_eq!(tela(&janela, 1, INICIO)?, sem_gama);
+    assert_eq!(invocar(&janela, "refazer", json!({}))?, json!(true));
+    assert!(nomes_da_fila(&janela, 1)?.contains(&"Gama".to_owned()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn a_linha_mais_nova_do_historico_e_a_mudanca_gravada() -> R {
+    let (pasta, _app, janela) = app_da_semana("fila-historico")?;
+    let antes = tela(&janela, 1, INICIO)?;
+    invocar(
+        &janela,
+        "mudar_fila",
+        json!({ "mudanca": { "Mover": { "assunto": 1003, "lugar": "Comeco" } }, "agora": INICIO }),
+    )?;
+    // o aviso com Desfazer da tela pega o lote daqui
+    let h = invocar(
+        &janela,
+        "historico",
+        json!({ "quantas": 1, "agora": INICIO }),
+    )?;
+    assert_eq!(h["linhas"].as_array().map(Vec::len), Some(1));
+    assert_eq!(h["tem_mais"], true);
+    let nova = &h["linhas"][0];
+    assert_eq!(
+        nova["acao"],
+        json!({ "ReordenouFila": { "materia": "Matemática" } })
+    );
+    assert_eq!(nova["autor"], "Pessoa");
+    assert_eq!(nova["impedimento"], Value::Null);
+    assert_ne!(nova["lote"], antes.1["linhas"][0]["lote"]);
+    invocar(
+        &janela,
+        "desfazer_lote",
+        json!({ "lote": nova["lote"], "agora": INICIO }),
+    )?;
+    assert_eq!(tela(&janela, 1, INICIO)?, antes);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn configuracao_sem_plano_ou_com_materia_que_nao_existe() -> R {
+    let (pasta, banco) = banco_vazio("config-vazia")?;
+    let (_vazio, janela) = app(banco, &pasta)?;
+    assert_eq!(
+        invocar(
+            &janela,
+            "configuracao",
+            json!({ "materia": null, "agora": INICIO })
+        )?,
+        Value::Null
+    );
+    let _ = std::fs::remove_dir_all(&pasta);
+
+    let (pasta, _app, janela) = app_da_semana("config-materia")?;
+    let ler = |materia: Value, agora: &str| {
+        invocar(
+            &janela,
+            "configuracao",
+            json!({ "materia": materia, "agora": agora }),
+        )
+    };
+    // segunda 15:00: a tarefa atual é a de Física
+    let tarde = "2027-01-04T15:00:00";
+    assert_eq!(ler(json!(3), tarde)?["materia"], 3);
+    assert_eq!(ler(Value::Null, tarde)?["materia"], 2);
+    // matéria que não existe é como nenhuma: a da tarefa atual e, sem tarefa, a primeira
+    assert_eq!(ler(json!(99), tarde)?, ler(Value::Null, tarde)?);
+    assert_eq!(ler(json!(99), INICIO)?["materia"], 1);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }

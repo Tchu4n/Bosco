@@ -77,7 +77,7 @@ Telas: "Configuração — filas e histórico", "… novo assunto" e "… import
 | não cabe em bloco nenhum | "Química não tem bloco na grade para terminar" |
 | nada muda de data | "Nenhuma matéria muda de data" |
 
-- Fica em vermelho, com "depois da reta final" ou "depois da data limite", só quando a mudança faz a matéria terminar mais tarde e ela passa do evento. Avisa e deixa salvar.
+- Fica em vermelho, com "depois da reta final" ou "depois da data limite", só quando a mudança faz a matéria terminar mais tarde, ou passar a ter data, e ela passa do evento; e também, sem o evento, quando a matéria tinha data e deixa de terminar. Avisa e deixa salvar.
 - Trocar a matéria de um assunto mostra uma frase para cada uma das duas.
 
 ### Importar cronograma
@@ -95,7 +95,7 @@ Telas: "Configuração — filas e histórico", "… novo assunto" e "… import
 - Isso só vale se o que ela mudou continua como ela deixou. Se outra mudança mexeu depois na mesma coisa, o botão fica apagado e diz por quê: "Este assunto mudou depois", "3 destes assuntos já têm parte feita".
 - Desfazer uma mudança antiga entra no Histórico como outra linha ("Desfez: Sábado 26 virou folga"), e também pode ser desfeito. Desfazer a mais nova é o mesmo que o Ctrl+Z.
 - Desfazer uma conclusão desmarca aquela tarefa, seja de que dia for: foi a pessoa que pediu. O dia dourado que dependia dela sai junto.
-- A linha que criou o plano não tem o botão, a não ser que seja a única.
+- A linha que criou o plano fica com o botão apagado ("Esta mudança criou o plano"), a não ser que seja a mais nova.
 
 ### Também entram
 

@@ -11,6 +11,7 @@ Regras que cada tela fixou. Este mapa é vivo: cada tarefa do plano acrescenta a
 ## Menu
 - O item do menu se chama **Planejamento** (ícone `flag-banner`) e fica entre Calendário e Pendências. A escolha do nome foi do dono, em 2026-12-12.
 - O botão do topo do menu o recolhe (só os ícones, com o nome no tooltip) e o abre de novo. A escolha vale para todas as telas e fica guardada no computador, fora do Desfazer. Tela: "Hoje — menu recolhido". Pedido do dono em 2026-12-24, para dar mais espaço ao conteúdo.
+- O menu abre e recolhe **com animação**: menu, conteúdo e aviso andam juntos, e os nomes somem e voltam aos poucos. Com animações desligadas no sistema, a troca é instantânea. Ao abrir o app já recolhido, não anima (decisão de 2026-12-24).
 - O item tem a troca **Metas | Fases**, no mesmo padrão da troca Semana/Mês/Ano do Calendário.
 - O popup "Metas" do Hoje continua e mostra só as metas da semana.
 
@@ -99,6 +100,22 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
   - a prévia mostra a pílula com o nome, o ícone e a cor escolhidos;
   - curso ou fila: começa com uma fila vazia ou importa um cronograma.
 
+### Filas e histórico (decisões de 2026-12-24)
+Tela: "Configuração — filas e histórico". Regras na [spec](../specs/2026-12-24-configuracao-filas-design.md). Diferenças do desenho estão marcadas com (≠).
+
+- O item **Configuração** do menu abre a tela, com as pílulas do topo (plano, início, reta final, data limite). Sem plano, o mesmo convite do Hoje vazio.
+- (≠) Na coluna **Seções**, só **Cursos e filas** e **Histórico** abrem; as outras ficam apagadas, com a nota **"Em breve"**.
+- Os dois cartões ficam lado a lado, cada um rolando por dentro, também em 1280 × 720. Clicar em Histórico leva o foco ao cartão dele.
+- (≠) O título "Cursos e filas · Química" é um **botão com seta** que abre a lista de matérias. Abre na matéria da tarefa atual do Hoje; sem ela, na primeira. Matéria sem assunto: "Química ainda não tem assuntos."
+- **Linha da fila:** posição, nome, tipo e, à direita, "concluído 5 jan", "marcado para sáb 26" (quando todas as partes que faltam estão presas a um dia; mostra o da primeira), "agora · 1 bloco" (em amarelo), "1 de 3 blocos feitos" ou "2 blocos"; a data que não é deste ano leva o ano. (≠) No lugar do curso ("Ferretto") vai o **tipo** (Aula, Questões…), porque curso não existe nos dados.
+  - Concluídos primeiro, pela data em que terminaram e sem alça; depois os abertos, na ordem da fila. O número é o da linha. A tela abre com o "agora" à vista.
+  - "Agora" é o primeiro aberto com parte sem dia marcado.
+  - Só assunto sem parte feita tem alça. Arrastar muda a ordem (perto da borda, a lista rola); pelo teclado, a alça abre um menu: uma acima, uma abaixo, para o começo, para o fim. "No começo" é antes de todos os abertos.
+  - Reordenar grava na hora, com o aviso "Fila de Química reordenada" e Desfazer. Clicar na linha abre **Editar assunto**.
+- **Histórico:** uma linha por mudança, da mais nova para a mais velha: o que foi, quem fez (você ou IA via MCP) e quando. 50 por vez, com "Mostrar mais".
+  - (≠) A linha **não diz o efeito** que a mudança teve: ele não é guardado.
+  - O Desfazer da linha que não pode fica apagado e diz por quê (ver [Operações, desfazer e IA](../sistema/operacoes-desfazer-ia.md#desfazer-uma-linha-do-histórico)).
+
 ## Aniversário
 Tela: "Hoje — aniversário".
 
@@ -109,12 +126,14 @@ Tela: "Hoje — aniversário".
 Telas: "Configuração — novo assunto", "… importar cronograma" e "… grade, escolher célula".
 
 - **Novo assunto** (na fila de uma matéria):
-  - campos: nome, **matéria** (seletor), tipo (Aula, Questões, Leitura, Projeto), quantos blocos ocupa, onde entra na fila, material ou link (com anexo) e prazo opcional;
+  - campos: nome, **matéria** (seletor), tipo (Aula, Questões, Leitura, Projeto), quantos blocos ocupa e onde entra na fila ("no fim", o padrão, "no começo" ou "depois de…", com busca);
+  - (≠) **sem material, link, anexo nem prazo**, que estão no desenho mas só aparecem quando existirem de verdade (2026-12-24);
+  - a mesma janela é **Editar assunto**, com **Apagar assunto**, que mostra o efeito e pede confirmação ali mesmo. Assunto com parte feita não troca de matéria nem de lugar, não fica com menos blocos que a última parte feita e não é apagado ("Já tem parte feita. Para encerrar, diminua os blocos."). Concluído: só nome, tipo e mais blocos;
   - a matéria vem preenchida com a da fila de onde a janela abriu e pode ser trocada no seletor (pílula com `caret-down`). Pedido do dono em 2026-12-14;
   - o efeito na previsão da matéria aparece antes de salvar ("Química termina 1 semana depois").
 - **Importar cronograma:**
-  - entrada por lista colada ou por arquivo (planilha, texto ou PDF);
-  - cada linha vira um assunto, e prefixos como "Semana 1 —" e números são tirados do nome;
+  - entrada por lista colada ou por arquivo (planilha, texto ou PDF). (≠) Por enquanto só a lista colada: a aba **Arquivo não aparece** (2026-12-24);
+  - cada linha vira um assunto, e a contagem do começo ("Semana 1 —", "1.", "01)", "1 -") é tirada do nome; o número que faz parte do nome fica ("3 leis de Newton"). Só sai número de 1 a 3 algarismos seguido de separador (`.`, `)`, `-`, `–`, `—` ou `:`) e de espaço (depois do `)`, o espaço é dispensável), com ou sem "Semana" antes: "1914 - Primeira Guerra", "1.1 Razões" e a linha que é só "1." ficam como estão. Vale também para a lista colada do assistente e do Hoje;
   - a prévia numerada mostra quantos assuntos foram encontrados;
   - dá para escolher os blocos por assunto e onde os assuntos entram na fila;
   - o efeito na previsão aparece antes de confirmar, e a importação pode ser desfeita pelo Histórico.

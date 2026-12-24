@@ -479,7 +479,7 @@ fn migracao_v1_para_v2() -> R {
 
     let v2 = rusqlite::Connection::open(pasta.banco())?;
     let versao: i64 = v2.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 5);
+    assert_eq!(versao, 6);
     Ok(())
 }
 
@@ -607,7 +607,6 @@ fn inversas_da_grade(pasta: &Pasta, banco: &mut Banco) -> R {
         Operacao::MudarGrade(troca.clone()),
         folga,
     ]))?;
-    // a inversa só é idêntica para a última da lista (o Desfazer do app é sempre do último lote)
     for op in [
         Operacao::DesfazerMudancaNaGrade(troca),
         Operacao::DefinirTipoDia {
@@ -796,11 +795,316 @@ fn id_de_assunto_com_agendada_nao_volta() -> R {
     Ok(())
 }
 
+/// Um banco com a matéria 1 e a fila dela com os ids `ids`, nessa ordem.
+fn banco_com_fila(pasta: &Pasta, ids: &[u32]) -> Result<Banco, Box<dyn Error>> {
+    let mut banco = abrir(&pasta.banco())?;
+    let mut ops = vec![materia(1, "Física")];
+    ops.extend(ids.iter().map(|id| inserir(*id, 1, None)));
+    banco.aplicar(lote(ops))?;
+    assert_eq!(fila(&banco), ids);
+    Ok(banco)
+}
+
+fn inserir(id: u32, materia: u32, antes_de: Option<u32>) -> Operacao {
+    Operacao::InserirAssunto {
+        assunto: assunto(id, materia),
+        antes_de: antes_de.map(AssuntoId),
+    }
+}
+
+fn mover(id: u32, antes_de: Option<u32>) -> Operacao {
+    Operacao::MoverAssunto {
+        assunto: AssuntoId(id),
+        antes_de: antes_de.map(AssuntoId),
+    }
+}
+
+/// Os ids da fila da matéria 1, em ordem.
+fn fila(banco: &Banco) -> Vec<u32> {
+    let fila = banco.estado().filas.get(&MateriaId(1));
+    fila.into_iter().flatten().map(|a| a.id.0).collect()
+}
+
+/// Aplica `op`, confere a fila, desfaz e refaz, conferindo o estado inteiro e o do disco.
+fn aplica_e_volta(pasta: &Pasta, banco: &mut Banco, op: Operacao, esperada: &[u32]) -> R {
+    let antes = banco.estado().clone();
+    banco.aplicar(lote(vec![op]))?;
+    assert_eq!(fila(banco), esperada);
+    let depois = banco.estado().clone();
+    assert_eq!(Banco::abrir(&pasta.banco())?.estado(), &depois);
+    banco.desfazer()?;
+    assert_eq!(banco.estado(), &antes);
+    banco.refazer()?;
+    assert_eq!(banco.estado(), &depois);
+    banco.desfazer()?;
+    Ok(())
+}
+
+#[test]
+fn mover_e_desfazer() -> R {
+    let pasta = Pasta::nova("mover");
+    let mut banco = banco_com_fila(&pasta, &[1, 2, 3, 4])?;
+    for (op, esperada) in [
+        (mover(4, Some(2)), [1, 4, 2, 3]),
+        (mover(1, None), [2, 3, 4, 1]),
+        (mover(1, Some(4)), [2, 3, 1, 4]),
+        (mover(3, Some(1)), [3, 1, 2, 4]),
+        // no lugar em que já está: antes dele mesmo, antes do seguinte, e o último no fim
+        (mover(2, Some(2)), [1, 2, 3, 4]),
+        (mover(2, Some(3)), [1, 2, 3, 4]),
+        (mover(4, None), [1, 2, 3, 4]),
+    ] {
+        aplica_e_volta(&pasta, &mut banco, op, &esperada)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn inserir_no_meio_e_no_fim() -> R {
+    let pasta = Pasta::nova("inserir");
+    let mut banco = banco_com_fila(&pasta, &[3, 1, 2])?;
+    for (op, esperada) in [
+        (inserir(4, 1, Some(3)), [4, 3, 1, 2]),
+        (inserir(4, 1, Some(2)), [3, 1, 4, 2]),
+        (inserir(4, 1, None), [3, 1, 2, 4]),
+    ] {
+        aplica_e_volta(&pasta, &mut banco, op, &esperada)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn vizinho_que_nao_esta_na_fila_da_erro() -> R {
+    let pasta = Pasta::nova("vizinho");
+    let mut banco = banco_com_fila(&pasta, &[1, 2])?;
+    banco.aplicar(lote(vec![inserir(5, 2, None)]))?;
+    let antes = banco.estado().clone();
+    for (op, falta) in [
+        (inserir(9, 1, Some(8)), 8),
+        // o 5 existe, mas na fila de outra matéria
+        (inserir(9, 1, Some(5)), 5),
+        // matéria ainda sem fila
+        (inserir(9, 3, Some(1)), 1),
+        (mover(1, Some(8)), 8),
+        (mover(1, Some(5)), 5),
+        (mover(8, None), 8),
+    ] {
+        let mut direto = antes.clone();
+        assert!(op.aplicar(&mut direto).is_err());
+        assert_eq!(direto, antes, "recusada sem mudar nada: {op:?}");
+        assert!(matches!(
+            banco.aplicar(lote(vec![op])),
+            Err(Erro::AssuntoInexistente(AssuntoId(x))) if x == falta
+        ));
+        assert_eq!(banco.estado(), &antes);
+    }
+    assert!(matches!(
+        banco.aplicar(lote(vec![inserir(5, 1, None)])),
+        Err(Erro::AssuntoJaExiste(AssuntoId(5)))
+    ));
+    Ok(())
+}
+
+#[test]
+fn remover_volta_ao_lugar() -> R {
+    let pasta = Pasta::nova("remover-lugar");
+    let mut banco = banco_com_fila(&pasta, &[3, 1, 2])?;
+    let remover = |id| Operacao::RemoverAssunto(AssuntoId(id));
+    aplica_e_volta(&pasta, &mut banco, remover(1), &[3, 2])?;
+    aplica_e_volta(&pasta, &mut banco, remover(3), &[1, 2])?;
+    aplica_e_volta(&pasta, &mut banco, remover(2), &[3, 1])?;
+    // a fila inteira num lote só
+    let antes = banco.estado().clone();
+    banco.aplicar(lote([1, 3, 2].map(remover).to_vec()))?;
+    assert!(banco.estado().filas.is_empty());
+    banco.desfazer()?;
+    assert_eq!(banco.estado(), &antes);
+    Ok(())
+}
+
+#[test]
+fn criar_entra_no_fim() -> R {
+    let pasta = Pasta::nova("criar-fim");
+    let mut banco = banco_com_fila(&pasta, &[3, 1, 2])?;
+    let agora = d(2027, 1, 11).at(7, 0, 0, 0);
+    banco.criar_assuntos(Autor::IaMcp, "Física", vec!["Óptica".into()], 1, agora)?;
+    assert_eq!(fila(&banco), [3, 1, 2, 4]);
+    banco.colar_assuntos(
+        Autor::Pessoa,
+        MateriaId(1),
+        "Ondas\nCalor",
+        TipoAssunto::Questoes,
+        1,
+        agora,
+    )?;
+    assert_eq!(fila(&banco), [3, 1, 2, 4, 5, 6]);
+    let ultimo = banco.estado().filas[&MateriaId(1)].last();
+    assert_eq!(ultimo.map(|a| a.tipo), Some(TipoAssunto::Questoes));
+    banco.desfazer()?;
+    banco.desfazer()?;
+    assert_eq!(fila(&banco), [3, 1, 2]);
+    Ok(())
+}
+
+#[test]
+fn definir_assunto() -> R {
+    let pasta = Pasta::nova("definir");
+    let mut banco = banco_com_fila(&pasta, &[3, 2])?;
+    banco.aplicar(lote(vec![Operacao::InserirAssunto {
+        assunto: Assunto {
+            adiamentos: 2,
+            ..assunto(1, 1)
+        },
+        antes_de: Some(AssuntoId(2)),
+    }]))?;
+    let novo = Assunto {
+        nome: "Óptica".into(),
+        blocos: 3,
+        tipo: TipoAssunto::Projeto,
+        ..assunto(1, 1)
+    };
+    let definir = |a: &Assunto| Operacao::DefinirAssunto(a.clone());
+    aplica_e_volta(&pasta, &mut banco, definir(&novo), &[3, 1, 2])?;
+    banco.aplicar(lote(vec![definir(&novo)]))?;
+    // `novo` traz 0 adiamentos; os do assunto ficam
+    assert_eq!(novo.adiamentos, 0);
+    let editado = Assunto {
+        adiamentos: 2,
+        ..novo.clone()
+    };
+    assert_eq!(banco.estado().filas[&MateriaId(1)][1], editado);
+
+    let antes = banco.estado().clone();
+    let mut recusa = |a: Assunto| {
+        let erro = banco.aplicar(lote(vec![Operacao::DefinirAssunto(a)])).err();
+        assert_eq!(banco.estado(), &antes);
+        erro
+    };
+    assert!(matches!(
+        recusa(Assunto {
+            nome: "  ".into(),
+            ..novo.clone()
+        }),
+        Some(Erro::AssuntoSemNome)
+    ));
+    assert!(matches!(
+        recusa(Assunto {
+            blocos: 0,
+            ..novo.clone()
+        }),
+        Some(Erro::AssuntoSemBlocos(_))
+    ));
+    // outra matéria, e assunto que não existe
+    assert!(matches!(
+        recusa(Assunto {
+            materia: MateriaId(2),
+            ..novo
+        }),
+        Some(Erro::AssuntoInexistente(AssuntoId(1)))
+    ));
+    assert!(matches!(
+        recusa(assunto(9, 1)),
+        Some(Erro::AssuntoInexistente(AssuntoId(9)))
+    ));
+    // as mesmas regras de entrada valem para o assunto novo
+    let vazio = Assunto {
+        nome: String::new(),
+        ..assunto(9, 1)
+    };
+    assert!(matches!(
+        banco.aplicar(lote(vec![Operacao::InserirAssunto {
+            assunto: vazio,
+            antes_de: None
+        }])),
+        Err(Erro::AssuntoSemNome)
+    ));
+    Ok(())
+}
+
+#[test]
+fn grade_volta_ao_meio() -> R {
+    let pasta = Pasta::nova("grade-meio");
+    let mut banco = banco_com_plano(&pasta)?;
+    let [m1, m2, m3] = [
+        celula_mudada(0, Conteudo::Revisao),
+        celula_mudada(1, Conteudo::Livre),
+        celula_mudada(1, Conteudo::Revisao),
+    ];
+    let mudar = |m: &MudancaNaGrade| Operacao::MudarGrade(m.clone());
+    let tirar = |m: &MudancaNaGrade| Operacao::DesfazerMudancaNaGrade(m.clone());
+    banco.aplicar(lote([&m1, &m2, &m3].map(mudar).to_vec()))?;
+    let antes = banco.estado().clone();
+    banco.aplicar(lote(vec![tirar(&m2)]))?;
+    assert_eq!(banco.estado().mudancas, [m1.clone(), m3.clone()]);
+    banco.desfazer()?;
+    assert_eq!(banco.estado(), &antes);
+    banco.refazer()?;
+    assert_eq!(banco.estado().mudancas, [m1.clone(), m3.clone()]);
+
+    // com uma igual mais adiante, entra depois dela: a inversa tira a última igual
+    let inserir = |posicao| Operacao::InserirMudancaNaGrade {
+        mudanca: m3.clone(),
+        posicao,
+    };
+    let antes = banco.estado().clone();
+    banco.aplicar(lote(vec![inserir(0), mudar(&m2), inserir(0)]))?;
+    let depois = banco.estado().clone();
+    assert_eq!(
+        depois.mudancas,
+        [m1, m3.clone(), m3.clone(), m3.clone(), m2]
+    );
+    banco.desfazer()?;
+    assert_eq!(banco.estado(), &antes);
+    // posição além do fim (a lista encolheu): entra no fim
+    banco.aplicar(lote(vec![tirar(&m3), inserir(9)]))?;
+    assert_eq!(banco.estado(), &antes);
+    Ok(())
+}
+
+#[test]
+fn desfez_lote_nao_muda_o_plano() -> R {
+    let pasta = Pasta::nova("desfez-lote");
+    let mut banco = banco_com_plano(&pasta)?;
+    let antes = banco.estado().clone();
+    let op = Operacao::DesfezLote(1);
+    assert_eq!(op.inversa(&antes), op);
+    assert_eq!(banco.aplicar(lote(vec![op]))?, 2);
+    assert_eq!(banco.estado(), &antes);
+    assert_eq!(banco.desfazer()?, Some(2));
+    assert_eq!(banco.refazer()?, Some(2));
+    assert_eq!(banco.estado(), &antes);
+    Ok(())
+}
+
+fn mudanca() -> impl Strategy<Value = MudancaNaGrade> {
+    (1..3i8, 0..2u8, prop::bool::ANY).prop_map(|(dia, bloco, livre)| MudancaNaGrade::Celula {
+        desde: d(2027, 1, dia),
+        ate: Ate::Sempre,
+        bloco,
+        conteudo: if livre {
+            Conteudo::Livre
+        } else {
+            Conteudo::Revisao
+        },
+    })
+}
+
 fn operacao() -> impl Strategy<Value = Operacao> {
     // ids pequenos para gerar repetidos e remoções de assuntos que existem (ou não)
     prop_oneof![
         3 => (1..6u32, 1..3u32).prop_map(|(id, m)| Operacao::CriarAssunto(assunto(id, m))),
         2 => (1..6u32).prop_map(|id| Operacao::RemoverAssunto(AssuntoId(id))),
+        3 => (1..6u32, 1..3u32, prop::option::of(1..6u32)).prop_map(|(id, m, antes)| inserir(id, m, antes)),
+        3 => (1..6u32, prop::option::of(1..6u32)).prop_map(|(id, antes)| mover(id, antes)),
+        1 => (1..6u32, 1..3u32, 0..3u8).prop_map(|(id, m, blocos)| {
+            Operacao::DefinirAssunto(Assunto {
+                nome: format!("editado {id}"),
+                blocos,
+                tipo: TipoAssunto::Leitura,
+                ..assunto(id, m)
+            })
+        }),
+        1 => (0..9u64).prop_map(Operacao::DesfezLote),
         1 => (1..4u32).prop_map(|id| Operacao::MarcarFeita(tarefa(id))),
         1 => (1..4u32).prop_map(|id| Operacao::DesmarcarFeita(tarefa(id))),
         1 => (1..4u32, prop::bool::ANY)
@@ -836,15 +1140,12 @@ fn operacao() -> impl Strategy<Value = Operacao> {
         1 => (1..3i8).prop_map(|dia| Operacao::MarcarDiaCompleto(d(2027, 1, dia))),
         1 => (1..3i8).prop_map(|dia| Operacao::DesmarcarDiaCompleto(d(2027, 1, dia))),
         1 => prop::option::of(1..3i8).prop_map(|dia| Operacao::DefinirDiaResolvido(dia.map(|n| d(2027, 1, n)))),
-        // só passam com um plano que cobre 1º e 2 de janeiro; `DesfazerMudancaNaGrade` fica
-        // fora: a inversa dela põe a mudança no fim, e só é idêntica quando era a última
-        1 => (1..3i8, 0..3u8, prop::bool::ANY).prop_map(|(dia, bloco, livre)| {
-            Operacao::MudarGrade(MudancaNaGrade::Celula {
-                desde: d(2027, 1, dia),
-                ate: Ate::Sempre,
-                bloco,
-                conteudo: if livre { Conteudo::Livre } else { Conteudo::Revisao },
-            })
+        // só passam com um plano que cobre 1º e 2 de janeiro; poucas diferentes, para sair e
+        // entrar uma igual a outra da lista
+        2 => mudanca().prop_map(Operacao::MudarGrade),
+        2 => mudanca().prop_map(Operacao::DesfazerMudancaNaGrade),
+        2 => (mudanca(), 0..4u32).prop_map(|(mudanca, posicao)| {
+            Operacao::InserirMudancaNaGrade { mudanca, posicao }
         }),
         1 => (1..3i8, prop::bool::ANY).prop_map(|(dia, fim)| {
             Operacao::MudarGrade(MudancaNaGrade::Troca {
@@ -880,7 +1181,17 @@ proptest! {
         let mut banco = Banco::abrir(&pasta.banco())?;
         // o estado depois de cada lote aceito; desfazer volta um a um, refazer avança um a um
         let mut estados = vec![banco.estado().clone()];
-        for operacoes in lotes {
+        // já começa com um plano: sem ele, as mudanças na grade são recusadas quase sempre
+        let plano = Operacao::DefinirPlano {
+            nome: String::new(),
+            inicio: d(2027, 1, 1),
+            limite: d(2027, 1, 2),
+            fases: Vec::new(),
+            blocos: modelos::blocos_padrao(),
+            dias_ativos: modelos::dias_padrao(),
+            tempo_livre_minutos_semana: 0,
+        };
+        for operacoes in std::iter::once(vec![plano]).chain(lotes) {
             if banco.aplicar(lote(operacoes)).is_ok() {
                 estados.push(banco.estado().clone());
             } else {

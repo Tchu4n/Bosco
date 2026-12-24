@@ -6,14 +6,15 @@ use std::error::Error;
 
 use bosco_nucleo::banco::Erro;
 use bosco_nucleo::modelo::{
-    Assunto, AssuntoId, Bloco, Celula, Conteudo, Fase, Materia, MateriaId, Plano, Tarefa,
-    TipoAssunto, TipoFase,
+    Agendada, Assunto, AssuntoId, Ate, Bloco, Celula, Conteudo, DiaEspecial, Fase, Materia,
+    MateriaId, MudancaNaGrade, Plano, Tarefa, TipoAssunto, TipoDia, TipoFase,
 };
 use bosco_nucleo::modelos::dias_padrao;
 use bosco_nucleo::motor;
 use bosco_nucleo::ontem::{self, Destino};
 use bosco_nucleo::operacoes::{self, Operacao};
-use jiff::civil::{Date, Weekday, date, time};
+use bosco_nucleo::semana::semana as ver_semana;
+use jiff::civil::{Date, DateTime, Weekday, date, time};
 
 type R = Result<(), Box<dyn Error>>;
 
@@ -857,6 +858,151 @@ fn dia_da_janela_conta_como_escolhido() -> R {
     )?
     .tempo_livre;
     assert_eq!(uso.map(|u| (u.escolhidos, u.ja_ocupados)), Some((240, 0)));
+    Ok(())
+}
+
+/// Plano 5, tarefa 5: o bloco de matéria que a pessoa trocou por Livre é próximo tempo livre.
+/// No `plano(3, 4, 120)` o tempo livre automático é o bloco 2 de sábado, e a quinta-feira,
+/// bloco 1 (08:00–10:00), é de Física.
+fn trocar_por_livre(p: &mut Plano, dia: Date, bloco: u8) {
+    p.mudancas.push(MudancaNaGrade::Celula {
+        desde: dia,
+        ate: Ate::Dia(dia),
+        bloco,
+        conteudo: Conteudo::Livre,
+    });
+}
+
+fn proximo_livre(p: &Plano, agora: DateTime) -> Option<(Date, u8)> {
+    ontem::ficou_de_ontem(p, agora).and_then(|f| f.tempo_livre)
+}
+
+#[test]
+fn bloco_trocado_por_livre_e_o_proximo_tempo_livre() {
+    let mut p = plano(3, 4, 120);
+    let quarta = QUA.at(7, 0, 0, 0);
+    assert_eq!(proximo_livre(&p, quarta), Some((SAB, 2)));
+    trocar_por_livre(&mut p, QUI, 1);
+    assert_eq!(proximo_livre(&p, quarta), Some((QUI, 1)));
+}
+
+#[test]
+fn livre_escolhido_em_dia_de_folga_ou_simulado_nao_vale() {
+    for tipo in [TipoDia::Folga, TipoDia::Simulado] {
+        let mut p = plano(3, 4, 120);
+        trocar_por_livre(&mut p, QUI, 1);
+        p.dias_especiais = vec![DiaEspecial { dia: QUI, tipo }];
+        let livre = proximo_livre(&p, QUA.at(7, 0, 0, 0));
+        assert!(
+            livre.is_some_and(|(dia, _)| dia > QUI),
+            "{tipo:?} {livre:?}"
+        );
+    }
+}
+
+#[test]
+fn livre_escolhido_que_ja_acabou_nao_vale() {
+    let mut p = plano(3, 4, 120);
+    trocar_por_livre(&mut p, QUI, 1);
+    assert_eq!(proximo_livre(&p, QUI.at(9, 0, 0, 0)), Some((QUI, 1)));
+    // às 10:00 o bloco acabou: sobra o primeiro bloco do domingo, dia sem estudo
+    assert_eq!(proximo_livre(&p, QUI.at(10, 0, 0, 0)), Some((DOM, 0)));
+}
+
+#[test]
+fn so_o_bloco_que_era_de_materia_vale() {
+    for na_grade in [
+        Conteudo::AtividadeFixa("Treino".into()),
+        Conteudo::Revisao,
+        Conteudo::Livre,
+    ] {
+        let mut p = plano(3, 4, 120);
+        for c in p.fases[0].grade.iter_mut().flatten() {
+            if c.dia_semana == Weekday::Thursday && c.bloco == 1 {
+                c.conteudo = na_grade.clone();
+            }
+        }
+        trocar_por_livre(&mut p, QUI, 1);
+        assert_eq!(
+            proximo_livre(&p, QUA.at(7, 0, 0, 0)),
+            Some((SAB, 2)),
+            "{na_grade:?}"
+        );
+    }
+}
+
+#[test]
+fn livre_escolhido_conta_o_que_ja_esta_preso() -> R {
+    let mut p = plano(3, 4, 120);
+    p.blocos[1].fim = time(10, 30, 0, 0);
+    trocar_por_livre(&mut p, QUI, 1);
+    let quarta = QUA.at(7, 0, 0, 0);
+    let livre = |p: &Plano| -> Result<_, Box<dyn Error>> {
+        let f = ontem::ficou_de_ontem(p, quarta).ok_or("devia abrir")?;
+        let a = &f.tarefas[0];
+        Ok((a.minutos, a.padrao, a.tempo_livre))
+    };
+    assert_eq!(livre(&p)?, (120, Destino::TempoLivre, Some((QUI, 1))));
+    p.agendadas.push(Agendada {
+        assunto: AssuntoId(204),
+        parte: 1,
+        dia: QUI,
+        bloco: 1,
+        minutos: 60,
+    });
+    // sobram 90 min dos 150: a tarefa de 120 vai para o livre seguinte
+    assert_eq!(livre(&p)?, (120, Destino::TempoLivre, Some((DOM, 0))));
+    Ok(())
+}
+
+#[test]
+fn livre_escolhido_vai_junto_na_troca_de_dias() {
+    let mut p = plano(3, 4, 120);
+    trocar_por_livre(&mut p, QUI, 1);
+    p.mudancas.push(MudancaNaGrade::Troca {
+        desde: QUI,
+        ate: Ate::Dia(SEX),
+        a: Weekday::Thursday,
+        b: Weekday::Friday,
+    });
+    assert_eq!(proximo_livre(&p, QUA.at(7, 0, 0, 0)), Some((SEX, 1)));
+}
+
+#[test]
+fn tarefa_presa_no_livre_escolhido_aparece_no_hoje_e_na_semana() -> R {
+    let mut p = plano(3, 4, 120);
+    trocar_por_livre(&mut p, QUI, 1);
+    let quarta = QUA.at(7, 0, 0, 0);
+    let f = ontem::ficou_de_ontem(&p, quarta).ok_or("devia abrir")?;
+    let t = f.tarefas[0].tarefa;
+    let ops = ontem::resolver(&p, &[(t, Destino::TempoLivre)], quarta)?;
+    aplicar(&mut p, &ops)?;
+
+    let quinta = QUI.at(9, 0, 0, 0);
+    let no_hoje: Vec<(u8, AssuntoId)> = motor::hoje(&p, quinta)
+        .blocos
+        .iter()
+        .flat_map(|b| &b.tarefas)
+        .map(|x| (x.bloco, x.assunto))
+        .collect();
+    assert!(no_hoje.contains(&(1, t.assunto)), "{no_hoje:?}");
+
+    let semana = ver_semana(&p, QUI, quinta);
+    let celula = semana
+        .dias
+        .iter()
+        .find(|d| d.dia == QUI)
+        .and_then(|d| d.celulas.get(1))
+        .ok_or("sem a célula")?;
+    assert_eq!(celula.conteudo, Conteudo::Livre);
+    assert_eq!(
+        celula
+            .tarefas
+            .iter()
+            .map(|x| (x.tarefa.assunto, x.presa))
+            .collect::<Vec<_>>(),
+        [(t.assunto, true)]
+    );
     Ok(())
 }
 
