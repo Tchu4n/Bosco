@@ -93,7 +93,7 @@ Ordem: 0 e 1 juntas; depois 2; depois 3 e 4 juntas, em cópias separadas; 5; 6; 
 
 ### Tarefa 0: a fonte da verdade
 
-- [ ] `docs/sistema/desempenho.md` (novo, "planejado"): a tabela "O que o Desempenho vai precisar" da spec, com o aviso de que a B2 precisa guardar a duração da feita. Ligar em `docs/sistema/INDEX.md`.
+- [ ] `docs/sistema/desempenho.md` (novo, "planejado"): as duas tabelas de "O que o Desempenho vai precisar" da spec (Desempenho e as outras telas), com o aviso de que a B2 precisa guardar a duração da feita. Ligar em `docs/sistema/INDEX.md`.
 - [ ] `motor.md`: D1, D4 e D6. `modelo-de-dados.md`: `apagada`, versão 7, e trocar a frase "Quem renumera blocos ou remove matéria reescreve as mudanças" para falar só de blocos.
 - [ ] `edicao-em-niveis.md`: a porta "Configuração → Grade semanal" é uma troca sem fim que respeita as que têm fim. `operacoes-desfazer-ia.md`: D8.
 - [ ] `docs/design/mapa-telas.md`: grupos de cartões, "Quando termina", sem duração, sem "Vale em", sem círculo de cores, confirmação no menu.

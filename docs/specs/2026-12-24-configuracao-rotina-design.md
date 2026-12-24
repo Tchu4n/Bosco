@@ -189,6 +189,24 @@ O dono pediu para olhar as telas "Desempenho" e "Desempenho — gerar relatório
 | Acerto por assunto, simulados | erros por assunto | não existe; chega com Simulados. O assunto de matéria apagada continua no banco, então o acerto dele não se perde |
 | Horas estudadas (não está no desenho) | a duração do bloco no dia em que foi feito | a feita não guarda a duração. **A B2, que muda os horários, tem de guardar** |
 
+### As outras telas que usam dados
+
+Conferidas em 2026-12-24, a pedido do dono, contra os desenhos e o que o banco guarda.
+
+| Tela | O que ela usa | Situação |
+|---|---|---|
+| Calendário → Mês, dias que passaram | as feitas | guardado; a matéria apagada mantém a cor |
+| Calendário → Mês, "Previsão por matéria" (ainda não existe) | o motor | a mesma conta de "Quando termina", sem as apagadas |
+| Hoje → "Revisão sugerida" | o dia em que cada assunto foi feito (1, 7, 15 e 30 dias) | guardado. A sugestão tem de pular matéria apagada |
+| Planejamento → Metas, prazo de matéria | a previsão do motor | pronto. A fatia Metas decide o que fazer com a meta de uma matéria apagada |
+| Planejamento → Metas e Hoje → "Metas da semana": questões e hábitos | quantas questões, e em que dias o hábito foi cumprido | não existe; chega com Metas |
+| Planejamento → Fases | uma grade por fase | a troca sem fim da Grade semanal passa por cima das fases seguintes. Hoje só há uma grade; a fatia das fases tem de decidir isso |
+| Simulados e cronômetro | acertos, tempo e erros por assunto | não existe; chega com Simulados, em tabelas próprias |
+| Pendências → "Assunto adiado" | quantas vezes seguidas o assunto foi adiado | **ninguém conta hoje**: a resposta "A fila anda" grava só que o dia foi respondido. A contagem começa quando a fatia Revisão existir |
+| Hoje → atividade fixa (Treino) | em que dias foi feita | **não aparece no Hoje nem pode ser marcada** (ver abaixo) |
+
+**Em aberto, à espera do dono: a atividade fixa no Hoje.** Esta etapa é a primeira que deixa criar uma atividade fixa, e o Hoje mostraria o bloco dela vazio, sem nome. Sem marcar, "Blocos por dia da semana" e os hábitos não têm de onde tirar esses dias, e eles não se recuperam depois. Proposta: ela aparece no bloco com o nome e o círculo de marcar, e o dia fica guardado; sem marcar, não vira Atrasada, não entra no "Ficou de ontem" e não impede o dia dourado.
+
 Um limite que já existe: o tempo livre da semana é contado do fim para o começo, então uma mudança na quinta pode deslocar o tempo livre de um dia que já passou **na mesma semana**. As semanas anteriores não mudam.
 
 ## Como saber que está pronto

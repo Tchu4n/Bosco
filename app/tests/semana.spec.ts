@@ -42,6 +42,7 @@ test('o dia inteiro se arrasta: pelo nome, por um cartão e pelo espaço vazio',
   // o clique continua abrindo o menu do dia, e hoje não se arrasta
   await terca.getByRole('button', { name: /^Ter 12/ }).click();
   await expect(page.getByRole('button', { name: 'Folga' })).toBeVisible();
+  await expect(page.getByRole('dialog').locator(':focus')).toBeVisible(); // o Esc só vale com o foco no menu
   await page.keyboard.press('Escape');
   await expect(dia(page, 'Segunda, 11 de janeiro')).not.toHaveAttribute('draggable', 'true');
 });
@@ -112,6 +113,7 @@ test('o tipo do dia: Esc fecha e devolve o foco; escolher grava sem janela, com 
   await sexta.click();
   const menu = page.getByRole('dialog', { name: 'Sexta, 15 de janeiro' });
   await expect(menu.getByRole('button', { name: 'Dia normal', pressed: true })).toBeVisible();
+  await expect(menu.locator(':focus')).toBeVisible(); // o Esc só vale com o foco no menu
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(sexta).toBeFocused();
@@ -164,6 +166,7 @@ test('em 1280 × 720 o menu da célula cabe inteiro na janela, em qualquer bloco
     await celula.click();
     await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole('button', { name: /^Livre/ })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('dialog').locator(':focus')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
