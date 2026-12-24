@@ -6,6 +6,9 @@ tags: [sistema, motor]
 
 # Motor de reorganização
 
+> [!NOTE]
+> **Situação em 2026-12-24:** **pronto.** Faltam só as ligações com partes que ainda não existem: metas, eventos de matéria, notificações e a contagem de adiamentos.
+
 ## Ideia
 
 A **grade semanal** diz qual matéria ocupa cada bloco. A **fila** de cada matéria diz qual assunto vem a seguir. O motor encaixa o próximo assunto de cada fila nos blocos daquela matéria, dia após dia, até o próximo evento relevante.
@@ -73,7 +76,7 @@ flowchart TD
     A6 --> R
     R[Reencaixa só as filas<br/>das matérias afetadas,<br/>de hoje em diante] --> P[Atualiza previsões,<br/>metas e eventos]
     P --> N{Alguma matéria<br/>mudou?}
-    N -->|sim| NT[Cartão 'Semana reorganizada';<br/>toast com Desfazer na troca de dias<br/>e no tipo do dia. Notificação:<br/>com os lembretes, Plano 6]
+    N -->|sim| NT[Cartão 'Semana reorganizada';<br/>toast com Desfazer na troca de dias<br/>e no tipo do dia. Notificação:<br/>com os lembretes]
 ```
 
 ## Regras

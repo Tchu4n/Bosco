@@ -6,7 +6,7 @@ tags: [sistema, indice, regras]
 
 # Sistema — regras e lógica
 
-Como o Bosco funciona por dentro: as regras em vigor, as lógicas e os diagramas. As telas mostram como cada coisa aparece; estas notas dizem o que acontece. Quando uma regra muda, a nota é reescrita: aqui só fica o que vale hoje.
+Como o Bosco funciona por dentro: as regras em vigor, as lógicas e os diagramas. As telas mostram como cada coisa aparece; estas notas dizem o que acontece. Quando uma regra muda, a nota é reescrita: aqui só fica a regra que vale hoje, já programada ou não.
 
 ```mermaid
 flowchart LR
@@ -14,7 +14,7 @@ flowchart LR
     PLANO --> MOTOR{{Motor}}
     CFG --> MOTOR
     MOTOR --> DIA[Hoje<br/>blocos e tarefas]
-    MOTOR --> CAL[Calendário<br/>semana, mês, ano]
+    MOTOR --> CAL[Calendário<br/>semana e mês]
     MOTOR --> METAS[Metas<br/>viabilidade]
     DIA -->|feita, não feita,<br/>arrastada| MOTOR
     CAL -->|simulado, folga, troca,<br/>edição em níveis| MOTOR
@@ -23,7 +23,31 @@ flowchart LR
     DIA --> REV
     IA[IA via MCP] --> OPS[(Operações<br/>e histórico)]
     OPS -.toda mudança.- MOTOR
+    classDef futuro stroke-dasharray:6 4
+    class METAS,SIM,REV,PEND futuro
 ```
+
+As caixas tracejadas ainda não existem no código. Onde cada regra está programada: [mapa do núcleo](../arquitetura.md#mapa-do-núcleo).
+
+## O que já existe
+
+Situação em 2026-12-24. Cada nota começa dizendo o que falta nela.
+
+| Regra | Situação |
+|---|---|
+| [Motor](motor.md) | pronto |
+| [Dia e tarefas](dia-e-tarefas.md) | pronto |
+| [Edição em níveis](edicao-em-niveis.md) | pronto na Semana |
+| [Operações, desfazer e IA](operacoes-desfazer-ia.md) | em parte: falta quase tudo da IA |
+| [Assistente inicial](assistente-inicial.md) | em parte: falta o "Mais detalhes" |
+| [Plano, fases e eventos](plano-fases-eventos.md) | em parte: o plano ainda não muda depois do Começar |
+| [Diagnóstico](diagnostico.md) | em parte: falta a tela |
+| [Revisão](revisao.md) | planejado |
+| [Metas](metas.md) | planejado |
+| [Pendências e notificações](pendencias-notificacoes.md) | planejado |
+| [Simulados](simulados-e-provas.md) | planejado |
+
+A ordem do que falta está em [Próximas fatias](../proximas-fatias.md).
 
 ## Notas
 
@@ -50,4 +74,4 @@ flowchart LR
 5. **Nada fixo de um vestibular.** Matérias, fases, eventos, partes da prova e escala de nota são da pessoa; o ENEM é só o modelo pronto.
 6. **Sem punição.** Não há sequência de dias; o dia completo fica dourado e os outros ficam como estão.
 
-Related: [Índice](../INDEX.md) · [Mapa da configuração](../design/mapa-telas.md)
+Related: [Índice](../INDEX.md) · [Arquitetura](../arquitetura.md) · [Mapa das telas](../design/mapa-telas.md)

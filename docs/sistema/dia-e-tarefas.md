@@ -6,6 +6,9 @@ tags: [sistema, hoje, tarefas]
 
 # Dia e tarefas
 
+> [!NOTE]
+> **Situação em 2026-12-24:** **pronto.** Faltam a mensagem de aniversário, o aviso da semana de evento, a revisão sugerida e o "Não perguntar de novo".
+
 O Hoje mostra os blocos do dia (ex.: Manhã, Tarde, Noite), cada um com suas tarefas. O bloco em andamento fica em destaque ("agora").
 
 ## Estados da tarefa

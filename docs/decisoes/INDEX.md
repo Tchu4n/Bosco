@@ -8,9 +8,9 @@ tags: [decisoes, indice]
 
 Uma nota por decisão, nomeada `AAAA-MM-DD-assunto.md`. Uma decisão nunca é editada para mudar de ideia: a nova nota diz qual substitui.
 
-- [Público e configurabilidade](2026-12-08-publico-e-configurabilidade.md): Fulana primeiro, multiusuário e configurável desde o início
+- [Público e configurabilidade](2026-12-08-publico-e-configurabilidade.md): Fulana primeiro, configurável desde o início
 - [IA via MCP, chat depois](2026-12-08-ia-via-mcp.md): IA manipula os dados do app pelo MCP; chat interno fica para o futuro
-- [Mantine como biblioteca de componentes](2026-12-08-mantine.md): design system espelha o tema Mantine; interface web em todas as plataformas
+- [Mantine como biblioteca de componentes](2026-12-08-mantine.md): o design system espelha o tema do Mantine
 - [Temas personalizáveis (futuro)](2026-12-08-temas-futuros.md): editor de temas no futuro; design system 100% por tokens desde já
 - [Eventos, reta final opcional, tempo livre e Mais detalhes](2026-12-14-eventos-reta-final-tempo-livre.md): marcos viram eventos; seletor de matéria no assunto; reta final Sem/Padrão/Personalizada; tempo livre planejado; Mais detalhes opcional após o Resumo
 - [Stack do Bosco](2026-12-14-stack.md): Tauri 2, núcleo em Rust, SQLite com op log, MCP local em Rust, React 19 + Mantine 9

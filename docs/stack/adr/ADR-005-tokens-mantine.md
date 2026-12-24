@@ -27,4 +27,4 @@ A fonte única de cor é `~/Documents/Figma/Bosco/gerador/gen_tokens.py` (fora d
 ## Resultado dos spikes
 - **Spike 4 (2026-12-15):** o tema é gerado dos 76 tokens do design; a tela Hoje difere 1,55% da imagem no Linux e fica abaixo de 2% no Windows (CI). O botão adesivo tem os 5 estados e a animação.
 
-Related: [ADRs](INDEX.md) · [Brainstorm](../BRAINSTORM.md)
+Related: [ADRs](INDEX.md) · [Arquitetura](../../arquitetura.md)

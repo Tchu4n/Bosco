@@ -10,7 +10,7 @@ status: aceita
 **Status:** Aceita em 2026-12-14 pelo dono. Confirmada em 2026-12-18 pelo spike 5 (instalação e memória: 138 MB, meta < 250 MB).
 
 ## Contexto
-O Bosco é só para computador, local e sem conta, de 720p a 4K, com interface Mantine (React) já decidida. A identidade depende de render previsível (contornos grossos, sombras sólidas, foco tracejado). Detalhes no [brainstorm](../BRAINSTORM.md).
+O Bosco é só para computador, local e sem conta, de 720p a 4K, com interface Mantine (React) já decidida. A identidade depende de render previsível (contornos grossos, sombras sólidas, foco tracejado).
 
 ## Opções
 - **Electron:** Chromium embutido e Node no processo principal.
@@ -24,11 +24,11 @@ O Bosco é só para computador, local e sem conta, de 720p a 4K, com interface M
 - Mais leve na máquina da cliente; o consumo real é medido no spike 5.
 - Quem programa no Linux vê a WebKitGTK; a cliente vê a WebView2. A identidade é conferida numa máquina virtual Windows (spike 4).
 - Instalador sem assinatura: o Windows mostra um aviso na primeira instalação (aceito pelo dono).
-- Contingência: S4 (Tauri com o núcleo em TS num processo auxiliar) troca só o núcleo, não o shell.
+- Contingência: Tauri com o núcleo em TS num processo auxiliar troca só o núcleo, não o shell.
 
 ## Resultado dos spikes
 - **Spike 4 (2026-12-15):** a tela Hoje fica fiel no Chromium (1,55% de diferença no Linux; abaixo de 2% no Windows, no CI).
 - **Spike 5 (2026-12-18):** o instalador sem assinatura instalou, abriu, gravou e reabriu no Windows do dono e no da cliente. Não pediu WebView2 (o Windows 11 já traz). O aviso do Windows não apareceu (o arquivo não veio pelo navegador); o dono decidiu não testar por esse caminho.
 - **Memória (2026-12-18, Windows 11 da cliente, 4 GB):** com o plano ENEM Medicina carregado, o conector ligado e ~10 min de uso, os 8 processos (app, WebView2 e `bosco-mcp`) somam **138 MB** de memória privada, a medida da coluna Memória do Gerenciador de Tarefas. Meta < 250 MB: passou. O conjunto de trabalho inteiro deu 442 MB, porque conta uma vez por processo as bibliotecas que a WebView2 compartilha.
 
-Related: [ADRs](INDEX.md) · [Brainstorm](../BRAINSTORM.md)
+Related: [ADRs](INDEX.md) · [Arquitetura](../../arquitetura.md)

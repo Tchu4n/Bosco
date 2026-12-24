@@ -47,6 +47,8 @@ gantt
 
 ## Metas
 
+O que já existe e o que falta está em [Próximas fatias](proximas-fatias.md).
+
 - Reorganização automática em cascata ao marcar atraso, folga ou dia de simulado.
 - Aviso quando uma matéria não termina antes do próximo evento (avisa, não bloqueia).
 - Lembretes com categoria, data limite e recorrência.
@@ -66,4 +68,4 @@ gantt
 - Configurabilidade que obriga a configurar tudo antes de usar (precisa vir com um modelo pronto).
 - Lembretes demais, que viram ruído (ela pediu: só o importante).
 
-Related: [Sistema: regras e lógica](sistema/INDEX.md) · [Decisão: público e configurabilidade](decisoes/2026-12-08-publico-e-configurabilidade.md)
+Related: [Arquitetura](arquitetura.md) · [Sistema: regras e lógica](sistema/INDEX.md) · [Decisão: público e configurabilidade](decisoes/2026-12-08-publico-e-configurabilidade.md)

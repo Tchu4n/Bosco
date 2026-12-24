@@ -6,6 +6,9 @@ tags: [sistema, pendencias, notificacoes]
 
 # Pendências e notificações
 
+> [!NOTE]
+> **Situação em 2026-12-24:** **planejado.** Nada disto existe no código; o sino aparece no topo, sem número e sem painel.
+
 ## Pendências (lembretes)
 
 - Cada pendência tem **categoria criada pela pessoa** (Questão, Aula, Anki…), data limite, recorrência opcional (diária, semanal, mensal ou texto livre), link ou anexo e, se quiser, uma matéria.

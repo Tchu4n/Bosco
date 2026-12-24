@@ -23,11 +23,11 @@ O motor de reorganização e a camada única de operações precisam rodar para 
 ## Consequências
 - Um só motor, usado pelos comandos do Tauri e pelo binário MCP (ADR-004). A interface em TS só desenha e chama comandos, então não há lógica duplicada.
 - Testes com `cargo test`, com casos tirados das regras; o CI recusa código com aviso do `clippy`.
-- Contingência: se o spike 1b mostrar o Claude Code pior em Rust que em TS, o núcleo vira pacote TS num processo auxiliar (S4 do brainstorm).
+- Contingência: se o spike 1b mostrar o Claude Code pior em Rust que em TS, o núcleo vira pacote TS num processo auxiliar.
 - Depende dos spikes 1 e 1b.
 
 ## Resultado dos spikes
 - **Spike 1 (2026-12-14):** 0,14 ms por encaixe completo do plano ENEM Medicina (meta < 50 ms); as regras do motor passam em testes de regra e de propriedade.
 - **Spike 1b (2026-12-14):** empate entre Rust e TypeScript em erros e em repetição (mediana de 3 sessões cada), o que confirma pelo critério. O Rust saiu com o dobro de linhas, e os testes foram fáceis demais para separar as linguagens.
 
-Related: [ADRs](INDEX.md) · [Brainstorm](../BRAINSTORM.md)
+Related: [ADRs](INDEX.md) · [Arquitetura](../../arquitetura.md)

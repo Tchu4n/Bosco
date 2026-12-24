@@ -6,6 +6,8 @@ tags: [sistema, glossario]
 
 # Glossário
 
+Inclui os nomes das partes que ainda não existem no código; a [tabela do Sistema](INDEX.md#o-que-já-existe) diz quais são.
+
 | Termo | Significado |
 |---|---|
 | **Plano** | O planejamento de um objetivo (ex.: ENEM 2027): nome, início, fases, eventos e data limite. Um ativo por vez. |

@@ -20,6 +20,6 @@ Modular e altamente configurável, para servir a ela e potencialmente a outras p
 
 - Matérias, cores, cursos, blocos, categorias de lembrete e de simulado, metas e datas são **dados**, não código.
 - O app vem com um **modelo inicial** (o perfil da Fulana / ENEM) para não exigir configurar tudo antes de usar (ver anti-metas na [visão geral](../visao-geral.md)).
-- O modelo de dados precisa ter usuário (ou perfil) desde o começo, mesmo que o login venha depois.
+- O modelo de dados tem um perfil. Não há conta nem login.
 
-Related: [Visão geral](../visao-geral.md) · Requisitos
+Related: [Visão geral](../visao-geral.md) · [Modelo de dados](../sistema/modelo-de-dados.md)

@@ -2,12 +2,12 @@
 title: Diagnóstico e registro de erros
 date: 2026-12-18
 tags: [sistema, erros, log, suporte]
-status: aprovada
 ---
 
 # Diagnóstico e registro de erros
 
-**Status:** aprovada pelo dono em 2026-12-18. O registro em arquivo já existe (crate `bosco-registro`); a tela (Copiar relatório, modo diagnóstico) entra junto com a tela de Configuração, numa fatia seguinte. O prompt da parte do Rust está em [Prompt: registro de erros](../planos/2026-12-18-prompt-log-de-erros.md).
+> [!NOTE]
+> **Situação em 2026-12-24:** **em parte.** O registro em arquivo está pronto, no app e no conector (crate `bosco-registro`). Ainda não existem o botão Copiar relatório, a seção Ajuda da Configuração e o modo diagnóstico.
 
 O Bosco não tem conta nem servidor. Quando algo dá errado na máquina da pessoa, o app guarda um registro local que ela pode mandar a quem dá suporte. Nada sai do computador sozinho.
 

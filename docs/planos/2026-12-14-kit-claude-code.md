@@ -2,16 +2,10 @@
 title: "Kit do Claude Code para o Bosco"
 date: 2026-12-14
 tags: [plano, workflow, claude-code]
-status: aprovado; entra na tarefa 1 do Plano 1
+status: em uso
 ---
 
 # Kit do Claude Code para o Bosco
-
-Parte B do pedido de 2026-12-14, depois da aprovação da [Parte A](2026-12-14-auditoria-workflow-e-caminho.md). São **propostas**: nada aqui foi criado no repositório. O CLAUDE.md, o script de portões e a configuração do Claude Code entram na **tarefa 1 do [Plano 1](2026-12-14-fundacao-e-spikes.md)**, depois do "pode codar".
-
-Premissas, porque as perguntas 2 e 3 da Parte A ficaram em aberto:
-- o Instalador 0.1 é assistente inicial + Hoje + filas por lista colada;
-- a cliente usa Windows 11 (resposta do dono).
 
 Ideia central: o dono não audita, então **um só comando** decide se o trabalho está pronto. O CLAUDE.md, o hook do Claude Code, o CI e o revisor usam esse mesmo comando.
 
@@ -23,44 +17,9 @@ flowchart LR
     S --> M[CLAUDE.md:<br/>pronto = verde]
 ```
 
-## (a) CLAUDE.md proposto (raiz do repositório)
+As regras estão no `CLAUDE.md`, na raiz do repositório; os portões, em `scripts/portoes.sh`; e o hook que os roda antes de o Claude Code encerrar, em `.claude/settings.json` e `scripts/hook-portoes.sh`. Esta nota guarda o que não está neles: os prompts e o critério de pronto.
 
-```markdown
-# Bosco — regras para o Claude Code
-
-App de computador para planejar estudos. Stack: Tauri 2, núcleo em Rust (`crates/bosco-nucleo`), SQLite, conector `crates/bosco-mcp`, interface React 19 + Mantine 9 em `app/`.
-
-## Antes de mexer
-- Regra de comportamento: leia `docs/sistema/` (fonte da verdade) e o plano da tarefa em `docs/planos/`.
-- Tela: leia `docs/design/HANDOFF.md` e a imagem em `docs/design/telas/`.
-- Nomes vêm de `docs/sistema/glossario.md` (Plano, Fase, Matéria, Fila, Assunto, Tarefa, Bloco...).
-
-## Regras (todas checadas por `scripts/portoes.sh`)
-1. Toda regra de negócio fica em `bosco-nucleo`. A interface e o `bosco-mcp` só chamam o núcleo.
-2. Tipos TS que vêm do Rust são **gerados** (`app/src/bindings.ts`); nunca escritos à mão.
-3. Sem `unwrap`/`expect` fora de testes; sem `unsafe`; sem `#[allow]` sem comentário com o motivo.
-4. Datas são `jiff::civil::Date` dentro do Rust; texto só na fronteira do JSON.
-5. Toda escrita no banco passa por uma operação com inversa, numa transação `IMMEDIATE`.
-6. Cor só por variável do tema; nunca hex em `app/src`.
-7. Dependência nova só com o motivo escrito no pull request.
-8. Teste primeiro: escreva o teste, veja falhar, implemente, veja passar.
-
-## Pronto
-Uma tarefa só está pronta quando `scripts/portoes.sh` termina com código 0 **e** o critério da tarefa no plano foi cumprido. Nunca diga "terminei" com portão vermelho; se não conseguir, diga qual portão falhou e por quê.
-
-## Pare e pergunte ao dono quando
-- a regra em `docs/sistema/` for ambígua ou contradisser o plano;
-- a tarefa pedir mudar um ADR, o modelo de dados ou uma migração já entregue;
-- precisar de dependência nova, de `unsafe` ou de desligar um lint;
-- o mesmo portão falhar 3 vezes seguidas pelo mesmo motivo.
-
-## Nunca
-- `git commit`, `git push`, criar ou trocar branch, `merge`, `rebase`: são do dono.
-- Editar `docs/design/tokens.*` à mão (são gerados fora do repositório).
-- Tocar em dados reais da cliente.
-```
-
-## (b) Prompts-modelo
+## Prompts-modelo
 
 O dono cola o prompt numa conversa nova (ou o controlador do `subagent-driven-development` o usa para cada agente). Sempre: **uma tarefa por agente** e **revisor em sessão nova**.
 
@@ -118,7 +77,7 @@ Erro do compilador na tarefa <N>. Use a skill superpowers:systematic-debugging.
 4. Depois do conserto, `scripts/portoes.sh` verde. Se o mesmo erro voltar 3 vezes, pare e explique ao dono.
 ```
 
-## (c) "Pronto" por tipo de tarefa
+## "Pronto" por tipo de tarefa
 
 | Tipo | Pronto quando (comando) |
 |---|---|
@@ -127,83 +86,19 @@ Erro do compilador na tarefa <N>. Use a skill superpowers:systematic-debugging.
 | Comando Tauri | o acima + `app/src/bindings.ts` regenerado sem diferença (`git diff --exit-code app/src/bindings.ts`) |
 | Interface | `scripts/portoes.sh` = 0 (tsc, eslint, vitest, regex de hex); teste visual, se a tarefa pedir |
 | Spike | o critério de passa/falha da tabela em [spikes](../stack/spikes.md) medido e registrado nela |
-| Plano inteiro | todas as tarefas aprovadas pelo revisor; CI verde no Windows e no Linux; o dono testou |
+| Plano inteiro | todas as tarefas aprovadas pelo revisor; CI verde no Windows e no Linux; o vault em dia ([workflow](../workflow.md#o-vault)); o dono testou |
 
-`scripts/portoes.sh` (criado na tarefa 1 do Plano 1) roda, parando no primeiro erro:
+## Limites do hook
 
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo deny check
-if [ -d app ]; then
-  (cd app && pnpm tsc --noEmit && pnpm eslint . --max-warnings 0 && pnpm vitest run && pnpm audit --audit-level high)
-  # cor literal (hex de 3, 4, 6 ou 8 dígitos, rgb/hsl com número) só no tema gerado; `! grep` não serve aqui: com set -e, uma linha que começa com ! nunca interrompe o script
-  if grep -rnE '#([0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})\b|(rgb|hsl)a?\( *[0-9.]' app/src --include='*.ts' --include='*.tsx' --include='*.css' --exclude-dir=tema; then echo 'cor literal fora do tema'; exit 1; fi
-fi
-```
-
-Lint de função longa: `clippy::too_many_lines`, limite padrão 100 linhas (`cargo clippy --explain too_many_lines`, conferido na tarefa 1). Auditoria do pnpm, para entrar no `portoes.sh` quando existir `app/`: `pnpm audit --audit-level high` (sai com 1 se houver aviso no nível ou acima; fonte: pnpm.io/cli/audit).
-
-Antes da tarefa 1 existir no repositório, nenhum desses comandos roda. O `cargo deny` e o `pnpm` entram quando as partes deles forem criadas.
-
-## (d) Portões dentro do Claude Code (L13 confirmada)
-
-Proposta para `.claude/settings.json` (versionado; fica no repositório):
-
-```json
-{
-  "permissions": {
-    "deny": [
-      "Bash(git commit:*)", "Bash(git push:*)", "Bash(git merge:*)", "Bash(git rebase:*)",
-      "Bash(git checkout -b:*)", "Bash(git switch -c:*)", "Bash(git branch:*)"
-    ]
-  },
-  "hooks": {
-    "Stop": [
-      { "hooks": [ { "type": "command", "command": "scripts/hook-portoes.sh" } ] }
-    ]
-  }
-}
-```
-
-`scripts/hook-portoes.sh`:
-
-```bash
-#!/usr/bin/env bash
-# Hook Stop: só deixa o Claude Code encerrar com os portões verdes.
-cat > /dev/null  # a entrada do hook não é usada
-# Mudança só em docs/ não roda os portões de código.
-if [ -z "$(git status --porcelain -- crates app scripts Cargo.toml 2>/dev/null)" ]; then exit 0; fi
-if saida=$(scripts/portoes.sh 2>&1); then exit 0; fi
-motivo=$(printf '%s' "$saida" | tail -n 40)
-jq -n --arg r "Portões vermelhos. Corrija antes de encerrar (ou explique ao dono qual falhou):
-$motivo" '{decision: "block", reason: $r}'
-```
-
-Por que assim, com fonte em [Claude Code: hooks](https://code.claude.com/docs/en/hooks) e [permissões](https://code.claude.com/docs/en/permissions):
-- No hook `Stop`, `"decision": "block"` "prevents Claude from stopping", e `reason` é obrigatório nesse caso [Fato].
-- Há um limite: "after stop hooks have continued the turn eight times in a row, Claude Code overrides the next block". Por isso o CLAUDE.md manda, nesse caso, dizer qual portão falhou, em vez de dizer "terminei" [Fato].
-- `stop_hook_active` indica que o Claude já está continuando por causa do hook. O script não o usa de propósito: o limite de 8 já impede o laço, e liberar na segunda vez abriria a porta para "terminei" com vermelho [Inferência].
-- `Bash(git commit:*)` é sintaxe válida, equivalente a `Bash(git commit *)` [Fato]. A própria doc avisa que uma regra de Bash "isn't a security boundary" (`git -C . commit` escapa). Por isso a regra também está no CLAUDE.md, e o histórico do git mostra quem fez cada commit [Fato].
-- O formato exato de `hooks` no `settings.json` acima segue a doc, mas não foi testado: a tarefa 1 confirma com `/hooks` no Claude Code [Inferência].
-- `jq` já está instalado nesta máquina (1.8.2).
+- Mudança só em `docs/` não roda os portões.
+- Depois de 8 bloqueios seguidos o Claude Code encerra mesmo assim ([hooks](https://code.claude.com/docs/en/hooks)). Por isso o `CLAUDE.md` manda dizer qual portão falhou, em vez de dizer "terminei".
+- Negar `git commit` nas permissões não é uma barreira de segurança: há formas de escapar da regra. Ela também está no `CLAUDE.md`, e o histórico do git mostra quem fez cada commit.
 
 ## Higiene de sessão
 
 - **Uma conversa por plano**, aberta com: "Leia `CLAUDE.md`, `docs/INDEX.md` e `docs/planos/<plano>.md`." Os planos e o vault são a memória entre conversas.
 - **Um agente por tarefa** e **revisor em sessão nova** (`superpowers:subagent-driven-development`). O revisor não vê a conversa de quem programou, só o plano e o código.
-- **Tamanho da tarefa:** um ciclo de teste, que caiba numa revisão. Diff acima de ~400 linhas é sinal de tarefa grande demais [Hipótese, calibrar no Plano 1].
+- **Tamanho da tarefa:** um ciclo de teste, que caiba numa revisão. Diff acima de ~400 linhas é sinal de tarefa grande demais.
 - **Skills de referência** (as regras do projeto prevalecem): `rust-cli-skills:rust-errors`, `rust-testing` e `rust-idiomatic` para o núcleo; `superpowers:test-driven-development`; `superpowers:systematic-debugging`; MCP `mantine` para a interface.
 
-## O que entra em cada lugar quando o dono disser "pode codar"
-
-| Item | Onde |
-|---|---|
-| `CLAUDE.md`, `scripts/portoes.sh`, `scripts/hook-portoes.sh`, `.claude/settings.json` | Plano 1, tarefa 1 |
-| `jq` | já instalado (1.8.2) |
-| Prompts-modelo e definição de pronto | este arquivo (o controlador usa a cada tarefa) |
-
-Related: [Parte A](2026-12-14-auditoria-workflow-e-caminho.md) · [Plano 1](2026-12-14-fundacao-e-spikes.md) · [Workflow](../workflow.md)
+Related: [Workflow](../workflow.md) · [Arquitetura](../arquitetura.md) · [Planos](INDEX.md)

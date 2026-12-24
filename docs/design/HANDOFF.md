@@ -14,7 +14,7 @@ Para quem constrói (o Claude Code). Stack: [Tauri 2 + núcleo em Rust + React 1
 |---|---|---|
 | **Imagens das 84 telas** (1440 × 900) | [telas/](telas) | referência visual de cada tela; o nome do arquivo é o nome do frame |
 | Folha de componentes (7 seções) | [componentes/](componentes) | estados e variantes de cada peça |
-| Regras de cada tela | [mapa-configuracao.md](mapa-telas.md) | comportamento, textos, limites, casos especiais |
+| Regras de cada tela | [mapa-telas.md](mapa-telas.md) | comportamento, textos, limites, casos especiais |
 | Design system | [DESIGN.md](DESIGN.md) | regras de cor, régua, componentes, foco, animação, "Para o código" |
 | Tokens | [tokens.dtcg.json](tokens.dtcg.json) e [tokens.css](tokens.css) | **única fonte de cor**; gerados por `~/Documents/Figma/Bosco/gerador/gen_tokens.py` |
 | Tokens semânticos propostos | [auditoria/tokens-proposta.json](auditoria/tokens-proposta.json) | nomes para o código (`color.status.*`, `radius.*`, `type.size.*`) |

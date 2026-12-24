@@ -6,6 +6,9 @@ tags: [sistema, edicao, grade]
 
 # Edição em níveis
 
+> [!NOTE]
+> **Situação em 2026-12-24:** **pronto** na Semana (trocar célula, trocar dias, simulado e folga). Ainda não existe a porta "Configuração → Grade semanal", nem criar uma atividade fixa.
+
 Mudar o plano tem três portas, cada uma com um alcance.
 
 | Onde | O que muda | Alcance |

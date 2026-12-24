@@ -3,6 +3,7 @@
 App de computador para planejar estudos. Stack: Tauri 2, núcleo em Rust (`crates/bosco-nucleo`), SQLite, conector `crates/bosco-mcp`, interface React 19 + Mantine 9 em `app/`.
 
 ## Antes de mexer
+- Primeira vez no projeto: leia `docs/arquitetura.md` (as partes, o caminho de um clique, onde mexer).
 - Regra de comportamento: leia `docs/sistema/` (fonte da verdade) e o plano da tarefa em `docs/planos/`.
 - Tela: leia `docs/design/HANDOFF.md` e a imagem em `docs/design/telas/`.
 - Nomes vêm de `docs/sistema/glossario.md` (Plano, Fase, Matéria, Fila, Assunto, Tarefa, Bloco...).
@@ -19,6 +20,8 @@ App de computador para planejar estudos. Stack: Tauri 2, núcleo em Rust (`crate
 
 ## Pronto
 Uma tarefa só está pronta quando `scripts/portoes.sh` termina com código 0 **e** o critério da tarefa no plano foi cumprido. Nunca diga "terminei" com portão vermelho; se não conseguir, diga qual portão falhou e por quê.
+
+Um plano só termina com o Obsidian (`docs/`) em dia: a arquitetura, a situação de cada regra em `docs/sistema/INDEX.md`, as próximas fatias, e sem nada superado. Um programador novo tem que entender o projeto só lendo `docs/`.
 
 ## Pare e pergunte ao dono quando
 - a regra em `docs/sistema/` for ambígua ou contradisser o plano;

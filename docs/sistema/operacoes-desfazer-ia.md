@@ -6,6 +6,9 @@ tags: [sistema, desfazer, ia, mcp]
 
 # Operações, desfazer e IA
 
+> [!NOTE]
+> **Situação em 2026-12-24:** **em parte.** Operações, Desfazer e Histórico estão prontos. A IA já lista matérias e assuntos, cria assuntos e desfaz o último passo. Ainda não existem as outras ferramentas dela, o assistente que a liga, a seção IA da Configuração e o relatório.
+
 Toda mudança no plano, venha da tela ou da IA, passa por uma **camada única de operações**. Cada operação vai para o **Histórico** e pode ser desfeita.
 
 ```mermaid

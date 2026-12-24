@@ -17,4 +17,4 @@ Respostas do dono às perguntas do [Plano 4](../planos/2026-12-22-fatia-3-a-sema
 - **A folga gasta o tempo livre da semana; o simulado não.** Escolher "Livre" num bloco de matéria também gasta o tempo livre da semana (recomendação da análise, aprovada).
 - **Testes com a cliente em lote:** ajustes pequenos não viram pacote próprio; vão junto com a próxima fatia, com um roteiro maior.
 
-Related: [Plano 4](../planos/2026-12-22-fatia-3-a-semana.md) · [Análise do Plano 4](../planos/2026-12-22-analise-do-plano-4.md) · [Edição em níveis](../sistema/edicao-em-niveis.md) · [Fatia 2, o dia se reorganiza](2026-12-21-fatia-2-o-dia-se-reorganiza.md)
+Related: [Plano 4](../planos/2026-12-22-fatia-3-a-semana.md) · [Edição em níveis](../sistema/edicao-em-niveis.md) · [Fatia 2, o dia se reorganiza](2026-12-21-fatia-2-o-dia-se-reorganiza.md)

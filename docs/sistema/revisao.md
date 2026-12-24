@@ -6,6 +6,9 @@ tags: [sistema, revisao]
 
 # Revisão
 
+> [!NOTE]
+> **Situação em 2026-12-24:** **planejado.** O bloco de Revisão já existe na grade, mas aparece sem sugestões.
+
 A grade semanal reserva **blocos de revisão**. O motor não põe assunto novo neles: o app **sugere** o que revisar e a pessoa escolhe. Os blocos de revisão contam como tempo gasto, mas não andam com as filas.
 
 ## De onde vêm as sugestões

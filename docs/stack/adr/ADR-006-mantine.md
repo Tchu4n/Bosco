@@ -27,4 +27,4 @@ O Mantine foi escolhido em 2026-12-08 ([decisão](../../decisoes/2026-12-08-mant
 ## Resultado dos spikes
 - **Spike 4 (2026-12-15):** 1 ajuste forçado (o `Button` desabilitado), longe do limite de 10; nenhum `!important` nem seletor interno do Mantine.
 
-Related: [ADRs](INDEX.md) · [Brainstorm](../BRAINSTORM.md)
+Related: [ADRs](INDEX.md) · [Arquitetura](../../arquitetura.md)

@@ -180,7 +180,7 @@ Spec: [assistente](../specs/2026-12-13-assistente-configuracao-design.md). Regra
 - **Fim do dia com tarefa aberta** (tela "Hoje — ficou de ontem"): na abertura seguinte, a janela "Ficou de ontem" (ícone `person-simple-run`) pergunta: No próximo tempo livre · Num dia que eu escolher · A fila anda, com o efeito de cada opção e um aviso Info para a opção marcada. A caixa "Não perguntar de novo" vem desmarcada. Regra em [Dia e tarefas](../sistema/dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta).
 
 ## Telas que faltavam (2026-12-14)
-Pedido do dono: fechar todas as telas do computador. As do celular ficam fora por enquanto, e o assistente de conectar a IA vem depois de um brainstorm.
+Pedido do dono: fechar todas as telas do computador.
 
 - **Mais detalhes, uma tela por seção:** Fases, Metas, Atividades fixas, Simulados, Lembretes e Revisão, além de Eventos. Todas usam o molde do assistente: topo "Mais detalhes · <seção>", Voltar, Pular por enquanto e Salvar. A prévia destaca a parte que a seção muda: a faixa do plano em Fases e Eventos, a semana em Atividades fixas (a atividade fica escura, como a pílula Treino). Nas outras seções, nada fica em destaque.
   - Metas começa vazia, com os 4 tipos e um exemplo de cada; Criar abre a janela Nova meta já com o tipo.

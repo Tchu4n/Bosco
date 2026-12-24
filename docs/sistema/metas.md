@@ -6,6 +6,9 @@ tags: [sistema, metas]
 
 # Metas
 
+> [!NOTE]
+> **Situação em 2026-12-24:** **planejado.** Nada disto existe no código; o botão "Metas da semana", no topo do Hoje, ainda não abre nada.
+
 Metas ficam em Planejamento → Metas. O popup Metas do Hoje mostra só as da semana.
 
 ## Tipos
