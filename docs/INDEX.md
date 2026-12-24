@@ -17,7 +17,7 @@ App de computador para planejar estudos, que se reorganiza sozinho quando a vida
 - [Plano 1: fundação e spikes](planos/2026-12-14-fundacao-e-spikes.md): concluído em 2026-12-18; todos os spikes passaram
 - [Plano 2: fatia 1, do Hoje vazio ao dia](planos/2026-12-18-fatia-1-do-hoje-vazio-ao-dia.md): concluído em 2026-12-20 (PR #2), testado na máquina da cliente
 - [Plano 3: fatia 2, o dia se reorganiza](planos/2026-12-20-fatia-2-o-dia-se-reorganiza.md): concluído em 2026-12-23 (PR #3); barra de título, arrasto, Ficou de ontem, dia completo e o Mês
-- [Plano 4: fatia 3, a semana](planos/2026-12-22-fatia-3-a-semana.md): implementado em 2026-12-23; falta o dono conferir no Linux, no Windows e na máquina da cliente; Semana com edição em níveis, simulado ou folga, troca de dias
+- [Plano 4: fatia 3, a semana](planos/2026-12-22-fatia-3-a-semana.md): concluído em 2026-12-24 (PR #4), testado no Linux; o teste no Windows e a máquina da cliente ficaram para depois do Natal; Semana com edição em níveis, simulado ou folga, troca de dias
 - [Planos](planos/INDEX.md): todos os planos, em ordem
 - [Auditoria do workflow e caminho](planos/2026-12-14-auditoria-workflow-e-caminho.md): achados aplicados no Plano 1 e as fatias até o Instalador 0.1
 - [Kit do Claude Code](planos/2026-12-14-kit-claude-code.md): CLAUDE.md, portões, hook e prompts-modelo para cada tipo de tarefa

@@ -2,12 +2,12 @@
 title: "Plano 4: fatia 3, a semana"
 date: 2026-12-22
 tags: [plano, nucleo, semana, edicao-em-niveis]
-status: aprovado
+status: concluído
 ---
 
 # Plano 4: fatia 3, a semana
 
-> **Aprovado pelo dono em 2026-12-22, com as decisões D1 a D10 e as respostas às perguntas abertas como estão.** Nada daqui foi feito ainda.
+> **Aprovado pelo dono em 2026-12-22, com as decisões D1 a D10 e as respostas às perguntas abertas como estão.** Concluído em 2026-12-24 (PR #4).
 >
 > **Para agentes:** use superpowers:subagent-driven-development, com o prompt-modelo e o prompt de revisor do [kit](2026-12-14-kit-claude-code.md). Passos com `- [ ]`. Roda numa branch própria, `plano-4-fatia-3`, criada pelo dono a partir do `main` (o Plano 3 entrou no `main` em 2026-12-23, PR #3).
 
@@ -485,8 +485,8 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
 - [x] Revisão final da branch inteira (subagent-driven-development, `references/final-review.md`), com `ponytail:ponytail-review` e `security-review`.
 - [x] O CI verde no Ubuntu e no Windows, e o instalador gerado.
 - [x] Conferir que `docs/sistema/` (atualizado na tarefa 0) bate com o que foi entregue.
-- [ ] O dono confere a olho, no Linux, contra as imagens: "Semana — dia cheio"; o dia de folga e os dias da reta final; o arrastar com o mouse; o menu da célula e o alvo do bloco vazio; a Semana sem Metas, com e sem o cartão; e a Semana em 1280 × 720 e em 4K com escala de 150%.
-- [ ] **No Windows, antes da cliente** (D5): o arrasto de dia com o mouse, um arquivo solto do Explorador (nada acontece) e o arrastar da janela pela barra. O resultado vai no pull request.
+- [ ] (Em 2026-12-24 o Claude Code testou no app compilado, no Linux: troca de matéria, folga, simulado, arrasto, desfazer, reta final e 4K a 150%; o dia cheio, só no navegador de teste. O dono fez o merge.) O dono confere a olho, no Linux, contra as imagens: "Semana — dia cheio"; o dia de folga e os dias da reta final; o arrastar com o mouse; o menu da célula e o alvo do bloco vazio; a Semana sem Metas, com e sem o cartão; e a Semana em 1280 × 720 e em 4K com escala de 150%.
+- [ ] (Adiado pelo Natal, decisão do dono em 2026-12-24; continua obrigatório antes de o instalador ir para a cliente.) **No Windows, antes da cliente** (D5): o arrasto de dia com o mouse, um arquivo solto do Explorador (nada acontece) e o arrastar da janela pela barra. O resultado vai no pull request.
 - [ ] Na máquina da cliente:
   - instalar por cima; o banco dela migra da versão 3 (ou 4) para a 5, e o app abre;
   - trocar o `bosco-mcp.exe` da Área de Trabalho pelo do pacote novo, porque o antigo recusa o banco da versão 5;
