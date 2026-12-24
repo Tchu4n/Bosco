@@ -24,7 +24,7 @@ test('abre pelo menu: as pílulas, a fila da matéria da tarefa atual e o Histó
   await expect(fila(page).getByRole('button', { name: 'Cursos e filas · Química' })).toBeVisible();
   await expect(linhas(page)).toHaveCount(6);
   await expect(linhas(page).nth(0)).toContainText('01Matéria, corpo e objetoAulaconcluído 5 jan');
-  await expect(linhas(page).nth(2)).toContainText('agora · 1 bloco');
+  await expect(linhas(page).nth(2)).toContainText('próximo · 1 bloco');
   await expect(linhas(page).nth(4)).toContainText('2 blocos');
   // a alça só em quem não tem parte feita
   await expect(linhas(page).nth(0).locator('svg')).toHaveCount(0);
@@ -474,10 +474,10 @@ test('em 1280 × 720, 50 linhas rolam dentro do cartão e a página não estica;
   expect(await medir()).toEqual({ pagina: 720, rolam: ['DIV'] });
 });
 
-test('uma fila longa abre com o "agora" à vista', async ({ page }) => {
+test('uma fila longa abre com a linha amarela à vista', async ({ page }) => {
   await abrir(page, '?longa');
   await expect(linhas(page)).toHaveCount(46);
-  await expect(linhas(page).filter({ hasText: 'agora · 1 bloco' })).toBeInViewport({ ratio: 1 });
+  await expect(linhas(page).filter({ hasText: 'próximo · 1 bloco' })).toBeInViewport({ ratio: 1 });
   await expect(linhas(page).first()).not.toBeInViewport();
 });
 

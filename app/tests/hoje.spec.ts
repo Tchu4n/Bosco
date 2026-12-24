@@ -213,3 +213,42 @@ test('a IA desfaz a resposta do "Ficou de ontem" com o app aberto: fechada a jan
   await modal.getByRole('button', { name: 'Cancelar' }).click();
   await expect(page.getByRole('dialog')).toContainText('Ficou de ontem');
 });
+
+test('trocar de mês pelas setas: o calendário não some, os dias deslizam para o lado da seta e o foco fica nela', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html');
+  await page.getByRole('button', { name: 'Mês', exact: true }).click();
+  const calendario = page.getByRole('dialog', { name: 'Mês' });
+  const dias = calendario.locator('[data-dias]');
+  await expect(dias).toBeVisible();
+  await expect(dias).not.toHaveAttribute('data-sentido'); // ao abrir, nada desliza
+  await calendario.evaluate((el) => {
+    const w = window as unknown as { __menos: number };
+    w.__menos = 99;
+    new MutationObserver(() => (w.__menos = Math.min(w.__menos, el.querySelectorAll('[data-dia]').length))).observe(el, { childList: true, subtree: true });
+  });
+  for (const [seta, sentido] of [['Mês seguinte', 'depois'], ['Mês seguinte', 'depois'], ['Mês anterior', 'antes']]) {
+    const antes = await dias.locator('[data-dia]').first().getAttribute('data-dia');
+    await calendario.getByRole('button', { name: seta }).click();
+    await expect(dias.locator('[data-dia]').first()).not.toHaveAttribute('data-dia', antes ?? '');
+    await expect(dias).toHaveAttribute('data-sentido', sentido);
+    await expect(calendario.getByRole('button', { name: seta })).toBeFocused();
+  }
+  expect(await page.evaluate(() => (window as unknown as { __menos: number }).__menos)).toBeGreaterThanOrEqual(28);
+});
+
+test('no "Ficou de ontem", a seta que se apaga no começo do plano guarda o foco: o Esc fecha só o calendário', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?ficou');
+  const janela = page.getByRole('dialog', { name: 'Ficou de ontem' });
+  await janela.getByRole('radio', { name: /dia/ }).first().check();
+  await janela.getByRole('button', { name: 'Escolher no calendário' }).first().click();
+  await page.getByRole('button', { name: 'Mês seguinte' }).press('Enter');
+  const anterior = page.getByRole('button', { name: 'Mês anterior' });
+  await expect(anterior).toBeEnabled();
+  await anterior.press('Enter');
+  await expect(anterior).toBeDisabled();
+  await expect(anterior).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(anterior).toBeHidden();
+  await expect(janela).toBeVisible();
+  expect(await chamadas(page)).not.toContain('resolver_ficou_de_ontem');
+});

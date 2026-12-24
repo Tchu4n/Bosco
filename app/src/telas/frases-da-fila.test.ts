@@ -20,9 +20,10 @@ describe('situacaoNaFila', () => {
     expect(frase({ Marcado: { dia: '2028-01-01' } })).toBe('marcado para sáb 1º jan 2028');
   });
 
-  it('agora, em parte e na espera, no singular e no plural', () => {
-    expect(frase({ Agora: { faltam: 1 } })).toBe('agora · 1 bloco');
-    expect(frase({ Agora: { faltam: 3 } }, 3)).toBe('agora · 3 blocos');
+  it('atual, próximo, em parte e na espera, no singular e no plural', () => {
+    expect(frase({ Atual: { faltam: 1 } })).toBe('atual · 1 bloco');
+    expect(frase({ Proximo: { faltam: 1 } })).toBe('próximo · 1 bloco');
+    expect(frase({ Proximo: { faltam: 3 } }, 3)).toBe('próximo · 3 blocos');
     expect(frase({ EmParte: { feitos: 1 } }, 3)).toBe('1 de 3 blocos feitos');
     expect(frase('Espera', 2)).toBe('2 blocos');
     expect(frase('Espera', 1)).toBe('1 bloco');

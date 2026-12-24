@@ -28,7 +28,8 @@ type Props = {
   ref?: Ref<HTMLElement>;
 };
 
-const agora = (l: LinhaDaFila) => typeof l.situacao === 'object' && 'Agora' in l.situacao;
+/** A linha amarela: a tarefa atual do Hoje ou, sem ela, o próximo da fila. */
+const destaque = (l: LinhaDaFila) => typeof l.situacao === 'object' && ('Atual' in l.situacao || 'Proximo' in l.situacao);
 const aberto = (l: LinhaDaFila) => typeof l.situacao !== 'object' || !('Concluido' in l.situacao);
 
 /** O cartão "Cursos e filas": a fila inteira de uma matéria, com a troca de matéria no título. */
@@ -38,10 +39,10 @@ export function FilaDaMateria({ config, hoje, tipoComo, aoEscolherMateria, aoImp
   const lista = useRef<HTMLOListElement>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
   const focarCartao = () => titulo.current?.closest('section')?.focus();
-  // a fila que acabou de aparecer mostra o "agora"; só a lista rola, sem animar, e a releitura não a move
+  // a fila que acabou de aparecer mostra a linha amarela; só a lista rola, sem animar, e a releitura não a move
   useLayoutEffect(() => {
     const ol = lista.current;
-    const linha = ol?.querySelector<HTMLElement>('[data-agora]');
+    const linha = ol?.querySelector<HTMLElement>('[data-destaque]');
     if (ol && linha) ol.scrollTop = linha.offsetTop - (ol.clientHeight - linha.offsetHeight) / 2;
   }, [config.materia]);
 
@@ -121,7 +122,7 @@ export function FilaDaMateria({ config, hoje, tipoComo, aoEscolherMateria, aoImp
             onKeyDownCapture={(e) => e.repeat && e.key === 'Enter' && e.preventDefault()}
           >
             {config.linhas.map((l, i) => (
-              <li key={l.assunto} className={`${c.linha} ${f.linha}`} data-assunto={l.assunto} data-aberto={aberto(l) || undefined} data-agora={agora(l) || undefined}>
+              <li key={l.assunto} className={`${c.linha} ${f.linha}`} data-assunto={l.assunto} data-aberto={aberto(l) || undefined} data-destaque={destaque(l) || undefined}>
                 {l.solto ? (
                   <button
                     type="button"

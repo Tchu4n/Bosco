@@ -135,7 +135,7 @@ fn ordem_e_situacao() -> R {
             1,
             true,
         ),
-        (3002, SituacaoNaFila::Agora { faltam: 1 }, 1, true),
+        (3002, SituacaoNaFila::Proximo { faltam: 1 }, 1, true),
         (3004, SituacaoNaFila::EmParte { feitos: 1 }, 2, false),
         (3005, SituacaoNaFila::Espera, 1, true),
     ] {
@@ -147,12 +147,12 @@ fn ordem_e_situacao() -> R {
         );
     }
 
-    // o "agora" pode ter parte feita; o que falta todo preso mostra o dia mais próximo
+    // o próximo pode ter parte feita; o que falta todo preso mostra o dia mais próximo
     p.agendadas.push(presa(3002, 1, date(2027, 1, 23)));
     let c = configuracao(&p, Some(MateriaId(3)), agora()).ok_or("sem tela")?;
     assert_eq!(
         linha(&c.linhas, 3004)?.situacao,
-        SituacaoNaFila::Agora { faltam: 2 }
+        SituacaoNaFila::Proximo { faltam: 2 }
     );
     p.agendadas.push(presa(3004, 1, date(2027, 1, 30)));
     p.agendadas.push(presa(3004, 3, date(2027, 2, 6)));
@@ -163,6 +163,55 @@ fn ordem_e_situacao() -> R {
             dia: date(2027, 1, 30)
         }
     );
+    Ok(())
+}
+
+/// Uma linha em destaque: a tarefa atual do Hoje, se é desta matéria; senão a próxima da fila.
+#[test]
+fn atual_ou_proximo() -> R {
+    let mut p = plano()?;
+    // segunda à tarde a tarefa atual é a primeira de Física
+    let tarde = date(2027, 1, 11).at(15, 0, 0, 0);
+    let destaques = |p: &Plano, materia, agora| -> Result<Vec<_>, Box<dyn Error>> {
+        let c = configuracao(p, Some(MateriaId(materia)), agora).ok_or("sem tela")?;
+        Ok(c.linhas
+            .iter()
+            .filter(|l| {
+                matches!(
+                    l.situacao,
+                    SituacaoNaFila::Atual { .. } | SituacaoNaFila::Proximo { .. }
+                )
+            })
+            .map(|l| (l.assunto.0, l.situacao))
+            .collect())
+    };
+    let atual = SituacaoNaFila::Atual { faltam: 1 };
+    let proximo = SituacaoNaFila::Proximo { faltam: 1 };
+    assert_eq!(destaques(&p, 2, tarde)?, [(2001, atual)]);
+    // outra matéria, ou fora da hora do bloco: só a próxima
+    assert_eq!(destaques(&p, 3, tarde)?, [(3001, proximo)]);
+    assert_eq!(destaques(&p, 2, agora())?, [(2001, proximo)]);
+    // presa ao bloco em andamento e com outro assunto posto na frente, continua sendo a atual
+    let bloco = bosco_nucleo::motor::hoje(&p, tarde)
+        .blocos
+        .iter()
+        .flat_map(|b| &b.tarefas)
+        .find(|t| t.assunto == AssuntoId(2001))
+        .ok_or("sem a atual")?
+        .bloco;
+    p.agendadas = vec![Agendada {
+        bloco,
+        ..presa(2001, 1, date(2027, 1, 11))
+    }];
+    let fisica = p.filas.get_mut(&MateriaId(2)).ok_or("sem Física")?;
+    fisica.swap(0, 1);
+    assert_eq!(destaques(&p, 2, tarde)?, [(2001, atual)]);
+    // concluída (e ainda presa ao bloco), a linha passa para a próxima da fila
+    p.feitas = vec![Tarefa {
+        bloco,
+        ..feita(2001, 1, date(2027, 1, 11))
+    }];
+    assert_eq!(destaques(&p, 2, tarde)?, [(2002, proximo)]);
     Ok(())
 }
 
@@ -211,7 +260,7 @@ fn situacao_com_varias_partes() -> R {
     // o que falta conta a parte presa do mesmo assunto
     assert_eq!(
         linha(&c.linhas, 3002)?.situacao,
-        SituacaoNaFila::Agora { faltam: 2 }
+        SituacaoNaFila::Proximo { faltam: 2 }
     );
     // o dia mais próximo, não o da parte de menor número
     assert_eq!(

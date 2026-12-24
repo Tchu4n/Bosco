@@ -33,6 +33,41 @@
   justify-items: center;
 }
 
+/* A altura segue as linhas do mês (4 a 6, de 28 com 6 entre elas), para a janela não dar um salto. */
+.quadro {
+  height: calc(var(--linhas) * 34px - 6px);
+  margin-top: 6px;
+  transition: height 200ms ease-out;
+  clip-path: inset(-6px -16px); /* a linha a mais não aparece fora da janela enquanto ela cresce */
+}
+
+.dias[data-sentido] {
+  --de: 16px;
+
+  animation: entrar 200ms ease-out;
+}
+
+.dias[data-sentido='antes'] {
+  --de: -16px;
+}
+
+@keyframes entrar {
+  from {
+    opacity: 0.35; /* de 0, os dias sumiam por um instante: piscava */
+    transform: translateX(var(--de));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quadro {
+    transition: none;
+  }
+
+  .dias[data-sentido] {
+    animation: none;
+  }
+}
+
 .letra {
   font-size: 12px;
   font-weight: 800;

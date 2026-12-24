@@ -3,7 +3,6 @@ import { CheckIcon } from '@phosphor-icons/react';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { TIPO_DO_DIA } from '../arrasto';
 import { AlcaDoDia, MenuDoDia } from './MenuDoDia';
 
 // Sem jsdom: os menus são funções puras; o teste desce pela árvore.
@@ -84,17 +83,6 @@ describe('AlcaDoDia: trocar dois dias (D4, D5)', () => {
     expect(itens.map(texto)).toEqual(['Quarta, 13 de janeiro', 'Quinta, 14 de janeiro']);
     clicar(itens[1]);
     expect(p.aoTrocar).toHaveBeenCalledWith('2027-01-12', '2027-01-14');
-  });
-
-  it('arrastar leva o dia, no tipo que só a Semana aceita', () => {
-    const b = botao(AlcaDoDia(props()));
-    expect(b.props.draggable).toBe(true);
-    const coluna = {};
-    const dataTransfer = { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: '' };
-    (b.props.onDragStart as (e: unknown) => void)({ dataTransfer, currentTarget: { closest: () => coluna } });
-    expect(dataTransfer.setData).toHaveBeenCalledWith(TIPO_DO_DIA, '2027-01-12');
-    expect(dataTransfer.effectAllowed).toBe('move');
-    expect(dataTransfer.setDragImage).toHaveBeenCalledWith(coluna, expect.any(Number), expect.any(Number));
   });
 
   it('com a janela aberta, o Menu não puxa o foco de volta', () => {

@@ -21,7 +21,8 @@ export function situacaoNaFila({ situacao: s, blocos: total }: Pick<LinhaDaFila,
   if (s === 'Espera') return blocos(total);
   if (s.Concluido) return `concluído ${dataCurta(s.Concluido.dia, hoje)}`;
   if (s.Marcado) return `marcado para ${diaMarcado(s.Marcado.dia, hoje)}`;
-  if (s.Agora) return `agora · ${blocos(s.Agora.faltam)}`;
+  if (s.Atual) return `atual · ${blocos(s.Atual.faltam)}`;
+  if (s.Proximo) return `próximo · ${blocos(s.Proximo.faltam)}`;
   return `${s.EmParte.feitos} de ${total} blocos feitos`;
 }
 

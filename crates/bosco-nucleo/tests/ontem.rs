@@ -861,6 +861,41 @@ fn dia_da_janela_conta_como_escolhido() -> R {
     Ok(())
 }
 
+/// O dia livre dentro de uma fase Só simulados ou Folga nunca é próximo tempo livre (motor.md).
+#[test]
+fn dia_livre_de_fase_sem_conteudo_nao_vale() {
+    let quarta = QUA.at(7, 0, 0, 0);
+    // sem tempo livre planejado, vale o domingo, que não é dia de estudo
+    let base = plano(3, 4, 0);
+    assert_eq!(proximo_livre(&base, quarta), Some((DOM, 0)));
+    // também fora de qualquer fase
+    let mut sem_fase = base.clone();
+    sem_fase.fases[0].fim = SEX;
+    assert_eq!(proximo_livre(&sem_fase, quarta), Some((DOM, 0)));
+    for tipo in [TipoFase::SoSimulados, TipoFase::Folga] {
+        let mut p = base.clone();
+        let conteudo = p.fases[0].clone();
+        p.fases[0].fim = SEX;
+        p.fases.push(Fase {
+            nome: String::new(),
+            inicio: SAB,
+            fim: date(2026, 12, 27),
+            tipo,
+            grade: None,
+        });
+        p.fases.push(Fase {
+            inicio: date(2026, 12, 28),
+            ..conteudo
+        });
+        // os domingos 20 e 27 são da fase; o primeiro depois dela é 3 de janeiro
+        assert_eq!(
+            proximo_livre(&p, quarta),
+            Some((date(2027, 1, 3), 0)),
+            "{tipo:?}"
+        );
+    }
+}
+
 /// Plano 5, tarefa 5: o bloco de matéria que a pessoa trocou por Livre é próximo tempo livre.
 /// No `plano(3, 4, 120)` o tempo livre automático é o bloco 2 de sábado, e a quinta-feira,
 /// bloco 1 (08:00–10:00), é de Física.

@@ -65,7 +65,7 @@ async function pelaAlca(page: Page, nome: string, opcao: string) {
   await page.keyboard.press('Enter');
 }
 
-test('arrastar a 5ª para antes da "agora" manda o começo, com a linha de onde cai, o aviso e o foco na alça', async ({ page }) => {
+test('arrastar a 5ª para antes da linha amarela manda o começo, com a linha de onde cai, o aviso e o foco na alça', async ({ page }) => {
   await abrir(page);
   const destino = await linha(page, AGORA).boundingBox();
   if (!destino) throw new Error('linha fora da tela');
@@ -328,7 +328,7 @@ test('150 abertos: com o mouse parado na borda a lista rola, e "Para o fim" most
   await expect(alca(page, ESTEQ)).toBeInViewport({ ratio: 1 });
 });
 
-test('a releitura não mexe na rolagem; outra matéria, sem "agora", abre no topo', async ({ page }) => {
+test('a releitura não mexe na rolagem; outra matéria, sem linha amarela, abre no topo', async ({ page }) => {
   await abrir(page, '?longa&abertos=60');
   await expect(linha(page, AGORA)).toBeInViewport({ ratio: 1 });
   await lista(page).evaluate((ol) => (ol.scrollTop = 900));
@@ -374,7 +374,7 @@ for (const como of ['parte', 'sumiu'] as const)
     await expect(page.getByRole('menu')).toHaveCount(0);
   });
 
-/** Arrasta Estequiometria até a "agora", sem soltar. */
+/** Arrasta Estequiometria até a linha amarela, sem soltar. */
 async function levar(page: Page) {
   const destino = await linha(page, AGORA).boundingBox();
   if (!destino) throw new Error('linha fora da tela');

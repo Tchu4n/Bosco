@@ -44,8 +44,12 @@ pub enum SituacaoNaFila {
     Marcado {
         dia: Date,
     },
-    /// O primeiro aberto com parte nem feita nem presa.
-    Agora {
+    /// A tarefa atual do Hoje é deste assunto.
+    Atual {
+        faltam: u8,
+    },
+    /// Sem tarefa atual nesta fila: o primeiro aberto com parte nem feita nem presa.
+    Proximo {
         faltam: u8,
     },
     EmParte {
@@ -79,9 +83,13 @@ pub fn configuracao(
     if plano.fases.is_empty() {
         return None;
     }
+    let atual = assunto_atual(plano, agora);
     let materia = materia
         .filter(|m| plano.materias.contains_key(m))
-        .or_else(|| materia_da_atual(plano, agora))
+        .or_else(|| {
+            let m = motor::assuntos(plano).get(&atual?)?.materia;
+            plano.materias.contains_key(&m).then_some(m)
+        })
         .or_else(|| plano.materias.keys().next().copied())?;
     let materias = plano
         .materias
@@ -104,27 +112,29 @@ pub fn configuracao(
         limite: plano.limite,
         materias,
         materia,
-        linhas: linhas(plano, plano.filas.get(&materia).map_or(&[], Vec::as_slice)),
+        linhas: linhas(
+            plano,
+            plano.filas.get(&materia).map_or(&[], Vec::as_slice),
+            atual,
+        ),
     })
 }
 
-/// A matéria da tarefa atual do Hoje, se há uma.
-fn materia_da_atual(plano: &Plano, agora: DateTime) -> Option<MateriaId> {
-    let atual = motor::hoje(plano, agora)
+/// O assunto da tarefa atual do Hoje, se há uma.
+fn assunto_atual(plano: &Plano, agora: DateTime) -> Option<AssuntoId> {
+    motor::hoje(plano, agora)
         .blocos
         .into_iter()
         .flat_map(|b| b.tarefas)
-        .find(|t| t.estado == EstadoTarefa::Atual)?;
-    motor::assuntos(plano)
-        .get(&atual.assunto)
-        .map(|a| a.materia)
-        .filter(|m| plano.materias.contains_key(m))
+        .find(|t| t.estado == EstadoTarefa::Atual)
+        .map(|t| t.assunto)
 }
 
-fn linhas(plano: &Plano, fila: &[Assunto]) -> Vec<LinhaDaFila> {
+fn linhas(plano: &Plano, fila: &[Assunto], atual: Option<AssuntoId>) -> Vec<LinhaDaFila> {
     let mut concluidas = Vec::new();
     let mut abertas = Vec::new();
-    let mut ja_tem_agora = false;
+    // só uma linha em destaque: a atual, se está nesta fila, ou a próxima
+    let mut tem_destaque = fila.iter().any(|a| Some(a.id) == atual);
     for a in fila {
         // parte feita -> o dia em que foi feita
         let feitas: BTreeMap<u8, Date> = plano
@@ -154,11 +164,15 @@ fn linhas(plano: &Plano, fila: &[Assunto]) -> Vec<LinhaDaFila> {
             .and_then(|dias| dias.into_iter().min());
         let situacao = if let Some(&dia) = concluido_em {
             SituacaoNaFila::Concluido { dia }
+        } else if Some(a.id) == atual {
+            SituacaoNaFila::Atual {
+                faltam: quantas_faltam,
+            }
         } else if let Some(dia) = marcado_para {
             SituacaoNaFila::Marcado { dia }
-        } else if !ja_tem_agora {
-            ja_tem_agora = true;
-            SituacaoNaFila::Agora {
+        } else if !tem_destaque {
+            tem_destaque = true;
+            SituacaoNaFila::Proximo {
                 faltam: quantas_faltam,
             }
         } else if feitas.is_empty() {

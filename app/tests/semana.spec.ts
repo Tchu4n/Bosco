@@ -24,6 +24,28 @@ test('arrastar a alça de terça sobre quinta abre "Aplicar a troca" para os doi
   expect(await mudancas(page)).toEqual([]);
 });
 
+test('o dia inteiro se arrasta: pelo nome, por um cartão e pelo espaço vazio', async ({ page }) => {
+  await page.goto('/exemplo-semana.html');
+  const terca = dia(page, 'Terça, 12 de janeiro');
+  const caixa = await terca.boundingBox();
+  const alvos = [
+    (alvo: Locator) => terca.getByRole('button', { name: /^Ter 12/ }).dragTo(alvo),
+    (alvo: Locator) => terca.locator('[data-cartao]').first().dragTo(alvo),
+    (alvo: Locator) => terca.dragTo(alvo, { sourcePosition: { x: 60, y: (caixa?.height ?? 0) - 12 } }),
+  ];
+  for (const arrastar of alvos) {
+    await arrastar(dia(page, 'Quinta, 14 de janeiro'));
+    await expect(janela(page)).toContainText('terça 12 ⇄ quinta 14');
+    await page.keyboard.press('Escape');
+    await expect(janela(page)).toBeHidden();
+  }
+  // o clique continua abrindo o menu do dia, e hoje não se arrasta
+  await terca.getByRole('button', { name: /^Ter 12/ }).click();
+  await expect(page.getByRole('button', { name: 'Folga' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dia(page, 'Segunda, 11 de janeiro')).not.toHaveAttribute('draggable', 'true');
+});
+
 test('soltar sobre hoje, ou sobre o próprio dia, não faz nada', async ({ page }) => {
   await page.goto('/exemplo-semana.html');
   await alca(page, 'terça, 12 de janeiro').dragTo(dia(page, 'Segunda, 11 de janeiro'));

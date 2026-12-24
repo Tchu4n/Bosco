@@ -1,6 +1,6 @@
 // Página de exemplo (exemplo-configuracao.html): o app inteiro (main.tsx) com os comandos trocados por
 // um falso (mockIPC), para o teste do Playwright chegar à Configuração pelo menu. Fica fora do app.
-// `?longa`: 40 concluídos antes do "agora", e a Física só com 60 concluídos; `?abertos=150`: mais abertos no
+// `?longa`: 40 concluídos antes da linha amarela, e a Física só com 60 concluídos; `?abertos=150`: mais abertos no
 // fim da Química; `?materias`: 18 matérias; `?nomelongo`: a matéria com um nome de 24 letras; `?parte`: o 4º
 // tem parte feita; `?recusa=codigo`: o núcleo recusa a mudança na fila; `?ianomeio`: a IA grava entre a
 // gravação da fila e a releitura. `?historico`: o Histórico já vem com 4 linhas; `?muitas`: com 64;

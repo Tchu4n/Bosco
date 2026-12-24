@@ -126,7 +126,7 @@ export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], troca
   const doDia = edicao?.menu?.dia === dia.dia ? edicao.menu.doDia : undefined;
   const trocando = edicao?.trocando?.a === dia.dia || edicao?.trocando?.b === dia.dia;
   const outros = trocaveis.filter((d) => d !== dia.dia);
-  // só o arrasto que sai de uma alça, sobre um dia trocável
+  // só o arrasto que sai de um dia, sobre um dia trocável
   const alvo = edicao &&
     dia.trocavel && {
       onDragOver: (e: DragEvent) => {
@@ -140,6 +140,20 @@ export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], troca
         if (!outros.includes(de)) return;
         e.preventDefault();
         edicao.aoTrocar(de, dia.dia);
+      },
+    };
+  // o dia inteiro se arrasta, pego por qualquer parte (a alça é só a dica e o caminho do teclado)
+  const origem = edicao &&
+    dia.trocavel &&
+    outros.length > 0 && {
+      draggable: true,
+      onDragStart: (e: DragEvent<HTMLElement>) => {
+        // o menu aberto fica fora da coluna, mas o React entrega aqui o arrasto que sai dele
+        if (e.target !== e.currentTarget) return;
+        const { left, top } = e.currentTarget.getBoundingClientRect();
+        e.dataTransfer.setData(TIPO_DO_DIA, dia.dia);
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setDragImage(e.currentTarget, e.clientX - left, e.clientY - top);
       },
     };
   const nome = (
@@ -158,6 +172,7 @@ export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], troca
       data-editando={trocando || undefined}
       aria-current={dia.hoje ? 'date' : undefined}
       {...alvo}
+      {...origem}
     >
       {edicao && dia.muda_tipo ? (
         <MenuDoDia

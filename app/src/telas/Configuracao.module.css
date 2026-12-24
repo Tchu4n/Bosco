@@ -198,7 +198,7 @@ div:has(> .grade) {
   list-style: none;
 }
 
-/* o contorno do "agora" tem 1,5 por dentro: sombra, porque o Chromium arredonda a borda para 1 */
+/* o contorno da linha amarela tem 1,5 por dentro: sombra, porque o Chromium arredonda a borda para 1 */
 .linha {
   display: flex;
   flex: none;
@@ -206,7 +206,7 @@ div:has(> .grade) {
   border-radius: 16px;
   background: var(--calendario-dia);
 
-  &[data-agora] {
+  &[data-destaque] {
     padding: 1.5px;
     box-shadow: inset 0 0 0 1.5px var(--contorno);
     background: var(--agora-fundo-bloco);

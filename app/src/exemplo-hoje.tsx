@@ -128,7 +128,7 @@ mockIPC(async (cmd, args) => {
       const [ano, mes] = [Number(a.ano), Number(a.mes)];
       const n = new Date(ano, mes, 0).getDate();
       const dia = (d: number) => `${ano}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      return { dias: Array.from({ length: n }, (_, i) => ({ dia: dia(i + 1), dourado: i + 1 === 16, hoje: dia(i + 1) === a.hoje, cores: i + 1 === 14 ? ['materia/mat'] : [] })), anterior: false, seguinte: true };
+      return { dias: Array.from({ length: n }, (_, i) => ({ dia: dia(i + 1), dourado: i + 1 === 16, hoje: dia(i + 1) === a.hoje, cores: i + 1 === 14 ? ['materia/mat'] : [] })), anterior: dia(1) > String(a.hoje), seguinte: true };
     }
     case 'bloco_cheio':
       return false;

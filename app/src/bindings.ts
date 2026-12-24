@@ -1344,17 +1344,21 @@ export type SituacaoNaFila =
 /**  O dia da última parte feita. */
 ({ Concluido: {
 	dia: string,
-} }) & { Agora?: never; EmParte?: never; Marcado?: never } | 
+} }) & { Atual?: never; EmParte?: never; Marcado?: never; Proximo?: never } | 
 /**  Todas as partes que faltam estão presas; o dia mais próximo. */
 ({ Marcado: {
 	dia: string,
-} }) & { Agora?: never; Concluido?: never; EmParte?: never } | 
-/**  O primeiro aberto com parte nem feita nem presa. */
-({ Agora: {
+} }) & { Atual?: never; Concluido?: never; EmParte?: never; Proximo?: never } | 
+/**  A tarefa atual do Hoje é deste assunto. */
+({ Atual: {
 	faltam: number,
-} }) & { Concluido?: never; EmParte?: never; Marcado?: never } | ({ EmParte: {
+} }) & { Concluido?: never; EmParte?: never; Marcado?: never; Proximo?: never } | 
+/**  Sem tarefa atual nesta fila: o primeiro aberto com parte nem feita nem presa. */
+({ Proximo: {
+	faltam: number,
+} }) & { Atual?: never; Concluido?: never; EmParte?: never; Marcado?: never } | ({ EmParte: {
 	feitos: number,
-} }) & { Agora?: never; Concluido?: never; Marcado?: never } | "Espera";
+} }) & { Atual?: never; Concluido?: never; Marcado?: never; Proximo?: never } | "Espera";
 
 /**  Ícone e cor sugeridos para uma matéria nova. */
 export type SugestaoDeMateria = {

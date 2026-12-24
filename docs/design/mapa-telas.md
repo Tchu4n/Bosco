@@ -107,9 +107,9 @@ Tela: "Configuração — filas e histórico". Regras na [spec](../specs/2026-12
 - (≠) Na coluna **Seções**, só **Cursos e filas** e **Histórico** abrem; as outras ficam apagadas, com a nota **"Em breve"**.
 - Os dois cartões ficam lado a lado, cada um rolando por dentro, também em 1280 × 720. Clicar em Histórico leva o foco ao cartão dele.
 - (≠) O título "Cursos e filas · Química" é um **botão com seta** que abre a lista de matérias. Abre na matéria da tarefa atual do Hoje; sem ela, na primeira. Matéria sem assunto: "Química ainda não tem assuntos."
-- **Linha da fila:** posição, nome, tipo e, à direita, "concluído 5 jan", "marcado para sáb 26" (quando todas as partes que faltam estão presas a um dia; mostra o da primeira), "agora · 1 bloco" (em amarelo), "1 de 3 blocos feitos" ou "2 blocos"; a data que não é deste ano leva o ano. (≠) No lugar do curso ("Ferretto") vai o **tipo** (Aula, Questões…), porque curso não existe nos dados.
-  - Concluídos primeiro, pela data em que terminaram e sem alça; depois os abertos, na ordem da fila. O número é o da linha. A tela abre com o "agora" à vista.
-  - "Agora" é o primeiro aberto com parte sem dia marcado.
+- **Linha da fila:** posição, nome, tipo e, à direita, "concluído 5 jan", "marcado para sáb 26" (quando todas as partes que faltam estão presas a um dia; mostra o da primeira), "atual · 1 bloco" ou "próximo · 1 bloco" (em amarelo), "1 de 3 blocos feitos" ou "2 blocos"; a data que não é deste ano leva o ano. (≠) No lugar do curso ("Ferretto") vai o **tipo** (Aula, Questões…), porque curso não existe nos dados.
+  - Concluídos primeiro, pela data em que terminaram e sem alça; depois os abertos, na ordem da fila. O número é o da linha. A tela abre com a linha amarela à vista.
+  - Há uma linha amarela só: "atual" é a mesma tarefa com o selo ATUAL no Hoje; sem tarefa atual nesta matéria, "próximo" é o primeiro aberto que ainda tem parte sem dia marcado. (≠) O desenho diz "agora".
   - Só assunto sem parte feita tem alça. Arrastar muda a ordem (perto da borda, a lista rola); pelo teclado, a alça abre um menu: uma acima, uma abaixo, para o começo, para o fim. "No começo" é antes de todos os abertos.
   - Reordenar grava na hora, com o aviso "Fila de Química reordenada" e Desfazer. Clicar na linha abre **Editar assunto**.
 - **Histórico:** uma linha por mudança, da mais nova para a mais velha: o que foi, quem fez (você ou IA via MCP) e quando. 50 por vez, com "Mostrar mais".
@@ -190,7 +190,7 @@ Pedido do dono: fechar todas as telas do computador. As do celular ficam fora po
   - "várias tarefas": cada tarefa tem o próprio destino (Tempo livre · Escolher dia · Fila anda), e "Para todas" aplica um destino a todas de uma vez. O aviso mostra o efeito somado.
 - **Registrar simulado:** categoria, prova, data, tempo (vem do cronômetro, se usado) e acertos por parte da categoria, com o total. "Erros por assunto" é opcional e alimenta as sugestões de revisão.
 - **Registrar lista:** lista, data, acertos, tempo e o diagnóstico calculado na hora (chip do semáforo).
-- **Semana — dois dias trocados:** depois de arrastar um dia sobre outro, os dois trocam de lugar e um toast traz Desfazer.
+- **Semana — dois dias trocados:** depois de arrastar um dia sobre outro, os dois trocam de lugar e um toast traz Desfazer. O dia se pega por qualquer parte (nome, cartão ou espaço vazio); os seis pontinhos são a dica e o caminho pelo teclado. Hoje e os dias que passaram não se arrastam.
 - **Nova atividade fixa:** nome, dias, bloco, duração e em que fases vale, com o efeito na matéria que perde o tempo.
 - **Nova categoria de lembrete:** nome e ícone; a categoria vira um filtro em Pendências.
 - **Gerar relatório:** período, o que entra (caixas), a prévia do texto, e os botões Copiar texto e Baixar arquivo. Nada sai do Bosco sem a pessoa copiar ou baixar.

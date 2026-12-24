@@ -46,9 +46,9 @@ Telas: "Configuração — filas e histórico", "… novo assunto" e "… import
 
 ### A fila
 
-- Cada linha: posição, nome, tipo e, à direita, "concluído 5 jan", "agora · 1 bloco", "1 de 3 blocos feitos" ou "2 blocos".
+- Cada linha: posição, nome, tipo e, à direita, "concluído 5 jan", "atual · 1 bloco", "próximo · 1 bloco", "1 de 3 blocos feitos" ou "2 blocos".
 - **Concluídos** aparecem primeiro, pela data em que terminaram e sem alça. Depois vêm os abertos, na ordem da fila. O número é o da linha. Um assunto pode terminar antes de outro que estava na frente (ele esperava preso num sábado, por exemplo), e nem assim a lista mistura os dois grupos.
-- **"Agora"** (em amarelo) é o primeiro aberto que ainda tem parte sem dia marcado. O que está todo preso a um dia mostra "marcado para sáb 26". A tela abre com o "agora" à vista.
+- **A linha amarela** é uma só: "atual" se a tarefa ATUAL do Hoje é desta matéria; senão "próximo", o primeiro aberto que ainda tem parte sem dia marcado (decisão do dono em 2026-12-24; antes dizia "agora"). O que está todo preso a um dia mostra "marcado para sáb 26". A tela abre com a linha amarela à vista.
 - **Arrastar** pela alça muda a ordem. **Pelo teclado**, a alça abre um menu: uma acima, uma abaixo, para o começo, para o fim. Para um salto longo, a janela de editar tem o campo "Onde entra na fila".
 - A ordem que a pessoa muda é só entre os abertos: "no começo" é antes de todos eles.
 - Reordenar grava na hora, sem janela, com o aviso "Fila de Química reordenada" e Desfazer. Não há efeito a mostrar: a quantidade de blocos é a mesma, e a data em que a matéria termina também (regra 3).

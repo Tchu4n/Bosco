@@ -314,7 +314,7 @@ pub enum MudancaNaSemana {
     TipoDoDia { dia: Date, tipo: TipoDia },
 }
 
-fn fase_de(plano: &Plano, d: Date) -> Option<&Fase> {
+pub(crate) fn fase_de(plano: &Plano, d: Date) -> Option<&Fase> {
     plano.fases.iter().find(|f| f.inicio <= d && d <= f.fim)
 }
 

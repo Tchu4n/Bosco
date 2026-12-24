@@ -24,15 +24,19 @@ Decisões que surgiram ao construir o [Plano 5](../planos/2026-12-24-configuraca
 - **O dourado volta** ao desfazer uma desmarcação: em um dia que passou, sempre; em hoje, só se nada ficou aberto.
 - **O número de um lote nunca é reusado,** mesmo depois de desfazer e gravar outra coisa: o Desfazer da tela poderia tirar uma mudança da IA.
 
+**Depois de usar o app (dono, 2026-12-24)**
+- **A linha amarela da fila diz "atual" ou "próximo", nunca "agora".** "Atual" é a mesma tarefa com o selo ATUAL no Hoje; sem ela, "próximo" é o primeiro da fila. Antes, com a tarefa do dia concluída, a fila dizia "agora" num assunto de outro dia.
+- **Na Semana, o dia se arrasta por qualquer parte,** não só pelos seis pontinhos.
+- **Trocar de mês no calendário do botão Mês desliza os dias** para o lado da seta. O mês atual fica na tela até o novo chegar; antes a janela sumia e voltava.
+- **O "Ficou de ontem" não oferece mais um dia livre de dentro de uma fase Só simulados ou Folga,** como manda o [Motor](../sistema/motor.md).
+
 **Para quem mexer nisto depois**
 - **O banco passou à versão 6.** O `bosco-mcp` antigo recusa o banco novo: a atualização troca o app e o conector juntos.
 - **Nada novo grava `CriarAssunto`:** ele fica só para ler o histórico antigo. A posição é sempre "antes de qual assunto".
 - **Antes de uma migração 6 para 7,** conferir a versão do banco dentro da gravação: um conector já aberto durante a migração continua gravando.
 
 **Em aberto, para o dono**
-- Pôr um assunto na frente da tarefa em andamento faz a Configuração mostrar esse assunto como "agora", enquanto o Hoje mostra a tarefa em andamento como atual.
 - "Tudo pode ser desfeito.", no Histórico, vem do desenho, mas há linhas com o botão apagado.
 - Criar um assunto que entra num bloco vazio de hoje não tira o dourado do dia.
-- Numa fase Só simulados ou Folga, o "Ficou de ontem" oferece como tempo livre um domingo de dentro da fase, contra a regra do [Motor](../sistema/motor.md). Já era assim antes deste plano.
 
 Related: [Plano 5](../planos/2026-12-24-configuracao-filas.md) · [Spec](../specs/2026-12-24-configuracao-filas-design.md) · [Fatia 3, a Semana](2026-12-23-fatia-3-a-semana.md) · [Operações, desfazer e IA](../sistema/operacoes-desfazer-ia.md) · [Dia e tarefas](../sistema/dia-e-tarefas.md)

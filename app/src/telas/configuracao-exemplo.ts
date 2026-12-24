@@ -20,7 +20,7 @@ export const configuracaoExemplo: Configuracao_Serialize = {
   linhas: [
     linha(1, 'Matéria, corpo e objeto', 1, { Concluido: { dia: '2027-01-05' } }),
     linha(2, 'Mudanças de fase de agregação', 1, { Concluido: { dia: '2027-01-07' } }),
-    linha(3, 'Substâncias e misturas', 1, { Agora: { faltam: 1 } }),
+    linha(3, 'Substâncias e misturas', 1, { Proximo: { faltam: 1 } }),
     linha(4, 'Gráficos de mudança de fase', 1, 'Espera'),
     linha(5, 'Separação de misturas 1, 2 e 3', 2, 'Espera'),
     linha(6, 'Estequiometria', 4, 'Espera'),

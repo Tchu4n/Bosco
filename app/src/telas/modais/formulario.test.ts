@@ -46,7 +46,7 @@ describe('formulário do Novo assunto', () => {
 });
 
 const linha = (assunto: number, nome: string, situacao: LinhaDaFila['situacao'] = 'Espera'): LinhaDaFila => ({ assunto, nome, tipo: 'Aula', blocos: 1, situacao, minimo_de_blocos: 1, solto: true });
-const fila = [linha(1, 'Mol', { Concluido: { dia: '2027-01-05' } }), linha(2, 'Gases', { Agora: { faltam: 1 } }), linha(3, 'Soluções'), linha(4, 'Estequiometria')];
+const fila = [linha(1, 'Mol', { Concluido: { dia: '2027-01-05' } }), linha(2, 'Gases', { Proximo: { faltam: 1 } }), linha(3, 'Soluções'), linha(4, 'Estequiometria')];
 
 describe('onde entra na fila', () => {
   it('No fim, No começo e "Depois de" para cada aberto, menos o próprio', () => {
