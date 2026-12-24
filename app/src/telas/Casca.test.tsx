@@ -3,12 +3,12 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CalendarioDoMes } from '../componentes/CalendarioDoMes';
-import { Casca } from './Casca';
+import { Casca, CascaView } from './Casca';
 import { Hoje } from './Hoje';
 import { hojeExemplo } from './hoje-exemplo';
 import { HojeVazio } from './HojeVazio';
 
-// Sem jsdom: a Casca é função pura; o teste desce pela árvore.
+// Sem jsdom: a CascaView é função pura; o teste desce pela árvore.
 type El = ReactElement<Record<string, unknown>>;
 function achar(no: ReactNode, aceita: (e: El) => boolean, achados: El[] = []) {
   if (Array.isArray(no)) no.forEach((n) => achar(n as ReactNode, aceita, achados));
@@ -25,7 +25,7 @@ const item = (arvore: ReactNode, rotulo: string) => {
   return achado;
 };
 const marcados = (arvore: ReactNode) => itens(arvore).filter((e) => e.props.active === true);
-const casca = (extra: Partial<Parameters<typeof Casca>[0]> = {}) => Casca({ pilulas: [], naoLidas: 0, ...extra });
+const casca = (extra: Partial<Parameters<typeof CascaView>[0]> = {}) => CascaView({ pilulas: [], naoLidas: 0, recolhido: false, aoRecolher: vi.fn(), ...extra });
 
 describe('Casca: o menu', () => {
   it('sem ativo, Hoje fica marcado: anel adesivo e aria-current="page", só nele', () => {

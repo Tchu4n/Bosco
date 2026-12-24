@@ -1,4 +1,5 @@
-import { Alert, AppShell, Badge, Indicator, NavLink, ScrollArea, Text } from '@mantine/core';
+import { Alert, AppShell, Badge, Indicator, NavLink, ScrollArea, Text, Tooltip } from '@mantine/core';
+import { useLocalStorage } from '@mantine/hooks';
 import {
   ArrowUUpLeftIcon,
   ArrowUUpRightIcon,
@@ -74,39 +75,49 @@ type Props = {
   children?: ReactNode;
 };
 
-/** A casca das telas: menu lateral, barra superior e a coluna central de 920 (ou larga). */
-export function Casca({ pilulas, naoLidas, atalhos = true, acoes, ativo = 'Hoje', aoNavegar, aoEscolherDia, larga, aoDesfazer, aoRefazer, aviso, children }: Props) {
+/** A casca das telas. O menu recolhido vale para todas e fica guardado neste computador, fora do Desfazer: não muda o plano. */
+export function Casca(props: Props) {
+  const [recolhido, setRecolhido] = useLocalStorage({ key: 'bosco.menu-recolhido', defaultValue: false, getInitialValueInEffect: false });
+  return <CascaView {...props} recolhido={recolhido} aoRecolher={() => setRecolhido(!recolhido)} />;
+}
+
+/** Menu lateral, barra superior e a coluna central de 920 (ou larga). */
+export function CascaView({ recolhido, aoRecolher, pilulas, naoLidas, atalhos = true, acoes, ativo = 'Hoje', aoNavegar, aoEscolherDia, larga, aoDesfazer, aoRefazer, aviso, children }: Props & { recolhido: boolean; aoRecolher: () => void }) {
   return (
-    <AppShell navbar={{ width: 232, breakpoint: 0 }} withBorder={false}>
-      <AppShell.Navbar className={c.menu}>
+    // sem transição: o Mantine só anima o conteúdo, não a largura do menu, e os dois se separariam
+    <AppShell navbar={{ width: recolhido ? 72 : 232, breakpoint: 0 }} transitionDuration={0} withBorder={false}>
+      <AppShell.Navbar className={c.menu} data-recolhido={recolhido || undefined}>
         <div className={c.marca} data-tauri-drag-region>
-          <div>
-            <Text className={c.logo}>Bosco</Text>
-            <Text className={c.lema}>Tudo por amor, nada por força.</Text>
-          </div>
-          <BotaoRedondo rotulo="Recolher o menu" Icone={ListIcon} icone={24} />
+          {!recolhido && (
+            <div>
+              <Text className={c.logo}>Bosco</Text>
+              <Text className={c.lema}>Tudo por amor, nada por força.</Text>
+            </div>
+          )}
+          <BotaoRedondo rotulo={recolhido ? 'Abrir o menu' : 'Recolher o menu'} Icone={ListIcon} icone={24} aoClicar={aoRecolher} />
         </div>
         <nav className={c.itens}>
           {menu.map(([rotulo, Icone]) => (
-            <NavLink
-              key={rotulo}
-              href="#"
-              label={rotulo}
-              active={rotulo === ativo}
-              aria-current={rotulo === ativo ? 'page' : undefined}
-              onClick={
-                navegavel(rotulo)
-                  ? (e: { preventDefault: () => void }) => {
-                      e.preventDefault();
-                      aoNavegar?.(rotulo);
-                    }
-                  : undefined
-              }
-              leftSection={<Icone size={22} />}
-              className={[c.item, rotulo === ativo ? a.adesivo : undefined].filter(Boolean).join(' ')}
-              classNames={{ label: c.itemRotulo, section: c.itemIcone }}
-              vars={() => ({ root: { '--nl-bg': 'var(--fundo-superficie)', '--nl-color': 'var(--texto-primario)', '--nl-hover': 'transparent' }, children: {} })}
-            />
+            <Tooltip key={rotulo} label={rotulo} position="right" disabled={!recolhido} events={{ hover: true, focus: true, touch: false }}>
+              <NavLink
+                href="#"
+                label={rotulo}
+                active={rotulo === ativo}
+                aria-current={rotulo === ativo ? 'page' : undefined}
+                onClick={
+                  navegavel(rotulo)
+                    ? (e: { preventDefault: () => void }) => {
+                        e.preventDefault();
+                        aoNavegar?.(rotulo);
+                      }
+                    : undefined
+                }
+                leftSection={<Icone size={22} />}
+                className={[c.item, rotulo === ativo ? a.adesivo : undefined].filter(Boolean).join(' ')}
+                classNames={{ label: c.itemRotulo, section: c.itemIcone }}
+                vars={() => ({ root: { '--nl-bg': 'var(--fundo-superficie)', '--nl-color': 'var(--texto-primario)', '--nl-hover': 'transparent' }, children: {} })}
+              />
+            </Tooltip>
           ))}
         </nav>
         <div className={c.historico}>

@@ -8,6 +8,15 @@ test('Hoje fica fiel ao FigCraft', async ({ page }) => {
   await expect(page).toHaveScreenshot('Hoje.png', { maxDiffPixelRatio: 0.02 });
 });
 
+// O menu recolhido: 72 de largura, só os ícones, e o Desfazer sobre o Refazer.
+test('Hoje — menu recolhido fica fiel ao FigCraft', async ({ page }) => {
+  await page.goto('/exemplo.html');
+  await page.getByRole('button', { name: 'Recolher o menu' }).click();
+  await page.mouse.move(700, 180); // longe do botão e dos cartões: sem o hover
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page).toHaveScreenshot('hoje-recolhido.png', { maxDiffPixelRatio: 0.02 });
+});
+
 // Plano 3, tarefa 7: às 14:05 a manhã não terminou. A faixa de Revisão sugerida e o sino vêm de
 // outras fatias, mas o exemplo os desenha como a imagem; sem `mask`, porque o Playwright só
 // mascara a captura e a referência (cópia do design) não tem como ser mascarada igual.

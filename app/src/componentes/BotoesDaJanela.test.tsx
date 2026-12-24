@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Rascunho_Serialize } from '../bindings';
 import { Assistente } from '../telas/assistente/Assistente';
-import { Casca } from '../telas/Casca';
+import { CascaView } from '../telas/Casca';
 import { BotoesDaJanela, BotoesView } from './BotoesDaJanela';
 
 vi.mock('@tauri-apps/api/window', () => ({
@@ -60,7 +60,7 @@ describe('BotoesDaJanela', () => {
 
 describe('Casca', () => {
   it('a barra de pílulas e o topo do menu são área de arrastar; botões e pílulas dentro não', () => {
-    const arvore = Casca({ pilulas: [['Semana', (() => null) as never]], naoLidas: 0 });
+    const arvore = CascaView({ pilulas: [['Semana', (() => null) as never]], naoLidas: 0, recolhido: false, aoRecolher: vi.fn() });
     const areas = achar(arvore, (e) => 'data-tauri-drag-region' in e.props);
     expect(areas.map((e) => e.type)).toEqual(['div', 'header']);
     const dentro = areas.flatMap((a) => achar(a.props.children as ReactNode, (e) => 'data-tauri-drag-region' in e.props));

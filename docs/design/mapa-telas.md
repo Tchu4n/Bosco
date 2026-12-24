@@ -10,6 +10,7 @@ Regras que cada tela fixou. Este mapa é vivo: cada tarefa do plano acrescenta a
 
 ## Menu
 - O item do menu se chama **Planejamento** (ícone `flag-banner`) e fica entre Calendário e Pendências. A escolha do nome foi do dono, em 2026-12-12.
+- O botão do topo do menu o recolhe (só os ícones, com o nome no tooltip) e o abre de novo. A escolha vale para todas as telas e fica guardada no computador, fora do Desfazer. Tela: "Hoje — menu recolhido". Pedido do dono em 2026-12-24, para dar mais espaço ao conteúdo.
 - O item tem a troca **Metas | Fases**, no mesmo padrão da troca Semana/Mês/Ano do Calendário.
 - O popup "Metas" do Hoje continua e mostra só as metas da semana.
 

@@ -12,7 +12,7 @@ import { DiaDaSemana } from '../componentes/DiaDaSemana';
 import { MenuDaCelula } from '../componentes/MenuDaCelula';
 import { AlcaDoDia, MenuDoDia } from '../componentes/MenuDoDia';
 import { Selo } from '../componentes/Selo';
-import { Casca } from './Casca';
+import { Casca, CascaView } from './Casca';
 import { Semana } from './Semana';
 import { diaDeEstudo, semanaExemplo } from './semana-exemplo';
 
@@ -22,7 +22,8 @@ type El = ReactElement<Record<string, unknown>>;
 const ABRIR = new Set<unknown>([Casca, DiaDaSemana, MenuDaCelula, MenuDoDia, AlcaDoDia]);
 // o `title` só no Alert: no nome cortado da matéria ele é a dica do hover, que repetiria o texto
 const filhos = (e: El): ReactNode[] =>
-  ABRIR.has(e.type) ? [(e.type as (p: unknown) => ReactNode)(e.props)] : (e.type === Alert ? ['title', 'children'] : ['children', 'label']).map((p) => e.props[p] as ReactNode);
+  // a Casca só guarda se o menu está recolhido; a parte pura é a CascaView
+  ABRIR.has(e.type) ? [((e.type === Casca ? CascaView : e.type) as (p: unknown) => ReactNode)(e.props)] : (e.type === Alert ? ['title', 'children'] : ['children', 'label']).map((p) => e.props[p] as ReactNode);
 function achar(no: ReactNode, aceita: (e: El) => boolean, achados: El[] = []): El[] {
   if (Array.isArray(no)) no.forEach((n) => achar(n as ReactNode, aceita, achados));
   else if (isValidElement<Record<string, unknown>>(no)) {
@@ -64,7 +65,7 @@ describe('Semana: a barra', () => {
     expect(ano?.props['data-disabled']).toBe(true);
     expect(ano?.props.disabled).toBeUndefined();
     expect(typeof ano?.props.onClick).toBe('function');
-    const dica = achar(arvore, (e) => e.type === Tooltip)[0];
+    const dica = achar(arvore, (e) => e.type === Tooltip && e.props.children === ano)[0];
     expect(dica.props.label).toBe('Em breve');
     expect(dica.props.events).toEqual({ hover: true, focus: true, touch: false }); // abre também com o foco do teclado
     expect(dica.props.children).toBe(ano);
