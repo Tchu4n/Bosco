@@ -114,7 +114,7 @@ export function CascaView({ recolhido, aoRecolher, pilulas, naoLidas, atalhos = 
                 }
                 leftSection={<Icone size={22} />}
                 className={[c.item, rotulo === ativo ? a.adesivo : undefined].filter(Boolean).join(' ')}
-                classNames={{ label: c.itemRotulo, section: c.itemIcone }}
+                classNames={{ body: c.itemCorpo, label: c.itemRotulo, section: c.itemIcone }}
                 vars={() => ({ root: { '--nl-bg': 'var(--fundo-superficie)', '--nl-color': 'var(--texto-primario)', '--nl-hover': 'transparent' }, children: {} })}
               />
             </Tooltip>
