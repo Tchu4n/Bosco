@@ -52,8 +52,9 @@ export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto,
     </button>
   );
   return (
+    // sem espaço abaixo nem acima da célula, o menu desliza por cima dela (`crossAxis`) para caber na janela
     // a escolha abre a janela, que leva o foco; só o Esc e o clique fora devolvem o foco à célula
-    <Popover opened={aberto} onChange={(o) => !o && aoFechar()} position="bottom-start" offset={8} withArrow={false} closeOnEscape trapFocus returnFocus={!editando} classNames={{ dropdown: c.menu }}>
+    <Popover opened={aberto} onChange={(o) => !o && aoFechar()} position="bottom-start" offset={8} width={300} middlewares={{ shift: { crossAxis: true } }} withArrow={false} closeOnEscape trapFocus returnFocus={!editando} classNames={{ dropdown: c.menu }}>
       <Popover.Target>
         <div
           role="button"

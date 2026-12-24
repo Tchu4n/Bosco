@@ -483,7 +483,7 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
 ### Tarefa 11: fechar a fatia
 
 - [x] Revisão final da branch inteira (subagent-driven-development, `references/final-review.md`), com `ponytail:ponytail-review` e `security-review`.
-- [ ] O CI verde no Ubuntu e no Windows, e o instalador gerado.
+- [x] O CI verde no Ubuntu e no Windows, e o instalador gerado.
 - [x] Conferir que `docs/sistema/` (atualizado na tarefa 0) bate com o que foi entregue.
 - [ ] O dono confere a olho, no Linux, contra as imagens: "Semana — dia cheio"; o dia de folga e os dias da reta final; o arrastar com o mouse; o menu da célula e o alvo do bloco vazio; a Semana sem Metas, com e sem o cartão; e a Semana em 1280 × 720 e em 4K com escala de 150%.
 - [ ] **No Windows, antes da cliente** (D5): o arrasto de dia com o mouse, um arquivo solto do Explorador (nada acontece) e o arrastar da janela pela barra. O resultado vai no pull request.

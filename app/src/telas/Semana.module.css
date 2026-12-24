@@ -361,7 +361,8 @@
 
 /* O menu da célula, como em "Configuração — grade, escolher célula". */
 .menu {
-  width: 300px;
+  max-height: calc(100vh - 10px);
+  overflow-y: auto;
   padding: 14px 16px 12px;
   border: 0;
   border-radius: 16px;

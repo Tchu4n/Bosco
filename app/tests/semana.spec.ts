@@ -119,7 +119,22 @@ test('os menus do dia, da troca e da célula nunca ficam abertos juntos', async 
   await expect(abertos).toHaveCount(1);
   await page.getByRole('button', { name: 'Manhã: Matemática, Porcentagem' }).click();
   await expect(page.getByRole('dialog')).toContainText('Terça · Manhã');
+  await expect(page.getByRole('dialog')).toHaveCSS('width', '300px'); // o Popover sem `width` se estica até caber tudo numa linha
   await expect(abertos).toHaveCount(1);
+});
+
+test('em 1280 × 720 o menu da célula cabe inteiro na janela, em qualquer bloco', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/exemplo-semana.html');
+  const celulas = dia(page, 'Terça, 12 de janeiro').locator('[data-celula][aria-label*=": "]');
+  await expect(celulas).toHaveCount(3);
+  for (const celula of await celulas.all()) {
+    await celula.click();
+    await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: /^Livre/ })).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
 });
 
 test('em 1280 × 720 a Semana cabe na largura, e nenhum cartão sai da sua coluna', async ({ page }) => {
