@@ -14,9 +14,11 @@ type Dependencias = {
   focarHoje: () => void;
   /** Fecha o aviso da marcação no Hoje. */
   fecharAviso: () => void;
+  /** Faz a próxima releitura consultar o "Ficou de ontem" de novo. */
+  perguntarDeNovo: () => void;
 };
 
-export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, focarHoje, fecharAviso }: Dependencias) {
+export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, focarHoje, fecharAviso, perguntarDeNovo }: Dependencias) {
   // o aviso do Hoje fica para trás: na volta, o Desfazer dele desfaria o que foi gravado na Semana
   const mostrarSemana = () => {
     fecharAviso();
@@ -54,14 +56,17 @@ export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, foca
       loja.tirarCartao();
       return refazer();
     },
-    /** O desfazer e o refazer da Semana: relê também o Hoje, cuja situação diz se há plano. */
+    /** O desfazer e o refazer da Semana: relê também o Hoje, cuja situação diz se há plano; desfazer o
+     *  "Ficou de ontem" traz a janela de volta, como no Hoje. */
     async voltarNaSemana(qual: 'desfazer' | 'refazer') {
       await loja.voltar(qual);
+      perguntarDeNovo();
       await reler();
     },
     /** Uma mudança aplicada na Semana: o cartão e a semana relida, e também o Hoje, pelo mesmo caminho do desfazer. */
     async reorganizada(...textos: Parameters<LojaDaSemana['reorganizada']>) {
       await loja.reorganizada(...textos);
+      perguntarDeNovo();
       await reler();
     },
   };

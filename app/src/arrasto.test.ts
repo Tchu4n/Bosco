@@ -4,8 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { recusarArrastos, TIPO_DO_DIA } from './arrasto';
 
 /** Dispara o evento num documento falso com a recusa ligada, com os tipos que o arrasto carrega. */
-function disparar(evento: 'dragover' | 'drop', types: string[]) {
+function disparar(evento: 'dragover' | 'drop', types: string[], aceito = false) {
   const documento = new EventTarget();
+  // a coluna aceita antes de o evento chegar ao documento
+  if (aceito) documento.addEventListener(evento, (e) => e.preventDefault());
   recusarArrastos(documento);
   const dataTransfer = { types, dropEffect: 'copy' };
   const e = Object.assign(new Event(evento, { cancelable: true }), { dataTransfer });
@@ -19,10 +21,14 @@ describe('recusarArrastos (D5)', () => {
     expect(disparar('dragover', ['Files'])).toEqual({ recusado: true, dropEffect: 'none' });
   });
 
-  it('texto ou link arrastado também é recusado; o dia que sai da alça, não', () => {
+  it('texto ou link arrastado também é recusado, mesmo com o tipo do dia junto', () => {
     expect(disparar('drop', ['text/uri-list', 'text/plain']).recusado).toBe(true);
-    expect(disparar('dragover', [TIPO_DO_DIA])).toEqual({ recusado: false, dropEffect: 'copy' });
-    expect(disparar('drop', [TIPO_DO_DIA]).recusado).toBe(false);
+    expect(disparar('dragover', [TIPO_DO_DIA, 'text/uri-list'])).toEqual({ recusado: true, dropEffect: 'none' });
+    expect(disparar('drop', [TIPO_DO_DIA, 'Files']).recusado).toBe(true);
+  });
+
+  it('o arrasto que uma coluna já aceitou fica como está', () => {
+    expect(disparar('dragover', [TIPO_DO_DIA], true).dropEffect).toBe('copy');
   });
 
   it('a janela do Tauri deixa o arrasto para a página (no Windows, o WebView o engoliria)', () => {

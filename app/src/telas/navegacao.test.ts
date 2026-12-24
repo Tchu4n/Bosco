@@ -15,6 +15,7 @@ function montar() {
     setAberta: vi.fn((item: string) => void ordem.push(`aberta ${item}`)),
     focarHoje: vi.fn(() => void ordem.push('focarHoje')),
     fecharAviso: vi.fn(),
+    perguntarDeNovo: vi.fn(() => void ordem.push('perguntarDeNovo')),
   };
   return { nav: criarNavegacao(deps), ordem, ...deps };
 }
@@ -59,17 +60,17 @@ describe('criarNavegacao', () => {
     expect(ordem).toEqual(['tirarCartao', 'desfazer', 'tirarCartao', 'refazer']);
   });
 
-  it('o desfazer e o refazer da Semana relêem também o Hoje (o "sem plano" do App)', async () => {
+  it('o desfazer e o refazer da Semana relêem também o Hoje, com o "Ficou de ontem" consultado de novo depois de gravar', async () => {
     const { nav, ordem } = montar();
     await nav.voltarNaSemana('desfazer');
     await nav.voltarNaSemana('refazer');
-    expect(ordem).toEqual(['voltar desfazer', 'reler', 'voltar refazer', 'reler']);
+    expect(ordem).toEqual(['voltar desfazer', 'perguntarDeNovo', 'reler', 'voltar refazer', 'perguntarDeNovo', 'reler']);
   });
 
   it('depois de aplicar na Semana: o cartão, a semana relida e também o Hoje (a gravação desta conexão não muda versao_dados)', async () => {
     const { nav, ordem } = montar();
     await nav.reorganizada('Terça à tarde virou Física só nesta semana: Nenhuma matéria mudou de data.');
-    expect(ordem).toEqual(['reorganizada Terça à tarde virou Física só nesta semana: Nenhuma matéria mudou de data.', 'reler']);
+    expect(ordem).toEqual(['reorganizada Terça à tarde virou Física só nesta semana: Nenhuma matéria mudou de data.', 'perguntarDeNovo', 'reler']);
   });
 
   it('o texto do toast vai junto com o do cartão', async () => {

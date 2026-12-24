@@ -14,7 +14,7 @@ Um plano por fatia de trabalho, na ordem em que foram feitos. Cada um tem tarefa
 - [Prompt: registro de erros](2026-12-18-prompt-log-de-erros.md): o prompt usado para o log de erros (feito no Plano 1)
 - [Plano 2: fatia 1, do Hoje vazio ao dia](2026-12-18-fatia-1-do-hoje-vazio-ao-dia.md): concluído em 2026-12-20 (PR #2), testado na máquina da cliente
 - [Plano 3: fatia 2, o dia se reorganiza](2026-12-20-fatia-2-o-dia-se-reorganiza.md): concluído em 2026-12-23 (PR #3), testado na máquina da cliente
-- [Plano 4: fatia 3, a semana](2026-12-22-fatia-3-a-semana.md): aprovado em 2026-12-22
+- [Plano 4: fatia 3, a semana](2026-12-22-fatia-3-a-semana.md): implementado em 2026-12-23; falta o dono conferir no Linux, no Windows e na máquina da cliente
 - [Análise crítica do Plano 4](2026-12-22-analise-do-plano-4.md): achados e correções já aplicados no rascunho, em 2026-12-22
 
 Related: [Índice](../INDEX.md) · [Workflow](../workflow.md)

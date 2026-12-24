@@ -28,6 +28,25 @@ test('soltar sobre hoje, ou sobre o próprio dia, não faz nada', async ({ page 
   await expect(janela(page)).toBeHidden();
 });
 
+test('um arrasto forjado, com o tipo do dia e um valor desconhecido, é recusado e não abre a janela', async ({ page }) => {
+  await page.goto('/exemplo-semana.html');
+  const soltar = (alvo: Locator) =>
+    alvo.evaluate((el) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.setData('application/x-bosco-dia', 'x"]');
+      dataTransfer.setData('text/uri-list', 'https://example.com/');
+      const e = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer });
+      el.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+  // na coluna e fora dela: recusado, senão o WebView abriria o link
+  expect(await soltar(dia(page, 'Quinta, 14 de janeiro'))).toBe(true);
+  await expect(janela(page)).toBeHidden();
+  expect(await soltar(page.locator('body'))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(dia(page, 'Quinta, 14 de janeiro')).toBeVisible();
+});
+
 test('a troca pelo teclado: Enter na alça, escolher quinta, Aplicar; o toast desfaz', async ({ page }) => {
   await page.goto('/exemplo-semana.html');
   await expect(page.getByRole('button', { name: /^Trocar segunda/ })).toHaveCount(0); // hoje

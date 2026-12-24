@@ -13,7 +13,7 @@ tags: [sistema, glossario]
 | **Fase** | Trecho do plano com tipo próprio (Conteúdo, Só simulados, Folga); muda o que quiser e herda o resto da anterior. |
 | **Reta final** | Uma fase do tipo Só simulados, antes da data limite. Opcional. |
 | **Evento** | Data com nome (prova, entrega, inscrição), do plano todo ou de uma matéria. |
-| **Próximo evento relevante** | A reta final, se existir; senão a data limite. Referência das previsões e das pílulas "N semanas até…". |
+| **Próximo evento relevante** | A reta final que ainda não começou; senão a data limite. Referência das previsões e das pílulas "N semanas até…". |
 | **Tempo livre planejado** | Horas por período que o motor deixa sem assunto novo; absorve atrasos antes de empurrar a fila. Ver **tempo livre**. |
 | **Bloco** | Faixa de horário do dia (ex.: Manhã 06:00–10:50). Quantidade e horários configuráveis. |
 | **Grade semanal** | O que cada célula (dia × bloco) recebe: matéria, atividade fixa, revisão, simulado ou livre. Pertence a uma fase. |

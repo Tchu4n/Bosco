@@ -238,13 +238,16 @@ export function usarHoje() {
     return () => clearInterval(id);
   }, [reler]);
 
+  const perguntarDeNovo = useCallback(() => {
+    diaConsultado.current = undefined;
+  }, []);
   // a gravação desta conexão não muda `versao_dados`: relê na hora. A falha da gravação
   // sobrevive à releitura (que apaga `erro`) e fica na tela.
   const voltar = useCallback(
     async (comando: () => Promise<boolean>) => {
       setAviso(undefined);
       versaoDoAviso.current = undefined;
-      diaConsultado.current = undefined; // Desfazer o "Ficou de ontem" traz a janela de volta
+      perguntarDeNovo(); // Desfazer o "Ficou de ontem" traz a janela de volta
       let falha: string | undefined;
       try {
         await comando();
@@ -254,7 +257,7 @@ export function usarHoje() {
       await reler();
       if (falha) setErro(falha);
     },
-    [reler],
+    [reler, perguntarDeNovo],
   );
   const desfazer = useCallback(() => voltar(commands.desfazer), [voltar]);
   const refazer = useCallback(() => voltar(commands.refazer), [voltar]);
@@ -300,5 +303,5 @@ export function usarHoje() {
   const fecharCompleto = useCallback(() => setCompleto(undefined), []);
   const fecharFicou = useCallback(() => setFicou(undefined), []);
 
-  return { hoje: lido.hoje, dia: lido.dia, agora: lido.agora, carregado, erro, aviso, fecharAviso, arrasto: fila[0], prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, desfazer, refazer, reler };
+  return { hoje: lido.hoje, dia: lido.dia, agora: lido.agora, carregado, erro, aviso, fecharAviso, arrasto: fila[0], prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, desfazer, refazer, reler, perguntarDeNovo };
 }

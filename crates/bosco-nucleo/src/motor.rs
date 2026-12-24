@@ -486,8 +486,9 @@ fn planejados(
 /// estudo (`dia_de_estudo`) e fora dos dias especiais: as que recebem assunto e as que o tempo
 /// livre deixa livres. A ordem é a do encaixe: por dia e bloco, salvo na semana do `desde` de
 /// uma troca, em que o dia trocado vai na vez do dia de onde veio (D4). O tempo livre da semana
-/// perde os minutos dos blocos de matéria sem feita de cada dia de folga e os dos blocos de
-/// matéria que uma mudança de célula trocou para Livre (D3, D6).
+/// perde os minutos dos blocos de matéria que uma mudança de célula trocou para Livre, nos dias
+/// normais, e os dos blocos de matéria sem feita de cada dia de folga, os trocados para Livre
+/// inclusive (D3, D6).
 #[allow(clippy::type_complexity)] // par usado só aqui e em `livres_da_semana`; um tipo nomeado não clareia
 fn celulas_da_semana(
     plano: &Plano,
@@ -511,8 +512,10 @@ fn celulas_da_semana(
             Some(TipoDia::Folga) => {
                 // shortcut: "bloco com feita" é o bloco em que a feita foi marcada, não o planejado (uma Atrasada da manhã feita à tarde poupa a tarde); trocar por `planejados` se o dono quiser o bloco planejado.
                 gasto += materias
-                    .filter(|(b, _)| !plano.feitas.iter().any(|t| t.dia == dia && t.bloco == *b))
-                    .map(|(b, _)| minutos(b))
+                    .map(|(b, _)| b)
+                    .chain(montado.livres.iter().copied())
+                    .filter(|b| !plano.feitas.iter().any(|t| t.dia == dia && t.bloco == *b))
+                    .map(minutos)
                     .sum::<u32>();
             }
             Some(_) => {}

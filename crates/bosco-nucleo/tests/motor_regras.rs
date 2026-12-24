@@ -821,6 +821,34 @@ mod semana {
     }
 
     #[test]
+    fn livre_e_depois_folga_gasta_como_so_folga() -> R {
+        let sab = d(2027, 1, 16);
+        let mut so_folga = semana()?;
+        so_folga.tempo_livre_minutos_semana = 600;
+        sabado_como(&mut so_folga, TipoDia::Folga);
+        let mut livre_e_folga = so_folga.clone();
+        livre_e_folga.mudancas = vec![MudancaNaGrade::Celula {
+            desde: sab,
+            ate: Ate::Dia(sab),
+            bloco: MANHA,
+            conteudo: Conteudo::Livre,
+        }];
+        assert_eq!(livres(&livre_e_folga), livres(&so_folga));
+
+        // a feita no bloco também conta igual: ele não gasta o tempo livre
+        let feita = Tarefa {
+            dia: sab,
+            bloco: MANHA,
+            assunto: AssuntoId(1010),
+            parte: 1,
+        };
+        so_folga.feitas.push(feita);
+        livre_e_folga.feitas.push(feita);
+        assert_eq!(livres(&livre_e_folga), livres(&so_folga));
+        Ok(())
+    }
+
+    #[test]
     fn livre_gasta_o_tempo_livre() -> R {
         let (sex, sab) = (d(2027, 1, 15), d(2027, 1, 16));
         let mut plano = com(vec![MudancaNaGrade::Celula {

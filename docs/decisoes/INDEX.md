@@ -19,3 +19,4 @@ Uma nota por decisão, nomeada `AAAA-MM-DD-assunto.md`. Uma decisão nunca é ed
 - [Um bloco, uma matéria](2026-12-20-um-bloco-uma-materia.md): o motor não muda; ajuda no passo 4; pedido da barra de título
 - [Fatia 2, o dia se reorganiza](2026-12-21-fatia-2-o-dia-se-reorganiza.md): fatia dividida; tarefa presa, dourado e dia respondido no banco; arrasto calculado; Ficou de ontem; barra de título
 - [A Semana — respostas do dono](2026-12-22-semana-respostas-do-dono.md): troca de qualquer dia com as três opções e os assuntos junto; daqui pra frente até o fim; fim de fase móvel; folga gasta o tempo livre
+- [Fatia 3, a Semana](2026-12-23-fatia-3-a-semana.md): a tarefa em andamento fica no bloco; "nada a fazer" não grava; o que cuidar no Histórico, na Configuração e no Planejamento

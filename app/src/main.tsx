@@ -23,7 +23,7 @@ const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function App() {
   const estado = usarHoje();
-  const { hoje, carregado, erro, desfazer, refazer, reler, fecharAviso } = estado;
+  const { hoje, carregado, erro, desfazer, refazer, reler, fecharAviso, perguntarDeNovo } = estado;
   // O rascunho do assistente: `lido` espera a primeira resposta de `rascunho()` (o cartão do Hoje vazio
   // depende dele); `assistente` é o rascunho com que o assistente está aberto.
   const [rascunho, setRascunho] = useState<{ lido: boolean; valor?: Rascunho_Serialize }>({ lido: false });
@@ -43,8 +43,8 @@ function App() {
     if (focoNoHoje > 0) tituloDoHoje.current?.focus();
   }, [focoNoHoje]);
   const nav = useMemo(
-    () => criarNavegacao({ loja: semana, reler, desfazer, refazer, setAberta, focarHoje: () => setFocoNoHoje((n) => n + 1), fecharAviso }),
-    [semana, reler, desfazer, refazer, fecharAviso],
+    () => criarNavegacao({ loja: semana, reler, desfazer, refazer, setAberta, focarHoje: () => setFocoNoHoje((n) => n + 1), fecharAviso, perguntarDeNovo }),
+    [semana, reler, desfazer, refazer, fecharAviso, perguntarDeNovo],
   );
 
   // O rascunho só importa sem plano. Lê uma vez; ao sair do assistente o app já tem o rascunho gravado.

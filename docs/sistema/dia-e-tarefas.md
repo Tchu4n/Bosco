@@ -83,7 +83,7 @@ Decisão do dono em 2026-12-14. Tela: "Hoje — ficou de ontem".
   - **Num dia que eu escolher:** dia e bloco escolhidos pela pessoa;
   - **A fila anda:** volta para o início da fila da matéria, e a previsão da matéria recua.
 - Conta como aberta o que o motor punha naquele dia, mais as tarefas presas a ele, menos o que foi feito, em todos os dias depois do último já respondido (sem resposta nenhuma, só ontem; no máximo os últimos 14 dias). Decisão D4 do Plano 3.
-- Marcar uma tarefa ou criar assunto, quando nenhum dia passado ficou aberto, grava no mesmo lote que os dias até ontem estão respondidos: um assunto criado depois nunca aparece aberto num dia que já passou.
+- Marcar uma tarefa, criar assunto ou mudar a Semana, quando nenhum dia passado ficou aberto, grava no mesmo lote que os dias até ontem estão respondidos: um assunto criado depois nunca aparece aberto num dia que já passou, e o dia que passou não ganha tarefa aberta quando o tempo livre muda de lugar.
 - O próximo tempo livre é o primeiro bloco liberado pelo tempo livre, de agora em diante e ainda não terminado, ou o primeiro bloco de um dia fora dos dias de estudo, o que vier antes. Uma tarefa presa num dia fora dos dias de estudo aparece no Hoje desse dia.
 - "Num dia que eu escolher" vale de hoje até a data limite, sem os blocos de hoje que já acabaram (ficam desabilitados); se o bloco já tem tarefa, aparece um aviso vermelho e a escolha continua possível.
 - O aviso Info só mostra o efeito que o núcleo calculou: enquanto calcula, ou com a escolha sem data, fica vazio (guardando o espaço do anterior); se a escolha não pode ser gravada, diz por quê.

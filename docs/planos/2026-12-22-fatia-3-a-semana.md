@@ -482,9 +482,9 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
 
 ### Tarefa 11: fechar a fatia
 
-- [ ] Revisão final da branch inteira (subagent-driven-development, `references/final-review.md`), com `ponytail:ponytail-review` e `security-review`.
+- [x] Revisão final da branch inteira (subagent-driven-development, `references/final-review.md`), com `ponytail:ponytail-review` e `security-review`.
 - [ ] O CI verde no Ubuntu e no Windows, e o instalador gerado.
-- [ ] Conferir que `docs/sistema/` (atualizado na tarefa 0) bate com o que foi entregue.
+- [x] Conferir que `docs/sistema/` (atualizado na tarefa 0) bate com o que foi entregue.
 - [ ] O dono confere a olho, no Linux, contra as imagens: "Semana — dia cheio"; o dia de folga e os dias da reta final; o arrastar com o mouse; o menu da célula e o alvo do bloco vazio; a Semana sem Metas, com e sem o cartão; e a Semana em 1280 × 720 e em 4K com escala de 150%.
 - [ ] **No Windows, antes da cliente** (D5): o arrasto de dia com o mouse, um arquivo solto do Explorador (nada acontece) e o arrastar da janela pela barra. O resultado vai no pull request.
 - [ ] Na máquina da cliente:
@@ -494,7 +494,7 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
   - **folga:** marcar um dia como folga; os assuntos dele vão para os dias seguintes; desfazer;
   - **troca:** arrastar um dia sobre outro com o mouse, aplicar "só esta semana" e conferir que os assuntos foram junto; repetir pelo teclado com "daqui pra frente"; desfazer;
   - **arquivo:** arrastar um arquivo do Explorador para a janela. Nada acontece.
-- [ ] Escrever a nota da decisão em `docs/decisoes/`. Ela registra o aviso sobre a ordem do Desfazer e quem reescreve `mudancas` e `dias_especiais` quando blocos ou matérias mudam. Registra também que o Planejamento atualiza a data guardada do "Até o fim da fase" quando remove uma fase ou muda o início dela (D1). Trocar a tabela de fatias do [índice](../INDEX.md).
+- [x] Escrever a nota da decisão em `docs/decisoes/`. Ela registra o aviso sobre a ordem do Desfazer e quem reescreve `mudancas` e `dias_especiais` quando blocos ou matérias mudam. Registra também que o Planejamento atualiza a data guardada do "Até o fim da fase" quando remove uma fase ou muda o início dela (D1). Trocar a tabela de fatias do [índice](../INDEX.md).
 
 ## Fora desta fatia
 

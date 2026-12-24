@@ -135,8 +135,9 @@ export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], troca
         e.dataTransfer.dropEffect = 'move';
       },
       onDrop: (e: DragEvent) => {
+        // o valor pode vir de outro programa: só um dia trocável desta semana vale
         const de = e.dataTransfer.getData(TIPO_DO_DIA);
-        if (!de) return;
+        if (!outros.includes(de)) return;
         e.preventDefault();
         edicao.aoTrocar(de, dia.dia);
       },

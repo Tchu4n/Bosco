@@ -7,7 +7,7 @@ use bosco_nucleo::modelo::{
     Agendada, AssuntoId, Ate, Conteudo, DiaEspecial, Materia, MateriaId, MudancaNaGrade, Plano,
     Tarefa, TipoDia,
 };
-use bosco_nucleo::motor::{self, EventoRelevante};
+use bosco_nucleo::motor::{self, EstadoTarefa, EventoRelevante};
 use bosco_nucleo::ontem;
 use bosco_nucleo::operacoes::Operacao;
 use bosco_nucleo::semana::{
@@ -1124,5 +1124,307 @@ fn recusa_vem_antes_de_nada_a_fazer() -> R {
         operacoes(&p, &quimica(TER), QUA.at(8, 0, 0, 0)),
         Err(Erro::DiaPassado(_))
     ));
+    Ok(())
+}
+
+// ---- revisão final da fatia 3 ----
+
+const DOM: Date = date(2027, 1, 17);
+
+/// Na segunda, o sábado vira Simulado: o tempo livre passa para a sexta, que fica sem tarefa.
+/// Tudo respondido até a quinta.
+fn sexta_vazia() -> Result<Plano, Box<dyn Error>> {
+    let mut p = plano()?;
+    p.tempo_livre_minutos_semana = 240;
+    let (ops, _) = mudar(&p, &tipo(SAB, TipoDia::Simulado), agora())?;
+    aplicar(&mut p, &ops)?;
+    p.dia_resolvido = Some(QUI);
+    let s = semana(&p, SEX, SEX.at(8, 0, 0, 0));
+    assert!(dia(&s, SEX)?.celulas.iter().all(|c| c.tarefas.is_empty()));
+    Ok(p)
+}
+
+#[test]
+fn mudanca_nao_abre_tarefa_no_dia_que_passou() -> R {
+    let sabado = SAB.at(8, 0, 0, 0);
+    for t in [TipoDia::Folga, TipoDia::Normal] {
+        let mut p = sexta_vazia()?;
+        let antes = p.clone();
+        let (ops, _) = mudar(&p, &tipo(SAB, t), sabado)?;
+        let inversas = aplicar(&mut p, &ops)?;
+        assert_eq!(
+            ontem::ficou_de_ontem(&p, DOM.at(8, 0, 0, 0)),
+            None,
+            "{t:?}: a sexta nunca teve tarefa"
+        );
+        desfazer(&mut p, &inversas)?;
+        assert_eq!(p, antes, "{t:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn mudanca_com_dia_aberto_nao_cala_a_pergunta() -> R {
+    let mut p = plano()?;
+    p.dia_resolvido = Some(QUI);
+    let sabado = SAB.at(8, 0, 0, 0);
+    assert!(ontem::ficou_de_ontem(&p, sabado).is_some());
+    let (ops, _) = mudar(&p, &tipo(SAB, TipoDia::Folga), sabado)?;
+    aplicar(&mut p, &ops)?;
+    assert_eq!(p.dia_resolvido, Some(QUI));
+    let ficou = ontem::ficou_de_ontem(&p, sabado).ok_or("a sexta ficou aberta")?;
+    assert_eq!(ficou.dia, SEX);
+    Ok(())
+}
+
+/// A data limite na quarta 20/01, com fila sobrando.
+fn limite_na_quarta() -> Result<Plano, Box<dyn Error>> {
+    let mut p = plano()?;
+    p.fases.truncate(1);
+    p.fases[0].fim = date(2027, 1, 20);
+    p.limite = date(2027, 1, 20);
+    Ok(p)
+}
+
+#[test]
+fn semana_do_limite_para_na_data_limite() -> R {
+    let mut p = limite_na_quarta()?;
+    p.tempo_livre_minutos_semana = 240;
+    let s = semana(&p, p.limite, agora());
+    for d in &s.dias[..3] {
+        assert!(d.celulas.iter().any(|c| !c.tarefas.is_empty()), "{}", d.dia);
+    }
+    for d in &s.dias[3..] {
+        for c in &d.celulas {
+            assert_eq!(c.conteudo, Conteudo::Livre, "{}", d.dia);
+            assert_eq!(c.tarefas, [], "{}", d.dia);
+            assert!(!c.tempo_livre, "{}", d.dia);
+        }
+    }
+    // a feita depois do limite continua à vista
+    let sexta = date(2027, 1, 22);
+    p.feitas = vec![Tarefa {
+        dia: sexta,
+        bloco: 0,
+        assunto: AssuntoId(1001),
+        parte: 1,
+    }];
+    let s = semana(&p, p.limite, sexta.at(12, 0, 0, 0));
+    assert_eq!(nomes(cel(dia(&s, sexta)?, 0)?), ["Matemática 1"]);
+    Ok(())
+}
+
+// ---- I2: a mudança não tira do Hoje a tarefa de um bloco que já começou ----
+
+/// O que o Hoje mostra em `agora`: (bloco, assunto, estado), só as abertas.
+fn abertas_no_hoje(p: &Plano, agora: DateTime) -> Vec<(u8, AssuntoId, EstadoTarefa)> {
+    motor::hoje(p, agora)
+        .blocos
+        .iter()
+        .flat_map(|b| &b.tarefas)
+        .filter(|t| !t.feita)
+        .map(|t| (t.bloco, t.assunto, t.estado))
+        .collect()
+}
+
+fn atual(p: &Plano, agora: DateTime) -> Option<(u8, AssuntoId)> {
+    abertas_no_hoje(p, agora)
+        .into_iter()
+        .find(|t| t.2 == EstadoTarefa::Atual)
+        .map(|(b, a, _)| (b, a))
+}
+
+#[test]
+fn atual_fica_no_bloco_quando_o_tempo_livre_muda_de_lugar() -> R {
+    let agora = SEX.at(14, 40, 0, 0);
+    for livre in [120, 240, 440] {
+        let mut p = plano()?;
+        p.tempo_livre_minutos_semana = livre;
+        // a manhã está feita: a Tarde só tem a Atual
+        p.feitas = vec![Tarefa {
+            dia: SEX,
+            bloco: 0,
+            assunto: AssuntoId(1001),
+            parte: 1,
+        }];
+        assert_eq!(atual(&p, agora), Some((1, AssuntoId(5001))), "{livre}");
+        let antes = p.clone();
+        let (ops, _) = mudar(&p, &tipo(SAB, TipoDia::Simulado), agora)?;
+        assert!(
+            ops.contains(&Operacao::Agendar(Agendada {
+                assunto: AssuntoId(5001),
+                parte: 1,
+                dia: SEX,
+                bloco: 1,
+                minutos: 150,
+            })),
+            "{livre}: {ops:?}"
+        );
+        let inversas = aplicar(&mut p, &ops)?;
+        assert_eq!(atual(&p, agora), Some((1, AssuntoId(5001))), "{livre}");
+        desfazer(&mut p, &inversas)?;
+        assert_eq!(p, antes, "{livre}");
+    }
+    Ok(())
+}
+
+/// Depois de `m` a Atual é a mesma e cada aberta de `agora` continua no Hoje (a Atrasada, no bloco
+/// de onde veio); o efeito é o do plano gravado e o Desfazer volta ao idêntico. Devolve o que
+/// ficou preso.
+fn mantem(
+    p: &Plano,
+    m: &MudancaNaSemana,
+    agora: DateTime,
+) -> Result<Vec<Agendada>, Box<dyn Error>> {
+    let mut q = p.clone();
+    let (ops, efeitos) = mudar(p, m, agora)?;
+    let inversas = aplicar(&mut q, &ops)?;
+    assert_eq!(atual(&q, agora), atual(p, agora));
+    let depois = abertas_no_hoje(&q, agora);
+    for (_, assunto, _) in abertas_no_hoje(p, agora) {
+        assert!(
+            depois.iter().any(|t| t.1 == assunto),
+            "{assunto:?} saiu do Hoje: {depois:?}"
+        );
+    }
+    assert_eq!(efeitos, efeito(p, m, agora)?);
+    let previsao = motor::encaixar(&q, agora.date()).previsao;
+    for e in &efeitos {
+        assert_eq!(previsao.get(&e.materia).copied(), e.termina);
+    }
+    desfazer(&mut q, &inversas)?;
+    assert_eq!(&q, p);
+    Ok(ops
+        .iter()
+        .filter_map(|op| match op {
+            Operacao::Agendar(a) => Some(*a),
+            _ => None,
+        })
+        .collect())
+}
+
+fn preso(assunto: u32, dia: Date, bloco: u8, minutos: u16) -> Agendada {
+    Agendada {
+        assunto: AssuntoId(assunto),
+        parte: 1,
+        dia,
+        bloco,
+        minutos,
+    }
+}
+
+#[test]
+fn atrasada_fica_no_bloco_de_onde_veio_e_a_atual_nao_troca() -> R {
+    let agora = SEX.at(14, 40, 0, 0);
+    let simulado = tipo(SAB, TipoDia::Simulado);
+    for livre in [240, 440] {
+        let mut p = plano()?;
+        p.tempo_livre_minutos_semana = livre;
+        assert_eq!(
+            abertas_no_hoje(&p, agora),
+            [
+                (1, AssuntoId(1001), EstadoTarefa::Atrasada),
+                (1, AssuntoId(5001), EstadoTarefa::Atual)
+            ]
+        );
+        assert_eq!(
+            mantem(&p, &simulado, agora)?,
+            [preso(1001, SEX, 0, 290), preso(5001, SEX, 1, 150)],
+            "{livre}"
+        );
+        let ops = operacoes(&p, &simulado, agora)?;
+        aplicar(&mut p, &ops)?;
+        assert_eq!(
+            abertas_no_hoje(&p, agora),
+            [
+                (0, AssuntoId(1001), EstadoTarefa::Pendente),
+                (1, AssuntoId(5001), EstadoTarefa::Atual)
+            ],
+            "{livre}"
+        );
+    }
+    Ok(())
+}
+
+/// O banco do Plano 1 não tem blocos gravados e o `Agendar` os exige: nada fica preso.
+#[test]
+fn plano_sem_blocos_gravados_muda_sem_prender() -> R {
+    let mut p = plano()?;
+    p.tempo_livre_minutos_semana = 240;
+    p.blocos = Vec::new();
+    let agora = SEX.at(14, 40, 0, 0);
+    assert_ne!(abertas_no_hoje(&p, agora), []);
+    assert_eq!(
+        operacoes(&p, &tipo(SAB, TipoDia::Simulado), agora)?,
+        [Operacao::DefinirTipoDia {
+            dia: SAB,
+            tipo: TipoDia::Simulado
+        }]
+    );
+    Ok(())
+}
+
+#[test]
+fn troca_de_celula_mantem_no_bloco_e_o_efeito_mostrado() -> R {
+    let mut p = plano()?;
+    p.tempo_livre_minutos_semana = 440;
+    let agora = SEX.at(14, 40, 0, 0);
+    let m = celula(SAB, 1, Conteudo::Revisao, Alcance::SoEstaSemana);
+    assert_eq!(mantem(&p, &m, agora)?, [preso(5001, SEX, 1, 150)]);
+    let MudancaNaSemana::Troca { troca, .. } = &m else {
+        return Err("não é troca".into());
+    };
+    let opcoes = alcances(&p, troca, agora)?;
+    assert_eq!(opcoes[0].efeitos, mudar(&p, &m, agora)?.1);
+    Ok(())
+}
+
+/// Prender uma tarefa tira da célula a seguinte da mesma matéria: ela também fica.
+#[test]
+fn presa_nao_tira_outra_do_bloco() -> R {
+    let mut p = plano()?;
+    for c in p
+        .fases
+        .iter_mut()
+        .flat_map(|f| f.grade.iter_mut().flatten())
+    {
+        if matches!(c.conteudo, Conteudo::Materia(_)) {
+            c.conteudo = Conteudo::Materia(MateriaId(1));
+        }
+    }
+    let ops = operacoes(&p, &dias(QUA, SEX, Alcance::SoEstaSemana), agora())?;
+    aplicar(&mut p, &ops)?;
+    let agora = QUA.at(15, 0, 0, 0);
+    let m = celula(QUI, 0, Conteudo::Livre, Alcance::SoEstaSemana);
+    assert_eq!(
+        mantem(&p, &m, agora)?,
+        [preso(1007, QUA, 1, 150), preso(1006, QUA, 0, 290)]
+    );
+    Ok(())
+}
+
+#[test]
+fn nao_prende_bloco_que_nao_comecou_nem_hoje_que_vira_folga() -> R {
+    let mut p = plano()?;
+    p.tempo_livre_minutos_semana = 440;
+    let simulado = tipo(SAB, TipoDia::Simulado);
+    // às 11:00 a Matemática da manhã já aparece na Tarde, que ainda não começou
+    for agora in [SEX.at(5, 0, 0, 0), SEX.at(11, 0, 0, 0)] {
+        assert_eq!(
+            operacoes(&p, &simulado, agora)?,
+            [Operacao::DefinirTipoDia {
+                dia: SAB,
+                tipo: TipoDia::Simulado
+            }]
+        );
+    }
+    let agora = SEX.at(14, 40, 0, 0);
+    assert_eq!(
+        operacoes(&p, &tipo(SEX, TipoDia::Folga), agora)?,
+        [Operacao::DefinirTipoDia {
+            dia: SEX,
+            tipo: TipoDia::Folga
+        }]
+    );
     Ok(())
 }

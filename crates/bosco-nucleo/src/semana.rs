@@ -13,7 +13,7 @@ use crate::modelo::{
     Agendada, Assunto, AssuntoId, Ate, Bloco, Celula, Conteudo, Fase, MateriaId, MudancaNaGrade,
     Plano, Tarefa, TipoDia, TipoFase,
 };
-use crate::motor::{self, EventoRelevante};
+use crate::motor::{self, EventoRelevante, TarefaDeHoje};
 use crate::ontem::{self, Efeito};
 use crate::operacoes::Operacao;
 
@@ -89,6 +89,7 @@ pub struct CelulaDaSemana {
     pub editavel: bool,
     /// O tempo livre planejado deixou o bloco sem assunto (`motor::livres_da_semana`); `false`
     /// na matéria cuja fila acabou e no dia que passou.
+    // também `false` fora do plano
     pub tempo_livre: bool,
     pub tarefas: Vec<TarefaDaSemana>,
 }
@@ -206,6 +207,8 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
         let tipo = motor::dia_especial(plano, d).unwrap_or(TipoDia::Normal);
         let de_estudo = motor::dia_de_estudo(plano, d);
         let passado = d < hoje;
+        // o passado (D2) e o que está fora do plano só mostram o que foi feito
+        let so_feitas = passado || d < plano.inicio || d > plano.limite;
         let grade = motor::grade_do_dia(plano, d);
 
         // na folga e no simulado a grade de baixo, para a atividade fixa só daquele dia não sumir
@@ -224,8 +227,8 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
             .iter()
             .zip(0u8..)
             .map(|(_, bloco)| {
-                // o passado mostra só o que foi feito (D2): sem Revisão, atividade fixa ou simulado
-                let conteudo = if passado {
+                // sem Revisão, atividade fixa ou simulado
+                let conteudo = if so_feitas {
                     Conteudo::Livre
                 } else {
                     conteudo_em(&grade, d, bloco)
@@ -234,15 +237,14 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
                     .tarefas
                     .iter()
                     .filter(|t| t.dia == d && t.bloco == bloco)
-                    // o passado só tem as feitas
-                    .filter(|t| !passado || plano.feitas.contains(t))
+                    .filter(|t| !so_feitas || plano.feitas.contains(t))
                     .filter_map(|t| tarefa_da_semana(plano, &assuntos, &presas, t))
                     .collect();
                 CelulaDaSemana {
                     bloco,
                     conteudo,
                     editavel: conferir_celula(plano, d, bloco, agora).is_ok(),
-                    tempo_livre: !passado && livres.contains(&(d, bloco)),
+                    tempo_livre: !so_feitas && livres.contains(&(d, bloco)),
                     tarefas,
                 }
             })
@@ -423,7 +425,8 @@ fn trocar_dias(
 /// O lote de uma mudança feita na Semana, visto em `agora`: o mesmo que o efeito mostra e que o
 /// banco grava (D1–D4). A célula vira um `MudarGrade(Celula)`; os dois dias, um
 /// `MudarGrade(Troca)` com as presas e o tipo das duas datas; o tipo do dia, um `DefinirTipoDia`
-/// e, no simulado e na folga, um `Desagendar` por tarefa presa aberta do dia (D3).
+/// e, no simulado e na folga, um `Desagendar` por tarefa presa aberta do dia (D3). No fim vai um
+/// `Agendar` por tarefa que `manter_no_bloco` prende.
 ///
 /// # Errors
 /// `DiaPassado`, `BlocoJaComecou` ou `DiaNaoTrocavel`, como as marcas `editavel`, `trocavel` e
@@ -445,7 +448,7 @@ fn lote(
     mudanca: &MudancaNaSemana,
     agora: DateTime,
 ) -> Result<(Vec<Operacao>, Plano), Erro> {
-    let ops = montar(plano, mudanca, agora)?;
+    let mut ops = montar(plano, mudanca, agora)?;
     if ops.is_empty() {
         return Err(Erro::LoteVazio);
     }
@@ -463,7 +466,73 @@ fn lote(
     {
         return Err(Erro::LoteVazio);
     }
+    // "hoje vai ser folga" solta as abertas (D3)
+    if !matches!(mudanca, MudancaNaSemana::TipoDoDia { dia, .. } if *dia == agora.date()) {
+        ops.extend(manter_no_bloco(plano, &mut depois, agora)?);
+    }
     Ok((ops, depois))
+}
+
+/// As abertas que o Hoje mostra em `agora` nos blocos que já começaram: o bloco em que cada uma
+/// aparece e como prendê-la, no bloco para o qual foi planejada (o de origem, na Atrasada).
+fn abertas_nos_blocos_comecados(plano: &Plano, agora: DateTime) -> Vec<(u8, Agendada)> {
+    let hoje = motor::hoje(plano, agora);
+    let origem = |t: &TarefaDeHoje| {
+        hoje.arrastadas
+            .iter()
+            .find(|a| (a.tarefa.assunto, a.tarefa.parte) == (t.assunto, t.parte))
+            .map_or(t.bloco, |a| a.tarefa.bloco)
+    };
+    hoje.blocos
+        .iter()
+        .filter(|b| b.inicio <= agora.time())
+        .flat_map(|b| &b.tarefas)
+        .filter(|t| !t.feita)
+        .map(|t| {
+            let presa = Agendada {
+                assunto: t.assunto,
+                parte: t.parte,
+                dia: agora.date(),
+                bloco: origem(t),
+                minutos: t.minutos,
+            };
+            (t.bloco, presa)
+        })
+        .collect()
+}
+
+/// Prende em `depois` as abertas que a mudança tiraria de um bloco de hoje que já começou, e
+/// devolve as operações (decisão do dono em 2026-12-23). A Atrasada fica no bloco de onde veio,
+/// como no Desfazer do arrasto: no bloco para onde foi, ela tomaria a vez da Atual.
+fn manter_no_bloco(
+    plano: &Plano,
+    depois: &mut Plano,
+    agora: DateTime,
+) -> Result<Vec<Operacao>, Erro> {
+    // o banco do Plano 1 não tem blocos gravados, e o `Agendar` os exige
+    if plano.blocos.is_empty() {
+        return Ok(Vec::new());
+    }
+    let antes = abertas_nos_blocos_comecados(plano, agora);
+    let mut ops = Vec::new();
+    // repete: a presa ocupa a célula da sua matéria e pode tirar dali outra que tinha ficado
+    loop {
+        let ficaram = abertas_nos_blocos_comecados(depois, agora);
+        let sairam = antes.iter().filter(|(bloco, a)| {
+            !ficaram.iter().any(|(b, f)| {
+                (f.assunto, f.parte) == (a.assunto, a.parte) && (b == bloco || *b == a.bloco)
+            })
+        });
+        let prender: Vec<Operacao> = sairam.map(|(_, a)| Operacao::Agendar(*a)).collect();
+        if prender.is_empty() {
+            return Ok(ops);
+        }
+        for op in &prender {
+            op.validar(depois)?;
+            op.aplicar(depois)?;
+        }
+        ops.extend(prender);
+    }
 }
 
 /// O bloco tem outro conteúdo em `depois` em algum dia, de `dia` em diante, na grade por baixo do
@@ -504,7 +573,9 @@ pub fn efeito(
 }
 
 /// O lote de `operacoes` e o `efeito` dele, numa conta só: o que o comando grava dentro de
-/// `Banco::aplicar_montando` e o que o cartão "Semana reorganizada" mostra (D8).
+/// `Banco::aplicar_montando` e o que o cartão "Semana reorganizada" mostra (D8). Se nenhum dia
+/// passado ficou aberto, o lote leva também o `dia_resolvido` até ontem
+/// (`ontem::dias_sem_aberta`): o tempo livre que muda de lugar não abre tarefa num dia que passou.
 ///
 /// # Errors
 /// Os de `operacoes`.
@@ -513,7 +584,8 @@ pub fn mudar(
     mudanca: &MudancaNaSemana,
     agora: DateTime,
 ) -> Result<(Vec<Operacao>, Vec<Efeito>), Erro> {
-    let (ops, depois) = lote(plano, mudanca, agora)?;
+    let (mut ops, depois) = lote(plano, mudanca, agora)?;
+    ops.extend(ontem::dias_sem_aberta(plano, agora));
     let hoje = agora.date();
     Ok((
         ops,

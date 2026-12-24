@@ -66,15 +66,15 @@ flowchart TD
     TD2 --> P
     N --> P
     IG --> P
-    P --> E[Dia especial por cima de tudo:<br/>simulado ou folga, só naquela data]
-    E --> F2[Fase Só simulados ou Folga:<br/>a fase manda, nada disso vale]
+    P --> F2[Fase Só simulados ou Folga:<br/>a fase manda sobre as mudanças na grade]
+    F2 --> E[Dia especial por cima de tudo:<br/>simulado ou folga, só naquela data]
 ```
 
 - A mudança de célula troca a matéria do bloco inteiro (uma matéria por bloco). Se a grade da fase não tem a célula, ela passa a ter; a de um bloco que não existe mais é ignorada.
 - A troca de dois dias é guardada como **regra** ("a terça recebe o que a quinta teria"), não como cópia das células. Numa fase seguinte com grade própria, a terça recebe a quinta **da fase nova**.
 - A troca vale numa semana em que os dois dias estão dentro do período dela **e** em fase de Conteúdo (ou na projeção, depois do plano). Na semana em que a reta final começa numa quarta, por exemplo, uma troca entre terça e quinta não vale: os dois dias ficam como estavam.
 - Exemplo da ordem: "toda terça à tarde vira Física" e, depois, "terça e quinta trocam só esta semana". Nesta semana, a Física vai para a quinta.
-- Dia de simulado e de folga valem só naquela data e ficam por cima de tudo. Fase Só simulados ou Folga: a fase manda.
+- Dia de simulado e de folga valem só naquela data e ficam por cima de tudo, inclusive da fase. Na fase Só simulados ou Folga, a fase manda sobre as mudanças na grade, e o app não deixa marcar simulado nem folga.
 
 ## Trocar dois dias
 
@@ -97,7 +97,7 @@ flowchart LR
 O passado não muda; muda uma regra.
 
 - Os dias que já passaram aparecem só com o que foi feito, sem nada clicável.
-- **Hoje:** só os blocos que ainda não começaram podem trocar de matéria. O bloco em andamento fica com a Atual e o cronômetro.
+- **Hoje:** só os blocos que ainda não começaram podem trocar de matéria. O bloco em andamento fica com a Atual e o cronômetro. Se a mudança (menos a do tipo do próprio dia de hoje) tiraria uma tarefa aberta de um bloco de hoje que já começou, ela fica presa ali na mesma gravação, e o Desfazer a solta; a Atrasada fica presa no bloco de onde veio, como no Desfazer do arrasto; a semana pode ficar com menos tempo livre do que o configurado. Decisão do dono em 2026-12-23. Célula de dia livre, de folga ou de simulado não troca de matéria.
 - **Simulado ou folga:** de hoje em diante. "Hoje vai ser folga" é aceito: o que já foi feito hoje continua feito.
 - **Trocar dois dias:** de amanhã em diante.
 - **Desfazer depois da meia-noite** é aceito. O Desfazer é sempre do último lote: o que foi feito depois da mudança é desfeito antes dela. O "Ficou de ontem" já respondido não reabre.
