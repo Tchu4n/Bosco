@@ -11,8 +11,8 @@ use bosco_nucleo::motor::{self, EventoRelevante};
 use bosco_nucleo::ontem;
 use bosco_nucleo::operacoes::Operacao;
 use bosco_nucleo::semana::{
-    Alcance, CelulaDaSemana, DiaDaSemana, MudancaNaSemana, Troca, alcances, efeito, operacoes,
-    semana,
+    Alcance, CelulaDaSemana, DiaDaSemana, MudancaNaSemana, Troca, alcances, efeito, mudar,
+    operacoes, semana,
 };
 use jiff::civil::{Date, DateTime, Weekday, date, time};
 
@@ -416,7 +416,7 @@ fn passado_recusado() -> R {
     let agora = QUA.at(14, 5, 0, 0);
     let so = Alcance::SoEstaSemana;
     assert!(matches!(
-        operacoes(&p, &celula(SEG, 0, FIS, so), agora),
+        operacoes(&p, &celula(SEG, 0, Conteudo::Simulado, so), agora),
         Err(Erro::DiaPassado(d)) if d == SEG
     ));
     assert!(matches!(
@@ -428,11 +428,11 @@ fn passado_recusado() -> R {
         Err(Erro::DiaPassado(_))
     ));
     assert!(matches!(
-        operacoes(&p, &celula(QUA, 1, FIS, so), agora),
+        operacoes(&p, &celula(QUA, 1, Conteudo::Simulado, so), agora),
         Err(Erro::BlocoJaComecou(1))
     ));
     // a noite de hoje ainda não começou
-    assert!(operacoes(&p, &celula(QUA, 2, FIS, so), agora).is_ok());
+    assert!(operacoes(&p, &celula(QUA, 2, Conteudo::Simulado, so), agora).is_ok());
     // a terça 31/08 é de Conteúdo; a quarta 1º/09 já é reta final
     assert!(matches!(
         operacoes(&p, &dias(date(2027, 8, 31), date(2027, 9, 1), so), agora),
@@ -468,7 +468,8 @@ fn passado_recusado() -> R {
         let s = semana(&p, segunda, agora);
         for d in &s.dias {
             for c in &d.celulas {
-                let ok = operacoes(&p, &celula(d.dia, c.bloco, FIS, so), agora).is_ok();
+                let ok =
+                    operacoes(&p, &celula(d.dia, c.bloco, Conteudo::Simulado, so), agora).is_ok();
                 assert_eq!(ok, c.editavel, "{} bloco {}", d.dia, c.bloco);
             }
             let ok = operacoes(&p, &tipo(d.dia, TipoDia::Simulado), agora).is_ok();
@@ -999,5 +1000,129 @@ fn ontem_traz_quem_nao_muda() -> R {
     assert_eq!(de(&livre.efeitos, QUIMICA)?.dias, 0);
     let fila = ontem::efeito(&p, &[(aberta, ontem::Destino::FilaAnda)], quarta)?;
     assert_eq!(de(&fila.efeitos, QUIMICA)?.dias, 7);
+    Ok(())
+}
+
+// ---- fix round 1 da tarefa 9 ----
+
+#[test]
+fn celula_de_tempo_livre() -> R {
+    let mut p = plano()?;
+    // 600 minutos: sábado (tarde e manhã) e sexta (tarde e manhã) ficam livres
+    p.tempo_livre_minutos_semana = 600;
+    // a fila de Química acabou: a terça à tarde fica sem tarefa, mas não é tempo livre
+    p.filas.insert(QUIMICA, Vec::new());
+    let livre = |p: &Plano, agora, d, bloco| -> Result<bool, Box<dyn Error>> {
+        Ok(cel(dia(&semana(p, SEG, agora), d)?, bloco)?.tempo_livre)
+    };
+    assert!(livre(&p, agora(), SEX, 0)?);
+    assert!(livre(&p, agora(), SAB, 1)?);
+    let s = semana(&p, SEG, agora());
+    assert_eq!(nomes(cel(dia(&s, TER)?, 1)?), [] as [&str; 0]);
+    assert!(!livre(&p, agora(), TER, 1)?);
+    assert!(!livre(&p, agora(), QUA, 1)?, "Revisão");
+    assert!(!livre(&p, SAB.at(8, 0, 0, 0), SEX, 0)?, "passado");
+    p.dias_especiais = vec![DiaEspecial {
+        dia: SAB,
+        tipo: TipoDia::Folga,
+    }];
+    assert!(!livre(&p, agora(), SAB, 1)?, "folga");
+    Ok(())
+}
+
+const ALCANCES: [Alcance; 3] = [
+    Alcance::SoEstaSemana,
+    Alcance::AteOFimDaFase,
+    Alcance::DaquiPraFrente,
+];
+
+/// Quais alcances gravam a célula em `p`; os outros dão `LoteVazio`, em `operacoes`, `efeito` e
+/// `mudar`. `alcances` traz as três opções, com o `efeito` das que gravam e vazio nas outras.
+fn gravam(p: &Plano, dia: Date, bloco: u8, conteudo: &Conteudo) -> Result<Vec<Alcance>, Erro> {
+    let troca = Troca::Celula {
+        dia,
+        bloco,
+        conteudo: conteudo.clone(),
+    };
+    let opcoes = alcances(p, &troca, agora())?;
+    let quais: Vec<_> = opcoes.iter().map(|o| o.alcance).collect();
+    assert_eq!(quais, ALCANCES);
+    let mut gravam = Vec::new();
+    for o in opcoes {
+        let m = celula(dia, bloco, conteudo.clone(), o.alcance);
+        match operacoes(p, &m, agora()) {
+            Ok(_) => {
+                assert_eq!(o.efeitos, efeito(p, &m, agora())?);
+                gravam.push(o.alcance);
+            }
+            Err(Erro::LoteVazio) => {
+                assert!(matches!(efeito(p, &m, agora()), Err(Erro::LoteVazio)));
+                assert!(matches!(mudar(p, &m, agora()), Err(Erro::LoteVazio)));
+                assert_eq!(o.efeitos, []);
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(gravam)
+}
+
+#[test]
+fn celula_sem_mudanca_nao_grava() -> R {
+    let mut p = plano()?;
+    let quimica = Conteudo::Materia(QUIMICA);
+    // a terça à tarde já é Química nas duas fases; a sexta à noite não tem célula
+    assert_eq!(gravam(&p, TER, 1, &quimica)?, []);
+    assert_eq!(gravam(&p, SEX, 2, &Conteudo::Livre)?, []);
+    assert_eq!(gravam(&p, SAB, 2, &Conteudo::Livre)?, []);
+    assert_eq!(gravam(&p, TER, 1, &FIS)?, ALCANCES);
+
+    // "só esta semana vira Física", gravada: Física de novo só amplia
+    let ops = operacoes(&p, &na_celula(Alcance::SoEstaSemana), agora())?;
+    aplicar(&mut p, &ops)?;
+    assert_eq!(
+        gravam(&p, TER, 1, &FIS)?,
+        [Alcance::AteOFimDaFase, Alcance::DaquiPraFrente]
+    );
+    // e voltar para Química só muda esta semana, em qualquer alcance
+    assert_eq!(gravam(&p, TER, 1, &quimica)?, ALCANCES);
+    Ok(())
+}
+
+#[test]
+fn celula_igual_so_nesta_fase() -> R {
+    // a quarta à noite é Física na Base e Humanas no 2º semestre
+    let p = plano()?;
+    assert_eq!(gravam(&p, QUA, 2, &FIS)?, [Alcance::DaquiPraFrente]);
+    Ok(())
+}
+
+#[test]
+fn celula_igual_ate_o_fim_do_plano_muda_a_projecao() -> R {
+    let mut p = plano()?;
+    // Física na terça à tarde até o fim da última fase de Conteúdo; na projeção volta Química
+    for (d, a) in [
+        (TER, Alcance::AteOFimDaFase),
+        (date(2027, 6, 29), Alcance::AteOFimDaFase),
+    ] {
+        let ops = operacoes(&p, &celula(d, 1, FIS, a), agora())?;
+        aplicar(&mut p, &ops)?;
+    }
+    assert_eq!(gravam(&p, TER, 1, &FIS)?, [Alcance::DaquiPraFrente]);
+    Ok(())
+}
+
+#[test]
+fn recusa_vem_antes_de_nada_a_fazer() -> R {
+    let p = plano()?;
+    let tarde = TER.at(15, 0, 0, 0);
+    let quimica = |d| celula(d, 1, Conteudo::Materia(QUIMICA), Alcance::SoEstaSemana);
+    assert!(matches!(
+        operacoes(&p, &quimica(TER), tarde),
+        Err(Erro::BlocoJaComecou(1))
+    ));
+    assert!(matches!(
+        operacoes(&p, &quimica(TER), QUA.at(8, 0, 0, 0)),
+        Err(Erro::DiaPassado(_))
+    ));
     Ok(())
 }

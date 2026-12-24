@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, Bloco, Conteudo, Fase, MateriaId, MudancaNaGrade, Plano,
-    Tarefa, TipoDia, TipoFase,
+    Agendada, Assunto, AssuntoId, Ate, Bloco, Celula, Conteudo, Fase, MateriaId, MudancaNaGrade,
+    Plano, Tarefa, TipoDia, TipoFase,
 };
 use crate::motor::{self, EventoRelevante};
 use crate::ontem::{self, Efeito};
@@ -87,6 +87,9 @@ pub struct CelulaDaSemana {
     /// `Livre` no bloco sem célula.
     pub conteudo: Conteudo,
     pub editavel: bool,
+    /// O tempo livre planejado deixou o bloco sem assunto (`motor::livres_da_semana`); `false`
+    /// na matéria cuja fila acabou e no dia que passou.
+    pub tempo_livre: bool,
     pub tarefas: Vec<TarefaDaSemana>,
 }
 
@@ -154,6 +157,14 @@ fn pilulas(plano: &Plano, segunda: Date) -> (EventoRelevante, u32, u32, u32) {
     }
 }
 
+/// O conteúdo do bloco de `d` na `grade`: `Livre` se não há célula.
+fn conteudo_em(grade: &[Celula], d: Date, bloco: u8) -> Conteudo {
+    grade
+        .iter()
+        .find(|c| c.dia_semana == d.weekday() && c.bloco == bloco)
+        .map_or(Conteudo::Livre, |c| c.conteudo.clone())
+}
+
 /// A semana que contém `dia` (fora do plano, a da ponta mais perto), vista em `agora`. Um só
 /// `encaixar` serve os sete dias.
 #[must_use]
@@ -174,6 +185,7 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
     let encaixe = motor::encaixar(plano, hoje);
     let presas = motor::presas(plano);
     let assuntos = motor::assuntos(plano);
+    let livres = motor::livres_da_semana(plano, segunda);
 
     // o menu da célula (D6) oferece todas as matérias do plano
     let materias = plano
@@ -216,10 +228,7 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
                 let conteudo = if passado {
                     Conteudo::Livre
                 } else {
-                    grade
-                        .iter()
-                        .find(|c| c.dia_semana == d.weekday() && c.bloco == bloco)
-                        .map_or(Conteudo::Livre, |c| c.conteudo.clone())
+                    conteudo_em(&grade, d, bloco)
                 };
                 let tarefas = encaixe
                     .tarefas
@@ -233,6 +242,7 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
                     bloco,
                     conteudo,
                     editavel: conferir_celula(plano, d, bloco, agora).is_ok(),
+                    tempo_livre: !passado && livres.contains(&(d, bloco)),
                     tarefas,
                 }
             })
@@ -418,7 +428,8 @@ fn trocar_dias(
 /// # Errors
 /// `DiaPassado`, `BlocoJaComecou` ou `DiaNaoTrocavel`, como as marcas `editavel`, `trocavel` e
 /// `muda_tipo` da `semana`; `DiaNaoTrocavel` também para dois dias de semanas diferentes, ou
-/// "até o fim da fase" sem fase em comum aos dois dias; `LoteVazio` se nada mudaria; e o que
+/// "até o fim da fase" sem fase em comum aos dois dias; `LoteVazio` se nada mudaria (na
+/// célula, em nenhum dia que o alcance cobre); e o que
 /// `Operacao::validar` recusa (matéria que não existe), como no caminho que grava.
 pub fn operacoes(
     plano: &Plano,
@@ -444,7 +455,28 @@ fn lote(
         op.validar(&depois)?;
         op.aplicar(&mut depois)?;
     }
+    if let MudancaNaSemana::Troca {
+        troca: Troca::Celula { dia, bloco, .. },
+        ..
+    } = mudanca
+        && !muda_a_celula(plano, &depois, *dia, *bloco)
+    {
+        return Err(Erro::LoteVazio);
+    }
     Ok((ops, depois))
+}
+
+/// O bloco tem outro conteúdo em `depois` em algum dia, de `dia` em diante, na grade por baixo do
+/// dia especial. Vai até a segunda semana depois do último dia mexido: dali em diante a projeção
+/// se repete.
+fn muda_a_celula(plano: &Plano, depois: &Plano, dia: Date, bloco: u8) -> bool {
+    let fim = motor::ultimo_mexido(depois)
+        .unwrap_or(dia)
+        .saturating_add(2.weeks());
+    let conteudo = |p: &Plano, d| conteudo_em(&motor::grade_por_baixo(p, d), d, bloco);
+    dia.series(1.week())
+        .take_while(|d| *d <= fim)
+        .any(|d| conteudo(plano, d) != conteudo(depois, d))
 }
 
 /// As matérias que mudaram em `depois`, em `dias`, em `blocos` ou de terminar para não terminar
@@ -509,7 +541,7 @@ pub struct OpcaoDeAlcance {
 /// fase" (só quando o dia, ou os dois dias, estão numa mesma fase) e "Daqui pra frente".
 ///
 /// # Errors
-/// Os de `operacoes`.
+/// Os de `operacoes`, menos `LoteVazio`: a opção que não muda nada vem com `efeitos` vazio.
 pub fn alcances(
     plano: &Plano,
     troca: &Troca,
@@ -537,13 +569,18 @@ pub fn alcances(
                 alcance,
             };
             // `lote` + `mudaram` e não `mudar`: o `encaixar` do `antes` roda uma vez para as opções
-            let (_, depois) = lote(plano, &mudanca, agora)?;
+            let efeitos = match lote(plano, &mudanca, agora) {
+                Ok((_, depois)) => mudaram(plano, &antes, &depois, hoje),
+                // nada a fazer neste alcance: a opção fica, sem efeito, ao lado das que mudam algo
+                Err(Erro::LoteVazio) => Vec::new(),
+                Err(e) => return Err(e),
+            };
             Ok(OpcaoDeAlcance {
                 alcance,
                 ate,
                 fase,
                 evento,
-                efeitos: mudaram(plano, &antes, &depois, hoje),
+                efeitos,
             })
         })
         .collect()

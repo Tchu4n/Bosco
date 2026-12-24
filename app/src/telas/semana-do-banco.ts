@@ -17,7 +17,7 @@ export const RECUSAS: Record<string, string> = {
 };
 
 /** Por que o núcleo recusou a mudança; a falha de banco ou de trava chega como texto e pede outra tentativa. */
-export const fraseDaRecusa = (codigo: string) => RECUSAS[codigo] ?? 'Não deu para gravar. Tente de novo.';
+export const fraseDaRecusa = (codigo: string) => (Object.hasOwn(RECUSAS, codigo) ? RECUSAS[codigo] : 'Não deu para gravar. Tente de novo.');
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const data = (iso: string) => {
@@ -60,6 +60,9 @@ export function pilulaDo(conteudo: Conteudo, materias: MateriaDaSemana[]): Pilul
 export type Celula = { dia: string; bloco: number };
 /** A troca escolhida no menu da célula, com o que a janela "Aplicar a troca" mostra. */
 export type TrocaAberta = { chave: string; troca: Troca; de: Pilula; para: Pilula; bloco: string; deTempoLivre: boolean };
+
+/** Quem recebe o foco quando a janela fecha: a célula, ou o título "Semana N" se ela não está mais na tela. */
+export const alvoDoFoco = (chave: string, titulo: HTMLElement | null, raiz: Pick<Document, 'querySelector'> = document) => raiz.querySelector<HTMLElement>(`[data-celula="${chave}"]`) ?? titulo;
 
 type Comandos = Pick<typeof commands, 'semana' | 'versaoDados' | 'desfazer' | 'refazer'>;
 export type EstadoDaSemana = {
@@ -112,8 +115,11 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
       const agora = agoraLocal(relogio());
       chave = chaveDeLeitura(versao, agora);
       const semana = await c.semana(dia, agora);
-      if (dia === alvo) mudar({ dia, semana, versao, erro: undefined, focar });
+      // o menu e o pedido de foco são da semana que estava na tela; a releitura da mesma semana os mantém
+      const outra = semana.segunda !== estado.semana?.segunda;
+      if (dia === alvo) mudar({ dia, semana, versao, erro: undefined, focar, ...(outra && { menu: undefined, focarCelula: undefined }) });
     } catch (e) {
+      chave = undefined; // a próxima consulta tenta de novo
       if (dia === alvo) mudar({ erro: mensagem(e) });
     } finally {
       lendo--;
@@ -157,8 +163,9 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
     irPara: (dia: string) => ler(dia, true),
     /** Um desfazer ou refazer feito em outra tela (o Hoje): o cartão sai e não volta. */
     tirarCartao,
-    /** Desfazer ou refazer (menu ou Ctrl+Z): o cartão sai e não volta; a semana é relida. */
+    /** Desfazer ou refazer (menu ou Ctrl+Z): o cartão sai e não volta; a semana é relida. Com a janela aberta, nada. */
     async voltar(qual: 'desfazer' | 'refazer') {
+      if (estado.troca) return;
       tirarCartao();
       let falha: string | undefined;
       try {
@@ -172,33 +179,40 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
     /** Clicar numa célula editável: o menu dela abre. */
     abrirMenu: (dia: string, bloco: number) => mudar({ menu: { dia, bloco }, focarCelula: undefined }),
     fecharMenu: () => mudar({ menu: undefined }),
-    /** Escolher no menu: fecha o menu e abre "Aplicar a troca"; o que a célula já tem só fecha. */
+    /** Escolher no menu: fecha o menu e abre "Aplicar a troca", também com o que a célula já tem (dá para ampliar o alcance). */
     escolher(conteudo: Conteudo) {
       const m = estado.menu;
       const s = estado.semana;
       const x = s?.dias.find((d) => d.dia === m?.dia)?.celulas.find((y) => y.bloco === m?.bloco);
-      if (!m || !s || !x || JSON.stringify(x.conteudo) === JSON.stringify(conteudo)) return mudar({ menu: undefined });
-      // shortcut: o payload não diz se a matéria sem tarefa é tempo livre ou fila vazia; vale tempo livre
-      const deTempoLivre = typeof x.conteudo === 'object' && x.conteudo.Materia !== undefined && x.tarefas.length === 0;
+      if (!m || !s || !x) return mudar({ menu: undefined });
       const troca: TrocaAberta = {
         chave: `${m.dia}:${m.bloco}`,
         troca: { Celula: { dia: m.dia, bloco: m.bloco, conteudo } },
         de: pilulaDo(x.conteudo, s.materias),
         para: pilulaDo(conteudo, s.materias),
         bloco: s.blocos[m.bloco]?.nome ?? '',
-        deTempoLivre,
+        deTempoLivre: x.tempo_livre,
       };
       mudar({ menu: undefined, troca });
     },
     /** Cancelar, Esc ou o X: a janela fecha sem gravar, o lápis sai e o foco volta à célula. */
     fecharTroca: () => mudar({ troca: undefined, focarCelula: estado.troca?.chave }),
+    /** A tela já pôs o foco pedido em `focarCelula`. */
+    focou: () => mudar({ focarCelula: undefined }),
     /** Uma mudança desta sessão foi gravada: a janela fecha, o cartão mostra o efeito dela e a
-     *  semana é relida (a gravação desta conexão não muda `versao_dados`). */
+     *  semana é relida (a gravação desta conexão não muda `versao_dados`). Não rejeita: a falha vai para o aviso. */
     async reorganizada(texto: string) {
       if (estado.troca) mudar({ troca: undefined, focarCelula: estado.troca.chave });
-      versaoDoCartao = await c.versaoDados();
+      let falha: string | undefined;
+      try {
+        versaoDoCartao = await c.versaoDados();
+      } catch (e) {
+        falha = mensagem(e);
+        versaoDoCartao = estado.versao; // a da última leitura: a nossa gravação não a muda
+      }
       mudar({ cartao: texto });
       await ler();
+      if (falha) mudar({ erro: falha });
     },
   };
 }

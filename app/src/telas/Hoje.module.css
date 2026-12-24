@@ -248,5 +248,6 @@
 /* A coluna das telas que esticam (Semana): margem de 32 dos dois lados. */
 .larga {
   width: auto;
-  padding: 20px 32px 15px;
+  /* embaixo só 5: com os 6 da grade e os 20 que a rolagem deixa, a Semana acaba a 31 do pé e não rola à toa */
+  padding: 20px 32px 5px;
 }

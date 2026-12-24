@@ -333,6 +333,11 @@ export type CelulaDaSemana = {
 	/**  `Livre` no bloco sem célula. */
 	conteudo: Conteudo,
 	editavel: boolean,
+	/**
+	 *  O tempo livre planejado deixou o bloco sem assunto (`motor::livres_da_semana`); `false`
+	 *  na matéria cuja fila acabou e no dia que passou.
+	 */
+	tempo_livre: boolean,
 	tarefas: TarefaDaSemana[],
 };
 

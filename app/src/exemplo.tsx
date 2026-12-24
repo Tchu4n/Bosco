@@ -122,7 +122,7 @@ function MetasDoExemplo() {
             <div style={{ position: 'absolute', inset: 0, borderRadius: 99, boxShadow: 'inset 0 0 0 2px var(--contorno)' }} />
             {esperado !== undefined && <div style={{ position: 'absolute', left: Math.round((220 * esperado) / total) - 1, top: -5, width: 3, height: 26, borderRadius: 2, background: 'var(--contorno)' }} />}
           </div>
-          {esperado !== undefined && <div style={{ marginTop: 6, fontSize: 12, fontWeight: 600, color: 'var(--texto-secundario)' }}>esperado até hoje: {esperado}</div>}
+          {esperado !== undefined && <div style={{ marginTop: 6, fontSize: 12, fontWeight: 600, lineHeight: '18px', color: 'var(--texto-secundario)' }}>esperado até hoje: {esperado}</div>}
         </div>
       ))}
     </section>

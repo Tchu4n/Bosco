@@ -3,7 +3,7 @@ import { MoonIcon, PencilSimpleIcon, SunHorizonIcon, SunIcon } from '@phosphor-i
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Semana_Serialize } from '../bindings';
+import type { Conteudo, Semana_Serialize } from '../bindings';
 import { BotaoAdesivo } from '../componentes/BotaoAdesivo';
 import { BotaoRedondo } from '../componentes/BotaoRedondo';
 import { CalendarioDoMes } from '../componentes/CalendarioDoMes';
@@ -207,6 +207,48 @@ describe('Semana: trocar a matéria de uma célula (D6, D7)', () => {
     expect(editada.props['data-editando']).toBe(true);
     expect(achar(editada, (x) => x.type === PencilSimpleIcon)).toHaveLength(1);
     expect(achar(arvore, (x) => x.type === PencilSimpleIcon)).toHaveLength(1);
+  });
+
+  it.each<[string, Conteudo, boolean]>([
+    ['Física', { Materia: 2 }, false],
+    ['Treinamento ENEM 3', { AtividadeFixa: 'Treinamento ENEM 3' }, false],
+    ['Revisão', 'Revisao', true],
+    ['Simulado', 'Simulado', false],
+    ['Livre', 'Livre', false],
+  ])('com a janela aberta, a célula mostra o escolhido (%s), sem assunto, também no bloco vazio', (nome, escolhido, tracejado) => {
+    for (const [chave, bloco] of [['2027-01-12:1', 'Tarde'], ['2027-01-15:2', 'Noite']]) {
+      const arvore = tela(semanaExemplo, { edicao: edicao({ editando: chave, escolhido }) });
+      const editada = achar(arvore, (x) => x.props['data-celula'] === chave)[0];
+      const cartoes = achar(editada, (x) => x.props['data-cartao'] === true);
+      expect(cartoes.map(texto)).toEqual([nome]);
+      expect(cartoes[0].props['data-tracejado'] === true).toBe(tracejado);
+      expect(achar(cartoes[0], (x) => x.type === PencilSimpleIcon)).toHaveLength(1);
+      expect(editada.props['aria-label']).toBe(`${bloco}: ${nome}`);
+      expect(editada.props['data-editando']).toBe(true);
+      expect(editada.props['data-vazio']).toBeUndefined();
+    }
+  });
+
+  it('o escolhido não muda os outros dias, e cancelar volta ao que era', () => {
+    const cartoes = (extra: object, n: string) => achar(regiao(tela(semanaExemplo, { edicao: edicao(extra) }), n), (x) => x.props['data-cartao'] === true).map(texto);
+    const aberta = { editando: '2027-01-12:1', escolhido: { Materia: 2 } };
+    expect(cartoes(aberta, 'Terça, 12 de janeiro')).toEqual(['MatemáticaPorcentagem', 'Física', 'BiologiaCitoplasma 1 e 2']);
+    expect(cartoes(aberta, 'Quarta, 13 de janeiro')).toEqual(cartoes({}, 'Quarta, 13 de janeiro'));
+    expect(cartoes({}, 'Terça, 12 de janeiro')[1]).toBe('QuímicaMudanças de fase');
+  });
+
+  it('a célula que deixou de ser editável (o bloco começou) recebe o foco por programa, fora do Tab e sem virar botão', () => {
+    const s = { ...semanaExemplo, dias: semanaExemplo.dias.map((d) => (d.dia === '2027-01-12' ? { ...d, celulas: d.celulas.map((x) => (x.bloco === 1 ? { ...x, editavel: false } : x)) } : d)) };
+    const celula = (extra: object) => achar(tela(s, { edicao: edicao(extra) }), (x) => x.props['data-celula'] === '2027-01-12:1')[0];
+    const fechada = celula({});
+    expect(fechada.props.tabIndex).toBe(-1);
+    expect(fechada.props.role).toBeUndefined();
+    expect(clicaveis(fechada)).toEqual([]);
+    expect(String(fechada.props.className)).toContain('foco');
+    // com a janela ainda aberta, segue com o escolhido, o lápis e o contorno
+    const aberta = celula({ editando: '2027-01-12:1', escolhido: { Materia: 2 } });
+    expect(texto(aberta)).toBe('Física');
+    expect(aberta.props['data-editando']).toBe(true);
   });
 
   it('a coluna do dia especial (Simulado, Livre) não tem alvo', () => {

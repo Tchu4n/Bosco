@@ -440,7 +440,7 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
 **Interfaces:**
 - Consome: `alcances`, `mudar_semana`, `versao_dados`.
 
-- [ ] **Passo 1: testes que falham** (Vitest):
+- [x] **Passo 1: testes que falham** (Vitest):
   - **o menu:** clicar num cartão editável (ou no alvo do bloco vazio) abre o menu da célula com "Terça · Tarde", as matérias como pílulas (a atual marcada pelo anel), Revisão, Simulado, Livre e as atividades fixas que existem. "+ matéria" e "+ atividade fixa" vêm desabilitados, com "Chega com a Configuração";
   - **a janela:** escolher Física abre "Aplicar a troca", com Química › Física e "terça 12 · tarde". O cartão fica com o contorno grosso e o lápis;
   - **as opções** vêm de `alcances`: "Só esta semana", marcada; "Daqui pra frente", com "Toda terça à tarde vira Física."; "Até o fim da fase "Base"", com "Vale até 27 jun." (a data que vem em `ate`);
@@ -451,10 +451,10 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
   - **os botões:** Aplicar chama `mudar_semana` uma vez, com o alcance marcado. Cancelar, Esc e o X não gravam nada e tiram o lápis. Se `mudar_semana` falha (o bloco começou), a janela mostra a frase de `fraseDaRecusa` e fica aberta;
   - com a janela aberta, uma mudança em `versao_dados` chama `alcances` de novo;
   - **o cartão "Semana reorganizada"** depois de aplicar: "Terça à tarde virou Física só nesta semana: Química foi adiada 1 semana; Física adianta 1 bloco."; Desfazer o tira.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar como em D6 e D7: o menu como `Popover` logo abaixo da célula, e a janela como `Modal` encostado à direita. Teste visual "Semana — editar, aplicar mudança", abaixo de 2%, sem `mask`.
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar como em D6 e D7: o menu como `Popover` logo abaixo da célula, e a janela como `Modal` encostado à direita. Teste visual "Semana — editar, aplicar mudança", abaixo de 2%, sem `mask`.
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 10: simulado, folga e troca de dias
 

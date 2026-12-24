@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { Efeito_Serialize, OpcaoDeAlcance_Serialize, Troca } from '../../bindings';
 import { fraseDaRecusa } from '../semana-do-banco';
-import { aplicar, avisoDaOpcao, cartaoDaTroca, criarAlcances, cabecalho, fraseDoEfeito, linhaDaOpcao, quemMaisPerde, respostaDoErro, rotuloDaOpcao, tempo, umaVez, vermelho } from './aplicar-a-troca';
+import { aplicar, avisoDaOpcao, cartaoDaTroca, criarAlcances, cabecalho, fraseDoEfeito, linhaDaOpcao, marcarOutra, quemMaisPerde, respostaDoErro, rotuloDaOpcao, tempo, umaVez, vermelho } from './aplicar-a-troca';
 
 const efeito = (nome: string, e: Partial<Efeito_Serialize> = {}): Efeito_Serialize => {
   const dias = e.dias ?? 0;
@@ -188,5 +188,15 @@ describe('o cartão "Semana reorganizada" (D8)', () => {
     expect(cartaoDaTroca(dias, opcao('SoEstaSemana', []), {})).toBe('Terça e quinta trocaram de lugar só nesta semana: Nenhuma matéria mudou de data.');
     expect(cartaoDaTroca(dias, opcao('DaquiPraFrente', [quimica]), {})).toBe('Toda terça troca com a quinta: Química foi adiada 1 semana.');
     expect(cartaoDaTroca(dias, opcao('AteOFimDaFase', [], { fase: 'Base' }), {})).toBe('Terça e quinta trocaram de lugar até o fim da fase "Base": Nenhuma matéria mudou de data.');
+  });
+});
+
+describe('marcarOutra', () => {
+  it('marca a opção e limpa o aviso da anterior ("Nada a fazer", recusa ou falha)', () => {
+    const marcar = vi.fn();
+    const avisar = vi.fn();
+    marcarOutra(marcar, avisar)('DaquiPraFrente');
+    expect(marcar).toHaveBeenCalledExactlyOnceWith('DaquiPraFrente');
+    expect(avisar).toHaveBeenCalledExactlyOnceWith(undefined);
   });
 });

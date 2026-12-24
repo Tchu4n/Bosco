@@ -14,7 +14,7 @@ import { dataLocal } from './hoje-do-banco';
 import v from './HojeVazio.module.css';
 import { AplicarATroca } from './modais/AplicarATroca';
 import c from './Semana.module.css';
-import { pilulasDaSemana, usarSemana, type LojaDaSemana } from './semana-do-banco';
+import { alvoDoFoco, pilulasDaSemana, usarSemana, type LojaDaSemana } from './semana-do-banco';
 
 const ICONES_DAS_PILULAS: Icon[] = [CalendarBlankIcon, CalendarDotsIcon, TimerIcon];
 const selo = (Icone: Icon) => <Selo Icone={Icone} cor="var(--fundo-superficie)" tamanho={22} />;
@@ -152,8 +152,10 @@ export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGr
   }, [focar]);
   // a janela fechou: o foco volta à célula (o `returnFocus` do Mantine apontaria para o item do menu, que sumiu)
   useEffect(() => {
-    if (focarCelula) document.querySelector<HTMLElement>(`[data-celula="${focarCelula}"]`)?.focus();
-  }, [focarCelula]);
+    if (!focarCelula) return;
+    alvoDoFoco(focarCelula, titulo.current)?.focus();
+    loja.focou();
+  }, [focarCelula, loja]);
   const desfazer = useCallback(() => void voltar('desfazer'), [voltar]);
   const refazer = useCallback(() => void voltar('refazer'), [voltar]);
   usarAtalhosDeHistorico(desfazer, refazer);
@@ -175,7 +177,7 @@ export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGr
         aoDesfazer={desfazer}
         aoRefazer={refazer}
         aviso={erro}
-        edicao={{ menu, editando: troca?.chave, aoAbrir: loja.abrirMenu, aoFechar: loja.fecharMenu, aoEscolher: loja.escolher }}
+        edicao={{ menu, editando: troca?.chave, escolhido: troca?.troca.Celula?.conteudo, aoAbrir: loja.abrirMenu, aoFechar: loja.fecharMenu, aoEscolher: loja.escolher }}
       />
       {troca && (
         <AplicarATroca

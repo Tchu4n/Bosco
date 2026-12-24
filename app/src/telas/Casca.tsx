@@ -116,7 +116,7 @@ export function Casca({ pilulas, naoLidas, atalhos = true, acoes, ativo = 'Hoje'
       </AppShell.Navbar>
 
       <AppShell.Main>
-        <ScrollArea className={c.rolagem} classNames={{ scrollbar: c.barra, thumb: c.polegar }} scrollbarSize={6} type="always">
+        <ScrollArea className={c.rolagem} classNames={{ scrollbar: c.barra, thumb: c.polegar }} scrollbarSize={6} type="auto">
           <div className={[c.coluna, larga ? c.larga : undefined].filter(Boolean).join(' ')}>
             <header className={c.topo} data-tauri-drag-region>
               <div className={c.pilulas}>

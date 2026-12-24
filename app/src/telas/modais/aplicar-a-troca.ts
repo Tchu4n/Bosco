@@ -112,6 +112,11 @@ export function cartaoDaTroca(troca: Troca, o: OpcaoDeAlcance_Serialize, r: Rotu
 /** O que a janela mostra depois de uma recusa: "nada a fazer" não é erro. */
 export type Aviso = { tipo: 'nada' | 'recusa' | 'falha'; frase: string };
 
+/** Marcar outra opção: o aviso era da anterior, então sai. */
+export const marcarOutra = (marcar: (a: Alcance) => void, avisar: (a: Aviso | undefined) => void) => (alcance: Alcance) => {
+  marcar(alcance);
+  avisar(undefined);
+};
 
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

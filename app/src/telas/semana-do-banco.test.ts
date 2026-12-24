@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Semana_Serialize } from '../bindings';
-import { criarSemana, fraseDaRecusa, pilulasDaSemana } from './semana-do-banco';
+import { aplicar } from './modais/aplicar-a-troca';
+import { alvoDoFoco, criarSemana, fraseDaRecusa, pilulasDaSemana } from './semana-do-banco';
 import { semanaExemplo } from './semana-exemplo';
 
 // Um plano de quatro semanas com a reta final na terceira: o núcleo dá N, M e K de cada uma.
@@ -41,6 +42,7 @@ describe('fraseDaRecusa', () => {
   });
   it('uma falha que não é código conhecido vira o pedido para tentar de novo', () => {
     expect(fraseDaRecusa('database is locked')).toBe('Não deu para gravar. Tente de novo.');
+    expect(fraseDaRecusa('toString')).toBe('Não deu para gravar. Tente de novo.'); // nome que todo objeto herda
   });
 });
 
@@ -262,6 +264,11 @@ describe('a edição da célula (D6, D7)', () => {
     const f = falso([semanaExemplo]);
     return { ...f, loja: criarSemana(f.c, relogio) };
   };
+  // a sexta à noite com Matemática e sem tarefa: tempo livre, ou a fila que acabou
+  const comMateriaSemTarefa = (tempo_livre: boolean): Semana_Serialize => ({
+    ...semanaExemplo,
+    dias: semanaExemplo.dias.map((d) => (d.dia === '2027-01-15' ? { ...d, celulas: d.celulas.map((x) => (x.bloco === 2 ? { ...x, conteudo: { Materia: 1 }, tempo_livre } : x)) } : d)),
+  });
   const quimica = { nome: 'Química', icone: 'flask', cor: 'materia/qui' };
   const fisica = { nome: 'Física', icone: 'atom', cor: 'materia/fis' };
 
@@ -291,17 +298,137 @@ describe('a edição da célula (D6, D7)', () => {
     });
   });
 
-  it('escolher o que a célula já tem só fecha o menu', async () => {
+  it('escolher o que a célula já tem também abre a janela; aplicar sem efeito diz "Nada a fazer" e ela fica aberta', async () => {
     const { loja } = montar();
     await loja.consultar();
     loja.abrirMenu('2027-01-12', 1);
     loja.escolher({ Materia: 3 });
     expect(loja.estado().menu).toBeUndefined();
-    expect(loja.estado().troca).toBeUndefined();
+    const aberta = loja.estado().troca;
+    expect(aberta).toMatchObject({ chave: '2027-01-12:1', de: quimica, para: quimica });
+    if (!aberta) return;
+    const mudarSemana = vi.fn(() => Promise.reject(new Error('lote_vazio')));
+    expect(await aplicar({ mudarSemana }, aberta.troca, 'SoEstaSemana', '2027-01-12T09:30:00')).toEqual({ tipo: 'nada', frase: 'Nada a fazer: a semana já está assim.' });
+    expect(loja.estado().troca).toBe(aberta);
   });
 
-  it('Revisão, Simulado, Livre e atividade fixa viram pílulas neutras; o bloco de matéria sem tarefa é tempo livre', async () => {
-    const s = { ...semanaExemplo, dias: semanaExemplo.dias.map((d) => (d.dia === '2027-01-15' ? { ...d, celulas: d.celulas.map((x) => (x.bloco === 2 ? { ...x, conteudo: { Materia: 1 } } : x)) } : d)) };
+  it('a matéria sem tarefa só é tempo livre se o núcleo diz: a fila que acabou não é', async () => {
+    const f = falso([comMateriaSemTarefa(false)]);
+    const loja = criarSemana(f.c, relogio);
+    await loja.consultar();
+    loja.abrirMenu('2027-01-15', 2);
+    loja.escolher('Livre');
+    expect(loja.estado().troca?.deTempoLivre).toBe(false);
+  });
+
+  it('com a janela aberta, desfazer e refazer não fazem nada; depois de fechar, voltam a valer', async () => {
+    const { loja, c } = montar();
+    await loja.consultar();
+    await loja.reorganizada('Terça à tarde virou Física só nesta semana: Nenhuma matéria mudou de data.');
+    loja.abrirMenu('2027-01-12', 1);
+    loja.escolher({ Materia: 2 });
+    const antes = loja.estado();
+    await loja.voltar('desfazer');
+    await loja.voltar('refazer');
+    expect(c.desfazer).not.toHaveBeenCalled();
+    expect(c.refazer).not.toHaveBeenCalled();
+    expect(loja.estado()).toBe(antes);
+    loja.fecharTroca();
+    await loja.voltar('desfazer');
+    expect(c.desfazer).toHaveBeenCalledTimes(1);
+  });
+
+  it('o pedido de foco na célula é limpo depois de usado', async () => {
+    const { loja } = montar();
+    await loja.consultar();
+    loja.abrirMenu('2027-01-12', 1);
+    loja.escolher({ Materia: 2 });
+    loja.fecharTroca();
+    expect(loja.estado().focarCelula).toBe('2027-01-12:1');
+    loja.focou();
+    expect(loja.estado().focarCelula).toBeUndefined();
+  });
+
+  it('trocar de semana limpa o menu e o pedido de foco; o minuto que vira na mesma semana, não', async () => {
+    const f = falso();
+    let agora = new Date(2027, 0, 12, 9, 30);
+    const loja = criarSemana(f.c, () => agora);
+    await loja.consultar();
+    loja.abrirMenu('2027-01-12', 1);
+    loja.escolher({ Materia: 2 });
+    loja.fecharTroca();
+    agora = new Date(2027, 0, 12, 9, 31);
+    await loja.consultar();
+    expect(loja.estado().focarCelula).toBe('2027-01-12:1');
+    await loja.ir(1);
+    expect(loja.estado().focarCelula).toBeUndefined();
+    await loja.ir(-1);
+    loja.abrirMenu('2027-01-12', 1);
+    agora = new Date(2027, 0, 12, 9, 32);
+    await loja.consultar();
+    expect(loja.estado().menu).toEqual({ dia: '2027-01-12', bloco: 1 });
+    await loja.ir(1);
+    expect(loja.estado().menu).toBeUndefined();
+  });
+
+  it('o foco vai para a célula; se ela não está mais na tela, para o título', () => {
+    const celula = {} as HTMLElement;
+    const titulo = {} as HTMLElement;
+    const raiz = (achado: HTMLElement | null) => ({ querySelector: vi.fn(() => achado) });
+    const com = raiz(celula);
+    expect(alvoDoFoco('2027-01-12:1', titulo, com)).toBe(celula);
+    expect(com.querySelector).toHaveBeenCalledWith('[data-celula="2027-01-12:1"]');
+    expect(alvoDoFoco('2027-01-12:1', titulo, raiz(null))).toBe(titulo);
+  });
+
+  it('uma falha ao ler versao_dados depois de aplicar não segura a janela, o cartão nem a releitura, e o erro aparece', async () => {
+    const { loja, c, gravarFora } = montar();
+    await loja.consultar();
+    loja.abrirMenu('2027-01-12', 1);
+    loja.escolher({ Materia: 2 });
+    const leituras = c.semana.mock.calls.length;
+    c.versaoDados.mockRejectedValueOnce(new Error('banco travado'));
+    await loja.reorganizada('Terça à tarde virou Física só nesta semana: Nenhuma matéria mudou de data.');
+    expect(loja.estado().troca).toBeUndefined();
+    expect(loja.estado().cartao).toBeDefined();
+    expect(c.semana.mock.calls.length).toBe(leituras + 1);
+    expect(loja.estado().erro).toBe('banco travado');
+    // o cartão continua saindo quando outra conexão grava
+    await loja.consultar();
+    expect(loja.estado().cartao).toBeDefined();
+    gravarFora();
+    await loja.consultar();
+    expect(loja.estado().cartao).toBeUndefined();
+  });
+
+  it('se a releitura também falha, a consulta seguinte relê a semana', async () => {
+    const { loja, c } = montar();
+    await loja.consultar();
+    const leituras = c.semana.mock.calls.length;
+    c.versaoDados.mockRejectedValueOnce(new Error('banco travado')).mockRejectedValueOnce(new Error('banco travado'));
+    await loja.reorganizada('Terça à tarde virou Física só nesta semana: Nenhuma matéria mudou de data.');
+    expect(loja.estado().erro).toBe('banco travado');
+    await loja.consultar();
+    expect(c.semana.mock.calls.length).toBe(leituras + 1);
+    expect(loja.estado().cartao).toBeDefined();
+  });
+
+  it('se só a leitura da semana falha depois de aplicar, a consulta seguinte relê e o erro sai', async () => {
+    const { loja, c } = montar();
+    await loja.consultar();
+    const leituras = c.semana.mock.calls.length;
+    c.semana.mockRejectedValueOnce(new Error('banco travado'));
+    await loja.reorganizada('Terça à tarde virou Física só nesta semana: Nenhuma matéria mudou de data.');
+    expect(loja.estado().erro).toBe('banco travado');
+    await loja.consultar(); // a mesma versão e o mesmo minuto
+    expect(c.semana.mock.calls.length).toBe(leituras + 2);
+    expect(loja.estado().erro).toBeUndefined();
+    await loja.consultar(); // já leu: não repete
+    expect(c.semana.mock.calls.length).toBe(leituras + 2);
+  });
+
+  it('Revisão, Simulado, Livre e atividade fixa viram pílulas neutras; o tempo livre vem do núcleo', async () => {
+    const s = comMateriaSemTarefa(true);
     const f = falso([s]);
     const loja = criarSemana(f.c, relogio);
     await loja.consultar();

@@ -83,19 +83,7 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
     let ocupadas = ocupadas(plano, &assuntos, &agendadas, &presas, inicio);
     let blocos = blocos_do_plano(plano);
     let mut segunda = segunda_de(inicio);
-    // as semanas só ficam iguais depois do plano e do último dia que uma mudança ou um dia
-    // especial ainda mexe (o início de cada mudança e o fim das que têm fim)
-    let ultimo_mexido = plano
-        .mudancas
-        .iter()
-        .map(|m| {
-            let (MudancaNaGrade::Celula { desde, ate, .. }
-            | MudancaNaGrade::Troca { desde, ate, .. }) = m;
-            ate.ultimo_dia(plano).map_or(*desde, |u| u.max(*desde))
-        })
-        .chain(plano.dias_especiais.iter().map(|e| e.dia))
-        .chain(grades.fim_do_plano)
-        .max();
+    let ultimo_mexido = ultimo_mexido(plano);
     while !filas.values().all(VecDeque::is_empty) {
         let (celulas, _) = celulas_da_semana(plano, &grades, &blocos, segunda);
 
@@ -130,6 +118,22 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
         previsao,
         avisos,
     }
+}
+
+/// As semanas só ficam iguais depois do plano e do último dia que uma mudança ou um dia especial
+/// ainda mexe (o início de cada mudança e o fim das que têm fim).
+pub(crate) fn ultimo_mexido(plano: &Plano) -> Option<Date> {
+    plano
+        .mudancas
+        .iter()
+        .map(|m| {
+            let (MudancaNaGrade::Celula { desde, ate, .. }
+            | MudancaNaGrade::Troca { desde, ate, .. }) = m;
+            ate.ultimo_dia(plano).map_or(*desde, |u| u.max(*desde))
+        })
+        .chain(plano.dias_especiais.iter().map(|e| e.dia))
+        .chain(plano.fases.iter().map(|f| f.fim))
+        .max()
 }
 
 /// A grade em vigor em cada fase (a própria ou a herdada da anterior), a que se repete depois

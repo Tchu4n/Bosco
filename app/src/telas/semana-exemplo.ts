@@ -17,14 +17,14 @@ let assunto = 0;
 function celula(dia: string, bloco: number, item: Item, passado: boolean): CelulaDaSemana {
   const editavel = !passado;
   // o dia que passou só tem as feitas, sem Revisão nem atividade fixa (o núcleo manda Livre, D2)
-  if (passado && !Array.isArray(item)) return { bloco, conteudo: 'Livre', editavel, tarefas: [] };
-  if (item === null) return { bloco, conteudo: 'Livre', editavel, tarefas: [] };
-  if (item === 'Revisao') return { bloco, conteudo: 'Revisao', editavel, tarefas: [] };
-  if (!Array.isArray(item)) return { bloco, conteudo: { AtividadeFixa: item.fixa }, editavel, tarefas: [] };
+  if (passado && !Array.isArray(item)) return { bloco, conteudo: 'Livre', editavel, tempo_livre: false, tarefas: [] };
+  if (item === null) return { bloco, conteudo: 'Livre', editavel, tempo_livre: false, tarefas: [] };
+  if (item === 'Revisao') return { bloco, conteudo: 'Revisao', editavel, tempo_livre: false, tarefas: [] };
+  if (!Array.isArray(item)) return { bloco, conteudo: { AtividadeFixa: item.fixa }, editavel, tempo_livre: false, tarefas: [] };
   const m = MATERIAS[item[0]];
   assunto += 1;
   const tarefa: TarefaDaSemana = { tarefa: { dia, bloco, assunto, parte: 1 }, nome: item[1], materia: m.nome, materia_cor: m.cor, materia_icone: m.icone, feita: passado, presa: false };
-  return { bloco, conteudo: passado ? 'Livre' : ({ Materia: m.id } satisfies Conteudo), editavel, tarefas: [tarefa] };
+  return { bloco, conteudo: passado ? 'Livre' : ({ Materia: m.id } satisfies Conteudo), editavel, tempo_livre: false, tarefas: [tarefa] };
 }
 
 const FASE = { nome: 'Base', inicio: '2027-01-04', fim: '2027-06-27' };

@@ -21,6 +21,8 @@ type Props = {
   aberto: boolean;
   /** A janela "Aplicar a troca" está aberta para esta célula: o contorno grosso e o lápis. */
   editando: boolean;
+  /** O nome do conteúdo escolhido, que a célula mostra enquanto a janela está aberta. */
+  escolhido?: string;
   aoAbrir: () => void;
   aoFechar: () => void;
   aoEscolher: (conteudo: Conteudo) => void;
@@ -29,7 +31,7 @@ type Props = {
 };
 
 /** O menu da célula (D6): um Popover logo abaixo da célula, como em "Configuração — grade, escolher célula". Só desenha. */
-export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto, editando, aoAbrir, aoFechar, aoEscolher, children }: Props) {
+export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto, editando, escolhido, aoAbrir, aoFechar, aoEscolher, children }: Props) {
   const atual = JSON.stringify(celula.conteudo);
   const k = celula.conteudo;
   const semTarefa = k === 'Revisao' ? 'Revisão livre' : k === 'Simulado' ? 'Simulado' : typeof k === 'object' && k.AtividadeFixa !== undefined ? k.AtividadeFixa : 'vazio';
@@ -61,7 +63,7 @@ export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto,
           data-vazio={children === null || undefined}
           data-aberta={aberto || undefined}
           data-editando={editando || undefined}
-          aria-label={`${bloco}: ${nomes}`}
+          aria-label={`${bloco}: ${escolhido ?? nomes}`}
           onClick={aoAbrir}
           onKeyDown={teclar}
         >

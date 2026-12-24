@@ -109,6 +109,7 @@ O passado não muda; muda uma regra.
 - "Até o fim da fase" para no fim da fase (e acompanha a fase). "Daqui pra frente" atravessa as fases de Conteúdo seguintes, por cima da grade de cada uma, mas não entra na reta final nem na Folga.
 - "Daqui pra frente" não cria fases: dividir a fase a cada mudança criaria fases que a pessoa não pediu. Mudar a estrutura de uma vez (grade nova com atividades, tempo livre e metas próprios a partir de uma data) continua sendo criar uma fase.
 - Escolher **Livre** num bloco de matéria gasta o tempo livre da semana, como a folga (ver [Motor](motor.md#tempo-livre-planejado)). Num bloco que já é tempo livre, trocar a matéria não muda nada.
+- Escolher o que a célula **já tem** também abre a janela, porque permite ampliar uma troca de "só esta semana". A opção que não muda nada não grava ("Nada a fazer: a semana já está assim.").
 <a id="o-efeito-tem-duas-medidas"></a>
 - **O efeito tem duas medidas** por matéria: `dias` (diferença da data de término) e `blocos` (diferença de partes encaixadas de hoje até o último dia que ainda recebe assunto antes do próximo evento). A matéria entra no efeito se qualquer uma mudou. Quem perde mostra o tempo ("Química é adiada 1 semana", ou "Química não termina antes da reta final"); quem ganha mostra os blocos ("Física adianta 1 bloco"); quem só termina antes mostra os dias ("Física termina 2 dias antes").
 - **Quem perde** (calculado no núcleo, `perde`): `dias` > 0, ou `blocos` < 0, ou a matéria terminava e deixou de terminar.

@@ -7,7 +7,7 @@ import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { PilulaMateria } from '../../componentes/PilulaMateria';
 import { Selo } from '../../componentes/Selo';
 import { agoraLocal } from '../hoje-do-banco';
-import { aplicar, avisoDaOpcao, cabecalho, cartaoDaTroca, criarAlcances, linhaDaOpcao, rotuloDaOpcao, umaVez, type Aviso } from './aplicar-a-troca';
+import { aplicar, avisoDaOpcao, cabecalho, cartaoDaTroca, criarAlcances, linhaDaOpcao, marcarOutra, rotuloDaOpcao, umaVez, type Aviso } from './aplicar-a-troca';
 import c from './Modais.module.css';
 
 /** O que a pílula do topo desenha (nome, ícone e token de cor da matéria). */
@@ -68,7 +68,7 @@ export function JanelaAplicarATroca(p: Props) {
       <div className={c.ontemCorpo}>
         <div className={[c.ontemParaTodas, c.trocaPilulas].join(' ')}>
           {p.de && <PilulaMateria {...p.de} />}
-          {p.de && p.para && <CaretRightIcon size={16} aria-label="vira" />}
+          {p.de && p.para && <CaretRightIcon size={24} aria-label="vira" />}
           {p.para && <PilulaMateria {...p.para} />}
           <Text className={[c.dica, c.trocaTopo].join(' ')}>{cabecalho(p.troca, p.bloco)}</Text>
         </div>
@@ -86,14 +86,14 @@ export function JanelaAplicarATroca(p: Props) {
                   label={rotuloDaOpcao(o)}
                   description={linha.texto}
                   data-vermelha={linha.vermelha || undefined}
-                  styles={linha.vermelha ? { description: { color: 'var(--alerta-cor)', fontWeight: 800 } } : undefined}
+                  styles={linha.vermelha ? { description: { color: 'var(--alerta-cor)', fontWeight: 900 } } : undefined}
                 />
               </div>
             );
           })}
         </div>
         {info && (
-          <Alert className={[c.ontemInfo, c.trocaInfo].join(' ')} data-tipo="info" role="status" icon={<InfoIcon size={18} />} title={info.titulo}>
+          <Alert className={[c.ontemInfo, c.trocaInfo].join(' ')} data-tipo="info" role="status" icon={<InfoIcon size={20} />} title={info.titulo}>
             {info.corpo}
           </Alert>
         )}
@@ -109,10 +109,10 @@ export function JanelaAplicarATroca(p: Props) {
         )}
         <Text className={[c.dica, c.trocaNota].join(' ')}>Os dias que já passaram não mudam. Dá para desfazer depois.</Text>
         <div className={[c.rodape, c.trocaRodape].join(' ')}>
-          <BotaoAdesivo type="button" tipo="cancelar" Icone={XIcon} disabled={p.aplicando} onClick={p.aoFechar}>
+          <BotaoAdesivo type="button" tipo="cancelar" Icone={XIcon} tamanhoSelo={22} disabled={p.aplicando} onClick={p.aoFechar}>
             Cancelar
           </BotaoAdesivo>
-          <BotaoAdesivo type="button" tipo="aceitar" Icone={CheckIcon} disabled={!marcada || p.aplicando} onClick={p.aoAplicar}>
+          <BotaoAdesivo type="button" tipo="aceitar" Icone={CheckIcon} tamanhoSelo={22} disabled={!marcada || p.aplicando} onClick={p.aoAplicar}>
             Aplicar
           </BotaoAdesivo>
         </div>
@@ -171,7 +171,7 @@ export function AplicarATroca({ aoAplicado, versao, ...props }: ContainerProps) 
       {...props}
       opcoes={opcoes}
       marcado={marcado}
-      aoMarcar={setMarcado}
+      aoMarcar={marcarOutra(setMarcado, setAviso)}
       aplicando={aplicando}
       aviso={aviso}
       aoAplicar={() => {

@@ -21,6 +21,11 @@ const etiqueta = (iso: string) => {
 type Marca = { nome: string; Icone: Icon; fundo: string; texto: string };
 const REVISAO: Marca = { nome: 'Revisão', Icone: ArrowsClockwiseIcon, fundo: 'var(--ligado)', texto: 'var(--contorno)' };
 const SIMULADO: Marca = { nome: 'Simulado', Icone: ExamIcon, fundo: 'var(--ligado)', texto: 'var(--contorno)' };
+const LIVRE: Marca = { nome: 'Livre', Icone: CalendarXIcon, fundo: 'var(--ligado)', texto: 'var(--contorno)' };
+const daMateria = (nome: string, icone: string, cor: string): Marca => {
+  const { fundo, texto } = coresDaMateria(cor);
+  return { nome, Icone: iconeDaMateria(icone), fundo, texto };
+};
 const atividade = (nome: string): Marca => ({ nome, Icone: TimerIcon, fundo: 'var(--contorno)', texto: 'var(--texto-invertido)' });
 
 type Cartao = { chave: string; marca: Marca; assunto?: string; tracejado?: boolean };
@@ -29,15 +34,23 @@ type Cartao = { chave: string; marca: Marca; assunto?: string; tracejado?: boole
  *  Tempo livre e matéria sem assunto não têm cartão. */
 function cartoesDa(celula: CelulaDaSemana): Cartao[] {
   if (celula.tarefas.length > 0)
-    return celula.tarefas.map((t) => {
-      const cores = coresDaMateria(t.materia_cor);
-      return { chave: `${t.tarefa.assunto}-${t.tarefa.parte}`, marca: { nome: t.materia, Icone: iconeDaMateria(t.materia_icone), fundo: cores.fundo, texto: cores.texto }, assunto: t.nome };
-    });
+    return celula.tarefas.map((t) => ({ chave: `${t.tarefa.assunto}-${t.tarefa.parte}`, marca: daMateria(t.materia, t.materia_icone, t.materia_cor), assunto: t.nome }));
   const conteudo = celula.conteudo;
   if (conteudo === 'Revisao') return [{ chave: 'revisao', marca: REVISAO, assunto: 'Revisão livre', tracejado: true }];
   if (conteudo === 'Simulado') return [{ chave: 'simulado', marca: SIMULADO }];
   if (typeof conteudo === 'object' && conteudo.AtividadeFixa !== undefined) return [{ chave: 'fixa', marca: atividade(conteudo.AtividadeFixa), assunto: conteudo.AtividadeFixa }];
   return [];
+}
+
+/** O conteúdo escolhido, enquanto a janela está aberta: sem assunto, porque a tela não calcula prévia. */
+function cartaoEscolhido(conteudo: Conteudo, materias: MateriaDaSemana[]): Cartao {
+  const chave = 'escolhido';
+  if (conteudo === 'Revisao') return { chave, marca: REVISAO, tracejado: true };
+  if (conteudo === 'Simulado') return { chave, marca: SIMULADO };
+  if (conteudo === 'Livre') return { chave, marca: LIVRE };
+  if (conteudo.AtividadeFixa !== undefined) return { chave, marca: atividade(conteudo.AtividadeFixa) };
+  const m = materias.find((x) => x.id === conteudo.Materia);
+  return { chave, marca: daMateria(m?.nome ?? '', m?.icone ?? '', m?.cor ?? '') };
 }
 
 /** O cartão: a marca da matéria (ícone e cor, nunca só a cor), o nome cortado com "…", o lápis (janela aberta), o selo do bloco e o assunto. */
@@ -73,6 +86,8 @@ export type AcoesDaCelula = {
   menu?: { dia: string; bloco: number };
   /** `dia:bloco` da célula com "Aplicar a troca" aberta. */
   editando?: string;
+  /** O que ela mostra enquanto a janela está aberta; sem isto (a cena de exemplo), o que já tem. */
+  escolhido?: Conteudo;
   aoAbrir: (dia: string, bloco: number) => void;
   aoFechar: () => void;
   aoEscolher: (conteudo: Conteudo) => void;
@@ -99,7 +114,7 @@ export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], edica
   const Icone = especial?.[1];
   return (
     <Paper component="section" aria-label={titulo(dia.dia)} className={[b.bloco, c.dia].join(' ')} data-agora={dia.hoje || undefined} aria-current={dia.hoje ? 'date' : undefined}>
-      <div className={b.etiqueta}>
+      <div className={`${b.etiqueta} ${c.etiqueta}`}>
         <Selo Icone={CalendarBlankIcon} cor={dia.hoje ? 'var(--selo-manha)' : 'var(--selo-calendario)'} />
         {etiqueta(dia.dia)}
       </div>
@@ -108,11 +123,13 @@ export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], edica
       {celulas.map((x) => {
         const chave = `${dia.dia}:${x.bloco}`;
         const editando = edicao?.editando === chave;
-        const cartoes = cartoesDa(x).map((k, i) => cartao(k, blocos[x.bloco], editando && i === 0));
+        const escolhido = editando && edicao.escolhido !== undefined ? cartaoEscolhido(edicao.escolhido, materias) : undefined;
+        const cartoes = (escolhido ? [escolhido] : cartoesDa(x)).map((k, i) => cartao(k, blocos[x.bloco], editando && i === 0));
         // o passado e o bloco que já começou não são editáveis (o núcleo diz); a coluna especial não tem alvo
         if (!edicao || !x.editavel || especial)
           return (
-            <div key={x.bloco} className={c.celula}>
+            // o bloco pode começar com a janela aberta: ao fechar, o foco ainda cabe aqui (só por programa)
+            <div key={x.bloco} className={`${c.celula} foco`} data-celula={edicao && chave} tabIndex={edicao && -1} data-editando={editando || undefined}>
               {cartoes}
             </div>
           );
@@ -126,6 +143,7 @@ export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], edica
             atividades={atividades}
             aberto={edicao.menu?.dia === dia.dia && edicao.menu.bloco === x.bloco}
             editando={editando}
+            escolhido={escolhido?.marca.nome}
             aoAbrir={() => edicao.aoAbrir(dia.dia, x.bloco)}
             aoFechar={edicao.aoFechar}
             aoEscolher={edicao.aoEscolher}
