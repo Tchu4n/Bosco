@@ -8,6 +8,9 @@ App de computador para planejar estudos. Stack: Tauri 2, núcleo em Rust (`crate
 - Tela: leia `docs/design/HANDOFF.md` e a imagem em `docs/design/telas/`.
 - Nomes vêm de `docs/sistema/glossario.md` (Plano, Fase, Matéria, Fila, Assunto, Tarefa, Bloco...).
 
+## Delegar
+Antes de passar qualquer parte a um agente, use a skill `orquestracao-antigravity`. O Antigravity vem primeiro para ler e revisar, sempre por `.claude/scripts/agy-ponte.sh`; nunca rode `agy` direto no projeto.
+
 ## Regras (todas checadas por `scripts/portoes.sh`)
 1. Toda regra de negócio fica em `bosco-nucleo`. A interface e o `bosco-mcp` só chamam o núcleo.
 2. Tipos TS que vêm do Rust são **gerados** (`app/src/bindings.ts`); nunca escritos à mão.

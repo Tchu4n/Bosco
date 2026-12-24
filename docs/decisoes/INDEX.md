@@ -21,3 +21,4 @@ Uma nota por decisão, nomeada `AAAA-MM-DD-assunto.md`. Uma decisão nunca é ed
 - [A Semana — respostas do dono](2026-12-22-semana-respostas-do-dono.md): troca de qualquer dia com as três opções e os assuntos junto; daqui pra frente até o fim; fim de fase móvel; folga gasta o tempo livre
 - [Fatia 3, a Semana](2026-12-23-fatia-3-a-semana.md): a tarefa em andamento fica no bloco; "nada a fazer" não grava; o que cuidar no Histórico, na Configuração e no Planejamento
 - [Configuração, parte A](2026-12-24-configuracao-filas.md): o bloco começado não muda; o Histórico tira só uma mudança e diz quando não dá; banco na versão 6
+- [Orquestração com o Antigravity](2026-12-24-orquestracao-multiagente-antigravity.md): leitura e revisão vão primeiro para o Antigravity, chamado só pelo Claude Code, numa caixa só de leitura

@@ -45,13 +45,13 @@ Para o registro de erros guardar mais detalhe, abra com `BOSCO_LOG=debug`.
 
 ## Conferir
 
-Tudo que decide se o trabalho está pronto, num comando só, na raiz:
+Os portões, num comando só, na raiz:
 
 ```bash
 scripts/portoes.sh
 ```
 
-Os testes no navegador, comparados com as imagens do design, rodam à parte (e no CI):
+O CI roda os portões e confere mais três coisas: os arquivos gerados (`app/src/bindings.ts` e `app/src/telas/semente.json`) estão no commit, o build de produção funciona e os testes no navegador, comparados com as imagens do design, passam. Para rodar os do navegador:
 
 ```bash
 cd app && pnpm exec playwright install chromium && pnpm visual

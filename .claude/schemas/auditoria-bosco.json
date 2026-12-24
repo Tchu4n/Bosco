@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "required": ["achados", "nao_conferido", "equipe"],
+  "properties": {
+    "achados": { "type": "array", "items": { "type": "object", "required": ["severidade", "nota_linha", "codigo_linha", "problema", "sugestao"], "properties": {
+      "severidade": { "type": "string", "enum": ["critica", "importante", "menor"] },
+      "nota_linha": { "type": "string", "description": "arquivo:linha em docs/" }, "codigo_linha": { "type": "string", "description": "arquivo:linha que prova, ou vazio" },
+      "problema": { "type": "string" }, "sugestao": { "type": "string" } } } },
+    "nao_conferido": { "type": "array", "items": { "type": "string" } },
+    "equipe": { "type": "array", "description": "agentes usados; vazio se trabalhou sozinho", "items": { "type": "object", "required": ["parte", "nota", "modelo"], "properties": {
+      "parte": { "type": "string" }, "nota": { "type": "integer" }, "modelo": { "type": "string", "description": "o que rodou de fato" } } } }
+  }
+}

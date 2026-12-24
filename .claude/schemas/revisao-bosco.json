@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "required": ["veredito", "criterios", "achados", "riscos_ocultos", "perguntas_para_o_dono", "equipe"],
+  "properties": {
+    "veredito": { "type": "string", "enum": ["APROVADO", "REPROVADO", "BLOQUEADO"] },
+    "criterios": { "type": "array", "items": { "type": "object", "required": ["criterio", "cumprido", "evidencia"], "properties": {
+      "criterio": { "type": "string" }, "cumprido": { "type": "boolean" }, "evidencia": { "type": "string", "description": "arquivo:linha ou nome do teste" } } } },
+    "achados": { "type": "array", "items": { "type": "object", "required": ["severidade", "categoria", "arquivo_linha", "problema", "sugestao"], "properties": {
+      "severidade": { "type": "string", "enum": ["critica", "importante", "menor"] }, "categoria": { "type": "string" },
+      "arquivo_linha": { "type": "string" }, "problema": { "type": "string" }, "sugestao": { "type": "string" } } } },
+    "riscos_ocultos": { "type": "array", "items": { "type": "string" } },
+    "perguntas_para_o_dono": { "type": "array", "items": { "type": "string" } },
+    "equipe": { "type": "array", "description": "agentes usados; vazio se trabalhou sozinho", "items": { "type": "object", "required": ["parte", "nota", "modelo"], "properties": {
+      "parte": { "type": "string" }, "nota": { "type": "integer" }, "modelo": { "type": "string", "description": "o que rodou de fato" } } } }
+  }
+}

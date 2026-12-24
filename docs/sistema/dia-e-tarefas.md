@@ -131,7 +131,8 @@ flowchart TD
 - O dourado é gravado no mesmo lote da marcação que fecha o dia; desmarcar no mesmo dia ou desfazer tira o dourado. A janela abre uma vez, na marcação (D6 do Plano 3).
 - A frase vem de uma lista curta de frases de domínio público, escolhida pelo dia; a citação do Hoje usa a mesma lista.
 - Arrastar entre blocos do mesmo dia não tira o dourado; só conta o fim do dia.
-- Não há contador de dias seguidos, e os dias não completos não ganham marca.
+- No calendário do Mês, cada dia mostra um ponto por matéria. Nos dias que passaram, os pontos vêm só do que foi concluído; de hoje até a data limite, do que o motor planejou (D7 do Plano 3).
+- Não há contador de dias seguidos, e os dias não completos não ganham marca dourada.
 
 ## Outros avisos do Hoje
 

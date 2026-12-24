@@ -1,0 +1,17 @@
+tarefa	ate	agy	agy_reserva	claude_code	por_que
+explorar	4	-	-	root	poucos comandos resolvem; a entrada do agy custa mais que a tarefa
+explorar	7	gemini-4-hydrogen-medium	claude-sonnet-5-5-low	sonnet	leitura direta, barata e rápida
+explorar	10	gemini-4-carbon-medium	claude-sonnet-5-5-medium	sonnet	muitos arquivos numa leitura só
+desenho	4	-	-	root	decisão pequena
+desenho	10	gemini-4-carbon-high	claude-opus-5-5-medium	opus	propõe com o projeto inteiro à vista; o Opus 5.6 decide
+revisar	7	gemini-4-neon-high	-	sonnet	outra família que a de quem escreveu
+revisar	10	gemini-4-neon-xhigh	-	opus	motor, histórico, operações, migração e segurança
+depurar	5	-	-	root	causa à vista
+depurar	10	gemini-4-neon-xhigh	claude-opus-5-5-high	opus	segunda cabeça depois da primeira tentativa que falhou
+vault	3	-	-	root	uma nota só
+vault	7	gemini-4-hydrogen-medium	claude-sonnet-5-5-low	sonnet	links, termos do glossário e repetição
+vault	10	gemini-4-carbon-high	claude-sonnet-5-5-high	opus	notas contra o código
+implementar	6	-	-	sonnet	o agy ainda não escreve: falta a tarefa piloto
+implementar	10	-	-	opus	o agy ainda não escreve: falta a tarefa piloto
+conselho-gemini	10	gemini-4-neon-high	-	-	cadeira 1 do conselho
+conselho-claude	10	claude-opus-5-5-high	-	-	cadeira 2 do conselho

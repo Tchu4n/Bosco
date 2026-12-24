@@ -41,7 +41,7 @@ flowchart TD
 3. **Uma branch por plano**, criada pelo dono ou com o ok dele.
 4. **Teste antes do código** (skill `superpowers:test-driven-development`). Toda regra do núcleo vem com teste.
 5. **Portões automáticos**, num só comando: `scripts/portoes.sh` (fmt, clippy estrito, testes com propriedades, `cargo deny`, tsc, eslint, vitest, cor fora do tema). Pronto = código 0. Um hook do Claude Code impede que ele encerre com portão vermelho, e o CI roda o mesmo comando no Windows e no Linux ([kit do Claude Code](planos/2026-12-14-kit-claude-code.md)).
-6. **Revisor independente** (skill `superpowers:subagent-driven-development`). Um agente novo revisa cada tarefa contra o plano antes da próxima, com os prompts do [kit](planos/2026-12-14-kit-claude-code.md). É a auditoria que o dono não faz.
+6. **Revisor independente** (skill `superpowers:subagent-driven-development`). Um agente novo revisa cada tarefa contra o plano antes da próxima, com os prompts do [kit](planos/2026-12-14-kit-claude-code.md). É a auditoria que o dono não faz. O revisor é do Antigravity enquanto houver cota, para ser de outra família de modelo ([decisão](decisoes/2026-12-24-orquestracao-multiagente-antigravity.md)).
 7. **Pull request** com o CI rodando no **Windows** (a máquina da cliente) e no Linux.
 8. **O dono testa** o app de verdade e decide.
 9. **O dono faz commit, merge e branch.** O Claude Code não faz.
@@ -77,6 +77,7 @@ Serve a dois leitores: quem continua o projeto e precisa da memória dele, e o p
 | Regra ou funcionalidade nova | `superpowers:brainstorming` |
 | Plano | `superpowers:writing-plans` |
 | Execução | `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `rust-cli-skills:*` (Rust), `tanstack-*` (se usar tabelas) |
+| Delegar a agentes, em qualquer etapa | `orquestracao-antigravity` (do projeto, em `.claude/skills/`) |
 | Bug | `superpowers:systematic-debugging` |
 | Revisão final de cada plano | `ponytail:ponytail-review`, `security-review`, `superpowers:verification-before-completion` |
 | Interface | `emil:animate`, `emil:animation-performance`, MCP `mantine` |

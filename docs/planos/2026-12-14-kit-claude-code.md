@@ -97,6 +97,7 @@ Erro do compilador na tarefa <N>. Use a skill superpowers:systematic-debugging.
 ## Higiene de sessão
 
 - **Uma conversa por plano**, aberta com: "Leia `CLAUDE.md`, `docs/INDEX.md` e `docs/planos/<plano>.md`." Os planos e o vault são a memória entre conversas.
+- **Quem faz cada parte** sai da tabela da skill `orquestracao-antigravity`: leitura e revisão vão primeiro ao Antigravity; escrever código fica no Claude Code ([decisão](../decisoes/2026-12-24-orquestracao-multiagente-antigravity.md)).
 - **Um agente por tarefa** e **revisor em sessão nova** (`superpowers:subagent-driven-development`). O revisor não vê a conversa de quem programou, só o plano e o código.
 - **Tamanho da tarefa:** um ciclo de teste, que caiba numa revisão. Diff acima de ~400 linhas é sinal de tarefa grande demais.
 - **Skills de referência** (as regras do projeto prevalecem): `rust-cli-skills:rust-errors`, `rust-testing` e `rust-idiomatic` para o núcleo; `superpowers:test-driven-development`; `superpowers:systematic-debugging`; MCP `mantine` para a interface.
