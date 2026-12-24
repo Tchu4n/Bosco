@@ -45,7 +45,7 @@ const aberta = (assunto: number, nome: string, materia: string, minutos: number)
 });
 const um: FicouDeOntem_Serialize = { dia: '2027-01-11', tarefas: [aberta(1, 'Razão e proporção — 15 questões', 'Matemática', 70)], tempo_livre: ['2027-01-16', 1], blocos: ['Manhã', 'Tarde', 'Noite'], blocos_acabados: [], limite: '2027-08-08' };
 const tres: FicouDeOntem_Serialize = { dia: '2027-01-11', tarefas: [um.tarefas[0], aberta(2, 'Escalas termométricas', 'Física', 60), aberta(3, 'Citoplasma 1 e 2', 'Biologia', 90)], tempo_livre: ['2027-01-16', 1], blocos: ['Manhã', 'Tarde', 'Noite'], blocos_acabados: [], limite: '2027-08-08' };
-const efeito = (nome: string, dias: number, termina: string | null = null, passa_do_limite = false): Efeito_Serialize => ({ materia: 1, nome, dias, termina, passa_do_limite });
+const efeito = (nome: string, dias: number, termina: string | null = null, passa_do_limite = false): Efeito_Serialize => ({ materia: 1, nome, dias, blocos: 0, termina, passa_do_limite, passa_do_evento: termina === null, apertada: false, perde: dias > 0 });
 const livre: Escolha = { tipo: 'TempoLivre', bloco: 0 };
 
 const base = {
@@ -158,6 +158,14 @@ describe('JanelaFicouDeOntem', () => {
     const [info] = achar(arvore, (e) => e.type === Alert && e.props['data-tipo'] === 'info');
     expect(texto(info)).toContain('Esse bloco de hoje já acabou');
     expect(texto(info)).not.toContain('não atrasa');
+  });
+
+  it('com hoje, a data de outro ano leva o ano: no aviso, na opção da fila e na linha do limite', () => {
+    const e = efeito('Matemática', 7, '2028-01-06', true);
+    const t = texto(JanelaFicouDeOntem({ ...base, dados: um, hoje: '2026-12-24', efeitos: [e], efeitoFila: e }));
+    expect(t).toContain('Matemática termina 7 dias depois (6 jan 2028)');
+    expect(t).toContain('que termina 7 dias depois (6 jan 2028).');
+    expect(t).toContain('termina 6 jan 2028, a data limite é 8 ago 2027.');
   });
 
   it('hoje como dia: os blocos que o núcleo diz que acabaram ficam desabilitados; em outro dia, não', () => {

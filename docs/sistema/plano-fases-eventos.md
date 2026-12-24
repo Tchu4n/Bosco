@@ -34,6 +34,7 @@ flowchart LR
 ```
 
 - Fase nova (ao dividir) começa herdando tudo.
+- Uma mudança "até o fim da fase" na [edição em níveis](edicao-em-niveis.md) acompanha a fase: se a data de fim dela mudar, a mudança muda junto. "Daqui pra frente" atravessa as fases de Conteúdo, por cima da grade de cada uma; fase Só simulados ou Folga manda e nada disso vale nela.
 - Um plano pode começar no meio do ano: a faixa de fases começa no início do plano.
 
 ## Eventos
@@ -44,7 +45,7 @@ Chamados de "marcos" até 2026-12-13; o dono trocou o nome para **Eventos** em 2
 - Data com nome (prova, entrega, inscrição), do **plano todo** ou de **uma matéria**.
 - **Previsão por evento de matéria:** o motor diz se a fila termina antes ("Matemática termina 11 ago, 11 dias antes"). Se não termina, avisa.
 - Uma meta de prazo pode apontar para um evento.
-- O **próximo evento relevante** (a fase Só simulados, se existir, senão a data limite) é a referência das pílulas "N semanas até…" e da previsão das matérias.
+- O **próximo evento relevante** (a fase Só simulados que ainda não começou, senão a data limite) é a referência das pílulas "N semanas até…" e da previsão das matérias.
 - Evento de matéria aparece no Hoje **só na semana do evento**, como aviso no topo dos blocos.
 
 ```mermaid

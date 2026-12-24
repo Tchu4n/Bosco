@@ -7,7 +7,8 @@ use std::path::PathBuf;
 
 use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::modelo::{
-    Agendada, Aniversario, Assunto, AssuntoId, Bloco, Estado, MateriaId, Perfil, Plano, TipoAssunto,
+    Agendada, Aniversario, Assunto, AssuntoId, Ate, Bloco, Estado, MateriaId, Perfil, Plano,
+    TipoAssunto,
 };
 use bosco_nucleo::motor::encaixar;
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
@@ -381,5 +382,30 @@ fn validar_agendar() -> R {
         })
         .is_ok()
     );
+    Ok(())
+}
+
+/// `Ate::ultimo_dia`: `FimDaFase` acompanha a fase que começa em `inicio`; sem ela, vale o fim
+/// guardado.
+#[test]
+fn ate_ultimo_dia() -> R {
+    let plano = exemplo_aplicado()?;
+    let inicio = plano.fases[0].inicio;
+    let guardado = date(2027, 6, 27);
+    let ate = Ate::FimDaFase {
+        inicio,
+        fim: guardado,
+    };
+    // a fase que começa em `inicio` tem outro fim: vale o dela
+    assert_eq!(ate.ultimo_dia(&plano), Some(plano.fases[0].fim));
+    assert_ne!(plano.fases[0].fim, guardado);
+    // nenhuma fase começa mais em `inicio` (removida ou movida): vale o guardado
+    let mut sem = plano.clone();
+    sem.fases[0].inicio = date(2026, 12, 15);
+    assert_eq!(ate.ultimo_dia(&sem), Some(guardado));
+    sem.fases.clear();
+    assert_eq!(ate.ultimo_dia(&sem), Some(guardado));
+    assert_eq!(Ate::Dia(guardado).ultimo_dia(&plano), Some(guardado));
+    assert_eq!(Ate::Sempre.ultimo_dia(&plano), None);
     Ok(())
 }

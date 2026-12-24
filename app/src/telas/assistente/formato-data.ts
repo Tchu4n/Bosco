@@ -49,10 +49,10 @@ export function mascaraHora(texto: string): string {
   return d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d;
 }
 
-/** "4 jan". */
-export function rotuloCurto(iso: string): string {
-  const [, m, d] = partes(iso);
-  return `${d} ${MESES[m - 1]}`;
+/** "4 jan"; com a data de `hoje`, "4 jan 2028" quando o ano é outro. */
+export function rotuloCurto(iso: string, hoje?: string): string {
+  const [a, m, d] = partes(iso);
+  return `${d} ${MESES[m - 1]}${hoje && partes(hoje)[0] !== a ? ` ${a}` : ''}`;
 }
 
 /** "Segunda, 4 de janeiro". */

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Aberta, Efeito_Serialize } from '../../bindings';
-import { destinoDe, ehRecusa, escolhaDoPadrao, fraseDaRecusa, fraseDoEfeito, linhaFilaAnda, linhaTempoLivre, linhaUsoDoTempoLivre, resolver, tituloDoEfeito, todasFilaAnda } from './ficou-de-ontem';
+import { destinoDe, ehRecusa, escolhaDoPadrao, fraseDaRecusa, fraseDoEfeito, linhaDoLimite, linhaFilaAnda, linhaTempoLivre, linhaUsoDoTempoLivre, resolver, tituloDoEfeito, todasFilaAnda } from './ficou-de-ontem';
 
 const aberta = (assunto: number, materia = 'Matemática', padrao: Aberta['padrao'] = 'TempoLivre'): Aberta => ({
   tarefa: { dia: '2027-01-11', bloco: 0, assunto, parte: 1 },
@@ -11,7 +11,7 @@ const aberta = (assunto: number, materia = 'Matemática', padrao: Aberta['padrao
   minutos: 70,
   padrao,
 });
-const efeito = (nome: string, dias: number, termina: string | null = null, passa_do_limite = false): Efeito_Serialize => ({ materia: 1, nome, dias, termina, passa_do_limite });
+const efeito = (nome: string, dias: number, termina: string | null = null, passa_do_limite = false): Efeito_Serialize => ({ materia: 1, nome, dias, blocos: 0, termina, passa_do_limite, passa_do_evento: termina === null, apertada: false, perde: dias > 0 });
 
 describe('textos do efeito (só apresentação dos números do núcleo)', () => {
   it('dias = 0: não atrasa; senão, termina N dia(s) depois, com a data', () => {
@@ -25,6 +25,14 @@ describe('textos do efeito (só apresentação dos números do núcleo)', () => 
     expect(tituloDoEfeito([efeito('Matemática', 0), efeito('Física', 1, '2027-08-12')], [aberta(1), aberta(2, 'Física')])).toBe('Física termina 1 dia depois (12 ago)');
     expect(tituloDoEfeito([], [aberta(1)])).toBe('Matemática não atrasa');
     expect(tituloDoEfeito([], [aberta(1), aberta(2, 'Física')])).toBe('Nenhuma matéria atrasa');
+  });
+
+  it('uma data de outro ano leva o ano, em todas as frases', () => {
+    const hoje = '2026-12-24';
+    const e = efeito('Biologia', 7, '2028-01-26', true);
+    expect(tituloDoEfeito([e], [aberta(1)], hoje)).toBe('Biologia termina 7 dias depois (26 jan 2028)');
+    expect(linhaFilaAnda(e, 'Biologia', hoje)).toBe('Volta para o início da fila de Biologia, que termina 7 dias depois (26 jan 2028).');
+    expect(linhaDoLimite(e, '2027-10-17', hoje)).toBe('Biologia passa da data limite: termina 26 jan 2028, a data limite é 17 out 2027.');
   });
 
   it('a linha do tempo livre e a da fila anda', () => {

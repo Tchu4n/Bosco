@@ -9,8 +9,8 @@ use rusqlite::{OptionalExtension, Transaction, params};
 
 use crate::banco::Erro;
 use crate::modelo::{
-    Agendada, Aniversario, Assunto, AssuntoId, Bloco, Celula, Conteudo, Fase, Materia, MateriaId,
-    Perfil, Plano, Tarefa, TipoAssunto, TipoFase,
+    Agendada, Aniversario, Assunto, AssuntoId, Ate, Bloco, Celula, Conteudo, DiaEspecial, Fase,
+    Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa, TipoAssunto, TipoDia, TipoFase,
 };
 
 /// Troca tudo o que as tabelas guardam por `plano`.
@@ -22,6 +22,8 @@ use crate::modelo::{
 /// Falha do SQLite.
 pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
     for tabela in [
+        "dia_especial",
+        "mudanca_na_grade",
         "dia_completo",
         "agendada",
         "feita",
@@ -106,7 +108,141 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
         ])?;
     }
     gravar_agenda(tx, plano)?;
+    gravar_grade(tx, plano)?;
     Ok(())
+}
+
+/// As colunas `tipo`, `materia` e `texto` de um conteúdo, como na `celula`.
+fn colunas_do_conteudo(c: &Conteudo) -> (&'static str, Option<u32>, Option<&str>) {
+    match c {
+        Conteudo::Materia(id) => ("Materia", Some(id.0), None),
+        Conteudo::Revisao => ("Revisao", None, None),
+        Conteudo::Simulado => ("Simulado", None, None),
+        Conteudo::AtividadeFixa(texto) => ("AtividadeFixa", None, Some(texto.as_str())),
+        Conteudo::Livre => ("Livre", None, None),
+    }
+}
+
+/// As mudanças na grade e os dias especiais.
+fn gravar_grade(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
+    let mut mudanca = tx.prepare_cached(
+        "INSERT INTO mudanca_na_grade (ordem, especie, desde, ate_tipo, ate, fase_inicio, bloco, tipo, materia, texto, dia_a, dia_b) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+    )?;
+    for (ordem, m) in (0_u32..).zip(&plano.mudancas) {
+        let (desde, ate) = match m {
+            MudancaNaGrade::Celula { desde, ate, .. }
+            | MudancaNaGrade::Troca { desde, ate, .. } => (desde, ate),
+        };
+        let (ate_tipo, ate, fase_inicio) = match ate {
+            Ate::Dia(dia) => ("Dia", Some(dia.to_string()), None),
+            Ate::FimDaFase { inicio, fim } => {
+                ("FimDaFase", Some(fim.to_string()), Some(inicio.to_string()))
+            }
+            Ate::Sempre => ("Sempre", None, None),
+        };
+        match m {
+            MudancaNaGrade::Celula {
+                bloco, conteudo, ..
+            } => {
+                let (tipo, materia, texto) = colunas_do_conteudo(conteudo);
+                mudanca.execute(params![
+                    ordem,
+                    "Celula",
+                    desde.to_string(),
+                    ate_tipo,
+                    ate,
+                    fase_inicio,
+                    bloco,
+                    tipo,
+                    materia,
+                    texto,
+                    None::<i8>,
+                    None::<i8>
+                ])?;
+            }
+            MudancaNaGrade::Troca { a, b, .. } => {
+                mudanca.execute(params![
+                    ordem,
+                    "Troca",
+                    desde.to_string(),
+                    ate_tipo,
+                    ate,
+                    fase_inicio,
+                    None::<u8>,
+                    None::<&str>,
+                    None::<u32>,
+                    None::<&str>,
+                    a.to_monday_one_offset(),
+                    b.to_monday_one_offset()
+                ])?;
+            }
+        }
+    }
+    let mut especial = tx.prepare_cached("INSERT INTO dia_especial (dia, tipo) VALUES (?1, ?2)")?;
+    for e in &plano.dias_especiais {
+        let tipo = match e.tipo {
+            TipoDia::Normal => "Normal",
+            TipoDia::Simulado => "Simulado",
+            TipoDia::Folga => "Folga",
+        };
+        especial.execute(params![e.dia.to_string(), tipo])?;
+    }
+    Ok(())
+}
+
+fn ler_grade(tx: &Transaction<'_>) -> Result<(Vec<MudancaNaGrade>, Vec<DiaEspecial>), Erro> {
+    let mut consulta = tx.prepare_cached(
+        "SELECT especie, desde, ate_tipo, ate, fase_inicio, bloco, tipo, materia, texto, dia_a, dia_b FROM mudanca_na_grade ORDER BY ordem",
+    )?;
+    let mudancas = consulta
+        .query_map([], |l| {
+            let desde = data(l, 1)?;
+            let ate = match l.get::<_, String>(2)?.as_str() {
+                "Dia" => Ate::Dia(data(l, 3)?),
+                "FimDaFase" => Ate::FimDaFase {
+                    inicio: data(l, 4)?,
+                    fim: data(l, 3)?,
+                },
+                "Sempre" => Ate::Sempre,
+                _ => return Err(invalido(2)),
+            };
+            match l.get::<_, String>(0)?.as_str() {
+                "Celula" => Ok(MudancaNaGrade::Celula {
+                    desde,
+                    ate,
+                    bloco: l.get::<_, Option<u8>>(5)?.ok_or_else(|| invalido(5))?,
+                    conteudo: conteudo(
+                        &l.get::<_, Option<String>>(6)?.ok_or_else(|| invalido(6))?,
+                        l.get(7)?,
+                        l.get(8)?,
+                    )?,
+                }),
+                "Troca" => Ok(MudancaNaGrade::Troca {
+                    desde,
+                    ate,
+                    a: dia_da_semana(l.get::<_, Option<i8>>(9)?.ok_or_else(|| invalido(9))?)?,
+                    b: dia_da_semana(l.get::<_, Option<i8>>(10)?.ok_or_else(|| invalido(10))?)?,
+                }),
+                _ => Err(invalido(0)),
+            }
+        })?
+        .collect::<Result<_, _>>()?;
+    let mut consulta = tx.prepare_cached("SELECT dia, tipo FROM dia_especial ORDER BY dia")?;
+    let especiais = consulta
+        .query_map([], |l| {
+            let tipo = match l.get::<_, String>(1)?.as_str() {
+                "Normal" => TipoDia::Normal,
+                "Simulado" => TipoDia::Simulado,
+                "Folga" => TipoDia::Folga,
+                _ => return Err(invalido(1)),
+            };
+            Ok(DiaEspecial {
+                dia: data(l, 0)?,
+                tipo,
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok((mudancas, especiais))
 }
 
 /// As partes agendadas e os dias completos.
@@ -149,13 +285,7 @@ fn gravar_fases(tx: &Transaction<'_>, fases: &[Fase]) -> Result<(), Erro> {
             f.grade.is_some()
         ])?;
         for (ordem, c) in (0_u32..).zip(f.grade.iter().flatten()) {
-            let (tipo, materia, texto) = match &c.conteudo {
-                Conteudo::Materia(id) => ("Materia", Some(id.0), None),
-                Conteudo::Revisao => ("Revisao", None, None),
-                Conteudo::Simulado => ("Simulado", None, None),
-                Conteudo::AtividadeFixa(texto) => ("AtividadeFixa", None, Some(texto.as_str())),
-                Conteudo::Livre => ("Livre", None, None),
-            };
+            let (tipo, materia, texto) = colunas_do_conteudo(&c.conteudo);
             celula.execute(params![
                 posicao,
                 ordem,
@@ -247,6 +377,7 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
         })?
         .collect::<Result<_, _>>()?;
     let (agendadas, dias_completos) = ler_agenda(tx)?;
+    let (mudancas, dias_especiais) = ler_grade(tx)?;
     Ok(Plano {
         nome,
         perfil: ler_perfil(tx)?,
@@ -262,6 +393,8 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
         agendadas,
         dias_completos,
         dia_resolvido,
+        mudancas,
+        dias_especiais,
     })
 }
 

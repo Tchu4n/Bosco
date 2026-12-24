@@ -8,9 +8,14 @@ export default function copiarReferencia() {
     ['Hoje.png', 'Hoje.png'],
     ['Hoje — 14_05, manhã não terminou.png', 'hoje-1405.png'],
     ['Hoje — ficou de ontem.png', 'hoje-ficou-de-ontem.png'],
+    ['Hoje — menu recolhido.png', 'hoje-recolhido.png'],
     ['Hoje — vazio.png', 'vazio.png'],
     ['Hoje — vazio, configuração pela metade.png', 'vazio-rascunho.png'],
     ['Assistente — 3 Matérias.png', 'assistente-materias.png'],
+    ['Semana.png', 'semana.png'],
+    ['Semana — dois dias trocados.png', 'semana-trocados.png'],
+    ['Semana — vazio.png', 'semana-vazio.png'],
+    ['Semana — editar, aplicar mudança.png', 'semana-editar.png'],
   ]) {
     copyFileSync(new URL(`../../docs/design/telas/${origem}`, import.meta.url), new URL(nome, destino));
   }

@@ -7,11 +7,12 @@ use std::time::Instant;
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::exemplo;
 use bosco_nucleo::modelo::{
-    Agendada, Aniversario, AssuntoId, Estado, Perfil, Plano, Tarefa, TipoAssunto,
+    Agendada, Aniversario, AssuntoId, Ate, Conteudo, DiaEspecial, Estado, MateriaId,
+    MudancaNaGrade, Perfil, Plano, Tarefa, TipoAssunto, TipoDia,
 };
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
 use bosco_nucleo::tabelas;
-use jiff::civil::date;
+use jiff::civil::{Weekday, date};
 use rusqlite::{Connection, TransactionBehavior};
 
 type R = Result<(), Box<dyn Error>>;
@@ -236,7 +237,7 @@ fn banco_v1_migra() -> R {
     {
         let conexao = Connection::open(&caminho)?;
         let versao: u32 = conexao.pragma_query_value(None, "user_version", |l| l.get(0))?;
-        assert_eq!(versao, 4);
+        assert_eq!(versao, 5);
         let sobrou: bool = conexao.query_row(
             "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'estado')",
             [],
@@ -364,6 +365,54 @@ fn ida_e_volta_das_tabelas() -> R {
     let lido = ida_e_volta("sem-novas", &vazio)?;
     assert!(lido.agendadas.is_empty() && lido.dias_completos.is_empty());
     assert_eq!(lido.dia_resolvido, None);
+    assert!(lido.mudancas.is_empty() && lido.dias_especiais.is_empty());
+    // mudanças dos dois tipos, com os três `Ate` e cada conteúdo, na ordem de gravação; e os
+    // dias especiais em ordem de dia
+    let ates = [
+        Ate::Dia(date(2026, 12, 15)),
+        Ate::FimDaFase {
+            inicio: date(2026, 12, 14),
+            fim: date(2027, 8, 8),
+        },
+        Ate::Sempre,
+    ];
+    let conteudos = [
+        Conteudo::Materia(MateriaId(2)),
+        Conteudo::Revisao,
+        Conteudo::Simulado,
+        Conteudo::AtividadeFixa("Inglês".into()),
+        Conteudo::Livre,
+    ];
+    let mut plano = exemplo_aplicado()?;
+    for (i, ate) in ates.iter().cloned().enumerate() {
+        for conteudo in conteudos.iter().cloned() {
+            plano.mudancas.push(MudancaNaGrade::Celula {
+                desde: date(2026, 12, 15),
+                ate: ate.clone(),
+                bloco: 2 - u8::try_from(i)?,
+                conteudo,
+            });
+        }
+        plano.mudancas.push(MudancaNaGrade::Troca {
+            desde: date(2026, 12, 15),
+            ate: ate.clone(),
+            a: Weekday::Tuesday,
+            b: Weekday::Sunday,
+        });
+    }
+    // a repetida fica duas vezes, na posição em que foi gravada
+    plano.mudancas.push(plano.mudancas[0].clone());
+    plano.dias_especiais = vec![
+        DiaEspecial {
+            dia: date(2026, 12, 18),
+            tipo: TipoDia::Folga,
+        },
+        DiaEspecial {
+            dia: date(2026, 12, 20),
+            tipo: TipoDia::Simulado,
+        },
+    ];
+    assert_eq!(ida_e_volta("mudancas", &plano)?, plano);
     Ok(())
 }
 
@@ -403,10 +452,12 @@ fn banco_v3_migra() -> R {
     assert_eq!(banco.estado().agendadas.len(), 0);
     assert_eq!(banco.estado().dias_completos.len(), 0);
     assert_eq!(banco.estado().dia_resolvido, None);
+    assert_eq!(banco.estado().mudancas.len(), 0);
+    assert_eq!(banco.estado().dias_especiais.len(), 0);
     assert_eq!(banco.historico()?, vec![1, 2, 3, 4]);
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 4);
+    assert_eq!(versao, 5);
     // o último lote antigo desfaz, e o novo vive junto do antigo
     assert_eq!(banco.desfazer()?, Some(4));
     assert_eq!(banco.estado().feitas.len(), 2);
@@ -416,6 +467,85 @@ fn banco_v3_migra() -> R {
         operacoes: vec![Operacao::Agendar(agendada(1, 15))],
     })?;
     assert_eq!(banco.estado().agendadas, vec![agendada(1, 15)]);
+    drop(banco);
+    let _ = std::fs::remove_dir_all(&p);
+    Ok(())
+}
+
+#[test]
+fn banco_v4_migra() -> R {
+    // fixtures/banco_v4.db: criado pelo código da versão 4, com o plano de exemplo e 6 lotes: o
+    // importado, 3 `MarcarFeita`, 1 `Agendar` e 1 com `MarcarDiaCompleto` e `DefinirDiaResolvido`
+    let p = pasta("v4")?;
+    let caminho = p.join("bosco.db");
+    std::fs::copy("tests/fixtures/banco_v4.db", &caminho)?;
+    let mut banco = Banco::abrir(&caminho)?;
+    let q = pasta("v4-igual")?;
+    let mut igual = Banco::abrir(&q.join("bosco.db"))?;
+    let mut lote = |operacoes| {
+        igual.aplicar(Lote {
+            id: 0,
+            autor: Autor::Pessoa,
+            operacoes,
+        })
+    };
+    lote(exemplo::operacoes())?;
+    for (dia, a) in [(14, 1), (14, 2), (15, 3)] {
+        lote(vec![Operacao::MarcarFeita(Tarefa {
+            dia: date(2026, 12, dia),
+            bloco: 0,
+            assunto: AssuntoId(a),
+            parte: 1,
+        })])?;
+    }
+    let presa = Agendada {
+        assunto: AssuntoId(4),
+        parte: 1,
+        dia: date(2026, 12, 16),
+        bloco: 1,
+        minutos: 120,
+    };
+    lote(vec![Operacao::Agendar(presa)])?;
+    lote(vec![
+        Operacao::MarcarDiaCompleto(date(2026, 12, 14)),
+        Operacao::DefinirDiaResolvido(Some(date(2026, 12, 14))),
+    ])?;
+    assert_eq!(banco.estado(), igual.estado());
+    drop(igual);
+    let _ = std::fs::remove_dir_all(&q);
+    assert_eq!(banco.estado().feitas.len(), 3);
+    assert_eq!(banco.estado().agendadas, vec![presa]);
+    assert_eq!(banco.estado().dias_completos, vec![date(2026, 12, 14)]);
+    assert_eq!(banco.estado().mudancas.len(), 0);
+    assert_eq!(banco.estado().dias_especiais.len(), 0);
+    assert_eq!(banco.historico()?, vec![1, 2, 3, 4, 5, 6]);
+    let versao: i64 =
+        Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
+    assert_eq!(versao, 5);
+    // o último lote antigo desfaz, e as tabelas novas vivem junto do histórico antigo
+    assert_eq!(banco.desfazer()?, Some(6));
+    assert_eq!(banco.estado().dias_completos.len(), 0);
+    assert_eq!(banco.estado().dia_resolvido, None);
+    assert_eq!(banco.estado().agendadas, vec![presa]);
+    let mudanca = MudancaNaGrade::Celula {
+        desde: date(2026, 12, 17),
+        ate: Ate::Sempre,
+        bloco: 0,
+        conteudo: Conteudo::Livre,
+    };
+    banco.aplicar(Lote {
+        id: 0,
+        autor: Autor::Pessoa,
+        operacoes: vec![
+            Operacao::MudarGrade(mudanca.clone()),
+            Operacao::DefinirTipoDia {
+                dia: date(2026, 12, 18),
+                tipo: TipoDia::Folga,
+            },
+        ],
+    })?;
+    assert_eq!(banco.estado().mudancas, vec![mudanca]);
+    assert_eq!(Banco::abrir(&caminho)?.estado(), banco.estado());
     drop(banco);
     let _ = std::fs::remove_dir_all(&p);
     Ok(())

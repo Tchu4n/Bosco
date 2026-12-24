@@ -255,5 +255,7 @@
   "tempo_livre_minutos_semana": 0,
   "agendadas": [],
   "dias_completos": [],
-  "dia_resolvido": null
+  "dia_resolvido": null,
+  "mudancas": [],
+  "dias_especiais": []
 }

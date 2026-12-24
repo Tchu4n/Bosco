@@ -6,8 +6,8 @@ use crate::banco::Erro;
 use jiff::civil::{Date, DateTime, Weekday};
 
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, Bloco, Estado, Fase, Materia, MateriaId, Perfil, Plano, Tarefa,
-    TipoAssunto,
+    Agendada, Assunto, AssuntoId, Bloco, Conteudo, DiaEspecial, Estado, Fase, Materia, MateriaId,
+    MudancaNaGrade, Perfil, Plano, Tarefa, TipoAssunto, TipoDia,
 };
 use crate::modelos;
 use crate::motor;
@@ -50,6 +50,16 @@ pub enum Operacao {
     DesmarcarDiaCompleto(Date),
     /// O último dia respondido no "Ficou de ontem"; a inversa é o valor de antes.
     DefinirDiaResolvido(Option<Date>),
+    /// Grava uma mudança na grade, no fim da lista (vale a última).
+    MudarGrade(MudancaNaGrade),
+    /// A inversa de `MudarGrade`: tira a última mudança igual.
+    /// shortcut: a inversa (`MudarGrade`) só é idêntica se a mudança removida era a última da lista (vale no desfazer do app, último lote primeiro, e em `importar`); desfazer fora de ordem (Histórico, fatia 4) precisa rever.
+    DesfazerMudancaNaGrade(MudancaNaGrade),
+    /// O tipo do dia; `Normal` tira o dia da lista. A inversa volta o tipo que o dia tinha.
+    DefinirTipoDia {
+        dia: Date,
+        tipo: TipoDia,
+    },
 }
 
 /// Limite do nome da matéria, em caracteres (`docs/sistema/modelo-de-dados.md`).
@@ -108,6 +118,16 @@ impl Operacao {
             Operacao::MarcarDiaCompleto(d) => Operacao::DesmarcarDiaCompleto(*d),
             Operacao::DesmarcarDiaCompleto(d) => Operacao::MarcarDiaCompleto(*d),
             Operacao::DefinirDiaResolvido(_) => Operacao::DefinirDiaResolvido(antes.dia_resolvido),
+            Operacao::MudarGrade(m) => Operacao::DesfazerMudancaNaGrade(m.clone()),
+            Operacao::DesfazerMudancaNaGrade(m) => Operacao::MudarGrade(m.clone()),
+            Operacao::DefinirTipoDia { dia, .. } => Operacao::DefinirTipoDia {
+                dia: *dia,
+                tipo: antes
+                    .dias_especiais
+                    .iter()
+                    .find(|e| e.dia == *dia)
+                    .map_or(TipoDia::Normal, |e| e.tipo),
+            },
         }
     }
 
@@ -154,6 +174,8 @@ impl Operacao {
                     return Err(Erro::DiaForaDoPlano(a.dia));
                 }
             }
+            Operacao::MudarGrade(m) => conferir_mudanca(m, estado)?,
+            Operacao::DefinirTipoDia { dia, .. } => conferir_dia(*dia, estado)?,
             Operacao::DefinirPlano {
                 inicio,
                 limite,
@@ -222,6 +244,29 @@ impl Operacao {
                 estado.dias_completos.remove(i);
             }
             Operacao::DefinirDiaResolvido(d) => estado.dia_resolvido = *d,
+            Operacao::MudarGrade(m) => estado.mudancas.push(m.clone()),
+            Operacao::DesfazerMudancaNaGrade(m) => {
+                let i = estado
+                    .mudancas
+                    .iter()
+                    .rposition(|x| x == m)
+                    .ok_or(Erro::MudancaInexistente)?;
+                estado.mudancas.remove(i);
+            }
+            Operacao::DefinirTipoDia { dia, tipo } => {
+                let i = estado.dias_especiais.partition_point(|e| e.dia < *dia);
+                let existe = estado.dias_especiais.get(i).is_some_and(|e| e.dia == *dia);
+                match (existe, *tipo) {
+                    (true, TipoDia::Normal) => {
+                        estado.dias_especiais.remove(i);
+                    }
+                    (true, tipo) => estado.dias_especiais[i].tipo = tipo,
+                    (false, TipoDia::Normal) => {}
+                    (false, tipo) => estado
+                        .dias_especiais
+                        .insert(i, DiaEspecial { dia: *dia, tipo }),
+                }
+            }
             _ => {}
         }
         Ok(())
@@ -312,9 +357,61 @@ impl Operacao {
             | Operacao::Desagendar(_)
             | Operacao::MarcarDiaCompleto(_)
             | Operacao::DesmarcarDiaCompleto(_)
-            | Operacao::DefinirDiaResolvido(_) => self.aplicar_agenda(estado)?,
+            | Operacao::DefinirDiaResolvido(_)
+            | Operacao::MudarGrade(_)
+            | Operacao::DesfazerMudancaNaGrade(_)
+            | Operacao::DefinirTipoDia { .. } => self.aplicar_agenda(estado)?,
         }
         Ok(())
+    }
+}
+
+fn conferir_dia(dia: Date, estado: &Estado) -> Result<(), Erro> {
+    if (estado.inicio..=estado.limite).contains(&dia) {
+        Ok(())
+    } else {
+        Err(Erro::DiaForaDoPlano(dia))
+    }
+}
+
+/// A mudança aponta para o que existe: bloco e matéria da célula, `desde` dentro do plano, um
+/// `Ate` que não termina antes de `desde` e que segue uma fase que começa onde diz, e dois dias
+/// diferentes na troca. Quem remove matéria ou bloco reescreve as mudanças no mesmo lote.
+fn conferir_mudanca(m: &MudancaNaGrade, estado: &Estado) -> Result<(), Erro> {
+    let (desde, ate) = match m {
+        MudancaNaGrade::Celula {
+            desde,
+            ate,
+            bloco,
+            conteudo,
+        } => {
+            if usize::from(*bloco) >= estado.blocos.len() {
+                return Err(Erro::BlocoInexistente(*bloco));
+            }
+            if let Conteudo::Materia(id) = conteudo
+                && !estado.materias.contains_key(id)
+            {
+                return Err(Erro::MateriaInexistente(*id));
+            }
+            (*desde, ate)
+        }
+        MudancaNaGrade::Troca { desde, ate, a, b } => {
+            // trocar um dia com ele mesmo não é troca: recusa como dia não trocável
+            if a == b {
+                return Err(Erro::DiaNaoTrocavel(*desde));
+            }
+            (*desde, ate)
+        }
+    };
+    conferir_dia(desde, estado)?;
+    match ate {
+        crate::modelo::Ate::Dia(fim) if *fim < desde => Err(Erro::DiaForaDoPlano(*fim)),
+        crate::modelo::Ate::FimDaFase { inicio, .. }
+            if !estado.fases.iter().any(|f| f.inicio == *inicio) =>
+        {
+            Err(Erro::DiaForaDoPlano(*inicio))
+        }
+        _ => Ok(()),
     }
 }
 
@@ -427,6 +524,24 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
                 .map(|d| Operacao::DesmarcarDiaCompleto(*d)),
         )
         .chain((estado.dia_resolvido.is_some()).then_some(Operacao::DefinirDiaResolvido(None)))
+        // da última para a primeira: cada uma sai como a última igual, e o desfazer do lote as
+        // devolve na ordem de gravação
+        .chain(
+            estado
+                .mudancas
+                .iter()
+                .rev()
+                .map(|m| Operacao::DesfazerMudancaNaGrade(m.clone())),
+        )
+        .chain(
+            estado
+                .dias_especiais
+                .iter()
+                .map(|e| Operacao::DefinirTipoDia {
+                    dia: e.dia,
+                    tipo: TipoDia::Normal,
+                }),
+        )
         .chain(
             estado
                 .filas
@@ -486,6 +601,16 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
             plano
                 .dia_resolvido
                 .map(|d| Operacao::DefinirDiaResolvido(Some(d))),
+        )
+        .chain(plano.mudancas.into_iter().map(Operacao::MudarGrade))
+        .chain(
+            plano
+                .dias_especiais
+                .into_iter()
+                .map(|e| Operacao::DefinirTipoDia {
+                    dia: e.dia,
+                    tipo: e.tipo,
+                }),
         );
     tirar.chain([definir]).chain(perfil).chain(por).collect()
 }

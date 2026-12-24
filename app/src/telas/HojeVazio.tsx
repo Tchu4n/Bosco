@@ -1,9 +1,10 @@
 import { Text, Title } from '@mantine/core';
+import type { Ref } from 'react';
 import { ArrowRightIcon, CheckIcon, ClockCounterClockwiseIcon, ConfettiIcon, InfoIcon, PencilSimpleIcon } from '@phosphor-icons/react';
 
 import type { Modelo } from '../bindings';
 import { BotaoAdesivo } from '../componentes/BotaoAdesivo';
-import { Casca } from './Casca';
+import { Casca, type ItemDoMenu } from './Casca';
 import c from './HojeVazio.module.css';
 
 type Props = {
@@ -18,13 +19,17 @@ type Props = {
   aoDesfazer?: () => void;
   aoRefazer?: () => void;
   aviso?: string;
+  /** O menu: Hoje ou Calendário. */
+  aoNavegar?: (item: ItemDoMenu) => void;
+  /** O título, que recebe o foco quando a pessoa chega pelo menu ou pelo "Montar grade". */
+  refDoTitulo?: Ref<HTMLHeadingElement>;
 };
 
 /** Hoje sem plano (docs/design/telas/Hoje — vazio*.png). Só mostra o que recebe. */
-export function HojeVazio({ temRascunho, aoEscolher, aoContinuar, etapa, aoDesfazer, aoRefazer, aviso }: Props) {
+export function HojeVazio({ temRascunho, aoEscolher, aoContinuar, etapa, aoDesfazer, aoRefazer, aviso, aoNavegar, refDoTitulo }: Props) {
   return (
-    <Casca pilulas={[['Plano ainda não criado', InfoIcon]]} naoLidas={0} atalhos={false} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
-      <Title order={1} className={c.titulo}>
+    <Casca pilulas={[['Plano ainda não criado', InfoIcon]]} naoLidas={0} atalhos={false} aoNavegar={aoNavegar} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
+      <Title order={1} className={`${c.titulo} foco`} ref={refDoTitulo} tabIndex={-1}>
         Boas-vindas ao Bosco
       </Title>
       <section className={c.cartao}>

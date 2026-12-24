@@ -65,6 +65,45 @@
   padding-left: 6px;
 }
 
+/* O menu recolhido, como em "Hoje — menu recolhido": 72 de largura, e o item de 48 com o ícone no meio. */
+.menu[data-recolhido] {
+  padding-inline: 12px;
+
+  & .marca {
+    justify-content: center;
+    padding: 28px 0 0;
+  }
+
+  & .itens {
+    margin-top: 29px;
+  }
+
+  & .item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  & .itemIcone {
+    margin: 0;
+  }
+
+  /* fora da vista, mas ainda o nome do link para o leitor de tela */
+  & .itemCorpo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  & .historico {
+    flex-direction: column;
+    align-items: center;
+    padding: 0;
+  }
+}
+
 .redondo {
   flex: none;
 }
@@ -243,4 +282,11 @@
   font-size: 17px;
   font-weight: 700;
   color: var(--texto-secundario);
+}
+
+/* A coluna das telas que esticam (Semana): margem de 32 dos dois lados. */
+.larga {
+  width: auto;
+  /* embaixo só 5: com os 6 da grade e os 20 que a rolagem deixa, a Semana acaba a 31 do pé e não rola à toa */
+  padding: 20px 32px 5px;
 }

@@ -378,3 +378,506 @@ proptest! {
         }
     }
 }
+
+/// Plano 4, tarefa 2: mudanças na grade, trocas de dias e dias especiais, na fixture
+/// `semana.json` (a das telas), com hoje em 11/01/2027.
+mod semana {
+    use std::error::Error;
+
+    use bosco_nucleo::modelo::{
+        AssuntoId, Ate, Conteudo, DiaEspecial, MateriaId, MudancaNaGrade, Plano, Tarefa, TipoDia,
+    };
+    use bosco_nucleo::motor::{
+        Aviso, Encaixe, EventoRelevante, encaixar, livres_da_semana, proximo_evento,
+    };
+    use jiff::civil::{Date, Weekday, date as d};
+
+    type R = Result<(), Box<dyn Error>>;
+
+    const MAT: MateriaId = MateriaId(1);
+    const FIS: MateriaId = MateriaId(2);
+    const QUI: MateriaId = MateriaId(3);
+    const BIO: MateriaId = MateriaId(4);
+    const HUM: MateriaId = MateriaId(5);
+    const MANHA: u8 = 0;
+    const TARDE: u8 = 1;
+    const NOITE: u8 = 2;
+    const HOJE: Date = d(2027, 1, 11);
+
+    fn semana() -> Result<Plano, Box<dyn Error>> {
+        Ok(serde_json::from_str(include_str!("fixtures/semana.json"))?)
+    }
+
+    fn com(mudancas: Vec<MudancaNaGrade>) -> Result<Plano, Box<dyn Error>> {
+        let mut plano = semana()?;
+        plano.mudancas = mudancas;
+        Ok(plano)
+    }
+
+    fn tarde_vira_fisica(ate: Ate) -> MudancaNaGrade {
+        MudancaNaGrade::Celula {
+            desde: d(2027, 1, 12),
+            ate,
+            bloco: TARDE,
+            conteudo: Conteudo::Materia(FIS),
+        }
+    }
+
+    fn troca(desde: Date, ate: Ate, a: Weekday, b: Weekday) -> MudancaNaGrade {
+        MudancaNaGrade::Troca { desde, ate, a, b }
+    }
+
+    fn materia(id: AssuntoId) -> MateriaId {
+        MateriaId(id.0 / 1000)
+    }
+
+    fn tarefa_em(enc: &Encaixe, dia: Date, bloco: u8) -> Option<Tarefa> {
+        enc.tarefas
+            .iter()
+            .find(|t| t.dia == dia && t.bloco == bloco)
+            .copied()
+    }
+
+    fn materia_em(enc: &Encaixe, dia: Date, bloco: u8) -> Option<MateriaId> {
+        tarefa_em(enc, dia, bloco).map(|t| materia(t.assunto))
+    }
+
+    /// A matéria de cada bloco do dia (Manhã, Tarde, Noite); `None` no bloco sem tarefa.
+    fn materias_do_dia(enc: &Encaixe, dia: Date) -> [Option<MateriaId>; 3] {
+        [MANHA, TARDE, NOITE].map(|b| materia_em(enc, dia, b))
+    }
+
+    /// (bloco, assunto, parte) das tarefas do dia.
+    fn do_dia(enc: &Encaixe, dia: Date) -> Vec<(u8, AssuntoId, u8)> {
+        enc.tarefas
+            .iter()
+            .filter(|t| t.dia == dia)
+            .map(|t| (t.bloco, t.assunto, t.parte))
+            .collect()
+    }
+
+    #[test]
+    fn fixture_semana() -> R {
+        let plano = semana()?;
+        assert_eq!(d(2027, 1, 4).weekday(), Weekday::Monday);
+        assert_eq!(d(2027, 6, 30).weekday(), Weekday::Wednesday);
+        assert_eq!(d(2027, 9, 1).weekday(), Weekday::Wednesday);
+        assert_eq!(d(2027, 11, 7).weekday(), Weekday::Sunday);
+        let enc = encaixar(&plano, HOJE);
+        let quimica: Vec<&Tarefa> = enc
+            .tarefas
+            .iter()
+            .filter(|t| materia(t.assunto) == QUI)
+            .collect();
+        assert_eq!(quimica.len(), 30);
+        assert!(
+            quimica
+                .iter()
+                .all(|t| t.dia.weekday() == Weekday::Tuesday && t.bloco == TARDE)
+        );
+        assert_eq!(quimica.first().map(|t| t.dia), Some(d(2027, 1, 12)));
+        assert_eq!(enc.previsao.get(&QUI), Some(&d(2027, 8, 3)));
+        Ok(())
+    }
+
+    #[test]
+    fn so_esta_semana() -> R {
+        let enc = encaixar(
+            &com(vec![tarde_vira_fisica(Ate::Dia(d(2027, 1, 12)))])?,
+            HOJE,
+        );
+        // segunda 11/01 à tarde tem Física 1; a terça recebe a seguinte
+        assert_eq!(
+            tarefa_em(&enc, d(2027, 1, 11), TARDE).map(|t| t.assunto),
+            Some(AssuntoId(2001))
+        );
+        assert_eq!(
+            tarefa_em(&enc, d(2027, 1, 12), TARDE).map(|t| t.assunto),
+            Some(AssuntoId(2002))
+        );
+        assert_eq!(
+            tarefa_em(&enc, d(2027, 1, 19), TARDE).map(|t| t.assunto),
+            Some(AssuntoId(3001))
+        );
+        assert_eq!(enc.previsao.get(&QUI), Some(&d(2027, 8, 10)));
+        Ok(())
+    }
+
+    #[test]
+    fn daqui_pra_frente_e_projecao() -> R {
+        let plano = com(vec![tarde_vira_fisica(Ate::Sempre)])?;
+        let enc = encaixar(&plano, HOJE);
+        let tercas_a_tarde: Vec<&Tarefa> = enc
+            .tarefas
+            .iter()
+            .filter(|t| t.dia.weekday() == Weekday::Tuesday && t.bloco == TARDE)
+            .collect();
+        assert!(tercas_a_tarde.iter().all(|t| materia(t.assunto) == FIS));
+        // a projeção depois da data limite também tem a terça à tarde com Física
+        assert!(tercas_a_tarde.iter().any(|t| t.dia > plano.limite));
+        assert!(!enc.tarefas.iter().any(|t| materia(t.assunto) == QUI));
+        assert!(enc.avisos.contains(&Aviso::PassaDoLimite {
+            materia: QUI,
+            termina: None
+        }));
+        assert!(
+            !enc.tarefas
+                .iter()
+                .any(|t| (d(2027, 9, 1)..=d(2027, 11, 7)).contains(&t.dia))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn ate_o_fim_da_fase() -> R {
+        let enc = encaixar(
+            &com(vec![tarde_vira_fisica(Ate::FimDaFase {
+                inicio: d(2027, 1, 4),
+                fim: d(2027, 6, 27),
+            })])?,
+            HOJE,
+        );
+        assert_eq!(materia_em(&enc, d(2027, 6, 22), TARDE), Some(FIS));
+        assert_eq!(materia_em(&enc, d(2027, 6, 29), TARDE), Some(QUI));
+        Ok(())
+    }
+
+    #[test]
+    fn fim_da_fase_acompanha() -> R {
+        let mut plano = com(vec![tarde_vira_fisica(Ate::FimDaFase {
+            inicio: d(2027, 1, 4),
+            fim: d(2027, 6, 27),
+        })])?;
+        // mudar fase é da fatia do Planejamento: aqui o plano muda direto
+        plano.fases[0].fim = d(2027, 7, 11);
+        plano.fases[1].inicio = d(2027, 7, 12);
+        let enc = encaixar(&plano, HOJE);
+        assert_eq!(materia_em(&enc, d(2027, 6, 29), TARDE), Some(FIS));
+        assert_eq!(materia_em(&enc, d(2027, 7, 6), TARDE), Some(FIS));
+        assert_eq!(materia_em(&enc, d(2027, 7, 13), TARDE), Some(QUI));
+        Ok(())
+    }
+
+    #[test]
+    fn fase_que_sumiu() -> R {
+        let mut plano = com(vec![tarde_vira_fisica(Ate::FimDaFase {
+            inicio: d(2027, 1, 4),
+            fim: d(2027, 6, 27),
+        })])?;
+        plano.fases[0].inicio = d(2027, 1, 5);
+        let enc = encaixar(&plano, HOJE);
+        assert_eq!(materia_em(&enc, d(2027, 6, 22), TARDE), Some(FIS));
+        assert_eq!(materia_em(&enc, d(2027, 6, 29), TARDE), Some(QUI));
+        Ok(())
+    }
+
+    #[test]
+    fn celula_sem_grade_e_bloco_que_sumiu() -> R {
+        let sexta = d(2027, 1, 15);
+        let enc = encaixar(
+            &com(vec![MudancaNaGrade::Celula {
+                desde: sexta,
+                ate: Ate::Dia(sexta),
+                bloco: NOITE,
+                conteudo: Conteudo::Materia(FIS),
+            }])?,
+            HOJE,
+        );
+        assert_eq!(materia_em(&enc, sexta, NOITE), Some(FIS));
+        let sem = encaixar(&semana()?, HOJE);
+        let bloco_5 = encaixar(
+            &com(vec![MudancaNaGrade::Celula {
+                desde: d(2027, 1, 12),
+                ate: Ate::Sempre,
+                bloco: 5,
+                conteudo: Conteudo::Materia(FIS),
+            }])?,
+            HOJE,
+        );
+        assert_eq!(bloco_5, sem);
+        Ok(())
+    }
+
+    #[test]
+    fn troca_so_esta_semana() -> R {
+        let (terca, quinta) = (d(2027, 1, 12), d(2027, 1, 14));
+        let sem = encaixar(&semana()?, HOJE);
+        let enc = encaixar(
+            &com(vec![troca(
+                terca,
+                Ate::Dia(quinta),
+                Weekday::Tuesday,
+                Weekday::Thursday,
+            )])?,
+            HOJE,
+        );
+        assert_eq!(
+            materias_do_dia(&enc, terca),
+            [Some(MAT), Some(BIO), Some(HUM)]
+        );
+        assert_eq!(do_dia(&enc, terca), do_dia(&sem, quinta));
+        assert_eq!(do_dia(&enc, quinta), do_dia(&sem, terca));
+        let depois = |e: &Encaixe| -> Vec<Tarefa> {
+            e.tarefas
+                .iter()
+                .filter(|t| t.dia >= d(2027, 1, 18))
+                .copied()
+                .collect()
+        };
+        assert_eq!(depois(&enc), depois(&sem));
+        Ok(())
+    }
+
+    #[test]
+    fn troca_daqui_pra_frente_na_fase_nova() -> R {
+        let enc = encaixar(
+            &com(vec![troca(
+                d(2027, 1, 12),
+                Ate::Sempre,
+                Weekday::Tuesday,
+                Weekday::Wednesday,
+            )])?,
+            HOJE,
+        );
+        // a quarta da Base: Matemática · Revisão · Física
+        assert_eq!(
+            materias_do_dia(&enc, d(2027, 1, 19)),
+            [Some(MAT), None, Some(FIS)]
+        );
+        // a quarta da G2: Biologia · Revisão · Humanas
+        assert_eq!(
+            materias_do_dia(&enc, d(2027, 6, 29)),
+            [Some(BIO), None, Some(HUM)]
+        );
+        assert_eq!(
+            materias_do_dia(&enc, d(2027, 6, 30)),
+            [Some(MAT), Some(QUI), Some(BIO)]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn troca_daqui_pra_frente_ordem_do_curso() -> R {
+        let enc = encaixar(
+            &com(vec![troca(
+                d(2027, 1, 12),
+                Ate::Sempre,
+                Weekday::Tuesday,
+                Weekday::Thursday,
+            )])?,
+            HOJE,
+        );
+        let matematica: Vec<u32> = [d(2027, 1, 19), d(2027, 1, 20), d(2027, 1, 21)]
+            .into_iter()
+            .filter_map(|dia| tarefa_em(&enc, dia, MANHA))
+            .map(|t| t.assunto.0)
+            .collect();
+        assert_eq!(matematica.len(), 3);
+        assert!(
+            matematica.windows(2).all(|w| w[0] + 1 == w[1]),
+            "{matematica:?}"
+        );
+        // na semana arrastada, em qualquer alcance, os assuntos vão junto (D4)
+        let sem = encaixar(&semana()?, HOJE);
+        let (terca, quinta) = (d(2027, 1, 12), d(2027, 1, 14));
+        assert_eq!(do_dia(&enc, terca), do_dia(&sem, quinta));
+        assert_eq!(do_dia(&enc, quinta), do_dia(&sem, terca));
+        Ok(())
+    }
+
+    #[test]
+    fn mudanca_depois_da_ultima_fase_nao_corta_a_projecao() -> R {
+        // sem reta final, a última fase acaba em 31/08 e a data limite é 07/11: as semanas de
+        // setembro em diante já são projeção. Só a Química (40 assuntos, terças à tarde) sobra lá.
+        let mut plano = semana()?;
+        plano.fases.pop();
+        for (m, fila) in &mut plano.filas {
+            if *m == QUI {
+                let modelo = fila.first().cloned().ok_or("Química vazia")?;
+                fila.extend((31..=40).map(|k| bosco_nucleo::modelo::Assunto {
+                    id: AssuntoId(3000 + k),
+                    nome: format!("Química {k}"),
+                    ..modelo.clone()
+                }));
+            } else {
+                fila.truncate(1);
+            }
+        }
+        let sem = encaixar(&plano, HOJE);
+        let termina = *sem.previsao.get(&QUI).ok_or("Química sem previsão")?;
+        let terca = d(2027, 9, 7);
+        assert!(termina > terca, "{termina}");
+        // "só esta semana": a terça 07/09 à tarde fica livre; a semana de 06/09 não encaixa nada
+        plano.mudancas = vec![MudancaNaGrade::Celula {
+            desde: terca,
+            ate: Ate::Dia(terca),
+            bloco: TARDE,
+            conteudo: Conteudo::Livre,
+        }];
+        let enc = encaixar(&plano, HOJE);
+        assert_eq!(
+            enc.previsao.get(&QUI),
+            Some(&termina.checked_add(jiff::ToSpan::week(1))?)
+        );
+        assert!(
+            !enc.avisos
+                .iter()
+                .any(|a| matches!(a, Aviso::PassaDoLimite { termina: None, .. })),
+            "{:?}",
+            enc.avisos
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn troca_na_semana_da_reta_final() -> R {
+        // hoje em 31/08, para a Química (que acaba em agosto com hoje em 11/01) ainda ter assunto
+        let terca = d(2027, 8, 31);
+        let enc = encaixar(
+            &com(vec![troca(
+                d(2027, 1, 12),
+                Ate::Sempre,
+                Weekday::Tuesday,
+                Weekday::Wednesday,
+            )])?,
+            terca,
+        );
+        assert_eq!(
+            materias_do_dia(&enc, terca),
+            [Some(MAT), Some(QUI), Some(BIO)]
+        );
+        assert_eq!(do_dia(&enc, d(2027, 9, 1)).len(), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn a_ultima_vale() -> R {
+        let enc = encaixar(
+            &com(vec![
+                tarde_vira_fisica(Ate::Sempre),
+                troca(
+                    d(2027, 1, 12),
+                    Ate::Dia(d(2027, 1, 14)),
+                    Weekday::Tuesday,
+                    Weekday::Thursday,
+                ),
+            ])?,
+            HOJE,
+        );
+        assert_eq!(materia_em(&enc, d(2027, 1, 14), TARDE), Some(FIS));
+        assert_eq!(materia_em(&enc, d(2027, 1, 12), TARDE), Some(BIO));
+        Ok(())
+    }
+
+    fn livres(plano: &Plano) -> Vec<(Date, u8)> {
+        let mut livres = livres_da_semana(plano, HOJE);
+        livres.sort_unstable();
+        livres
+    }
+
+    fn sabado_como(plano: &mut Plano, tipo: TipoDia) {
+        plano.dias_especiais = vec![DiaEspecial {
+            dia: d(2027, 1, 16),
+            tipo,
+        }];
+    }
+
+    #[test]
+    fn folga_gasta_o_tempo_livre() -> R {
+        let (qui, sex, sab) = (d(2027, 1, 14), d(2027, 1, 15), d(2027, 1, 16));
+        let mut plano = semana()?;
+        plano.tempo_livre_minutos_semana = 600;
+        assert_eq!(
+            livres(&plano),
+            [(sex, MANHA), (sex, TARDE), (sab, MANHA), (sab, TARDE)]
+        );
+
+        sabado_como(&mut plano, TipoDia::Folga);
+        assert_eq!(livres(&plano), [(sex, MANHA), (sex, TARDE)]);
+
+        // decidida às 14:05 de 16/01, com a manhã de sábado feita: contam só os 150 min da tarde
+        let mut com_feita = plano.clone();
+        com_feita.feitas.push(Tarefa {
+            dia: sab,
+            bloco: MANHA,
+            assunto: AssuntoId(1010),
+            parte: 1,
+        });
+        assert_eq!(
+            livres(&com_feita),
+            [(qui, NOITE), (sex, MANHA), (sex, TARDE)]
+        );
+
+        sabado_como(&mut plano, TipoDia::Simulado);
+        assert_eq!(
+            livres(&plano),
+            [(qui, TARDE), (qui, NOITE), (sex, MANHA), (sex, TARDE)]
+        );
+
+        sabado_como(&mut plano, TipoDia::Folga);
+        plano.tempo_livre_minutos_semana = 240;
+        assert_eq!(livres(&plano), []);
+        Ok(())
+    }
+
+    #[test]
+    fn livre_e_depois_folga_gasta_como_so_folga() -> R {
+        let sab = d(2027, 1, 16);
+        let mut so_folga = semana()?;
+        so_folga.tempo_livre_minutos_semana = 600;
+        sabado_como(&mut so_folga, TipoDia::Folga);
+        let mut livre_e_folga = so_folga.clone();
+        livre_e_folga.mudancas = vec![MudancaNaGrade::Celula {
+            desde: sab,
+            ate: Ate::Dia(sab),
+            bloco: MANHA,
+            conteudo: Conteudo::Livre,
+        }];
+        assert_eq!(livres(&livre_e_folga), livres(&so_folga));
+
+        // a feita no bloco também conta igual: ele não gasta o tempo livre
+        let feita = Tarefa {
+            dia: sab,
+            bloco: MANHA,
+            assunto: AssuntoId(1010),
+            parte: 1,
+        };
+        so_folga.feitas.push(feita);
+        livre_e_folga.feitas.push(feita);
+        assert_eq!(livres(&livre_e_folga), livres(&so_folga));
+        Ok(())
+    }
+
+    #[test]
+    fn livre_gasta_o_tempo_livre() -> R {
+        let (sex, sab) = (d(2027, 1, 15), d(2027, 1, 16));
+        let mut plano = com(vec![MudancaNaGrade::Celula {
+            desde: sab,
+            ate: Ate::Dia(sab),
+            bloco: MANHA,
+            conteudo: Conteudo::Livre,
+        }])?;
+        plano.tempo_livre_minutos_semana = 600;
+        assert_eq!(livres(&plano), [(sex, MANHA), (sex, TARDE), (sab, TARDE)]);
+        Ok(())
+    }
+
+    #[test]
+    fn proximo_evento_reta_final_ou_limite() -> R {
+        let mut plano = semana()?;
+        assert_eq!(
+            proximo_evento(&plano, HOJE),
+            (EventoRelevante::RetaFinal, d(2027, 9, 1))
+        );
+        assert_eq!(
+            proximo_evento(&plano, d(2027, 9, 15)),
+            (EventoRelevante::DataLimite, d(2027, 11, 7))
+        );
+        plano.fases.pop();
+        assert_eq!(
+            proximo_evento(&plano, HOJE),
+            (EventoRelevante::DataLimite, plano.limite)
+        );
+        Ok(())
+    }
+}

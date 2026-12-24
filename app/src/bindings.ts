@@ -78,6 +78,31 @@ export const commands = {
 	 */
 	mes: (ano: number, mes: number, hoje: string, options?: InvokeOptions) => __TAURI_INVOKE<Mes>("mes", { ano, mes, hoje }, options),
 	/**
+	 * A semana que contém `dia`, vista em `agora`, para a tela Semana.
+	 * 
+	 * # Errors
+	 * O banco não pôde ser lido.
+	 */
+	semana: (dia: string, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<Semana_Serialize>("semana", { dia, agora }, options),
+	/**
+	 * As opções da janela "Aplicar a troca", cada uma com o seu efeito; não grava.
+	 * 
+	 * # Errors
+	 * O banco não pôde ser lido; ou a troca não pode ser feita, e o erro é o código (`Erro::tipo`,
+	 * como `bloco_ja_comecou`) que a janela traduz em frase.
+	 */
+	alcances: (troca: Troca, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<OpcaoDeAlcance_Serialize[]>("alcances", { troca, agora }, options),
+	/**
+	 * Grava a mudança feita na Semana num lote da pessoa, montado com o plano relido na mesma
+	 * transação, e devolve o efeito desse lote, para o cartão "Semana reorganizada".
+	 * 
+	 * # Errors
+	 * O código (`Erro::tipo`) que a tela traduz: `lote_vazio` quando nada mudaria (a tela trata
+	 * como "nada a fazer", não como falha), `bloco_ja_comecou`, `dia_passado`, `dia_nao_trocavel`
+	 * ou a falha do banco; nada muda.
+	 */
+	mudarSemana: (mudanca: MudancaNaSemana, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<Efeito_Serialize[]>("mudar_semana", { mudanca, agora }, options),
+	/**
 	 * Grava as respostas do "Ficou de ontem" e o dia resolvido, num lote só da pessoa.
 	 * 
 	 * # Errors
@@ -226,6 +251,9 @@ export type Aberta_Serialize = {
 	tempo_livre: [string, number] | null,
 };
 
+/**  Até quando uma mudança feita na Semana vale (D1). */
+export type Alcance = "SoEstaSemana" | "DaquiPraFrente" | "AteOFimDaFase";
+
 /**  Dia e mês, sem ano. */
 export type Aniversario = {
 	dia: number,
@@ -300,6 +328,19 @@ export type BlocoDoDia_Serialize = {
 
 export type Celula = Celula_Serialize | Celula_Deserialize;
 
+export type CelulaDaSemana = {
+	bloco: number,
+	/**  `Livre` no bloco sem célula. */
+	conteudo: Conteudo,
+	editavel: boolean,
+	/**
+	 *  O tempo livre planejado deixou o bloco sem assunto (`motor::livres_da_semana`); `false`
+	 *  na matéria cuja fila acabou e no dia que passou.
+	 */
+	tempo_livre: boolean,
+	tarefas: TarefaDaSemana[],
+};
+
 export type Celula_Deserialize = {
 	/**  O dia da semana como número ISO 8601 (1 = segunda), como o serde o escreve. */
 	dia_semana: number,
@@ -363,6 +404,44 @@ export type Destino = "TempoLivre" | { Dia: {
 	bloco: number,
 } } | "FilaAnda";
 
+export type DiaDaSemana = DiaDaSemana_Serialize | DiaDaSemana_Deserialize;
+
+export type DiaDaSemana_Deserialize = {
+	dia: string,
+	tipo: TipoDia,
+	/**  Vem de `dia_de_estudo`. */
+	de_estudo: boolean,
+	/**  O dia está numa fase Só simulados. */
+	reta_final: boolean,
+	passado: boolean,
+	hoje: boolean,
+	/**  De amanhã em diante, em fase de Conteúdo. */
+	trocavel: boolean,
+	/**  Pode virar simulado ou folga: de hoje em diante, dentro do plano e fora da reta final. */
+	muda_tipo: boolean,
+	fase?: FaseDoDia | null,
+	/**  Uma por bloco, em ordem de bloco. */
+	celulas: CelulaDaSemana[],
+};
+
+export type DiaDaSemana_Serialize = {
+	dia: string,
+	tipo: TipoDia,
+	/**  Vem de `dia_de_estudo`. */
+	de_estudo: boolean,
+	/**  O dia está numa fase Só simulados. */
+	reta_final: boolean,
+	passado: boolean,
+	hoje: boolean,
+	/**  De amanhã em diante, em fase de Conteúdo. */
+	trocavel: boolean,
+	/**  Pode virar simulado ou folga: de hoje em diante, dentro do plano e fora da reta final. */
+	muda_tipo: boolean,
+	fase: FaseDoDia | null,
+	/**  Uma por bloco, em ordem de bloco. */
+	celulas: CelulaDaSemana[],
+};
+
 export type DiaDoMes = {
 	dia: string,
 	dourado: boolean,
@@ -375,39 +454,66 @@ export type DiaDoMes = {
 };
 
 /**
- *  Quanto a previsão de uma matéria muda, comparada com o plano em que as tarefas tivessem
- *  sido feitas.
+ *  Quanto a previsão de uma matéria muda de um plano para outro (`comparar_previsoes`): no
+ *  "Ficou de ontem", do plano em que as tarefas tivessem sido feitas para o das escolhas; na
+ *  Semana, de antes para depois da mudança.
  */
 export type Efeito = Efeito_Serialize | Efeito_Deserialize;
 
 /**
- *  Quanto a previsão de uma matéria muda, comparada com o plano em que as tarefas tivessem
- *  sido feitas.
+ *  Quanto a previsão de uma matéria muda de um plano para outro (`comparar_previsoes`): no
+ *  "Ficou de ontem", do plano em que as tarefas tivessem sido feitas para o das escolhas; na
+ *  Semana, de antes para depois da mudança.
  */
 export type Efeito_Deserialize = {
 	materia: MateriaId,
 	nome: string,
 	/**  Dias a mais (negativo: a menos); 0 se a matéria não termina num dos dois planos. */
 	dias: number,
-	/**  Quando a matéria termina com as escolhas; `None` se não termina. */
+	/**
+	 *  Partes encaixadas de hoje até `ultimo_dia_com_assunto`, depois menos antes. No "Ficou de
+	 *  ontem" o antes é o plano "como se tivesse feito": a tarefa reaberta conta +1, e a janela
+	 *  não mostra este número.
+	 */
+	blocos: number,
+	/**  Quando a matéria termina depois; `None` se não termina. */
 	termina?: string | null,
 	/**  `termina` vem depois da data limite do plano. */
 	passa_do_limite: boolean,
+	/**  `termina` vazio, ou depois de `ultimo_dia_com_assunto` (o próximo evento relevante). */
+	passa_do_evento: boolean,
+	/**  Termina até `ultimo_dia_com_assunto`, mas com menos de 7 dias de sobra. */
+	apertada: boolean,
+	/**  A matéria perde (D7): `dias` > 0, `blocos` < 0, ou terminava e deixou de terminar. */
+	perde: boolean,
 };
 
 /**
- *  Quanto a previsão de uma matéria muda, comparada com o plano em que as tarefas tivessem
- *  sido feitas.
+ *  Quanto a previsão de uma matéria muda de um plano para outro (`comparar_previsoes`): no
+ *  "Ficou de ontem", do plano em que as tarefas tivessem sido feitas para o das escolhas; na
+ *  Semana, de antes para depois da mudança.
  */
 export type Efeito_Serialize = {
 	materia: MateriaId,
 	nome: string,
 	/**  Dias a mais (negativo: a menos); 0 se a matéria não termina num dos dois planos. */
 	dias: number,
-	/**  Quando a matéria termina com as escolhas; `None` se não termina. */
+	/**
+	 *  Partes encaixadas de hoje até `ultimo_dia_com_assunto`, depois menos antes. No "Ficou de
+	 *  ontem" o antes é o plano "como se tivesse feito": a tarefa reaberta conta +1, e a janela
+	 *  não mostra este número.
+	 */
+	blocos: number,
+	/**  Quando a matéria termina depois; `None` se não termina. */
 	termina: string | null,
 	/**  `termina` vem depois da data limite do plano. */
 	passa_do_limite: boolean,
+	/**  `termina` vazio, ou depois de `ultimo_dia_com_assunto` (o próximo evento relevante). */
+	passa_do_evento: boolean,
+	/**  Termina até `ultimo_dia_com_assunto`, mas com menos de 7 dias de sobra. */
+	apertada: boolean,
+	/**  A matéria perde (D7): `dias` > 0, `blocos` < 0, ou terminava e deixou de terminar. */
+	perde: boolean,
 };
 
 /**  O que o `efeito` devolve. */
@@ -433,8 +539,19 @@ export type EstadoTarefa = "Pendente" |
 /**  Aberta num bloco que já acabou: aparece no próximo bloco do dia que não acabou (D3). */
 "Atrasada";
 
+/**  O próximo evento relevante do plano. */
+export type EventoRelevante = 
+/**  O início de uma fase Só simulados. */
+"RetaFinal" | "DataLimite";
+
 /**  Trecho do plano. `grade: None` herda a grade da fase anterior. */
 export type Fase = Fase_Serialize | Fase_Deserialize;
+
+export type FaseDoDia = {
+	nome: string,
+	inicio: string,
+	fim: string,
+};
 
 /**  Trecho do plano. `grade: None` herda a grade da fase anterior. */
 export type Fase_Deserialize = {
@@ -495,7 +612,10 @@ export type Hoje = Hoje_Serialize | Hoje_Deserialize;
 
 export type Hoje_Deserialize = {
 	situacao: Situacao,
-	/**  Vazio fora de `DiaDeEstudo`. */
+	/**
+	 *  Vazio fora de `DiaDeEstudo`, salvo num dia de `Folga` ou `Simulado`, que traz os blocos
+	 *  com feitas ou com presas.
+	 */
 	blocos: BlocoDoDia_Deserialize[],
 	/**  O primeiro dia do plano; `None` sem plano. */
 	inicio_do_plano?: string | null,
@@ -516,7 +636,10 @@ export type Hoje_Deserialize = {
 
 export type Hoje_Serialize = {
 	situacao: Situacao,
-	/**  Vazio fora de `DiaDeEstudo`. */
+	/**
+	 *  Vazio fora de `DiaDeEstudo`, salvo num dia de `Folga` ou `Simulado`, que traz os blocos
+	 *  com feitas ou com presas.
+	 */
 	blocos: BlocoDoDia_Serialize[],
 	/**  O primeiro dia do plano; `None` sem plano. */
 	inicio_do_plano: string | null,
@@ -533,6 +656,14 @@ export type Hoje_Serialize = {
 	 *  de estudo e quando não há nada a dizer.
 	 */
 	mensagem: string,
+};
+
+export type MateriaDaSemana = {
+	id: MateriaId,
+	nome: string,
+	/**  Token de cor como gravado (`materia/mat`). */
+	cor: string,
+	icone: string,
 };
 
 /**
@@ -601,6 +732,54 @@ export type Mes = {
 
 /**  Com o que o plano começa: a grade, as fases e as matérias do ENEM, ou nada. */
 export type Modelo = "Enem" | "DoZero";
+
+/**  O que a pessoa pediu na Semana. */
+export type MudancaNaSemana = ({ Troca: {
+	troca: Troca,
+	alcance: Alcance,
+} }) & { TipoDoDia?: never } | ({ TipoDoDia: {
+	dia: string,
+	tipo: TipoDia,
+} }) & { Troca?: never };
+
+/**  Uma opção da janela "Aplicar a troca" (D7). */
+export type OpcaoDeAlcance = OpcaoDeAlcance_Serialize | OpcaoDeAlcance_Deserialize;
+
+/**  Uma opção da janela "Aplicar a troca" (D7). */
+export type OpcaoDeAlcance_Deserialize = {
+	alcance: Alcance,
+	/**
+	 *  Só para o texto: o dia (o mais tarde dos dois, na troca), o fim que a fase tem agora ou a
+	 *  data limite.
+	 */
+	ate: string,
+	/**  O nome da fase, em "Até o fim da fase". */
+	fase?: string | null,
+	/**
+	 *  O evento contra o qual o efeito foi medido: o de hoje (`proximo_evento`), não o da
+	 *  semana mostrada.
+	 */
+	evento: EventoRelevante,
+	efeitos: Efeito_Deserialize[],
+};
+
+/**  Uma opção da janela "Aplicar a troca" (D7). */
+export type OpcaoDeAlcance_Serialize = {
+	alcance: Alcance,
+	/**
+	 *  Só para o texto: o dia (o mais tarde dos dois, na troca), o fim que a fase tem agora ou a
+	 *  data limite.
+	 */
+	ate: string,
+	/**  O nome da fase, em "Até o fim da fase". */
+	fase: string | null,
+	/**
+	 *  O evento contra o qual o efeito foi medido: o de hoje (`proximo_evento`), não o da
+	 *  semana mostrada.
+	 */
+	evento: EventoRelevante,
+	efeitos: Efeito_Serialize[],
+};
 
 /**  Quem estuda: o nome e, se a pessoa quiser, o aniversário (`docs/sistema/modelo-de-dados.md`). */
 export type Perfil = Perfil_Serialize | Perfil_Deserialize;
@@ -740,14 +919,68 @@ export type RetaFinal =
 /**  Começa neste dia. */
 { Personalizada: string };
 
+export type Semana = Semana_Serialize | Semana_Deserialize;
+
+export type Semana_Deserialize = {
+	segunda: string,
+	/**  N de "Semana N de M", pelo ramo do `evento` da semana mostrada. */
+	numero: number,
+	total: number,
+	/**  Qual ramo da fórmula valeu: o do evento da semana mostrada, não o de hoje. */
+	evento: EventoRelevante,
+	semanas_ate_evento: number,
+	/**  A semana anterior ainda tem dias dentro do plano. */
+	anterior: boolean,
+	/**  A semana seguinte ainda tem dias dentro do plano. */
+	seguinte: boolean,
+	/**  Os blocos (nome e horário), em ordem de bloco: a tela tira do início o selo do bloco. */
+	blocos: Bloco[],
+	/**  Todas as matérias do plano, na ordem do id: o menu da célula oferece qualquer uma (D6). */
+	materias: MateriaDaSemana[],
+	/**
+	 *  As atividades fixas das grades dos sete dias, já com as mudanças, sem repetir. Na folga e
+	 *  no simulado conta a grade que o dia teria.
+	 */
+	atividades_fixas: string[],
+	dias: DiaDaSemana_Deserialize[],
+};
+
+export type Semana_Serialize = {
+	segunda: string,
+	/**  N de "Semana N de M", pelo ramo do `evento` da semana mostrada. */
+	numero: number,
+	total: number,
+	/**  Qual ramo da fórmula valeu: o do evento da semana mostrada, não o de hoje. */
+	evento: EventoRelevante,
+	semanas_ate_evento: number,
+	/**  A semana anterior ainda tem dias dentro do plano. */
+	anterior: boolean,
+	/**  A semana seguinte ainda tem dias dentro do plano. */
+	seguinte: boolean,
+	/**  Os blocos (nome e horário), em ordem de bloco: a tela tira do início o selo do bloco. */
+	blocos: Bloco[],
+	/**  Todas as matérias do plano, na ordem do id: o menu da célula oferece qualquer uma (D6). */
+	materias: MateriaDaSemana[],
+	/**
+	 *  As atividades fixas das grades dos sete dias, já com as mudanças, sem repetir. Na folga e
+	 *  no simulado conta a grade que o dia teria.
+	 */
+	atividades_fixas: string[],
+	dias: DiaDaSemana_Serialize[],
+};
+
 /**  Como o dia de hoje se apresenta. */
 export type Situacao = 
 /**  Plano sem fases: nada começou, ou o Começar foi desfeito. */
 "SemPlano" | "AntesDoInicio" | "DiaDeEstudo" | 
-/**  Dia fora dos `dias_ativos`, ou numa fase de Folga. */
+/**  Dia que não é de estudo (`dia_de_estudo`), ou numa fase de Folga. */
 "DiaLivre" | "DepoisDoLimite" | 
 /**  Dia de uma fase Só simulados (a reta final): sem assunto novo e sem blocos. */
-"SoSimulados";
+"SoSimulados" | 
+/**  Dia especial de folga: sem assunto novo; só os blocos com feitas ou presas. */
+"Folga" | 
+/**  Dia especial de simulado: sem assunto novo; só os blocos com feitas ou presas. */
+"Simulado";
 
 /**  Ícone e cor sugeridos para uma matéria nova. */
 export type SugestaoDeMateria = {
@@ -762,6 +995,16 @@ export type Tarefa = {
 	assunto: AssuntoId,
 	/**  Parte do assunto, de 1 a `blocos`. */
 	parte: number,
+};
+
+export type TarefaDaSemana = {
+	tarefa: Tarefa,
+	nome: string,
+	materia: string,
+	materia_cor: string,
+	materia_icone: string,
+	feita: boolean,
+	presa: boolean,
 };
 
 /**  Uma tarefa de hoje, com o que a tela precisa para desenhá-la. */
@@ -820,7 +1063,23 @@ export type TarefaDeHoje_Serialize = {
 /**  O que o assunto pede da pessoa; Aula é o padrão. */
 export type TipoAssunto = "Aula" | "Questoes" | "Leitura" | "Projeto";
 
+/**  O que um dia é por cima da grade: o dia normal não é gravado. */
+export type TipoDia = "Normal" | "Simulado" | "Folga";
+
 export type TipoFase = "Conteudo" | "SoSimulados" | "Folga";
+
+export type Troca = 
+/**  O bloco do dia passa a ter este conteúdo. */
+({ Celula: {
+	dia: string,
+	bloco: number,
+	conteudo: Conteudo,
+} }) & { Dias?: never } | 
+/**  Os dois dias, da mesma semana, trocam de lugar. */
+({ Dias: {
+	a: string,
+	b: string,
+} }) & { Celula?: never };
 
 /**  O que as escolhas gastam do tempo livre da semana. */
 export type UsoDoTempoLivre = {

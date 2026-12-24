@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type Ref } from 'react';
 
 import { Aviso } from '../componentes/Aviso';
 import { usarAtalhosDeHistorico } from '../atalhos';
@@ -9,14 +9,20 @@ import { FicouDeOntem } from './modais/FicouDeOntem';
 import { DiaCompleto } from './modais/DiaCompleto';
 import { AdicionarAssuntos } from './modais/AdicionarAssuntos';
 import type { OpcaoMateria } from './modais/formulario';
+import type { ItemDoMenu } from './Casca';
 
 type Props = {
   /** O que `usarHoje` devolve: o dia lido do banco e as ações sobre ele. */
   estado: ReturnType<typeof usarHoje>;
+  aoNavegar: (item: ItemDoMenu) => void;
+  /** Um dia escolhido no Mês: abre a Semana dele. */
+  aoEscolherDia: (dia: string) => void;
+  /** O título do Hoje, que o App foca quando a pessoa volta pelo menu. */
+  refDoTitulo: Ref<HTMLHeadingElement>;
 };
 
 /** O Hoje de verdade: o dia do núcleo, marcar tarefa com aviso e Desfazer, atalhos e modais. */
-export function HojeDoBanco({ estado }: Props) {
+export function HojeDoBanco({ estado, aoNavegar, aoEscolherDia, refDoTitulo }: Props) {
   const { hoje, dia, agora, erro, aviso, fecharAviso, arrasto, prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, desfazer, refazer, reler } = estado;
   const [adicionando, setAdicionando] = useState<OpcaoMateria>();
   const desfazerSemEspera = useCallback(() => void desfazer(), [desfazer]);
@@ -37,7 +43,7 @@ export function HojeDoBanco({ estado }: Props) {
   );
   return (
     <>
-      <Hoje dados={dados} aoDesfazer={desfazerSemEspera} aoRefazer={refazerSemEspera} aviso={erro} />
+      <Hoje dados={dados} aoNavegar={aoNavegar} aoEscolherDia={aoEscolherDia} refDoTitulo={refDoTitulo} aoDesfazer={desfazerSemEspera} aoRefazer={refazerSemEspera} aviso={erro} />
       <Aviso aviso={dadosDoAviso ?? (ficou ? undefined : dadosDoArrasto)} aoFechar={dadosDoAviso ? fecharAviso : fecharArrasto} />
       <DiaCompleto nome={hoje.nome} aberto={completo !== undefined} frase={fraseDoDia(completo ?? dia)} dia={titulo(completo ?? dia)} aoFechar={fecharCompleto} />
       {ficou && (

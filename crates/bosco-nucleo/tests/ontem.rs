@@ -859,3 +859,42 @@ fn dia_da_janela_conta_como_escolhido() -> R {
     assert_eq!(uso.map(|u| (u.escolhidos, u.ja_ocupados)), Some((240, 0)));
     Ok(())
 }
+
+/// Plano 4, tarefa 2: o "No próximo tempo livre" nunca é um dia de folga ou de simulado.
+mod semana {
+    use std::error::Error;
+
+    use bosco_nucleo::modelo::{DiaEspecial, Plano, TipoDia};
+    use bosco_nucleo::ontem;
+    use jiff::civil::date;
+
+    #[test]
+    fn especial_nao_e_tempo_livre() -> Result<(), Box<dyn Error>> {
+        let mut plano: Plano = serde_json::from_str(include_str!("fixtures/semana.json"))?;
+        let agora = date(2027, 1, 13).at(8, 0, 0, 0);
+        // as tarefas de 12/01 ficaram abertas; o próximo dia livre é o domingo 17/01
+        let livre = |p: &Plano| ontem::ficou_de_ontem(p, agora).and_then(|j| j.tempo_livre);
+        assert_eq!(livre(&plano), Some((date(2027, 1, 17), 0)));
+        plano.dias_especiais = vec![DiaEspecial {
+            dia: date(2027, 1, 17),
+            tipo: TipoDia::Folga,
+        }];
+        assert_eq!(livre(&plano), Some((date(2027, 1, 24), 0)));
+        plano.dias_especiais.push(DiaEspecial {
+            dia: date(2027, 1, 24),
+            tipo: TipoDia::Simulado,
+        });
+        assert_eq!(livre(&plano), Some((date(2027, 1, 31), 0)));
+
+        // com tempo livre, um sábado de simulado não vira bloco livre
+        let mut com_livre: Plano = serde_json::from_str(include_str!("fixtures/semana.json"))?;
+        com_livre.tempo_livre_minutos_semana = 600;
+        com_livre.dias_especiais = vec![DiaEspecial {
+            dia: date(2027, 1, 16),
+            tipo: TipoDia::Simulado,
+        }];
+        let janela = ontem::ficou_de_ontem(&com_livre, agora).ok_or("sem janela")?;
+        assert_eq!(janela.tempo_livre, Some((date(2027, 1, 14), 1)));
+        Ok(())
+    }
+}

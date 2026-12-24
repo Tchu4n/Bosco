@@ -33,11 +33,13 @@ const FRASES: Partial<Record<Situacao, string>> = {
   AntesDoInicio: 'Seu plano ainda não começou.',
   DepoisDoLimite: 'A data limite do plano já passou.',
   SoSimulados: 'Reta final: hoje é dia de simulados.',
+  Folga: 'Hoje é folga: nada planejado. Aproveite para descansar.',
+  Simulado: 'Hoje é dia de simulado.',
 };
 
 // shortcut: o selo (sol, pôr do sol, lua) usa cortes fixos 12h e 18h; trocar quando o plano tiver blocos de horário incomum.
 // O período (o selo do bloco) vem da hora em que o bloco começa; o nome é o que a pessoa deu.
-const periodo = (inicio: string): Periodo => (Number(inicio.slice(0, 2)) < 12 ? 'manha' : Number(inicio.slice(0, 2)) < 18 ? 'tarde' : 'noite');
+export const periodo = (inicio: string): Periodo => (Number(inicio.slice(0, 2)) < 12 ? 'manha' : Number(inicio.slice(0, 2)) < 18 ? 'tarde' : 'noite');
 const hora = (t: string) => t.slice(0, 5);
 
 /** Minutos desde a meia-noite de "HH:MM…" (ou de "AAAA-MM-DDTHH:MM…"). */
@@ -236,13 +238,16 @@ export function usarHoje() {
     return () => clearInterval(id);
   }, [reler]);
 
+  const perguntarDeNovo = useCallback(() => {
+    diaConsultado.current = undefined;
+  }, []);
   // a gravação desta conexão não muda `versao_dados`: relê na hora. A falha da gravação
   // sobrevive à releitura (que apaga `erro`) e fica na tela.
   const voltar = useCallback(
     async (comando: () => Promise<boolean>) => {
       setAviso(undefined);
       versaoDoAviso.current = undefined;
-      diaConsultado.current = undefined; // Desfazer o "Ficou de ontem" traz a janela de volta
+      perguntarDeNovo(); // Desfazer o "Ficou de ontem" traz a janela de volta
       let falha: string | undefined;
       try {
         await comando();
@@ -252,7 +257,7 @@ export function usarHoje() {
       await reler();
       if (falha) setErro(falha);
     },
-    [reler],
+    [reler, perguntarDeNovo],
   );
   const desfazer = useCallback(() => voltar(commands.desfazer), [voltar]);
   const refazer = useCallback(() => voltar(commands.refazer), [voltar]);
@@ -298,5 +303,5 @@ export function usarHoje() {
   const fecharCompleto = useCallback(() => setCompleto(undefined), []);
   const fecharFicou = useCallback(() => setFicou(undefined), []);
 
-  return { hoje: lido.hoje, dia: lido.dia, agora: lido.agora, carregado, erro, aviso, fecharAviso, arrasto: fila[0], prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, desfazer, refazer, reler };
+  return { hoje: lido.hoje, dia: lido.dia, agora: lido.agora, carregado, erro, aviso, fecharAviso, arrasto: fila[0], prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, desfazer, refazer, reler, perguntarDeNovo };
 }

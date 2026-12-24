@@ -86,3 +86,26 @@ fn agendada_nunca_feita_no_passado_nao_da_ponto() -> R {
     assert_eq!(cores(&m, 6), Vec::<&str>::new());
     Ok(())
 }
+
+#[test]
+fn depois_do_limite_so_as_feitas_dao_ponto() -> R {
+    let mut p: Plano = serde_json::from_str(include_str!("fixtures/semana.json"))?;
+    // a data limite na quarta 20, com fila sobrando
+    p.fases.truncate(1);
+    p.fases[0].fim = date(2027, 1, 20);
+    p.limite = date(2027, 1, 20);
+    let m = mes(&p, 2027, 1, date(2027, 1, 11));
+    assert_ne!(cores(&m, 20), Vec::<&str>::new());
+    for dia in 21..=31 {
+        assert_eq!(cores(&m, dia), Vec::<&str>::new(), "dia {dia}");
+    }
+    p.feitas = vec![Tarefa {
+        dia: date(2027, 1, 22),
+        bloco: 0,
+        assunto: AssuntoId(1001),
+        parte: 1,
+    }];
+    let m = mes(&p, 2027, 1, date(2027, 1, 22));
+    assert_eq!(cores(&m, 22), vec!["materia/mat"]);
+    Ok(())
+}

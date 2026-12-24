@@ -1,7 +1,7 @@
 .regiao {
   position: fixed;
   bottom: 25px;
-  left: 232px;
+  left: var(--app-shell-navbar-width, 232px); /* a do menu, aberto ou recolhido */
   right: 0;
   z-index: 300;
   display: flex;

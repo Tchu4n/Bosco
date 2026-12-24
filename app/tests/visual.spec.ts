@@ -8,6 +8,15 @@ test('Hoje fica fiel ao FigCraft', async ({ page }) => {
   await expect(page).toHaveScreenshot('Hoje.png', { maxDiffPixelRatio: 0.02 });
 });
 
+// O menu recolhido: 72 de largura, só os ícones, e o Desfazer sobre o Refazer.
+test('Hoje — menu recolhido fica fiel ao FigCraft', async ({ page }) => {
+  await page.goto('/exemplo.html');
+  await page.getByRole('button', { name: 'Recolher o menu' }).click();
+  await page.mouse.move(700, 180); // longe do botão e dos cartões: sem o hover
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page).toHaveScreenshot('hoje-recolhido.png', { maxDiffPixelRatio: 0.02 });
+});
+
 // Plano 3, tarefa 7: às 14:05 a manhã não terminou. A faixa de Revisão sugerida e o sino vêm de
 // outras fatias, mas o exemplo os desenha como a imagem; sem `mask`, porque o Playwright só
 // mascara a captura e a referência (cópia do design) não tem como ser mascarada igual.
@@ -45,3 +54,29 @@ test('Assistente — 3 Matérias fica fiel ao FigCraft', async ({ page }) => {
   await page.evaluate(() => document.fonts.ready);
   await expect(page).toHaveScreenshot('assistente-materias.png', { maxDiffPixelRatio: 0.02 });
 });
+
+// Plano 4, tarefa 7: a Semana sem plano.
+test('Semana — vazio fica fiel ao FigCraft', async ({ page }) => {
+  await page.goto('/exemplo.html?cena=semana-vazio');
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page).toHaveScreenshot('semana-vazio.png', { maxDiffPixelRatio: 0.02 });
+});
+
+// Plano 4, tarefa 9: "Aplicar a troca" aberta para a terça à tarde, com o lápis no cartão. Sem `mask` (D10).
+test('Semana — editar, aplicar mudança fica fiel ao FigCraft', async ({ page }) => {
+  await page.goto('/exemplo.html?cena=semana-editar');
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page).toHaveScreenshot('semana-editar.png', { maxDiffPixelRatio: 0.02 });
+});
+
+// Plano 4, tarefa 10: a Semana com o menu do dia aberto no sábado, e a terça e a quinta trocadas, com o toast. Sem `mask` (D10).
+for (const [nome, cena, png] of [
+  ['Semana', 'semana', 'semana.png'],
+  ['Semana — dois dias trocados', 'semana-trocados', 'semana-trocados.png'],
+] as const) {
+  test(`${nome} fica fiel ao FigCraft`, async ({ page }) => {
+    await page.goto(`/exemplo.html?cena=${cena}`);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page).toHaveScreenshot(png, { maxDiffPixelRatio: 0.02 });
+  });
+}

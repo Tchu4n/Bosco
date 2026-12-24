@@ -19,13 +19,16 @@ stateDiagram-v2
     Atual --> Atrasada: o bloco acabou aberta
     Pendente --> Atrasada: o bloco acabou aberta
     Atrasada --> Feita: marcada no bloco seguinte
+    Atrasada --> Presa: Desfazer do aviso (volta ao bloco de origem)
+    Presa --> Feita: marcada como feita
+    Presa --> Pergunta: o dia acabou aberta
     Atrasada --> Pergunta: o dia acabou aberta
     Pendente --> Pergunta: o dia acabou aberta
     Pergunta --> TempoLivre: no próximo tempo livre
     Pergunta --> DiaEscolhido: num dia que eu escolher
     Pergunta --> NaFila: a fila anda
-    TempoLivre --> [*]
-    DiaEscolhido --> [*]
+    TempoLivre --> Presa: presa no bloco livre, noutro dia
+    DiaEscolhido --> Presa: presa no dia e bloco escolhidos
     NaFila --> [*]: volta ao início da fila
     Feita --> [*]
 ```
@@ -50,6 +53,27 @@ Decisão D3 do Plano 3, 2026-12-21.
 - Se o bloco passa a ter mais tarefa do que tempo, o rodapé avisa com o ícone de alerta: "4h50 de 4h00 — 50 min a mais". É aviso, não trava.
 - A Atrasada marcada como feita fica feita no bloco em que foi marcada.
 
+## Dia de folga, de simulado e dia trocado
+
+Decisões do Plano 4, 2026-12-22.
+
+- No Hoje, o dia de folga diz "Hoje é folga: nada planejado. Aproveite para descansar." e o de simulado "Hoje é dia de simulado.". Os dois mostram os blocos que têm feitas ou tarefas presas, como o dia livre com tarefa presa já faz.
+- Ao marcar um dia como simulado ou folga, as **tarefas presas abertas** daquele dia são soltas no mesmo lote e voltam para a fila; a presa já feita fica. O Desfazer as prende de novo. "Hoje vai ser folga" mantém o que já foi feito hoje.
+- Na troca de dois dias, as tarefas presas vão junto para a outra data, no mesmo bloco e com a mesma duração.
+- Marcar a tarefa feita num dia trocado não cria tarefa nova no bloco, o dia fica dourado quando tudo foi feito, e o "Ficou de ontem" não pergunta por ela: o bloco da feita sai do plano do começo daquele dia (ver [Motor](motor.md)).
+- Um dia livre que recebeu a troca é dia de estudo no Hoje, no encaixe e no "Ficou de ontem".
+
+```mermaid
+flowchart TD
+    A[Dia marcado como simulado ou folga] --> B[Os assuntos do dia voltam às filas]
+    A --> C{Tarefa presa do dia}
+    C -->|aberta| D[Solta e volta para a fila,<br/>no mesmo lote]
+    C -->|já feita| E[Fica]
+    A --> F{Tipo}
+    F -->|folga| G[Gasta o tempo livre da semana]
+    F -->|simulado| H[Não gasta]
+```
+
 ## Fim do dia com tarefa aberta
 
 Decisão do dono em 2026-12-14. Tela: "Hoje — ficou de ontem".
@@ -59,7 +83,7 @@ Decisão do dono em 2026-12-14. Tela: "Hoje — ficou de ontem".
   - **Num dia que eu escolher:** dia e bloco escolhidos pela pessoa;
   - **A fila anda:** volta para o início da fila da matéria, e a previsão da matéria recua.
 - Conta como aberta o que o motor punha naquele dia, mais as tarefas presas a ele, menos o que foi feito, em todos os dias depois do último já respondido (sem resposta nenhuma, só ontem; no máximo os últimos 14 dias). Decisão D4 do Plano 3.
-- Marcar uma tarefa ou criar assunto, quando nenhum dia passado ficou aberto, grava no mesmo lote que os dias até ontem estão respondidos: um assunto criado depois nunca aparece aberto num dia que já passou.
+- Marcar uma tarefa, criar assunto ou mudar a Semana, quando nenhum dia passado ficou aberto, grava no mesmo lote que os dias até ontem estão respondidos: um assunto criado depois nunca aparece aberto num dia que já passou, e o dia que passou não ganha tarefa aberta quando o tempo livre muda de lugar.
 - O próximo tempo livre é o primeiro bloco liberado pelo tempo livre, de agora em diante e ainda não terminado, ou o primeiro bloco de um dia fora dos dias de estudo, o que vier antes. Uma tarefa presa num dia fora dos dias de estudo aparece no Hoje desse dia.
 - "Num dia que eu escolher" vale de hoje até a data limite, sem os blocos de hoje que já acabaram (ficam desabilitados); se o bloco já tem tarefa, aparece um aviso vermelho e a escolha continua possível.
 - O aviso Info só mostra o efeito que o núcleo calculou: enquanto calcula, ou com a escolha sem data, fica vazio (guardando o espaço do anterior); se a escolha não pode ser gravada, diz por quê.
@@ -69,12 +93,32 @@ Decisão do dono em 2026-12-14. Tela: "Hoje — ficou de ontem".
 - A tarefa presa guarda a duração do bloco para o qual foi planejada, e é essa duração que ela conta no rodapé do bloco onde está: duas tarefas de 70 min num bloco livre de 4 h dão "2h20 de 4h00". Tarefa presa gravada antes disso conta a duração do bloco em que está. Decisão do dono em 2026-12-22.
 - O que já está num bloco livre gasta o tempo dele: as tarefas presas ali (de uma resposta anterior) e as escolhidas nesta janela para aquele dia e bloco. Só as tarefas que ficam em "No próximo tempo livre" ocupam o tempo livre; trocar uma delas solta o lugar.
 - Escolhida à mão "No próximo tempo livre" para uma tarefa que não cabe, ela vai para o último bloco livre da semana, e o rodapé do bloco avisa que passou do tempo (avisa, não trava).
-- Se as escolhas fazem uma matéria terminar depois da data limite, a janela mostra em vermelho: "<Matéria> passa da data limite: termina <dia mês>, a data limite é <dia mês>." O Aplicar continua habilitado.
+- Se as escolhas fazem uma matéria terminar depois da data limite, a janela mostra em vermelho: "<Matéria> passa da data limite: termina <dia mês>, a data limite é <dia mês>." Nos avisos de previsão, aqui e na Semana, a data que não é do ano de hoje leva o ano ("14 jan 2028"). O Aplicar continua habilitado.
 - Fechar a janela no X equivale a "A fila anda", a regra antiga.
 - "Não perguntar de novo" grava a escolha como padrão, que pode ser mudado em Configuração. Fica escondido até a Configuração existir (Plano 5).
 - Uma tarefa aberta que já estava presa a um dia é solta antes de ir para o destino escolhido.
 - A resposta grava até que dia o "Ficou de ontem" foi respondido, no mesmo lote.
 - Tudo pode ser desfeito.
+
+Como a janela decide o que vem marcado e o que cada escolha faz:
+
+```mermaid
+flowchart TD
+    A[Abre o app ou a data muda] --> B{Algum dia depois do último<br/>respondido deixou tarefa aberta?<br/>olha no máximo 14 dias}
+    B -->|não| Z[Nada a perguntar]
+    B -->|sim| C[Janela Ficou de ontem<br/>uma linha por tarefa aberta]
+    C --> D{A tarefa cabe no tempo livre<br/>da semana do próximo tempo livre?<br/>blocos livres em ordem, descontando<br/>o que já está preso neles}
+    D -->|cabe| E[Vem marcada<br/>No próximo tempo livre]
+    D -->|não cabe ou não há tempo livre| F[Vem marcada<br/>A fila anda]
+    E --> G[A pessoa confere ou troca:<br/>tempo livre, dia escolhido no<br/>campo ou no calendário, fila anda]
+    F --> G
+    G --> H[Aviso calculado pelo núcleo:<br/>efeito em cada matéria, uso do tempo livre,<br/>vermelho se passa da data limite,<br/>laranja se o tempo livre não dá para tudo]
+    H --> I{Aplicar ou fechar no X?}
+    I -->|Aplicar| J[Um lote: tarefas presas nos novos dias<br/>e dia respondido = ontem]
+    I -->|X| K[Um lote: tudo vira A fila anda<br/>e dia respondido = ontem]
+    J --> L[Ctrl+Z desfaz o lote<br/>e a janela volta]
+    K --> L
+```
 
 ## Dia completo
 

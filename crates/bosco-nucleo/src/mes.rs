@@ -28,6 +28,7 @@ pub struct DiaDoMes {
     pub hoje: bool,
     /// A cor de cada matéria do dia, como gravada (`materia/mat`), sem repetir: das feitas, nos
     /// dias que passaram; do motor, de `hoje` em diante.
+    // depois da data limite, só as das feitas
     pub cores: Vec<String>,
 }
 
@@ -50,8 +51,8 @@ pub fn mes(plano: &Plano, ano: i16, mes: i8, hoje: Date) -> Mes {
         .tarefas
         .iter()
         .filter(|t| (primeiro..=ultimo).contains(&t.dia))
-        // o passado só tem as feitas: uma agendada que ninguém fez não dá ponto
-        .filter(|t| t.dia >= hoje || plano.feitas.contains(t))
+        // o passado e o depois do limite só têm as feitas: uma agendada que ninguém fez não dá ponto
+        .filter(|t| (hoje..=plano.limite).contains(&t.dia) || plano.feitas.contains(t))
     {
         let cor = assuntos
             .get(&t.assunto)

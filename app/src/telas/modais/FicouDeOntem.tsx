@@ -26,7 +26,7 @@ type Props = {
   tempoLivre?: UsoDoTempoLivre | null;
   /** Por que o núcleo recusou as escolhas de agora; toma o lugar do efeito no aviso Info. */
   recusa?: string;
-  /** A data de hoje (AAAA-MM-DD): nela, os `blocos_acabados` não podem ser escolhidos. */
+  /** A data de hoje (AAAA-MM-DD): nela, os `blocos_acabados` não podem ser escolhidos, e a data de outro ano aparece com o ano. */
   hoje?: string;
   /** Carrega o mês do calendário do campo Dia (o comando `mes`); sem isto, o botão de calendário não aparece. */
   carregarMes?: (ano: number, mes: number, hoje: string) => Promise<Mes>;
@@ -63,7 +63,7 @@ export function JanelaFicouDeOntem(p: Props) {
   const n = dados.tarefas.length;
   const nomes = dados.blocos;
   const excede = p.efeitos !== undefined && passaDoTempoLivre(p.tempoLivre);
-  const aviso = excede ? TITULO_SEM_TEMPO : tituloDoAviso(p.efeitos, p.recusa, dados.tarefas);
+  const aviso = excede ? TITULO_SEM_TEMPO : tituloDoAviso(p.efeitos, p.recusa, dados.tarefas, p.hoje);
 
   const cartao = (i: number) => {
     const t = dados.tarefas[i];
@@ -119,7 +119,7 @@ export function JanelaFicouDeOntem(p: Props) {
     const opcoes: [Tipo, string, string][] = [
       ['TempoLivre', 'No próximo tempo livre', linhaTempoLivre(t.tempo_livre, t.materia, nomes)],
       ['Dia', 'Num dia que eu escolher', 'Você escolhe o dia e o bloco.'],
-      ['FilaAnda', 'A fila anda', linhaFilaAnda(p.efeitoFila, t.materia)],
+      ['FilaAnda', 'A fila anda', linhaFilaAnda(p.efeitoFila, t.materia, p.hoje)],
     ];
     return opcoes.map(([tipo, rotulo, descricao]) => (
       <div key={tipo} className={c.ontemOpcaoCaixa}>
@@ -194,7 +194,7 @@ export function JanelaFicouDeOntem(p: Props) {
             </Alert>
         )}
         {(p.efeitos ?? []).map((e) => {
-          const linha = linhaDoLimite(e, dados.limite);
+          const linha = linhaDoLimite(e, dados.limite, p.hoje);
           return (
             linha && (
               <Alert key={e.materia} className={c.ontemCheio} data-tipo="limite" role="status" icon={<WarningIcon size={18} />} title={linha} />
@@ -270,7 +270,7 @@ export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
         setEfeitos(e.efeitos);
         setTempoLivre(e.tempo_livre);
         setFalha(undefined);
-        setReserva(tituloDoAviso(e.efeitos, undefined, dados.tarefas));
+        setReserva(tituloDoAviso(e.efeitos, undefined, dados.tarefas, dataLocal()));
       },
       (e) => {
         if (!valido) return;

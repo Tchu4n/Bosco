@@ -8,7 +8,7 @@ import c from './Bloco.module.css';
 import { Selo } from './Selo';
 import { Tarefa } from './Tarefa';
 
-const selo: Record<Periodo, { Icone: typeof SunIcon; cor: string }> = {
+export const seloDoPeriodo: Record<Periodo, { Icone: typeof SunIcon; cor: string }> = {
   manha: { Icone: SunIcon, cor: 'var(--selo-manha)' },
   tarde: { Icone: SunHorizonIcon, cor: 'var(--selo-tarde)' },
   noite: { Icone: MoonIcon, cor: 'var(--selo-noite)' },
@@ -20,7 +20,7 @@ export function Bloco({ periodo, nome, agora, tarefas, revisoes, rodape, semAssu
   return (
     <Paper component="section" className={c.bloco} data-agora={agora || undefined} aria-label={agora ? `${nome}, agora` : nome}>
       <div className={c.etiqueta}>
-        <Selo {...selo[periodo]} />
+        <Selo {...seloDoPeriodo[periodo]} />
         {rotulo}
       </div>
       <div className={c.tarefas}>
