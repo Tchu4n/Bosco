@@ -6,6 +6,9 @@ tags: [design, v2, configuracao, metas, fases]
 
 # Mapa da configuração e do planejamento
 
+> [!NOTE]
+> **Situação em 2026-12-24:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês) e, na Configuração, "Cursos e filas" e "Histórico de alterações". O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
+
 Regras que cada tela fixou. Este mapa é vivo: cada tarefa do plano acrescenta a sua parte. A origem das regras está na spec.
 
 ## Menu
@@ -192,7 +195,7 @@ Pedido do dono: fechar todas as telas do computador.
 - **Registrar simulado:** categoria, prova, data, tempo (vem do cronômetro, se usado) e acertos por parte da categoria, com o total. "Erros por assunto" é opcional e alimenta as sugestões de revisão.
 - **Registrar lista:** lista, data, acertos, tempo e o diagnóstico calculado na hora (chip do semáforo).
 - **Calendário do Mês (e o do "Ficou de ontem"):** o dia sob o mouse fica em `ligado`, para mostrar qual será escolhido; o dia que não se escolhe não muda.
-- **Semana — dois dias trocados:** depois de arrastar um dia sobre outro, os dois trocam de lugar e um toast traz Desfazer. O dia se pega por qualquer parte (nome, cartão ou espaço vazio); os seis pontinhos são a dica e o caminho pelo teclado. Hoje e os dias que passaram não se arrastam.
+- **Semana — dois dias trocados:** depois de arrastar um dia sobre outro, a janela "Aplicar a troca" pergunta o alcance ([edição em níveis](../sistema/edicao-em-niveis.md)); aplicada, um toast traz Desfazer. O dia se pega por qualquer parte (nome, cartão ou espaço vazio); os seis pontinhos são a dica e o caminho pelo teclado. Hoje e os dias que passaram não se arrastam.
 - **Nova atividade fixa:** nome, dias, bloco, duração e em que fases vale, com o efeito na matéria que perde o tempo.
 - **Nova categoria de lembrete:** nome e ícone; a categoria vira um filtro em Pendências.
 - **Gerar relatório:** período, o que entra (caixas), a prévia do texto, e os botões Copiar texto e Baixar arquivo. Nada sai do Bosco sem a pessoa copiar ou baixar.

@@ -17,7 +17,7 @@ A fonte única de cor é `~/Documents/Figma/Bosco/gerador/gen_tokens.py` (fora d
 - Escrever o tema à mão: diverge do FigCraft com o tempo.
 
 ## Decisão (proposta)
-**Gerar.** Um script lê `tokens.dtcg.json` e escreve o tema (`createTheme`), as variáveis CSS e as escalas. Componentes próprios (Bloco, Tarefa, Pílula de matéria, botão adesivo) usam as variáveis, nunca hex. A cor da matéria é dado da pessoa: escala gerada em tempo de execução, com o texto escolhido automaticamente (AA).
+**Gerar.** Um script lê `tokens.dtcg.json` e escreve o tema (`createTheme`), as variáveis CSS e as escalas. Componentes próprios (Bloco, Tarefa, Pílula de matéria, botão adesivo) usam as variáveis, nunca hex. A cor da matéria é dado da pessoa: escala gerada em tempo de execução, com o texto escolhido automaticamente (AA). (Em 2026-12-24 a cor da matéria ainda é um token do tema; a cor livre não foi construída.)
 
 ## Consequências
 - Mudar uma cor no gerador muda o app.

@@ -269,12 +269,12 @@ pub fn desfazer_lote(&mut self, lote: u64, agora: DateTime) -> Result<u64, Erro>
 **Arquivos:** criar `Configuracao.tsx`, `Configuracao.module.css`, `configuracao-do-banco.ts`, `FilaDaMateria.tsx`, `frases-da-fila.ts`; modificar `Casca.tsx` (`ItemDoMenu` ganha `'Configuração'`), `navegacao.ts`, `escolher-tela.ts`, `main.tsx`, `exemplo.tsx`; testes `.test.ts(x)` ao lado, `app/tests/{visual,configuracao}.spec.ts` e `copiar-referencia.ts`.
 
 - Seções na ordem do mapa das telas. As que não existem usam `aria-disabled` e a nota "Em breve".
-- A lista é um `<ol>`; a tela abre com a linha "agora" à vista, sem animar. Cada cartão rola por dentro.
+- A lista é um `<ol>`; a tela abre com a linha "atual" à vista, sem animar. Cada cartão rola por dentro.
 - A loja relê quando `versao_dados` muda e depois de cada gravação; o Hoje também é relido, como em `navegacao.reorganizada`.
 - Sem plano: o mesmo convite do Hoje vazio. Matéria sem assunto: "Química ainda não tem assuntos.", com os mesmos dois botões.
 
 - [x] **Passo 1, testes que falham:**
-  - frases da situação: "concluído 5 jan", "marcado para sáb 26", "agora · 1 bloco", "1 de 3 blocos feitos", "2 blocos"; com o ano quando não é o de hoje;
+  - frases da situação: "concluído 5 jan", "marcado para sáb 26", "atual · 1 bloco", "1 de 3 blocos feitos", "2 blocos"; com o ano quando não é o de hoje;
   - loja: trocar de matéria relê; resposta velha não vence a nova; erro aparece e a lista anterior fica;
   - navegador: abrir pelo menu, trocar a matéria pelo teclado, seção apagada não abre, clicar em Histórico foca o cartão; em 1280 × 720 nada transborda;
   - visual: `?cena=configuracao`, 11/01/2027, abaixo de 2%.
@@ -288,7 +288,7 @@ pub fn desfazer_lote(&mut self, lote: u64, agora: DateTime) -> Result<u64, Erro>
 - A alça é um botão que abre o menu: "Uma acima", "Uma abaixo", "Para o começo", "Para o fim". O foco volta à alça do mesmo assunto, na posição nova. Só linha com `solto` tem alça.
 - Aviso "Fila de Química reordenada", com Desfazer.
 
-- [x] **Passo 1, testes que falham:** arrastar a 5ª para antes da "agora" manda `Lugar::Comeco`, e para baixo da 3ª manda `DepoisDe(3ª)`; soltar no próprio lugar não grava; "Uma acima" na primeira aberta fica desabilitada; arquivo ou dia da Semana solto na lista não faz nada; assunto que sumiu relê a fila e avisa; `ontem_sem_resposta` mostra a frase e o botão de D4; tudo o que o mouse faz, o teclado faz (navegador).
+- [x] **Passo 1, testes que falham:** arrastar a 5ª para antes da "atual" manda `Lugar::Comeco`, e para baixo da 3ª manda `DepoisDe(3ª)`; soltar no próprio lugar não grava; "Uma acima" na primeira aberta fica desabilitada; arquivo ou dia da Semana solto na lista não faz nada; assunto que sumiu relê a fila e avisa; `ontem_sem_resposta` mostra a frase e o botão de D4; tudo o que o mouse faz, o teclado faz (navegador).
 - [x] **Passo 2:** falham. **Passo 3:** implementar. **Passo 4:** passam; portões em 0.
 
 ### Tarefa 9: as janelas

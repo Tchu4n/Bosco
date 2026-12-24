@@ -13,7 +13,7 @@ Decisões que surgiram ao construir o [Plano 5](../planos/2026-12-24-configuraca
 - **O aviso fica vermelho** quando a matéria passa a terminar depois da reta final ou da data limite, também se ela não tinha data antes, e quando deixa de terminar.
 - **Na edição, só valem os campos que a pessoa tocou.** O resto segue a fila, que a IA pode ter mudado com a janela aberta.
 - **A janela da fila é a mesma do Hoje e do assistente,** mas o estilo novo e o efeito só aparecem na fila.
-- **Com uma janela aberta, Ctrl+Z e Ctrl+Y não fazem nada,** também no Hoje e na Semana: antes desfaziam por trás dela.
+- **Com uma janela aberta, Ctrl+Z e Ctrl+Shift+Z não fazem nada,** também no Hoje e na Semana: antes desfaziam por trás dela.
 - **Com o "Ficou de ontem" sem resposta, criar, editar e importar são recusados** se mudariam a pergunta. Ir ao Hoje e fechar "Adicionar assuntos" refazem a pergunta.
 
 **Decisões da execução: o Histórico**

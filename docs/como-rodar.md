@@ -26,13 +26,22 @@ cd app && pnpm install --frozen-lockfile
 ## Abrir o app
 
 > [!WARNING]
-> O app de desenvolvimento usa a **mesma pasta de dados** do Bosco instalado. No Linux, aponte `XDG_DATA_HOME` para outra pasta para não mexer no plano de verdade.
+> O app de desenvolvimento usa a **mesma pasta de dados** do Bosco instalado. No Linux, aponte `XDG_DATA_HOME` para outra pasta para não mexer no plano de verdade. O caminho precisa ser absoluto: um relativo é ignorado e abre o plano real. No Windows não há essa saída; use um computador ou usuário sem plano de verdade.
 
 ```bash
 cd app && XDG_DATA_HOME=/tmp/bosco-dados pnpm tauri dev
 ```
 
-Um banco novo começa vazio, no convite para criar um plano.
+Um banco novo começa vazio, no convite para criar um plano. Para começar com um plano cheio (8 matérias e 642 assuntos), crie o banco antes de abrir o app:
+
+```bash
+mkdir -p /tmp/bosco-dados/dev.bosco.estudos && cargo run -p bosco-mcp -- --importar crates/bosco-nucleo/tests/fixtures/enem_medicina.json /tmp/bosco-dados/dev.bosco.estudos/bosco.db
+```
+
+> [!CAUTION]
+> `--importar` **troca o plano inteiro** do banco indicado. Nunca aponte para o banco de quem usa.
+
+Para o registro de erros guardar mais detalhe, abra com `BOSCO_LOG=debug`.
 
 ## Conferir
 
@@ -64,13 +73,19 @@ Um pedaço de cada vez:
 |---|---|---|
 | App, sem instalador | `pnpm tauri build --no-bundle` em `app/` | `target/release/bosco-app` |
 | Conector da IA | `cargo build --release -p bosco-mcp` na raiz | `target/release/bosco-mcp` |
-| Instalador do Windows | o CI faz, em cada push | artefato `instalador-bosco` |
+| Instalador do Windows | o CI faz, em cada push | artefato `instalador-bosco`, depois dos portões verdes |
 
-O app e o `bosco-mcp` são trocados **juntos**: um conector antigo recusa um banco de versão mais nova.
+O app e o `bosco-mcp` são trocados **juntos**. Quem abre primeiro migra o banco, e o outro, se for mais antigo, passa a recusá-lo. Vale para os dois lados.
 
 ## Ligar uma IA
 
-O conector recebe o caminho do banco. No Claude Code, por exemplo:
+O conector recebe o caminho do banco. Para desenvolver, use o banco de teste:
+
+```bash
+claude mcp add bosco-teste -- "$PWD/target/release/bosco-mcp" /tmp/bosco-dados/dev.bosco.estudos/bosco.db
+```
+
+Para a pessoa usar com o **plano de verdade** dela, com o conector da mesma versão do app instalado:
 
 ```bash
 claude mcp add --scope user bosco -- "$PWD/target/release/bosco-mcp" ~/.local/share/dev.bosco.estudos/bosco.db

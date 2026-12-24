@@ -9,7 +9,7 @@ tags: [sistema, edicao, grade]
 > [!NOTE]
 > **Situação em 2026-12-24:** **pronto** na Semana (trocar célula, trocar dias, simulado e folga). Ainda não existe a porta "Configuração → Grade semanal", nem criar uma atividade fixa.
 
-Mudar o plano tem três portas, cada uma com um alcance.
+Mudar o plano tem quatro portas (a primeira ainda não existe), cada uma com um alcance.
 
 | Onde | O que muda | Alcance |
 |---|---|---|

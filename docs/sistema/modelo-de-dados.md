@@ -13,14 +13,14 @@ erDiagram
     PLANO ||--|| PERFIL : "de quem é"
     PLANO ||--|{ FASE : "dividido em"
     PLANO ||--|{ BLOCO : "o dia tem"
-    PLANO ||--o{ DIA_ATIVO : "estuda em"
+    PLANO ||--|{ DIA_ATIVO : "estuda em"
     PLANO ||--o{ DIA_ESPECIAL : "simulado ou folga"
     PLANO ||--o{ MUDANCA_NA_GRADE : "em ordem"
     MUDANCA_NA_GRADE }o--o| FASE : "até o fim da fase acompanha"
     FASE ||--o{ CELULA : "grade própria, ou herda"
     CELULA }o--o| MATERIA : "matéria ou outro conteúdo"
     PLANO ||--o{ MATERIA : tem
-    MATERIA ||--|| FILA : tem
+    MATERIA ||--o| FILA : "tem, se há assunto"
     FILA ||--o{ ASSUNTO : "em ordem"
     ASSUNTO ||--o{ FEITA : "partes concluídas"
     ASSUNTO ||--o{ TAREFA_PRESA : "partes presas num dia e bloco"
@@ -60,7 +60,9 @@ erDiagram
 | **Grade semanal** | o que cada célula (dia × bloco) recebe: uma matéria, atividade fixa, revisão, simulado ou livre |
 | **Matéria** | nome (até 24 caracteres), ícone, cor. A cor sugerida fica guardada como nome do token do tema (`materia/mat`), e a tela a lê como variável do tema (D3, 2026-12-18) |
 | **Fila** | os assuntos de uma matéria, na ordem que a pessoa escolhe (coluna `assunto.ordem`); vem de um curso importado ou é montada à mão. O número do assunto não diz a posição |
-| **Assunto** | nome, tipo (Aula, Questões, Leitura, Projeto), quantos blocos ocupa. Material, link e prazo são planejados |
+| **Assunto** | nome, tipo (Aula, Questões, Leitura, Projeto), quantos blocos ocupa e quantas vezes foi adiado (ainda sem uso). Material, link e prazo são planejados |
+| **Feita** | uma parte concluída, com o dia e o bloco |
+| **Dia ativo** | os dias da semana em que a pessoa estuda; pelo menos um |
 | **Dia especial** | data e tipo (simulado ou folga), só daquela data, por cima de tudo. O dia normal não é gravado |
 | **Mudança na grade** | uma lista, em ordem de gravação, com dois tipos: **mudança de célula** (início, fim, bloco, conteúdo: "neste bloco, nos dias da semana iguais ao do início, vale este conteúdo") e **dias trocados** (início, fim, dois dias da semana: guardada como regra, não como cópia das células). Os três alcances da [edição em níveis](edicao-em-niveis.md) são o mesmo registro com fins diferentes: "só esta semana" termina num dia; "até o fim da fase" termina no fim da fase e guarda qual fase segue (pela data de início dela, já que as fases não se sobrepõem) e a data de fim que ela tinha; se nenhuma fase começar mais naquela data, vale a data guardada; "daqui pra frente" não tem fim |
 | **Tarefa** | um assunto encaixado num bloco de um dia, com estado (ver [Dia e tarefas](dia-e-tarefas.md)) |

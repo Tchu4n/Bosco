@@ -7,7 +7,7 @@ tags: [sistema, simulados]
 # Simulados
 
 > [!NOTE]
-> **Situação em 2026-12-24:** **planejado.** Hoje só existem o dia de simulado e a fase Só simulados, que ficam sem assunto novo.
+> **Situação em 2026-12-24:** **planejado.** Hoje só existem o dia de simulado, o bloco Simulado na Semana e a fase Só simulados, que ficam sem assunto novo.
 
 ## Categoria
 

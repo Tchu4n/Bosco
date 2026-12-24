@@ -39,8 +39,8 @@ gantt
     title Plano Fulana — ENEM 2027
     section Fases
     1º semestre (Conteúdo)       :a1, 2027-01-04, 2027-06-30
-    2º semestre (Conteúdo)       :a2, 2027-07-01, 2027-08-31
-    Reta final (Só simulados)    :crit, s1, 2027-09-01, 2027-11-06
+    2º semestre (Conteúdo)       :a2, 2027-07-01, 2027-09-04
+    Reta final (Só simulados)    :crit, s1, 2027-09-05, 2027-11-06
     section Eventos
     ENEM (data limite)           :milestone, 2027-11-07, 0d
 ```

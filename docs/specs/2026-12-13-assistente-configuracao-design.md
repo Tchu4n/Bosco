@@ -32,7 +32,7 @@ Quem abre o Bosco pela primeira vez sai com um **plano rodando**, em poucos minu
 
 ## Restrições
 
-- Fase de design: as telas são desenhadas no FigCraft (gerador em `~/Documents/Figma/Bosco/gerador/`, componentes da folha). A stack não foi escolhida; a máquina de estados e a gravação ficam descritas aqui para quem construir.
+- Fase de design: as telas são desenhadas no FigCraft (gerador em `~/Documents/Figma/Bosco/gerador/`, componentes da folha).
 - Valem os princípios do [Sistema](../sistema/INDEX.md): avisa, não bloqueia; tudo se desfaz; nada fixo de um vestibular.
 - Sem conta nem login: o Bosco funciona local.
 
@@ -107,7 +107,7 @@ Um retrato do plano que cresce passo a passo: saudação com o nome → faixa do
   - ENEM: nome "ENEM <ano>", início na próxima segunda, data limite no 1º dia do ENEM daquele ano (editável);
   - do zero: nome vazio, início na próxima segunda, data limite vazia.
 - **Validação:** data limite obrigatória e depois do início. Plano com menos de 4 semanas ganha um aviso, mas segue (avisa, não bloqueia).
-- **Prévia:** a faixa do início à data limite, com as fases. ENEM: 1º semestre, 2º semestre e reta final (Só simulados). A reta final começa cerca de 9 semanas antes da data limite (1º de setembro para uma prova em 7 de novembro) e acompanha a data limite se ela mudar (decisão minha). Do zero: uma fase "Conteúdo" do início à data limite.
+- **Prévia:** a faixa do início à data limite, com as fases. ENEM: 1º semestre, 2º semestre e reta final (Só simulados). A reta final começa cerca de 9 semanas antes da data limite (5 de setembro para uma prova em 7 de novembro) e acompanha a data limite se ela mudar (decisão minha). Do zero: uma fase "Conteúdo" do início à data limite.
 
 ### 3. O que você vai estudar?
 
@@ -158,25 +158,13 @@ Um retrato do plano que cresce passo a passo: saudação com o nome → faixa do
 ## Assistente de conectar a IA
 
 - Só o **conector MCP**: a IA da própria pessoa, no app dela (Claude Desktop, por exemplo), mexe nos dados do Bosco.
-- O passo a passo termina num botão **Abrir minha IA**, que abre o app ou o site da IA com um pedido pronto ("Monte as filas de assuntos do meu plano no Bosco…"). Se a IA não aceitar texto pré-preenchido, o botão copia o pedido e abre a IA.
+- O passo a passo termina num botão **Abrir minha IA**, que abre o app da IA com um pedido pronto ("Monte as filas de assuntos do meu plano no Bosco…"). Se a IA não aceitar texto pré-preenchido, o botão copia o pedido e abre a IA.
 - O desenho detalhado desse assistente é um brainstorm próprio, depois deste. A documentação que dá contexto à IA sobre o Bosco fica para quando o app estiver rodando.
 
 ## O primeiro Hoje
 
 - Matéria sem assuntos aparece no bloco como "Matemática · sem assuntos ainda", com o atalho **Adicionar assuntos** (abre a mesma escolha da tela 5 para aquela matéria). Não vira pendência nem notificação, para não fazer barulho logo no primeiro dia.
 - Se a pessoa foi para a IA, o Hoje mostra o mesmo atalho até as filas chegarem.
-
-## Telas a desenhar
-
-1. Assistente — 1 Perfil
-2. Assistente — 2 Datas (modelo ENEM)
-3. Assistente — 3 Matérias (ENEM; **a primeira a desenhar**, para o dono julgar a poluição)
-4. Assistente — 3 Matérias (do zero, com uma matéria criada)
-5. Assistente — 4 Dia
-6. Assistente — 5 Assuntos (plano de 10 meses, com o cartão de IA em destaque)
-7. Assistente — Resumo
-8. Hoje — primeiro dia, com matérias sem assuntos
-9. Ícone `sparkle` acrescentado aos ícones da folha de componentes
 
 ## Fica com quem desenhar
 

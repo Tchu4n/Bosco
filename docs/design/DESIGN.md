@@ -11,9 +11,9 @@ Derivado do que está construído no arquivo `~/Documents/Figma/Bosco/Bosco v2.f
 | Página | Conteúdo | Script |
 |---|---|---|
 | 01 Tokens | — (a coleção **Tema** fica no arquivo) | `gen_tokens.py` |
-| 02 Componentes | 164 componentes com variantes, em 6 seções numeradas (Ícones · Matéria e selos · Botões e navegação · Tarefa · Tempo e calendário · Avisos e formulários); cada grupo tem nome e para que serve | `gen_ds.py` |
+| 02 Componentes | os componentes com variantes, em seções numeradas (Ícones · Matéria e selos · Botões e navegação · Tarefa · Tempo e calendário · Avisos e formulários); cada grupo tem nome e para que serve | `gen_ds.py` |
 | 03 Conferência | a prancha, com uma instância de cada variante, as peças e os casos de estresse | `prancha.py` |
-| 04 Desktop | as 36 telas | `gen_telas.py` |
+| 04 Desktop | as telas | `gen_telas.py` |
 
 ## Tokens (coleção "Tema", 76 cores)
 Fonte única: `~/Documents/Figma/Bosco/gerador/gen_tokens.py`, que grava os tokens aqui em `docs/design/`. Nenhum outro script tem hex: `lint_tokens.py` confere o código e `rebarba.py` confere o arquivo. Saídas: [tokens.dtcg.json](tokens.dtcg.json) e [tokens.css](tokens.css).
@@ -26,7 +26,7 @@ Regras de cor ([auditoria](auditoria/AUDITORIA.md), 2026-12-14):
 
 | Grupo | Tokens |
 |---|---|
-| Tinta | `texto/primario` `#1D2B4F` (com o apelido `contorno`), `texto/secundario` `#5B6478`, `texto/invertido` |
+| Tinta | `texto/primario` `#1D2B4F` (com o apelido `contorno`), `texto/secundario` `#4A5468`, `texto/invertido` |
 | Fundo | `fundo/app` `#E9EBEF`, `fundo/superficie` `#FFFFFF`, `sobreposicao` `#1D2B4F66` |
 | Estado | `ligado` `#D0BFFF`, `ligado-claro` `#E5DBFF`, `agora/fundo-bloco` `#FBEEC4`, `agora/etiqueta` `#F2C230`, `cumprida/*`, `ouro` `#FCC419`, `calendario/dia` `#F1F3F5` |
 | Painel | `painel/topo` `#DCD3FA` → `painel/base` `#CDE4F7` (gradiente ligado às variáveis) |
@@ -82,7 +82,7 @@ Card com 30 de espaço em cima (a etiqueta sai da borda) e 16 nas laterais e emb
 **Peças montadas por função** (`pecas.py` e `graficos.py`): Card, Bloco (com as listras de agora), Barra de meta, Barra de rolagem, Calendário, Painel, eixos de gráfico, colunas, linhas, Tabela, Trilho e Cronômetro. Viraram funções porque mudam de tamanho a cada uso. Também ficam como função, por enquanto: o anel de seleção (embrulha qualquer peça) e as linhas de lista (eventos, fila, ordem das revisões), porque o conteúdo muda muito de uma tela para outra.
 
 ## Telas (`gen_telas.py`)
-53 telas: as 19 que correspondem às da v1, mais as variantes, as telas do planejamento configurável (2026-12-12) e as do assistente de configuração inicial (2026-12-13, em avaliação com a cliente). As 19 da v1 têm 100% das funções da v1 cobertas ou com uma decisão registrada no checklist. A lista com as imagens está no mapa de telas.
+Hoje são 84 telas (imagens em [telas/](telas)). Em 2026-12-13 eram 53: as 19 que correspondem às da v1, mais as variantes, as telas do planejamento configurável (2026-12-12) e as do assistente de configuração inicial (2026-12-13, em avaliação com a cliente). As 19 da v1 têm 100% das funções da v1 cobertas ou com uma decisão registrada no checklist. A lista com as imagens está no mapa de telas.
 - **Rolagem:** colunas `Rolável/…` medidas depois de construídas; só as que passam da altura ganham a barra, com o polegar proporcional. Decisão do dono (2026-12-11): a rolagem aparece só quando o conteúdo passa da tela, sem "ver mais N". A barra é fina, de 6 px, sem contorno: trilho lilás-claro e polegar lilás.
 - **Barra superior (todas as telas):**
   - `topo(título, subtítulo, pílulas, *ações)`, com a barra branca de 50 px. Pílulas à esquerda; ações da tela e sino à direita.

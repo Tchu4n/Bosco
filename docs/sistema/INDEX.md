@@ -10,9 +10,10 @@ Como o Bosco funciona por dentro: as regras em vigor, as lógicas e os diagramas
 
 ```mermaid
 flowchart LR
-    CFG[Configuração<br/>perfil, blocos, grade,<br/>matérias, filas, revisão] --> PLANO[Plano<br/>fases e eventos]
+    ASS[Assistente inicial<br/>perfil, blocos, grade,<br/>matérias, fases] --> PLANO[Plano]
+    CFG[Configuração<br/>filas] --> PLANO
+    ROT[Configuração<br/>rotina e eventos] --> PLANO
     PLANO --> MOTOR{{Motor}}
-    CFG --> MOTOR
     MOTOR --> DIA[Hoje<br/>blocos e tarefas]
     MOTOR --> CAL[Calendário<br/>semana e mês]
     MOTOR --> METAS[Metas<br/>viabilidade]
@@ -24,7 +25,7 @@ flowchart LR
     IA[IA via MCP] --> OPS[(Operações<br/>e histórico)]
     OPS -.toda mudança.- MOTOR
     classDef futuro stroke-dasharray:6 4
-    class METAS,SIM,REV,PEND futuro
+    class METAS,SIM,REV,PEND,ROT futuro
 ```
 
 As caixas tracejadas ainda não existem no código. Onde cada regra está programada: [mapa do núcleo](../arquitetura.md#mapa-do-núcleo).
@@ -39,7 +40,7 @@ Situação em 2026-12-24. Cada nota começa dizendo o que falta nela.
 | [Dia e tarefas](dia-e-tarefas.md) | pronto |
 | [Edição em níveis](edicao-em-niveis.md) | pronto na Semana |
 | [Operações, desfazer e IA](operacoes-desfazer-ia.md) | em parte: falta quase tudo da IA |
-| [Assistente inicial](assistente-inicial.md) | em parte: falta o "Mais detalhes" |
+| [Assistente inicial](assistente-inicial.md) | em parte: faltam o "Mais detalhes", ligar a IA e importar arquivo |
 | [Plano, fases e eventos](plano-fases-eventos.md) | em parte: o plano ainda não muda depois do Começar |
 | [Diagnóstico](diagnostico.md) | em parte: falta a tela |
 | [Revisão](revisao.md) | planejado |

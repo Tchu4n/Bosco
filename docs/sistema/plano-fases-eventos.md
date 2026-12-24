@@ -7,7 +7,7 @@ tags: [sistema, plano, fases, eventos]
 # Plano, fases e eventos
 
 > [!NOTE]
-> **Situação em 2026-12-24:** **em parte.** O assistente cria um plano com data limite e fases, e a fase sem grade própria herda a da anterior. Ainda não existem: mudar o plano ou as fases depois do Começar, fase com atividades, metas ou matérias próprias, eventos, salvar como modelo, duplicar e arquivar.
+> **Situação em 2026-12-24:** **em parte.** O assistente cria um plano com data limite e fases, e a fase sem grade própria herda a da anterior. As fases vêm prontas do modelo. Ainda não existem: dividir o plano (semestres, trimestres, meses, ciclos), mudar o plano ou as fases depois do Começar, fase com atividades, metas ou matérias próprias, eventos, salvar como modelo, duplicar e arquivar.
 
 ## Plano
 
