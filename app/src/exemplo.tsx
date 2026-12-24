@@ -22,7 +22,7 @@ import { frases } from './telas/frases';
 import { DiaCompleto } from './telas/modais/DiaCompleto';
 import { JanelaFicouDeOntem } from './telas/modais/FicouDeOntem';
 import { hojeAtrasadaExemplo, hojeExemplo } from './telas/hoje-exemplo';
-import { Casca } from './telas/Casca';
+import { Casca, type ItemDoMenu } from './telas/Casca';
 import { Semana } from './telas/Semana';
 import { semanaCheiaExemplo, semanaEditarExemplo, semanaExemplo, semanaTrocadaExemplo } from './telas/semana-exemplo';
 import { JanelaAplicarATroca } from './telas/modais/AplicarATroca';
@@ -223,6 +223,12 @@ function CenaDoHistorico() {
   );
 }
 
+// `?cena=paginas`: só a casca, que se refaz a cada página como no app, para o teste da marca do menu.
+function CenaDasPaginas() {
+  const [ativo, setAtivo] = useState<ItemDoMenu>('Hoje');
+  return <Casca key={ativo} ativo={ativo} aoNavegar={setAtivo} pilulas={[]} naoLidas={0} atalhos={false} />;
+}
+
 // `?cena=configuracao`: "Configuração — filas e histórico", em 11/01/2027, com as linhas de `?cena=historico`.
 const telaDaConfiguracao = cena === 'configuracao' && (
   <Configuracao config={configuracaoExemplo} hoje="2027-01-11" naoLidas={3} tipoComo="Ferretto" aoNavegar={nada} aoEscolherMateria={nada} aoImportar={nada} aoNovoAssunto={nada} historico={{ linhas: linhasDoHistorico.map(([l]) => l), tem_mais: false }} fraseComo={(acao) => textoDoPng.get(acao) ?? ''} aoDesfazerLote={async () => undefined} aoMostrarMais={async () => undefined} />
@@ -235,8 +241,9 @@ if (raiz) {
       <MantineProvider theme={tema} cssVariablesResolver={variaveisMantine} forceColorScheme="light">
         {telaDaSemana}
         {cena === 'historico' && <CenaDoHistorico />}
+        {cena === 'paginas' && <CenaDasPaginas />}
         {telaDaConfiguracao}
-        {!cenaSemana && !telaDaConfiguracao && cena !== 'historico' && <Hoje dados={cena1405 ? hojeAtrasadaExemplo : cenaFicou || cena === 'ficouvarias' ? { ...hojeExemplo, data: 'Terça, 12 de janeiro' } : hojeExemplo} />}
+        {!cenaSemana && !telaDaConfiguracao && cena !== 'historico' && cena !== 'paginas' && <Hoje dados={cena1405 ? hojeAtrasadaExemplo : cenaFicou || cena === 'ficouvarias' ? { ...hojeExemplo, data: 'Terça, 12 de janeiro' } : hojeExemplo} />}
         {cena === 'janela' && <BotoesNoCabecalho />}
         {cena === 'completo' && <DiaCompleto aberto nome="Fulana" frase={frases[1]} dia="Segunda, 11 de janeiro" aoFechar={() => undefined} />}
         {cena === 'ficouvarias' && (

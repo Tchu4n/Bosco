@@ -29,6 +29,8 @@ Decisões que surgiram ao construir o [Plano 5](../planos/2026-12-24-configuraca
 - **Na Semana, o dia se arrasta por qualquer parte,** não só pelos seis pontinhos.
 - **Trocar de mês no calendário do botão Mês desliza os dias** para o lado da seta. O mês atual fica na tela até o novo chegar; antes a janela sumia e voltava.
 - **O "Ficou de ontem" não oferece mais um dia livre de dentro de uma fase Só simulados ou Folga,** como manda o [Motor](../sistema/motor.md).
+- **Menu lateral:** ao trocar de página, a marca branca desliza do item de antes até o novo, em vez de trocar de uma vez.
+- **Calendário do botão "Mês" e do "Ficou de ontem":** o dia sob o mouse se destaca, para mostrar qual o clique vai escolher.
 
 **Para quem mexer nisto depois**
 - **O banco passou à versão 6.** O `bosco-mcp` antigo recusa o banco novo: a atualização troca o app e o conector juntos.

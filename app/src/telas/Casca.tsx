@@ -20,6 +20,7 @@ import { BotaoRedondo } from '../componentes/BotaoRedondo';
 import { BotoesDaJanela } from '../componentes/BotoesDaJanela';
 import { BotaoAdesivo } from '../componentes/BotaoAdesivo';
 import { CalendarioDoMes } from '../componentes/CalendarioDoMes';
+import { MarcaDoItem } from '../componentes/MarcaDoItem';
 import { commands } from '../bindings';
 import { dataLocal } from './hoje-do-banco';
 import c from './Hoje.module.css';
@@ -110,10 +111,15 @@ export function CascaView({ recolhido, aoRecolher, pilulas, naoLidas, atalhos = 
                       }
                     : undefined
                 }
-                leftSection={<Icone size={22} />}
+                leftSection={
+                  <>
+                    {rotulo === ativo && <MarcaDoItem />}
+                    <Icone size={22} />
+                  </>
+                }
                 className={[c.item, rotulo === ativo ? a.adesivo : undefined].filter(Boolean).join(' ')}
                 classNames={{ body: c.itemCorpo, label: c.itemRotulo, section: c.itemIcone }}
-                vars={() => ({ root: { '--nl-bg': 'var(--fundo-superficie)', '--nl-color': 'var(--texto-primario)', '--nl-hover': 'transparent' }, children: {} })}
+                vars={() => ({ root: { '--nl-bg': 'transparent', '--nl-color': 'var(--texto-primario)', '--nl-hover': 'transparent' }, children: {} })}
               />
             </Tooltip>
           ))}

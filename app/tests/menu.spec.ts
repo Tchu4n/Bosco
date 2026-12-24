@@ -128,3 +128,53 @@ test('abrir o app com o menu já recolhido não anima', async ({ page }) => {
   await page.getByRole('button', { name: 'Abrir o menu' }).click();
   await expect.poll(animadas).toContain('width');
 });
+
+// Clica no item e congela a marca no instante pedido: a distância dela até o item marcado, em px.
+const irE = (page: Page, item: string, ms: number) =>
+  page.evaluate(
+    async ([item, ms]) => {
+      Array.from(document.querySelectorAll<HTMLElement>('nav a')).find((a) => a.textContent === item)?.click();
+      await new Promise(requestAnimationFrame);
+      for (const animacao of document.getAnimations()) {
+        animacao.pause();
+        animacao.currentTime = ms as number;
+      }
+      const topo = (seletor: string) => (document.querySelector(seletor) as Element).getBoundingClientRect().top;
+      return topo('[data-marca]') - topo('nav a[aria-current="page"]');
+    },
+    [item, ms] as const,
+  );
+
+test('ao trocar de página, a marca do menu desliza do item de antes até o novo, também no meio do caminho', async ({ page }) => {
+  await page.goto('/exemplo.html?cena=paginas');
+  await expect(page.locator('[data-marca]')).toHaveCount(1);
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0); // ao abrir o app, nada desliza
+  // cada item tem 42 de altura e 4 de vão: do Hoje à Configuração são seis
+  expect(await irE(page, 'Configuração', 0)).toBeCloseTo(-6 * 46, 0);
+  // parada no meio, outro clique: sai de onde está, sem pular
+  await page.evaluate(() => document.getAnimations().forEach((a) => (a.currentTime = 100)));
+  const meio = await page.locator('[data-marca]').boundingBox();
+  await irE(page, 'Hoje', 0);
+  expect((await page.locator('[data-marca]').boundingBox())?.y).toBeCloseTo(meio?.y ?? NaN, 0);
+  // no fim, exatamente em cima do item
+  await page.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
+  expect(await page.locator('[data-marca]').boundingBox()).toEqual(await page.getByRole('link', { name: 'Hoje' }).boundingBox());
+});
+
+test('com movimento reduzido, a marca do menu troca de lugar na hora', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/exemplo.html?cena=paginas');
+  expect(await irE(page, 'Calendário', 0)).toBe(0);
+  await expect(page.getByRole('link', { name: 'Calendário' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('a sombra da marca muda no mesmo tempo que o item: parado, sob o mouse e pressionado', async ({ page }) => {
+  await page.goto('/exemplo.html?cena=paginas');
+  const tempo = (seletor: string) => page.locator(seletor).evaluate((e) => getComputedStyle(e).transitionDuration.split(',')[0]);
+  const iguais = async (esperado: string) => expect([await tempo('nav a[aria-current="page"]'), await tempo('[data-marca]')]).toEqual([esperado, esperado]);
+  await iguais('0.16s');
+  await page.getByRole('link', { name: 'Hoje' }).hover();
+  await iguais('0.12s');
+  await page.mouse.down();
+  await iguais('0.08s');
+});

@@ -93,6 +93,20 @@ button.dia {
   border: 0;
   font-family: inherit;
   cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+/* o dia que o clique vai escolher; o anel do hoje fica */
+@media (hover: hover) {
+  button.dia:not(:disabled):hover {
+    background: var(--ligado);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.dia {
+    transition: none;
+  }
 }
 
 button.dia:disabled {

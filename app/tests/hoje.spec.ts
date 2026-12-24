@@ -252,3 +252,40 @@ test('no "Ficou de ontem", a seta que se apaga no começo do plano guarda o foco
   await expect(janela).toBeVisible();
   expect(await chamadas(page)).not.toContain('resolver_ficou_de_ontem');
 });
+
+test('no calendário do Mês, o dia sob o mouse se destaca, também o dourado e o hoje; o que não se escolhe, não', async ({ page }) => {
+  const fundo = (d: ReturnType<Page['locator']>) => d.evaluate(async (e) => {
+      await Promise.all(e.getAnimations().map((x) => x.finished)); // a cor no fim da transição
+      return getComputedStyle(e).backgroundColor;
+    });
+  await page.goto('/exemplo-hoje.html');
+  await page.getByRole('button', { name: 'Mês', exact: true }).click();
+  const calendario = page.getByRole('dialog', { name: 'Mês' });
+  const livre = calendario.locator('[data-dia$="-03"]');
+  const antes = await fundo(livre);
+  await livre.hover();
+  await expect.poll(() => fundo(livre)).not.toBe(antes);
+  const destaque = await fundo(livre);
+  for (const seletor of ['[data-dourado="true"]', '[data-hoje="true"]']) {
+    await calendario.locator(seletor).first().hover();
+    await expect.poll(() => fundo(calendario.locator(seletor).first())).toBe(destaque);
+  }
+  await expect.poll(() => fundo(livre)).toBe(antes);
+
+  await page.goto('/exemplo-hoje.html?ficou');
+  const janela = page.getByRole('dialog', { name: 'Ficou de ontem' });
+  await janela.getByRole('radio', { name: /dia/ }).first().check();
+  await janela.getByRole('button', { name: 'Escolher no calendário' }).first().click();
+  const passado = page.locator('button[data-dia]:disabled').first();
+  const doPassado = await fundo(passado);
+  await passado.hover({ force: true });
+  await page.waitForTimeout(200);
+  expect(await fundo(passado)).toBe(doPassado);
+});
+
+test('com movimento reduzido, o dia sob o mouse muda de cor na hora', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/exemplo-hoje.html');
+  await page.getByRole('button', { name: 'Mês', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Mês' }).locator('button[data-dia$="-03"]')).toHaveCSS('transition-property', 'none');
+});

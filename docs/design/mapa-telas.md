@@ -10,6 +10,7 @@ Regras que cada tela fixou. Este mapa é vivo: cada tarefa do plano acrescenta a
 
 ## Menu
 - O item do menu se chama **Planejamento** (ícone `flag-banner`) e fica entre Calendário e Pendências. A escolha do nome foi do dono, em 2026-12-12.
+- **Menu lateral, ao trocar de página:** a marca branca do item desliza do item de antes até o novo, em 200 ms (pedido do dono em 2026-12-24); com `prefers-reduced-motion`, troca na hora.
 - O botão do topo do menu o recolhe (só os ícones, com o nome no tooltip) e o abre de novo. A escolha vale para todas as telas e fica guardada no computador, fora do Desfazer. Tela: "Hoje — menu recolhido". Pedido do dono em 2026-12-24, para dar mais espaço ao conteúdo.
 - O menu abre e recolhe **com animação**: menu, conteúdo e aviso andam juntos, e os nomes somem e voltam aos poucos. Com animações desligadas no sistema, a troca é instantânea. Ao abrir o app já recolhido, não anima (decisão de 2026-12-24).
 - O item tem a troca **Metas | Fases**, no mesmo padrão da troca Semana/Mês/Ano do Calendário.
@@ -190,6 +191,7 @@ Pedido do dono: fechar todas as telas do computador. As do celular ficam fora po
   - "várias tarefas": cada tarefa tem o próprio destino (Tempo livre · Escolher dia · Fila anda), e "Para todas" aplica um destino a todas de uma vez. O aviso mostra o efeito somado.
 - **Registrar simulado:** categoria, prova, data, tempo (vem do cronômetro, se usado) e acertos por parte da categoria, com o total. "Erros por assunto" é opcional e alimenta as sugestões de revisão.
 - **Registrar lista:** lista, data, acertos, tempo e o diagnóstico calculado na hora (chip do semáforo).
+- **Calendário do Mês (e o do "Ficou de ontem"):** o dia sob o mouse fica em `ligado`, para mostrar qual será escolhido; o dia que não se escolhe não muda.
 - **Semana — dois dias trocados:** depois de arrastar um dia sobre outro, os dois trocam de lugar e um toast traz Desfazer. O dia se pega por qualquer parte (nome, cartão ou espaço vazio); os seis pontinhos são a dica e o caminho pelo teclado. Hoje e os dias que passaram não se arrastam.
 - **Nova atividade fixa:** nome, dias, bloco, duração e em que fases vale, com o efeito na matéria que perde o tempo.
 - **Nova categoria de lembrete:** nome e ícone; a categoria vira um filtro em Pendências.
