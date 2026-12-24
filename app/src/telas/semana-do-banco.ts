@@ -2,8 +2,9 @@
 // (outra conexão gravou) e quando o minuto (e a data) vira. Nada é calculado aqui além do formato.
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { type commands, type Conteudo, type MateriaDaSemana, type Semana_Serialize, type Troca } from '../bindings';
+import { type commands, type Conteudo, type MateriaDaSemana, type Semana_Serialize, type TipoDia, type Troca } from '../bindings';
 import { agoraLocal, chaveDeLeitura, dataLocal } from './hoje-do-banco';
+import { cartaoDoTipo, umaVez } from './modais/aplicar-a-troca';
 import type { Pilula } from './modais/AplicarATroca';
 
 // os códigos (`Erro::tipo`) com que o núcleo recusa uma mudança na Semana (também na janela "Aplicar a troca")
@@ -58,29 +59,33 @@ export function pilulaDo(conteudo: Conteudo, materias: MateriaDaSemana[]): Pilul
 
 /** Uma célula da semana: o dia (AAAA-MM-DD) e o bloco. */
 export type Celula = { dia: string; bloco: number };
-/** A troca escolhida no menu da célula, com o que a janela "Aplicar a troca" mostra. */
-export type TrocaAberta = { chave: string; troca: Troca; de: Pilula; para: Pilula; bloco: string; deTempoLivre: boolean };
+/** O menu aberto, um de cada vez: o de uma célula, o do tipo do dia (no nome) ou o da troca (na alça). */
+export type MenuAberto = (Celula & { doDia?: undefined }) | { dia: string; bloco?: undefined; doDia: 'tipo' | 'troca' };
+/** A troca pedida (de uma célula, com as pílulas e o bloco; ou de dois dias), com o que a janela "Aplicar a troca" mostra.
+ *  A `chave` é de quem recebe o foco quando ela fecha: `dia:bloco` da célula ou `dia:troca` da alça. */
+export type TrocaAberta = { chave: string; troca: Troca; de?: Pilula; para?: Pilula; bloco?: string; deTempoLivre?: boolean };
 
-/** Quem recebe o foco quando a janela fecha: a célula, ou o título "Semana N" se ela não está mais na tela. */
+/** Quem recebe o foco quando a janela fecha: a célula ou a alça, ou o título "Semana N" se ela não está mais na tela. */
 export const alvoDoFoco = (chave: string, titulo: HTMLElement | null, raiz: Pick<Document, 'querySelector'> = document) => raiz.querySelector<HTMLElement>(`[data-celula="${chave}"]`) ?? titulo;
 
-type Comandos = Pick<typeof commands, 'semana' | 'versaoDados' | 'desfazer' | 'refazer'>;
+type Comandos = Pick<typeof commands, 'semana' | 'versaoDados' | 'desfazer' | 'refazer' | 'mudarSemana'>;
 export type EstadoDaSemana = {
   /** O dia (AAAA-MM-DD) cuja semana está na tela. */
   dia: string;
   semana?: Semana_Serialize;
   /** O texto do cartão "Semana reorganizada": a última mudança feita nesta sessão. */
   cartao?: string;
+  /** O toast com Desfazer da última mudança; sai com o cartão, no prazo, ou quando o Desfazer já não seria dela. */
+  toast?: string;
   erro?: string;
   /** A semana veio de um dia escolhido no Mês: o foco vai para o título "Semana N". */
   focar?: boolean;
   /** A `versao_dados` da última leitura: a janela "Aplicar a troca" relê as opções quando muda. */
   versao?: string;
-  /** A célula com o menu aberto. */
-  menu?: Celula;
-  /** A janela "Aplicar a troca" aberta: a célula fica com o lápis. */
+  menu?: MenuAberto;
+  /** A janela "Aplicar a troca" aberta: a célula, ou os dois dias, ficam com o lápis. */
   troca?: TrocaAberta;
-  /** A célula (`dia:bloco`) que recebe o foco depois de a janela fechar. */
+  /** A `chave` da troca (a célula ou a alça) que recebe o foco depois de a janela fechar. */
   focarCelula?: string;
 };
 
@@ -101,13 +106,15 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
   };
   const tirarCartao = () => {
     versaoDoCartao = undefined;
-    if (estado.cartao !== undefined) mudar({ cartao: undefined });
+    if (estado.cartao !== undefined) mudar({ cartao: undefined, toast: undefined });
   };
 
   async function ler(dia = alvo, focar = false) {
     alvo = dia;
     // desliga antes de ler: cada pedido de foco liga de novo, e a tela vê a mudança
     if (estado.focar) mudar({ focar: false });
+    // quem chega pelo menu ou pelo Mês pode ter gravado outra coisa no Hoje: o Desfazer do toast seria dela
+    if (focar && estado.toast !== undefined) mudar({ toast: undefined });
     lendo++;
     try {
       // a versão antes da semana: uma gravação depois dela muda a chave, e a consulta relê
@@ -178,13 +185,33 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
     },
     /** Clicar numa célula editável: o menu dela abre. */
     abrirMenu: (dia: string, bloco: number) => mudar({ menu: { dia, bloco }, focarCelula: undefined }),
+    /** Clicar no nome do dia ou na alça dele. */
+    abrirMenuDoDia: (dia: string, doDia: 'tipo' | 'troca') => mudar({ menu: { dia, doDia }, focarCelula: undefined }),
     fecharMenu: () => mudar({ menu: undefined }),
+    fecharToast: () => mudar({ toast: undefined }),
+    /** Escolher o tipo do dia: grava na hora, sem janela (D3), e devolve os textos para `reorganizada`.
+     *  O tipo que o dia já tem só fecha o menu; a recusa e a falha vão para o aviso. Não rejeita. */
+    mudarTipo: umaVez(async (tipo: TipoDia) => {
+      const { menu, semana } = estado;
+      mudar({ menu: undefined });
+      if (!menu || !semana) return undefined;
+      try {
+        return cartaoDoTipo(menu.dia, tipo, semana, await c.mudarSemana({ TipoDoDia: { dia: menu.dia, tipo } }, agoraLocal(relogio())));
+      } catch (e) {
+        if (mensagem(e) !== 'lote_vazio') mudar({ erro: fraseDaRecusa(mensagem(e)) });
+        return undefined;
+      }
+    }),
+    /** Soltar o dia `a` sobre o `b`, ou escolher `b` no menu da alça de `a`: abre "Aplicar a troca". */
+    trocarDias(a: string, b: string) {
+      if (a !== b) mudar({ menu: undefined, toast: undefined, troca: { chave: `${a}:troca`, troca: { Dias: { a, b } } } });
+    },
     /** Escolher no menu: fecha o menu e abre "Aplicar a troca", também com o que a célula já tem (dá para ampliar o alcance). */
     escolher(conteudo: Conteudo) {
       const m = estado.menu;
       const s = estado.semana;
       const x = s?.dias.find((d) => d.dia === m?.dia)?.celulas.find((y) => y.bloco === m?.bloco);
-      if (!m || !s || !x) return mudar({ menu: undefined });
+      if (!m || m.bloco === undefined || !s || !x) return mudar({ menu: undefined });
       const troca: TrocaAberta = {
         chave: `${m.dia}:${m.bloco}`,
         troca: { Celula: { dia: m.dia, bloco: m.bloco, conteudo } },
@@ -193,15 +220,15 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
         bloco: s.blocos[m.bloco]?.nome ?? '',
         deTempoLivre: x.tempo_livre,
       };
-      mudar({ menu: undefined, troca });
+      mudar({ menu: undefined, toast: undefined, troca });
     },
-    /** Cancelar, Esc ou o X: a janela fecha sem gravar, o lápis sai e o foco volta à célula. */
+    /** Cancelar, Esc ou o X: a janela fecha sem gravar, o lápis sai e o foco volta à célula ou à alça. */
     fecharTroca: () => mudar({ troca: undefined, focarCelula: estado.troca?.chave }),
     /** A tela já pôs o foco pedido em `focarCelula`. */
     focou: () => mudar({ focarCelula: undefined }),
     /** Uma mudança desta sessão foi gravada: a janela fecha, o cartão mostra o efeito dela e a
      *  semana é relida (a gravação desta conexão não muda `versao_dados`). Não rejeita: a falha vai para o aviso. */
-    async reorganizada(texto: string) {
+    async reorganizada(texto: string, toast?: string) {
       if (estado.troca) mudar({ troca: undefined, focarCelula: estado.troca.chave });
       let falha: string | undefined;
       try {
@@ -210,7 +237,7 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
         falha = mensagem(e);
         versaoDoCartao = estado.versao; // a da última leitura: a nossa gravação não a muda
       }
-      mudar({ cartao: texto });
+      mudar({ cartao: texto, toast });
       await ler();
       if (falha) mudar({ erro: falha });
     },

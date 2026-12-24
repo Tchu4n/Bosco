@@ -62,4 +62,10 @@ describe('criarNavegacao', () => {
     await nav.reorganizada('Terça à tarde virou Física só nesta semana: Nenhuma matéria mudou de data.');
     expect(ordem).toEqual(['reorganizada Terça à tarde virou Física só nesta semana: Nenhuma matéria mudou de data.', 'reler']);
   });
+
+  it('o texto do toast vai junto com o do cartão', async () => {
+    const { nav, loja } = montar();
+    await nav.reorganizada('Sábado virou folga na semana 2: Nenhuma matéria mudou de data.', 'Sábado virou folga');
+    expect(loja.reorganizada).toHaveBeenCalledWith('Sábado virou folga na semana 2: Nenhuma matéria mudou de data.', 'Sábado virou folga');
+  });
 });

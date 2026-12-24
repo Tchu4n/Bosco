@@ -20,7 +20,7 @@ import { DiaCompleto } from './telas/modais/DiaCompleto';
 import { JanelaFicouDeOntem } from './telas/modais/FicouDeOntem';
 import { hojeAtrasadaExemplo, hojeExemplo } from './telas/hoje-exemplo';
 import { Semana } from './telas/Semana';
-import { semanaCheiaExemplo, semanaEditarExemplo, semanaExemplo } from './telas/semana-exemplo';
+import { semanaCheiaExemplo, semanaEditarExemplo, semanaExemplo, semanaTrocadaExemplo } from './telas/semana-exemplo';
 import { JanelaAplicarATroca } from './telas/modais/AplicarATroca';
 import { Selo } from './componentes/Selo';
 import blocoCss from './componentes/Bloco.module.css';
@@ -93,8 +93,8 @@ function BotoesNoCabecalho() {
   return alvo ? createPortal(<BotoesView janela={{ minimize: () => undefined, toggleMaximize: () => undefined, close: () => undefined }} maximizada={false} />, alvo) : null;
 }
 
-// `?cena=semana` ("Semana", sem o menu do dia), `?cena=semana-cheio` ("Semana — dia cheio") e
-// `?cena=semana-vazio`. As Metas da semana, o selo do sino, a linha "ENEM 2009 · 08:00" e o texto do
+// `?cena=semana` ("Semana", com o menu do dia aberto no sábado), `?cena=semana-trocados` ("Semana — dois dias
+// trocados", com o toast), `?cena=semana-cheio` ("Semana — dia cheio") e `?cena=semana-vazio`. As Metas da semana, o selo do sino, a linha "ENEM 2009 · 08:00" e o texto do
 // cartão "Semana reorganizada" vêm de outras fatias: a cena os desenha como o PNG, sem `mask` (D10).
 // As Metas da semana do PNG (a fatia das Metas ainda não existe): três barras de 220.
 function MetasDoExemplo() {
@@ -129,7 +129,9 @@ function MetasDoExemplo() {
   );
 }
 
-const cenaSemana = cena === 'semana' || cena === 'semana-cheio' || cena === 'semana-vazio' || cena === 'semana-editar';
+const SEMANAS = { semana: semanaExemplo, 'semana-cheio': semanaCheiaExemplo, 'semana-vazio': semanaExemplo, 'semana-editar': semanaEditarExemplo, 'semana-trocados': semanaTrocadaExemplo };
+const cenaSemana = cena !== null && Object.hasOwn(SEMANAS, cena) ? SEMANAS[cena as keyof typeof SEMANAS] : undefined;
+const nada = () => undefined;
 // `?cena=semana-editar`: "Semana — editar, aplicar mudança", a janela aberta para a terça à tarde (Química › Física).
 const efeitoDaTroca = (nome: string, materia: number, e: Partial<Efeito_Serialize>): Efeito_Serialize => ({ materia, nome, dias: 0, blocos: 0, termina: null, passa_do_limite: false, passa_do_evento: false, apertada: false, perde: false, ...e });
 const fisicaAdianta = efeitoDaTroca('Física', 2, { dias: -2, blocos: 1, termina: '2027-08-20' });
@@ -144,7 +146,7 @@ const telaDaSemana = cenaSemana && (
     <style>{'[data-simulado]::after { content: "ENEM 2009 · 08:00"; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--texto-secundario); }'}</style>
     <Semana
       semPlano={cena === 'semana-vazio'}
-      semana={cena === 'semana-cheio' ? semanaCheiaExemplo : cena === 'semana-editar' ? semanaEditarExemplo : semanaExemplo}
+      semana={cenaSemana}
       cartao="Sábado virou folga na semana 1: Química foi adiada 1 semana."
       metas={<MetasDoExemplo />}
       naoLidas={3}
@@ -155,8 +157,18 @@ const telaDaSemana = cenaSemana && (
       aoMontarGrade={() => undefined}
       aoNavegar={() => undefined}
       aoEscolherDia={() => undefined}
-      edicao={cena === 'semana-editar' ? { editando: '2027-01-12:1', aoAbrir: () => undefined, aoFechar: () => undefined, aoEscolher: () => undefined } : undefined}
+      edicao={{
+        menu: cena === 'semana' ? { dia: '2027-01-16', doDia: 'tipo' } : undefined,
+        editando: cena === 'semana-editar' ? '2027-01-12:1' : undefined,
+        aoAbrir: nada,
+        aoFechar: nada,
+        aoEscolher: nada,
+        aoAbrirDoDia: nada,
+        aoEscolherTipo: nada,
+        aoTrocar: nada,
+      }}
     />
+    {cena === 'semana-trocados' && <Aviso aviso={{ texto: 'Terça e quinta trocaram de lugar', aoDesfazer: nada }} aoFechar={nada} />}
     {cena === 'semana-editar' && (
       <JanelaAplicarATroca
         troca={{ Celula: { dia: '2027-01-12', bloco: 1, conteudo: { Materia: 2 } } }}

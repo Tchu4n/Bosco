@@ -1,14 +1,17 @@
 import { Paper, Text } from '@mantine/core';
 import { ArrowsClockwiseIcon, CalendarBlankIcon, CalendarXIcon, ExamIcon, PencilSimpleIcon, TimerIcon, type Icon } from '@phosphor-icons/react';
-import type { ReactNode } from 'react';
+import type { DragEvent, ReactNode } from 'react';
 
-import type { Bloco, CelulaDaSemana, Conteudo, DiaDaSemana_Serialize, MateriaDaSemana } from '../bindings';
+import { TIPO_DO_DIA } from '../arrasto';
+import type { Bloco, CelulaDaSemana, Conteudo, DiaDaSemana_Serialize, MateriaDaSemana, TipoDia } from '../bindings';
 import { periodo, titulo } from '../telas/hoje-do-banco';
+import type { MenuAberto } from '../telas/semana-do-banco';
 import c from '../telas/Semana.module.css';
 import b from './Bloco.module.css';
 import { seloDoPeriodo } from './Bloco';
 import { coresDaMateria, iconeDaMateria } from './materia';
 import { MenuDaCelula } from './MenuDaCelula';
+import { AlcaDoDia, MenuDoDia } from './MenuDoDia';
 import { Selo } from './Selo';
 
 const SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -81,16 +84,22 @@ function cartao({ chave, marca, assunto, tracejado }: Cartao, bloco: Bloco | und
   );
 }
 
-/** O que a tela faz com as células: o menu aberto, a célula com a janela aberta e as escolhas. */
-export type AcoesDaCelula = {
-  menu?: { dia: string; bloco: number };
-  /** `dia:bloco` da célula com "Aplicar a troca" aberta. */
+/** O que a tela faz com as células e os dias: o menu aberto, a janela aberta e as escolhas. */
+export type AcoesDaSemana = {
+  menu?: MenuAberto;
+  /** `dia:bloco` da célula (ou `dia:troca` da alça) com "Aplicar a troca" aberta. */
   editando?: string;
+  /** Os dois dias com "Aplicar a troca" aberta. */
+  trocando?: { a: string; b: string };
   /** O que ela mostra enquanto a janela está aberta; sem isto (a cena de exemplo), o que já tem. */
   escolhido?: Conteudo;
   aoAbrir: (dia: string, bloco: number) => void;
   aoFechar: () => void;
   aoEscolher: (conteudo: Conteudo) => void;
+  /** Clicar no nome do dia (o tipo dele) ou na alça (trocar com outro dia). */
+  aoAbrirDoDia: (dia: string, doDia: 'tipo' | 'troca') => void;
+  aoEscolherTipo: (tipo: TipoDia) => void;
+  aoTrocar: (a: string, b: string) => void;
 };
 
 type Props = {
@@ -100,26 +109,85 @@ type Props = {
   /** As matérias e as atividades fixas que o menu da célula oferece (D6). */
   materias?: MateriaDaSemana[];
   atividades?: string[];
-  /** A edição das células; sem ela (as páginas de exemplo), nada é clicável. */
-  edicao?: AcoesDaCelula;
+  /** Os dias trocáveis da semana (o núcleo diz), entre eles este. */
+  trocaveis?: string[];
+  /** A edição das células e do dia; sem ela, nada é clicável. */
+  edicao?: AcoesDaSemana;
 };
 
 /** Um dia da Semana: a coluna com a etiqueta e um cartão por tarefa, ou a coluna do dia especial. Só mostra. */
-export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], edicao }: Props) {
+export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], trocaveis = [], edicao }: Props) {
   // o dia especial fica por cima de tudo (R1); depois a reta final; depois o dia fora dos dias de estudo
   const especial: [string, Icon | undefined] | undefined =
     dia.tipo === 'Folga' ? ['Folga', CalendarXIcon] : dia.tipo === 'Simulado' ? ['Simulado', ExamIcon] : dia.reta_final ? ['Reta final · só simulados', ExamIcon] : !dia.de_estudo ? ['Livre', undefined] : undefined;
   // no dia especial ficam só os blocos com feitas ou presas (D3)
   const celulas = especial ? dia.celulas.filter((x) => x.tarefas.length > 0) : dia.celulas;
   const Icone = especial?.[1];
+  const doDia = edicao?.menu?.dia === dia.dia ? edicao.menu.doDia : undefined;
+  const trocando = edicao?.trocando?.a === dia.dia || edicao?.trocando?.b === dia.dia;
+  const outros = trocaveis.filter((d) => d !== dia.dia);
+  // só o arrasto que sai de uma alça, sobre um dia trocável
+  const alvo = edicao &&
+    dia.trocavel && {
+      onDragOver: (e: DragEvent) => {
+        if (!e.dataTransfer.types.includes(TIPO_DO_DIA)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+      },
+      onDrop: (e: DragEvent) => {
+        const de = e.dataTransfer.getData(TIPO_DO_DIA);
+        if (!de) return;
+        e.preventDefault();
+        edicao.aoTrocar(de, dia.dia);
+      },
+    };
+  const nome = (
+    <>
+      <Selo Icone={CalendarBlankIcon} cor={dia.hoje ? 'var(--selo-manha)' : 'var(--selo-calendario)'} />
+      {etiqueta(dia.dia)}
+    </>
+  );
+  const classeDoNome = `${b.etiqueta} ${c.etiqueta}`;
   return (
-    <Paper component="section" aria-label={titulo(dia.dia)} className={[b.bloco, c.dia].join(' ')} data-agora={dia.hoje || undefined} aria-current={dia.hoje ? 'date' : undefined}>
-      <div className={`${b.etiqueta} ${c.etiqueta}`}>
-        <Selo Icone={CalendarBlankIcon} cor={dia.hoje ? 'var(--selo-manha)' : 'var(--selo-calendario)'} />
-        {etiqueta(dia.dia)}
+    <Paper
+      component="section"
+      aria-label={titulo(dia.dia)}
+      className={[b.bloco, c.dia].join(' ')}
+      data-agora={dia.hoje || undefined}
+      data-editando={trocando || undefined}
+      aria-current={dia.hoje ? 'date' : undefined}
+      {...alvo}
+    >
+      {edicao && dia.muda_tipo ? (
+        <MenuDoDia
+          dia={dia.dia}
+          tipo={dia.tipo}
+          aberto={doDia === 'tipo'}
+          className={classeDoNome}
+          rotulo={etiqueta(dia.dia)}
+          aoAbrir={() => edicao.aoAbrirDoDia(dia.dia, 'tipo')}
+          aoFechar={edicao.aoFechar}
+          aoEscolher={edicao.aoEscolherTipo}
+        >
+          {nome}
+        </MenuDoDia>
+      ) : (
+        <div className={classeDoNome}>{nome}</div>
+      )}
+      <div className={c.alca}>
+        {trocando && <PencilSimpleIcon size={14} className={c.lapis} aria-hidden />}
+        {edicao && dia.trocavel && outros.length > 0 && (
+          <AlcaDoDia
+            dia={dia.dia}
+            outros={outros}
+            aberto={doDia === 'troca'}
+            editando={edicao.trocando?.a === dia.dia}
+            aoAbrir={() => edicao.aoAbrirDoDia(dia.dia, 'troca')}
+            aoFechar={edicao.aoFechar}
+            aoTrocar={edicao.aoTrocar}
+          />
+        )}
       </div>
-      {/* o lugar da alça de arrastar o dia */}
-      <div className={c.alca} />
       {celulas.map((x) => {
         const chave = `${dia.dia}:${x.bloco}`;
         const editando = edicao?.editando === chave;

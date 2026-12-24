@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { Efeito_Serialize, OpcaoDeAlcance_Serialize, Troca } from '../../bindings';
 import { fraseDaRecusa } from '../semana-do-banco';
-import { aplicar, avisoDaOpcao, cartaoDaTroca, criarAlcances, cabecalho, fraseDoEfeito, linhaDaOpcao, marcarOutra, quemMaisPerde, respostaDoErro, rotuloDaOpcao, tempo, umaVez, vermelho } from './aplicar-a-troca';
+import { aplicar, avisoDaOpcao, cartaoDaTroca, cartaoDoTipo, criarAlcances, cabecalho, fraseDoEfeito, linhaDaOpcao, marcarOutra, quemMaisPerde, respostaDoErro, rotuloDaOpcao, tempo, toastDaTroca, umaVez, vermelho } from './aplicar-a-troca';
 
 const efeito = (nome: string, e: Partial<Efeito_Serialize> = {}): Efeito_Serialize => {
   const dias = e.dias ?? 0;
@@ -188,6 +188,26 @@ describe('o cartão "Semana reorganizada" (D8)', () => {
     expect(cartaoDaTroca(dias, opcao('SoEstaSemana', []), {})).toBe('Terça e quinta trocaram de lugar só nesta semana: Nenhuma matéria mudou de data.');
     expect(cartaoDaTroca(dias, opcao('DaquiPraFrente', [quimica]), {})).toBe('Toda terça troca com a quinta: Química foi adiada 1 semana.');
     expect(cartaoDaTroca(dias, opcao('AteOFimDaFase', [], { fase: 'Base' }), {})).toBe('Terça e quinta trocaram de lugar até o fim da fase "Base": Nenhuma matéria mudou de data.');
+  });
+});
+
+describe('o cartão do tipo do dia e o toast da troca (D4, D8)', () => {
+  const semana = { numero: 2, evento: 'RetaFinal' as const };
+  it('"Sábado virou simulado na semana 2", com o efeito que o núcleo devolveu', () => {
+    expect(cartaoDoTipo('2027-01-16', 'Simulado', semana, [quimica])).toEqual({ cartao: 'Sábado virou simulado na semana 2: Química foi adiada 1 semana.', toast: 'Sábado virou simulado' });
+    expect(cartaoDoTipo('2027-01-16', 'Folga', semana, [])).toEqual({ cartao: 'Sábado virou folga na semana 2: Nenhuma matéria mudou de data.', toast: 'Sábado virou folga' });
+    expect(cartaoDoTipo('2027-01-12', 'Normal', semana, []).toast).toBe('Terça voltou a ser dia normal');
+  });
+
+  it('na semana em que a reta final começa, o evento do efeito (o de hoje) ainda é a reta final', () => {
+    // passa do evento mas não da data limite: o evento só pode ser a reta final
+    const passa = efeito('Química', { dias: 7, termina: '2027-11-03', passa_do_evento: true });
+    expect(cartaoDoTipo('2027-08-31', 'Folga', { numero: 35, evento: 'DataLimite' }, [passa]).cartao).toBe('Terça virou folga na semana 35: Química termina 3 nov, depois da reta final.');
+  });
+
+  it('o toast da troca de dias; a troca de uma célula não tem toast', () => {
+    expect(toastDaTroca(dias)).toBe('Terça e quinta trocaram de lugar');
+    expect(toastDaTroca(celula)).toBeUndefined();
   });
 });
 

@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config';
 
 // As páginas exemplo-*.html (mockIPC e dados falsos) só entram no build do modo `teste`
 // (`pnpm build:teste`, usado pelo `pnpm visual`); o `pnpm build` do Tauri leva só o index.html.
-const PAGINAS_DE_EXEMPLO = ['exemplo.html', 'exemplo-vazio.html', 'exemplo-modais.html', 'exemplo-hoje.html', 'exemplo-assistente.html'];
+const PAGINAS_DE_EXEMPLO = ['exemplo.html', 'exemplo-vazio.html', 'exemplo-modais.html', 'exemplo-hoje.html', 'exemplo-semana.html', 'exemplo-assistente.html'];
 
 // A CSP do app (src-tauri/tauri.conf.json) também vale no `vite preview`, que o teste visual abre.
 // O Mantine põe <style> e style="--var" em tempo de execução: por isso o 'unsafe-inline' só em estilo.

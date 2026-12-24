@@ -3,12 +3,14 @@ import { MoonIcon, PencilSimpleIcon, SunHorizonIcon, SunIcon } from '@phosphor-i
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { TIPO_DO_DIA } from '../arrasto';
 import type { Conteudo, Semana_Serialize } from '../bindings';
 import { BotaoAdesivo } from '../componentes/BotaoAdesivo';
 import { BotaoRedondo } from '../componentes/BotaoRedondo';
 import { CalendarioDoMes } from '../componentes/CalendarioDoMes';
 import { DiaDaSemana } from '../componentes/DiaDaSemana';
 import { MenuDaCelula } from '../componentes/MenuDaCelula';
+import { AlcaDoDia, MenuDoDia } from '../componentes/MenuDoDia';
 import { Selo } from '../componentes/Selo';
 import { Casca } from './Casca';
 import { Semana } from './Semana';
@@ -17,7 +19,7 @@ import { diaDeEstudo, semanaExemplo } from './semana-exemplo';
 // Sem jsdom (nenhuma dependência nova): as peças são funções puras; o teste desce pela árvore,
 // abrindo a Casca e o DiaDaSemana, e lê os textos que o Mantine recebe como propriedade.
 type El = ReactElement<Record<string, unknown>>;
-const ABRIR = new Set<unknown>([Casca, DiaDaSemana, MenuDaCelula]);
+const ABRIR = new Set<unknown>([Casca, DiaDaSemana, MenuDaCelula, MenuDoDia, AlcaDoDia]);
 // o `title` só no Alert: no nome cortado da matéria ele é a dica do hover, que repetiria o texto
 const filhos = (e: El): ReactNode[] =>
   ABRIR.has(e.type) ? [(e.type as (p: unknown) => ReactNode)(e.props)] : (e.type === Alert ? ['title', 'children'] : ['children', 'label']).map((p) => e.props[p] as ReactNode);
@@ -179,7 +181,7 @@ describe('Semana: os dias', () => {
   });
 });
 
-const edicao = (extra = {}) => ({ aoAbrir: vi.fn(), aoFechar: vi.fn(), aoEscolher: vi.fn(), ...extra });
+const edicao = (extra = {}) => ({ aoAbrir: vi.fn(), aoFechar: vi.fn(), aoEscolher: vi.fn(), aoAbrirDoDia: vi.fn(), aoEscolherTipo: vi.fn(), aoTrocar: vi.fn(), ...extra });
 
 describe('Semana: trocar a matéria de uma célula (D6, D7)', () => {
   it('clicar num cartão editável (ou no alvo do bloco vazio) abre o menu dessa célula', () => {
@@ -251,9 +253,86 @@ describe('Semana: trocar a matéria de uma célula (D6, D7)', () => {
     expect(aberta.props['data-editando']).toBe(true);
   });
 
-  it('a coluna do dia especial (Simulado, Livre) não tem alvo', () => {
+  it('a coluna do dia especial (Simulado, Livre) não tem célula para trocar', () => {
     const arvore = tela(semanaExemplo, { edicao: edicao() });
-    for (const n of ['Sábado, 16 de janeiro', 'Domingo, 17 de janeiro']) expect(clicaveis(regiao(arvore, n))).toEqual([]);
+    for (const n of ['Sábado, 16 de janeiro', 'Domingo, 17 de janeiro']) expect(achar(regiao(arvore, n), (e) => e.type === MenuDaCelula)).toEqual([]);
+  });
+});
+
+describe('Semana: o tipo do dia e a troca de dias (D2 a D5)', () => {
+  const TERCA = 'Terça, 12 de janeiro';
+  const menus = (arvore: ReactNode, tipo: unknown) => achar(arvore, (e) => e.type === tipo);
+
+  it('clicar no nome do dia abre o menu do tipo, também hoje e no dia livre; no passado e na reta final, não', () => {
+    const e = edicao();
+    const dias = semanaExemplo.dias.map((d, i) => (i === 0 ? { ...d, hoje: false, passado: true, trocavel: false, muda_tipo: false } : i === 1 ? { ...d, hoje: true, trocavel: false } : i === 5 ? { ...d, tipo: 'Normal' as const, reta_final: true, trocavel: false, muda_tipo: false } : d));
+    const arvore = tela({ ...semanaExemplo, dias }, { edicao: e });
+    expect(menus(arvore, MenuDoDia).map((m) => m.props.dia)).toEqual(['2027-01-12', '2027-01-13', '2027-01-14', '2027-01-15', '2027-01-17']);
+    (menus(arvore, MenuDoDia)[0].props.aoAbrir as () => void)();
+    expect(e.aoAbrirDoDia).toHaveBeenCalledWith('2027-01-12', 'tipo');
+    expect(menus(arvore, MenuDoDia)[0].props.aoEscolher).toBe(e.aoEscolherTipo);
+    // o nome continua escrito nos dias sem menu
+    expect(texto(regiao(arvore, 'Segunda, 11 de janeiro'))).toContain('Seg 11');
+  });
+
+  it('hoje e os dias passados não têm alça; o dia livre e o de simulado têm, com os outros dias trocáveis', () => {
+    const e = edicao();
+    const dias = semanaExemplo.dias.map((d, i) => (i === 0 ? { ...d, hoje: false, passado: true, trocavel: false, muda_tipo: false } : i === 1 ? { ...d, hoje: true, trocavel: false } : d));
+    const alcas = menus(tela({ ...semanaExemplo, dias }, { edicao: e }), AlcaDoDia);
+    expect(alcas.map((a) => a.props.dia)).toEqual(['2027-01-13', '2027-01-14', '2027-01-15', '2027-01-16', '2027-01-17']);
+    expect(alcas[4].props.outros).toEqual(['2027-01-13', '2027-01-14', '2027-01-15', '2027-01-16']);
+    (alcas[0].props.aoAbrir as () => void)();
+    expect(e.aoAbrirDoDia).toHaveBeenCalledWith('2027-01-13', 'troca');
+    expect(alcas[0].props.aoTrocar).toBe(e.aoTrocar);
+  });
+
+  it('o único dia trocável da semana não tem alça: não há com quem trocar', () => {
+    const dias = semanaExemplo.dias.map((d, i) => ({ ...d, trocavel: i === 6 }));
+    expect(menus(tela({ ...semanaExemplo, dias }, { edicao: edicao() }), AlcaDoDia)).toEqual([]);
+  });
+
+  it('só o menu pedido abre: o do tipo, o da troca ou o da célula', () => {
+    const abertos = (menu: object) => {
+      const arvore = tela(semanaExemplo, { edicao: edicao({ menu }) });
+      return [MenuDoDia, AlcaDoDia, MenuDaCelula].map((t) => menus(arvore, t).filter((m) => m.props.aberto).map((m) => m.props.dia));
+    };
+    expect(abertos({ dia: '2027-01-12', doDia: 'tipo' })).toEqual([['2027-01-12'], [], []]);
+    expect(abertos({ dia: '2027-01-12', doDia: 'troca' })).toEqual([[], ['2027-01-12'], []]);
+    expect(abertos({ dia: '2027-01-12', bloco: 0 })).toEqual([[], [], ['2027-01-12']]);
+  });
+
+  it('soltar um dia sobre outro trocável pede a troca; hoje não aceita, nem outro arrasto', () => {
+    const e = edicao();
+    const arvore = tela(semanaExemplo, { edicao: e });
+    const quinta = regiao(arvore, 'Quinta, 14 de janeiro');
+    const evento = (types: string[]) => ({ preventDefault: vi.fn(), dataTransfer: { types, dropEffect: '', getData: (t: string) => (types.includes(t) ? '2027-01-12' : '') } });
+    const chamar = (nome: string, ev: unknown) => (quinta.props[nome] as (e: unknown) => void)(ev);
+    const dia = evento([TIPO_DO_DIA]);
+    chamar('onDragOver', dia);
+    expect(dia.preventDefault).toHaveBeenCalledTimes(1);
+    chamar('onDrop', dia);
+    expect(e.aoTrocar).toHaveBeenCalledWith('2027-01-12', '2027-01-14');
+    const arquivo = evento(['Files']);
+    chamar('onDragOver', arquivo);
+    chamar('onDrop', arquivo);
+    expect(arquivo.preventDefault).not.toHaveBeenCalled();
+    expect(e.aoTrocar).toHaveBeenCalledTimes(1);
+    expect(regiao(arvore, 'Segunda, 11 de janeiro').props.onDrop).toBeUndefined();
+  });
+
+  it('com a janela da troca aberta, os dois dias ficam com o contorno grosso e o lápis', () => {
+    const arvore = tela(semanaExemplo, { edicao: edicao({ editando: '2027-01-12:troca', trocando: { a: '2027-01-12', b: '2027-01-14' } }) });
+    const marcados = achar(arvore, (e) => e.props.component === 'section' && e.props['data-editando'] === true);
+    expect(marcados.map((e) => e.props['aria-label'])).toEqual([TERCA, 'Quinta, 14 de janeiro']);
+    for (const m of marcados) expect(achar(m, (e) => e.type === PencilSimpleIcon)).toHaveLength(1);
+    expect(achar(arvore, (e) => e.type === PencilSimpleIcon)).toHaveLength(2);
+    // a alça de quem foi arrastado recebe o foco quando a janela fecha
+    expect(achar(regiao(arvore, TERCA), (e) => e.props['data-celula'] === '2027-01-12:troca')).toHaveLength(1);
+  });
+
+  it('sem edição (a tela só mostra), não há menu nem alça', () => {
+    const arvore = tela();
+    expect([...menus(arvore, MenuDoDia), ...menus(arvore, AlcaDoDia)]).toEqual([]);
   });
 });
 

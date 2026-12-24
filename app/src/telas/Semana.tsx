@@ -1,17 +1,19 @@
 import { Alert, Text, Title, Tooltip } from '@mantine/core';
 import { CalendarBlankIcon, CalendarCheckIcon, CalendarDotsIcon, CaretLeftIcon, CaretRightIcon, CheckIcon, InfoIcon, TimerIcon, type Icon } from '@phosphor-icons/react';
-import { useCallback, useEffect, useRef, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode, type Ref } from 'react';
 
 import { usarAtalhosDeHistorico } from '../atalhos';
-import { commands, type Mes, type Semana_Serialize } from '../bindings';
+import { commands, type Mes, type Semana_Serialize, type TipoDia } from '../bindings';
+import { Aviso } from '../componentes/Aviso';
 import { BotaoAdesivo } from '../componentes/BotaoAdesivo';
 import { BotaoRedondo } from '../componentes/BotaoRedondo';
 import { CalendarioDoMes } from '../componentes/CalendarioDoMes';
-import { DiaDaSemana, type AcoesDaCelula } from '../componentes/DiaDaSemana';
+import { DiaDaSemana, type AcoesDaSemana } from '../componentes/DiaDaSemana';
 import { Selo } from '../componentes/Selo';
 import { Casca, type ItemDoMenu } from './Casca';
 import { dataLocal } from './hoje-do-banco';
 import v from './HojeVazio.module.css';
+import { toastDaTroca } from './modais/aplicar-a-troca';
 import { AplicarATroca } from './modais/AplicarATroca';
 import c from './Semana.module.css';
 import { alvoDoFoco, pilulasDaSemana, usarSemana, type LojaDaSemana } from './semana-do-banco';
@@ -46,8 +48,8 @@ type Props = {
   aviso?: string;
   /** Só a página de exemplo: o app não desenha as Metas da semana até elas existirem (D8). */
   metas?: ReactNode;
-  /** Trocar a matéria de uma célula (D6, D7); sem isto, as células não são clicáveis. */
-  edicao?: AcoesDaCelula;
+  /** Trocar a matéria de uma célula, o tipo do dia e dois dias (D2 a D7); sem isto, nada nos dias é clicável. */
+  edicao?: AcoesDaSemana;
 };
 
 /** Tela Semana (docs/design/telas/Semana*.png). Só mostra o que recebe; nada é calculado aqui. */
@@ -125,7 +127,7 @@ export function Semana({ semPlano, semana: s, cartao, naoLidas, hoje, carregarMe
       {s && (
         <div className={c.grade}>
           {s.dias.map((d) => (
-            <DiaDaSemana key={d.dia} dia={d} blocos={s.blocos} materias={s.materias} atividades={s.atividades_fixas} edicao={edicao} />
+            <DiaDaSemana key={d.dia} dia={d} blocos={s.blocos} materias={s.materias} atividades={s.atividades_fixas} trocaveis={s.dias.filter((x) => x.trocavel).map((x) => x.dia)} edicao={edicao} />
           ))}
         </div>
       )}
@@ -138,19 +140,19 @@ type PropsDoBanco = Pick<Props, 'semPlano' | 'aoMontarGrade' | 'aoNavegar' | 'ao
   loja: LojaDaSemana;
   /** Desfazer ou refazer (menu ou Ctrl+Z): a loja volta, e o App relê o Hoje. */
   voltar: (qual: 'desfazer' | 'refazer') => Promise<void>;
-  /** Uma troca aplicada: o cartão, a semana relida e o Hoje relido. */
-  reorganizada: (texto: string) => Promise<void>;
+  /** Uma mudança aplicada: o cartão, o toast (se houver), a semana relida e o Hoje relido. */
+  reorganizada: (texto: string, toast?: string) => Promise<void>;
 };
 
 /** A Semana de verdade: lida do núcleo, relida quando os dados mudam, com Desfazer e Refazer. */
 export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGrade, aoNavegar, aoEscolherDia }: PropsDoBanco) {
-  const { semana, cartao, erro, focar, versao, menu, troca, focarCelula } = usarSemana(loja);
+  const { semana, cartao, toast, erro, focar, versao, menu, troca, focarCelula } = usarSemana(loja);
   const titulo = useRef<HTMLHeadingElement>(null);
   // a semana do dia escolhido no Mês chegou: o foco vai para o título "Semana N"
   useEffect(() => {
     if (focar) titulo.current?.focus();
   }, [focar]);
-  // a janela fechou: o foco volta à célula (o `returnFocus` do Mantine apontaria para o item do menu, que sumiu)
+  // a janela fechou: o foco volta à célula ou à alça (o `returnFocus` do Mantine apontaria para o item do menu, que sumiu)
   useEffect(() => {
     if (!focarCelula) return;
     alvoDoFoco(focarCelula, titulo.current)?.focus();
@@ -159,6 +161,9 @@ export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGr
   const desfazer = useCallback(() => void voltar('desfazer'), [voltar]);
   const refazer = useCallback(() => void voltar('refazer'), [voltar]);
   usarAtalhosDeHistorico(desfazer, refazer);
+  // estável entre renders: um objeto novo reiniciaria o prazo do toast
+  const dadosDoToast = useMemo(() => (toast === undefined ? undefined : { texto: toast, aoDesfazer: desfazer }), [toast, desfazer]);
+  const mudarTipo = (tipo: TipoDia) => void loja.mudarTipo(tipo).then((textos) => textos && reorganizada(textos.cartao, textos.toast));
   return (
     <>
       <Semana
@@ -177,8 +182,20 @@ export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGr
         aoDesfazer={desfazer}
         aoRefazer={refazer}
         aviso={erro}
-        edicao={{ menu, editando: troca?.chave, escolhido: troca?.troca.Celula?.conteudo, aoAbrir: loja.abrirMenu, aoFechar: loja.fecharMenu, aoEscolher: loja.escolher }}
+        edicao={{
+          menu,
+          editando: troca?.chave,
+          escolhido: troca?.troca.Celula?.conteudo,
+          trocando: troca?.troca.Dias,
+          aoAbrir: loja.abrirMenu,
+          aoFechar: loja.fecharMenu,
+          aoEscolher: loja.escolher,
+          aoAbrirDoDia: loja.abrirMenuDoDia,
+          aoEscolherTipo: mudarTipo,
+          aoTrocar: loja.trocarDias,
+        }}
       />
+      <Aviso aviso={dadosDoToast} aoFechar={loja.fecharToast} />
       {troca && (
         <AplicarATroca
           troca={troca.troca}
@@ -188,7 +205,7 @@ export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGr
           deTempoLivre={troca.deTempoLivre}
           versao={versao ?? ''}
           aoFechar={loja.fecharTroca}
-          aoAplicado={(_efeitos, _alcance, texto) => void reorganizada(texto)}
+          aoAplicado={(_efeitos, _alcance, texto) => void reorganizada(texto, toastDaTroca(troca.troca))}
         />
       )}
     </>

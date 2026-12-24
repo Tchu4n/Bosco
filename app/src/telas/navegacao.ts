@@ -53,8 +53,8 @@ export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, foca
       await reler();
     },
     /** Uma mudança aplicada na Semana: o cartão e a semana relida, e também o Hoje, pelo mesmo caminho do desfazer. */
-    async reorganizada(texto: string) {
-      await loja.reorganizada(texto);
+    async reorganizada(...textos: Parameters<LojaDaSemana['reorganizada']>) {
+      await loja.reorganizada(...textos);
       await reler();
     },
   };

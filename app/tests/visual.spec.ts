@@ -59,3 +59,15 @@ test('Semana — editar, aplicar mudança fica fiel ao FigCraft', async ({ page 
   await page.evaluate(() => document.fonts.ready);
   await expect(page).toHaveScreenshot('semana-editar.png', { maxDiffPixelRatio: 0.02 });
 });
+
+// Plano 4, tarefa 10: a Semana com o menu do dia aberto no sábado, e a terça e a quinta trocadas, com o toast. Sem `mask` (D10).
+for (const [nome, cena, png] of [
+  ['Semana', 'semana', 'semana.png'],
+  ['Semana — dois dias trocados', 'semana-trocados', 'semana-trocados.png'],
+] as const) {
+  test(`${nome} fica fiel ao FigCraft`, async ({ page }) => {
+    await page.goto(`/exemplo.html?cena=${cena}`);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page).toHaveScreenshot(png, { maxDiffPixelRatio: 0.02 });
+  });
+}

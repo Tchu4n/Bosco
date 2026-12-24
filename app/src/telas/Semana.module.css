@@ -92,12 +92,44 @@
     height: 37px;
     margin: -1px 0 0 -1px;
     padding: 0 18px 0 7px;
+    white-space: nowrap;
   }
 }
 
+/* os dois dias com a janela "Aplicar a troca" aberta (D7): 1 da borda e 1,5 por dentro */
+.dia[data-editando] {
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+}
+
+/* A etiqueta do dia que pode mudar de tipo é um botão com a mesma cara. */
+.nomeDoDia {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
 .alca {
-  height: 16px;
+  display: flex;
   flex: none;
+  align-items: center;
+  height: 16px;
+}
+
+/* O alvo tem 24 × 24 (HANDOFF) e o ícone fica no lugar do desenho, rente à direita. */
+.alcaBotao {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px -4px -4px auto;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--texto-secundario);
+  cursor: grab;
 }
 
 .celula {
@@ -252,6 +284,79 @@
 .lapis {
   flex: none;
   color: var(--texto-primario);
+}
+
+/* O menu do tipo do dia, como em "Semana". */
+.menuDoDia {
+  padding: 14px 14px 13px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--fundo-superficie);
+  box-shadow: inset 0 0 0 2px var(--contorno);
+}
+
+.tipoDoDia {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  height: 35px;
+  margin-top: 3px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--texto-primario);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+
+  & > span {
+    flex: 1;
+  }
+
+  &:hover {
+    background: var(--ligado-claro);
+  }
+
+  &[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 1.5px var(--contorno);
+    background: var(--agora-etiqueta);
+    font-weight: 900;
+  }
+}
+
+.menuDoDiaRodape {
+  margin-top: 1px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--texto-secundario);
+}
+
+/* O menu da alça: os outros dias trocáveis. */
+.menuDaTroca {
+  padding: 10px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--fundo-superficie);
+  box-shadow:
+    inset 0 0 0 1.5px var(--contorno),
+    3px 3px 0 0 var(--contorno);
+}
+
+.menuDaTrocaItem {
+  border-radius: 10px;
+  color: var(--texto-primario);
+  font-size: 15px;
+  font-weight: 600;
+
+  &:hover,
+  &:focus {
+    background: var(--ligado-claro);
+  }
 }
 
 /* O menu da célula, como em "Configuração — grade, escolher célula". */

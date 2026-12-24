@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Semana_Serialize } from '../bindings';
+import type { Efeito_Serialize, Semana_Serialize } from '../bindings';
 import { aplicar } from './modais/aplicar-a-troca';
 import { alvoDoFoco, criarSemana, fraseDaRecusa, pilulasDaSemana } from './semana-do-banco';
 import { semanaExemplo } from './semana-exemplo';
@@ -24,6 +24,7 @@ function falso(semanas = semanasDoPlano) {
     versaoDados: vi.fn(async () => versao),
     desfazer: vi.fn(async () => true),
     refazer: vi.fn(async () => true),
+    mudarSemana: vi.fn(async (): Promise<Efeito_Serialize[]> => []),
   };
   return { c, gravarFora: () => (versao = String(Number(versao) + 1)) };
 }
@@ -470,5 +471,130 @@ describe('a edição da célula (D6, D7)', () => {
     expect(c.semana.mock.calls.length).toBe(leituras + 1);
     await loja.voltar('desfazer'); // Desfazer o tira
     expect(loja.estado().cartao).toBeUndefined();
+  });
+});
+
+describe('o tipo do dia e a troca de dias (D3, D4)', () => {
+  const quimica: Efeito_Serialize = { materia: 3, nome: 'Química', dias: 7, blocos: 0, termina: '2027-09-01', passa_do_limite: false, passa_do_evento: false, apertada: true, perde: true };
+  const montar = async () => {
+    const f = falso([semanaExemplo]);
+    const loja = criarSemana(f.c, relogio);
+    await loja.consultar();
+    return { ...f, loja };
+  };
+
+  it('escolher o tipo grava na hora, sem janela, e devolve o cartão e o toast', async () => {
+    const { loja, c } = await montar();
+    c.mudarSemana.mockResolvedValueOnce([quimica]);
+    loja.abrirMenuDoDia('2027-01-16', 'tipo');
+    expect(loja.estado().menu).toEqual({ dia: '2027-01-16', doDia: 'tipo' });
+    const textos = await loja.mudarTipo('Simulado');
+    expect(c.mudarSemana).toHaveBeenCalledWith({ TipoDoDia: { dia: '2027-01-16', tipo: 'Simulado' } }, '2027-01-12T09:30:00');
+    expect(textos).toEqual({ cartao: 'Sábado virou simulado na semana 2: Química foi adiada 1 semana.', toast: 'Sábado virou simulado' });
+    expect(loja.estado().menu).toBeUndefined();
+    expect(loja.estado().troca).toBeUndefined();
+  });
+
+  it('o clique duplo grava uma vez só', async () => {
+    const { loja, c } = await montar();
+    loja.abrirMenuDoDia('2027-01-16', 'tipo');
+    const [primeiro, segundo] = await Promise.all([loja.mudarTipo('Folga'), loja.mudarTipo('Folga')]);
+    expect(c.mudarSemana).toHaveBeenCalledTimes(1);
+    expect(primeiro?.toast).toBe('Sábado virou folga');
+    expect(segundo).toBeUndefined();
+  });
+
+  it('o tipo que o dia já tem (lote_vazio) só fecha o menu, sem toast e sem erro', async () => {
+    const { loja, c } = await montar();
+    c.mudarSemana.mockRejectedValueOnce('lote_vazio');
+    loja.abrirMenuDoDia('2027-01-16', 'tipo');
+    expect(await loja.mudarTipo('Simulado')).toBeUndefined();
+    expect(loja.estado()).toMatchObject({ menu: undefined });
+    expect(loja.estado().erro).toBeUndefined();
+    expect(loja.estado().toast).toBeUndefined();
+  });
+
+  it('a recusa e a falha do banco aparecem, e nada mais muda', async () => {
+    const { loja, c } = await montar();
+    const semana = loja.estado().semana;
+    for (const [codigo, frase] of [
+      ['dia_passado', 'Esse dia já passou: o passado não muda.'],
+      ['database is locked', 'Não deu para gravar. Tente de novo.'],
+    ]) {
+      c.mudarSemana.mockRejectedValueOnce(codigo);
+      loja.abrirMenuDoDia('2027-01-16', 'tipo');
+      expect(await loja.mudarTipo('Folga')).toBeUndefined();
+      expect(loja.estado().erro).toBe(frase);
+      expect(loja.estado().semana).toBe(semana);
+      expect(loja.estado().cartao).toBeUndefined();
+    }
+  });
+
+  it('trocar terça com quinta abre a janela para os dois dias; sobre o próprio dia, nada', async () => {
+    const { loja } = await montar();
+    loja.abrirMenuDoDia('2027-01-12', 'troca');
+    loja.trocarDias('2027-01-12', '2027-01-14');
+    expect(loja.estado().menu).toBeUndefined();
+    expect(loja.estado().troca).toEqual({ chave: '2027-01-12:troca', troca: { Dias: { a: '2027-01-12', b: '2027-01-14' } } });
+    loja.fecharTroca();
+    expect(loja.estado().focarCelula).toBe('2027-01-12:troca');
+    loja.trocarDias('2027-01-12', '2027-01-12');
+    expect(loja.estado().troca).toBeUndefined();
+  });
+
+  it('o toast entra com o cartão e sai em qualquer desfazer, em outra mudança e quando outra conexão grava', async () => {
+    const { loja, gravarFora } = await montar();
+    const aplicada = () => loja.reorganizada('Terça e quinta trocaram de lugar só nesta semana: Nenhuma matéria mudou de data.', 'Terça e quinta trocaram de lugar');
+    await aplicada();
+    expect(loja.estado().toast).toBe('Terça e quinta trocaram de lugar');
+    await loja.voltar('desfazer');
+    expect(loja.estado().toast).toBeUndefined();
+    await aplicada();
+    loja.trocarDias('2027-01-13', '2027-01-14'); // com a janela aberta o Desfazer não vale: o toast sai
+    expect(loja.estado().toast).toBeUndefined();
+    loja.fecharTroca();
+    await aplicada();
+    loja.abrirMenu('2027-01-12', 1);
+    loja.escolher({ Materia: 2 });
+    expect(loja.estado().toast).toBeUndefined();
+    await aplicada();
+    await loja.reorganizada('Terça à tarde virou Física só nesta semana: Nenhuma matéria mudou de data.'); // o Desfazer seria desta
+    expect(loja.estado().toast).toBeUndefined();
+    await aplicada();
+    gravarFora();
+    await loja.consultar();
+    expect(loja.estado().toast).toBeUndefined();
+  });
+
+  it('o toast some no prazo, e quem volta à Semana pelo menu ou pelo Mês não o encontra (o último lote já pode ser outro)', async () => {
+    const { loja } = await montar();
+    const aplicada = () => loja.reorganizada('Sábado virou folga na semana 2: Nenhuma matéria mudou de data.', 'Sábado virou folga');
+    await aplicada();
+    loja.fecharToast();
+    expect(loja.estado().toast).toBeUndefined();
+    expect(loja.estado().cartao).toBeDefined();
+    await aplicada();
+    await loja.ir(1); // as setas não o tiram
+    expect(loja.estado().toast).toBeDefined();
+    await loja.estaSemana(true);
+    expect(loja.estado().toast).toBeUndefined();
+    await aplicada();
+    await loja.irPara('2027-01-13');
+    expect(loja.estado().toast).toBeUndefined();
+  });
+
+  it('os menus do dia e da célula nunca ficam abertos juntos; trocar de semana fecha o do dia, o minuto que vira não', async () => {
+    const f = falso();
+    let agora = new Date(2027, 0, 12, 9, 30);
+    const loja = criarSemana(f.c, () => agora);
+    await loja.consultar();
+    loja.abrirMenu('2027-01-12', 1);
+    loja.abrirMenuDoDia('2027-01-16', 'tipo');
+    expect(loja.estado().menu).toEqual({ dia: '2027-01-16', doDia: 'tipo' });
+    agora = new Date(2027, 0, 12, 9, 31);
+    await loja.consultar();
+    expect(loja.estado().menu).toEqual({ dia: '2027-01-16', doDia: 'tipo' });
+    await loja.ir(1);
+    expect(loja.estado().menu).toBeUndefined();
   });
 });

@@ -1,6 +1,6 @@
 // "Aplicar a troca" (D7 do Plano 4): só apresentação. As opções e o efeito de cada uma vêm do
 // núcleo (`alcances`); aqui os números viram frase, e a escolha vira o pedido do `mudar_semana`.
-import type { Alcance, commands, Efeito_Serialize, EventoRelevante, OpcaoDeAlcance_Serialize, Troca } from '../../bindings';
+import type { Alcance, commands, Efeito_Serialize, EventoRelevante, OpcaoDeAlcance_Serialize, Semana_Serialize, TipoDia, Troca } from '../../bindings';
 import { rotuloCurto, tituloDoDia } from '../assistente/formato-data';
 import { agoraLocal } from '../hoje-do-banco';
 import { RECUSAS } from '../semana-do-banco';
@@ -92,6 +92,15 @@ export function avisoDaOpcao(o: OpcaoDeAlcance_Serialize, r: Rotulos): { titulo:
   return { titulo: fraseDoEfeito(pior, o.evento), corpo: [cabe, ...ganham].filter(Boolean).join(' ') };
 }
 
+/** O toast da troca de dias (D4); a de uma célula não tem. */
+export const toastDaTroca = ({ Dias: d }: Troca) => (d ? `${semana(d.a)} e ${minusculo(semana(d.b))} trocaram de lugar` : undefined);
+
+/** O efeito no cartão: quem perde primeiro, no passado para quem foi adiada. */
+function efeitoNoCartao(efeitos: Efeito_Serialize[], evento: EventoRelevante): string {
+  const ordem = [...efeitos.filter((e) => e.perde), ...efeitos.filter((e) => !e.perde)];
+  return ordem.length > 0 ? `${ordem.map((e) => fraseDoEfeito(e, evento).replace(' é adiada ', ' foi adiada ')).join('; ')}.` : 'Nenhuma matéria mudou de data.';
+}
+
 /** O cartão "Semana reorganizada" (D8): o que mudou, até quando, e o efeito no passado para quem foi adiada. */
 export function cartaoDaTroca(troca: Troca, o: OpcaoDeAlcance_Serialize, r: Rotulos): string {
   const ate = o.alcance === 'SoEstaSemana' ? ' só nesta semana' : o.alcance === 'AteOFimDaFase' ? (o.fase ? ` até o fim da fase "${o.fase}"` : ' até o fim da fase') : '';
@@ -102,11 +111,18 @@ export function cartaoDaTroca(troca: Troca, o: OpcaoDeAlcance_Serialize, r: Rotu
     oQue = o.alcance === 'DaquiPraFrente' ? `${toda(dia)} ${quando}` : `${semana(dia)} ${quando}${ate}`;
   } else if (troca.Dias) {
     const { a, b } = troca.Dias;
-    oQue = o.alcance === 'DaquiPraFrente' ? `${toda(a)} troca com ${artigo(b)}` : `${semana(a)} e ${minusculo(semana(b))} trocaram de lugar${ate}`;
+    oQue = o.alcance === 'DaquiPraFrente' ? `${toda(a)} troca com ${artigo(b)}` : `${toastDaTroca(troca)}${ate}`;
   }
-  const ordem = [...o.efeitos.filter((e) => e.perde), ...o.efeitos.filter((e) => !e.perde)];
-  const efeito = ordem.length > 0 ? `${ordem.map((e) => fraseDoEfeito(e, o.evento).replace(' é adiada ', ' foi adiada ')).join('; ')}.` : 'Nenhuma matéria mudou de data.';
-  return `${oQue}: ${efeito}`;
+  return `${oQue}: ${efeitoNoCartao(o.efeitos, o.evento)}`;
+}
+
+/** O cartão e o toast do dia que mudou de tipo (D8), com o número da semana mostrada. */
+export function cartaoDoTipo(dia: string, tipo: TipoDia, s: Pick<Semana_Serialize, 'numero' | 'evento'>, efeitos: Efeito_Serialize[]): { cartao: string; toast: string } {
+  const toast = `${semana(dia)} ${tipo === 'Normal' ? 'voltou a ser dia normal' : `virou ${tipo.toLowerCase()}`}`;
+  // `mudar_semana` não diz o evento do efeito (o de hoje), e o da semana mostrada pode já ser a data
+  // limite; quem passa do evento sem passar do limite mostra que ele é a reta final
+  const evento = efeitos.some((e) => e.termina && e.passa_do_evento && !e.passa_do_limite) ? 'RetaFinal' : s.evento;
+  return { cartao: `${toast} na semana ${s.numero}: ${efeitoNoCartao(efeitos, evento)}`, toast };
 }
 
 /** O que a janela mostra depois de uma recusa: "nada a fazer" não é erro. */

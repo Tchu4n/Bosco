@@ -6,6 +6,7 @@ import { MantineProvider } from '@mantine/core';
 import { StrictMode, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { recusarArrastos } from './arrasto';
 import { commands, type Modelo, type Rascunho_Serialize } from './bindings';
 import { tema, variaveisMantine } from './tema/mantine';
 import { Assistente } from './telas/assistente/Assistente';
@@ -111,6 +112,8 @@ function App() {
       return <SemanaDoBanco loja={semana} voltar={nav.voltarNaSemana} reorganizada={nav.reorganizada} semPlano={mostraHojeVazio(hoje.situacao)} aoMontarGrade={nav.montarGrade} aoNavegar={nav.navegar} aoEscolherDia={nav.abrirSemana} />;
   }
 }
+
+recusarArrastos(document);
 
 const raiz = document.getElementById('root');
 if (raiz) {

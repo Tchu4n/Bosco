@@ -96,3 +96,15 @@ export const semanaEditarExemplo: Semana_Serialize = {
         : d,
   ),
 };
+
+/** "Semana — dois dias trocados": a terça com as matérias e os assuntos da quinta, e a quinta com os da terça. */
+export const semanaTrocadaExemplo: Semana_Serialize = {
+  ...semanaExemplo,
+  dias: semanaExemplo.dias.map((d) =>
+    d.dia === '2027-01-12'
+      ? diaDeEstudo(d.dia, [['Mat', 'Geometria plana'], ['Bio', 'Fermentação'], ['Qui', 'Substâncias']])
+      : d.dia === '2027-01-14'
+        ? diaDeEstudo(d.dia, [['Mat', 'Porcentagem'], ['Qui', 'Mudanças de fase'], ['Bio', 'Citoplasma 1 e 2']])
+        : d,
+  ),
+};
