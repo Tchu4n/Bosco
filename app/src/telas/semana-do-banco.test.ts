@@ -598,3 +598,123 @@ describe('o tipo do dia e a troca de dias (D3, D4)', () => {
     expect(loja.estado().menu).toBeUndefined();
   });
 });
+
+describe('durante a gravação, o Desfazer não vale (seria de outra mudança)', () => {
+  const CARTAO = 'Sábado virou folga na semana 2: Nenhuma matéria mudou de data.';
+  const montar = async () => {
+    const f = falso([semanaExemplo]);
+    const loja = criarSemana(f.c, relogio);
+    await loja.consultar();
+    return { ...f, loja };
+  };
+  type Montado = Awaited<ReturnType<typeof montar>>;
+  /** Uma resposta do núcleo que só chega quando o teste solta. */
+  function presa<T>() {
+    let soltar: (v: T) => void = () => undefined;
+    let recusar: (e: unknown) => void = () => undefined;
+    const resposta = new Promise<T>((ok, falha) => ([soltar, recusar] = [ok, falha]));
+    return { resposta, soltar, recusar };
+  }
+  /** O que a tela faz ao escolher Folga no sábado. */
+  const folga = async ({ loja }: Montado) => {
+    loja.abrirMenuDoDia('2027-01-16', 'tipo');
+    const textos = await loja.mudarTipo('Folga');
+    if (textos) await loja.reorganizada(textos.cartao, textos.toast);
+  };
+  const nadaSeDesfaz = async ({ loja, c }: Montado) => {
+    await loja.voltar('desfazer');
+    await loja.voltar('refazer');
+    expect(c.desfazer).not.toHaveBeenCalled();
+    expect(c.refazer).not.toHaveBeenCalled();
+  };
+  const desfazVale = async ({ loja, c }: Montado) => {
+    await loja.voltar('desfazer');
+    expect(c.desfazer).toHaveBeenCalledTimes(1);
+  };
+
+  it('gravando o tipo do dia, até o cartão e o toast entrarem; depois o Desfazer vale', async () => {
+    const m = await montar();
+    const gravacao = presa<Efeito_Serialize[]>();
+    const versao = presa<string>();
+    m.c.mudarSemana.mockReturnValueOnce(gravacao.resposta);
+    const escolha = folga(m);
+    await nadaSeDesfaz(m);
+    m.c.versaoDados.mockReturnValueOnce(versao.resposta); // a leitura entre a gravação e o cartão
+    gravacao.soltar([]);
+    await vi.waitFor(() => expect(m.c.versaoDados).toHaveLastReturnedWith(versao.resposta));
+    await nadaSeDesfaz(m);
+    expect(m.loja.estado().cartao).toBeUndefined();
+    versao.soltar('1');
+    await escolha;
+    expect(m.loja.estado()).toMatchObject({ cartao: CARTAO, toast: 'Sábado virou folga' });
+    await desfazVale(m);
+  });
+
+  it('o toast da mudança anterior some quando a gravação do tipo começa', async () => {
+    const m = await montar();
+    await m.loja.reorganizada('Terça e quinta trocaram de lugar só nesta semana: Nenhuma matéria mudou de data.', 'Terça e quinta trocaram de lugar');
+    const gravacao = presa<Efeito_Serialize[]>();
+    m.c.mudarSemana.mockReturnValueOnce(gravacao.resposta);
+    const escolha = folga(m);
+    expect(m.loja.estado().toast).toBeUndefined();
+    gravacao.soltar([]);
+    await escolha;
+    expect(m.loja.estado().toast).toBe('Sábado virou folga');
+  });
+
+  it('gravando o tipo do dia, "Aplicar a troca" não abre (a gravação a fecharia sozinha)', async () => {
+    const m = await montar();
+    const gravacao = presa<Efeito_Serialize[]>();
+    m.c.mudarSemana.mockReturnValueOnce(gravacao.resposta);
+    const escolha = folga(m);
+    m.loja.trocarDias('2027-01-12', '2027-01-14');
+    expect(m.loja.estado().troca).toBeUndefined();
+    m.loja.abrirMenu('2027-01-12', 1);
+    m.loja.escolher({ Materia: 2 });
+    expect(m.loja.estado().troca).toBeUndefined();
+    gravacao.soltar([]);
+    await escolha;
+    m.loja.trocarDias('2027-01-12', '2027-01-14');
+    expect(m.loja.estado().troca).toBeDefined();
+  });
+
+  it('depois de Aplicar, entre a janela fechar e o cartão entrar; o tipo do dia também espera', async () => {
+    const m = await montar();
+    m.loja.trocarDias('2027-01-12', '2027-01-14');
+    const versao = presa<string>();
+    m.c.versaoDados.mockReturnValueOnce(versao.resposta);
+    const aplicada = m.loja.reorganizada('Terça e quinta trocaram de lugar só nesta semana: Nenhuma matéria mudou de data.', 'Terça e quinta trocaram de lugar');
+    await nadaSeDesfaz(m);
+    m.loja.abrirMenuDoDia('2027-01-16', 'tipo');
+    expect(await m.loja.mudarTipo('Folga')).toBeUndefined();
+    expect(m.c.mudarSemana).not.toHaveBeenCalled();
+    versao.soltar('1');
+    await aplicada;
+    expect(m.loja.estado().toast).toBe('Terça e quinta trocaram de lugar');
+    await desfazVale(m);
+  });
+
+  it.each(['dia_passado', 'lote_vazio', 'database is locked'])('a recusa, o "nada a fazer" e a falha liberam tudo de novo (%s)', async (codigo) => {
+    const m = await montar();
+    const gravacao = presa<Efeito_Serialize[]>();
+    m.c.mudarSemana.mockReturnValueOnce(gravacao.resposta);
+    const escolha = folga(m);
+    await nadaSeDesfaz(m);
+    gravacao.recusar(codigo);
+    await escolha;
+    await desfazVale(m);
+    m.loja.trocarDias('2027-01-12', '2027-01-14');
+    expect(m.loja.estado().troca).toBeDefined();
+    m.loja.fecharTroca();
+    await folga(m);
+    expect(m.loja.estado().toast).toBe('Sábado virou folga');
+  });
+
+  it('a falha ao ler a versão depois de gravar também libera', async () => {
+    const m = await montar();
+    m.c.versaoDados.mockRejectedValueOnce(new Error('banco travado'));
+    await folga(m);
+    expect(m.loja.estado().cartao).toBe(CARTAO);
+    await desfazVale(m);
+  });
+});

@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 import { type commands, type Conteudo, type MateriaDaSemana, type Semana_Serialize, type TipoDia, type Troca } from '../bindings';
 import { agoraLocal, chaveDeLeitura, dataLocal } from './hoje-do-banco';
-import { cartaoDoTipo, umaVez } from './modais/aplicar-a-troca';
+import { cartaoDoTipo } from './modais/aplicar-a-troca';
 import type { Pilula } from './modais/AplicarATroca';
 
 // os códigos (`Erro::tipo`) com que o núcleo recusa uma mudança na Semana (também na janela "Aplicar a troca")
@@ -99,6 +99,9 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
   let lendo = 0; // leituras a caminho
   // a `versao_dados` logo depois da nossa gravação; se mudar, outra conexão gravou e o cartão perde o sentido
   let versaoDoCartao: string | undefined;
+  // da gravação do tipo do dia (ou do fim da de "Aplicar a troca") até o cartão e o toast entrarem: nesse
+  // meio-tempo, desfazer ou abrir outra mudança deixaria o toast desfazendo o lote errado
+  let gravando = false;
   const ouvintes = new Set<() => void>();
   const mudar = (parcial: Partial<EstadoDaSemana>) => {
     estado = { ...estado, ...parcial };
@@ -170,9 +173,9 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
     irPara: (dia: string) => ler(dia, true),
     /** Um desfazer ou refazer feito em outra tela (o Hoje): o cartão sai e não volta. */
     tirarCartao,
-    /** Desfazer ou refazer (menu ou Ctrl+Z): o cartão sai e não volta; a semana é relida. Com a janela aberta, nada. */
+    /** Desfazer ou refazer (menu ou Ctrl+Z): o cartão sai e não volta; a semana é relida. Com a janela aberta ou gravando, nada. */
     async voltar(qual: 'desfazer' | 'refazer') {
-      if (estado.troca) return;
+      if (estado.troca || gravando) return;
       tirarCartao();
       let falha: string | undefined;
       try {
@@ -189,25 +192,29 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
     abrirMenuDoDia: (dia: string, doDia: 'tipo' | 'troca') => mudar({ menu: { dia, doDia }, focarCelula: undefined }),
     fecharMenu: () => mudar({ menu: undefined }),
     fecharToast: () => mudar({ toast: undefined }),
-    /** Escolher o tipo do dia: grava na hora, sem janela (D3), e devolve os textos para `reorganizada`.
+    /** Escolher o tipo do dia: grava na hora, sem janela (D3), e devolve os textos para `reorganizada`,
+     *  que quem chama tem de chamar: é ela que libera o Desfazer. O clique duplo grava uma vez só.
      *  O tipo que o dia já tem só fecha o menu; a recusa e a falha vão para o aviso. Não rejeita. */
-    mudarTipo: umaVez(async (tipo: TipoDia) => {
+    async mudarTipo(tipo: TipoDia) {
       const { menu, semana } = estado;
-      mudar({ menu: undefined });
-      if (!menu || !semana) return undefined;
+      if (gravando || !menu || !semana) return undefined;
+      gravando = true;
+      mudar({ menu: undefined, toast: undefined });
       try {
         return cartaoDoTipo(menu.dia, tipo, semana, await c.mudarSemana({ TipoDoDia: { dia: menu.dia, tipo } }, agoraLocal(relogio())));
       } catch (e) {
+        gravando = false;
         if (mensagem(e) !== 'lote_vazio') mudar({ erro: fraseDaRecusa(mensagem(e)) });
         return undefined;
       }
-    }),
+    },
     /** Soltar o dia `a` sobre o `b`, ou escolher `b` no menu da alça de `a`: abre "Aplicar a troca". */
     trocarDias(a: string, b: string) {
-      if (a !== b) mudar({ menu: undefined, toast: undefined, troca: { chave: `${a}:troca`, troca: { Dias: { a, b } } } });
+      if (a !== b && !gravando) mudar({ menu: undefined, toast: undefined, troca: { chave: `${a}:troca`, troca: { Dias: { a, b } } } });
     },
     /** Escolher no menu: fecha o menu e abre "Aplicar a troca", também com o que a célula já tem (dá para ampliar o alcance). */
     escolher(conteudo: Conteudo) {
+      if (gravando) return;
       const m = estado.menu;
       const s = estado.semana;
       const x = s?.dias.find((d) => d.dia === m?.dia)?.celulas.find((y) => y.bloco === m?.bloco);
@@ -229,6 +236,7 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
     /** Uma mudança desta sessão foi gravada: a janela fecha, o cartão mostra o efeito dela e a
      *  semana é relida (a gravação desta conexão não muda `versao_dados`). Não rejeita: a falha vai para o aviso. */
     async reorganizada(texto: string, toast?: string) {
+      gravando = true;
       if (estado.troca) mudar({ troca: undefined, focarCelula: estado.troca.chave });
       let falha: string | undefined;
       try {
@@ -237,6 +245,7 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
         falha = mensagem(e);
         versaoDoCartao = estado.versao; // a da última leitura: a nossa gravação não a muda
       }
+      gravando = false;
       mudar({ cartao: texto, toast });
       await ler();
       if (falha) mudar({ erro: falha });

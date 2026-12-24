@@ -12,9 +12,16 @@ type Dependencias = {
   setAberta: (item: ItemDoMenu) => void;
   /** Pede o foco no título do Hoje (ou do Hoje vazio), depois de a tela aparecer. */
   focarHoje: () => void;
+  /** Fecha o aviso da marcação no Hoje. */
+  fecharAviso: () => void;
 };
 
-export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, focarHoje }: Dependencias) {
+export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, focarHoje, fecharAviso }: Dependencias) {
+  // o aviso do Hoje fica para trás: na volta, o Desfazer dele desfaria o que foi gravado na Semana
+  const mostrarSemana = () => {
+    fecharAviso();
+    setAberta('Calendário');
+  };
   const abrirHoje = () => {
     setAberta('Hoje');
     focarHoje();
@@ -24,7 +31,7 @@ export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, foca
      *  O Calendário abre na semana de hoje (D9); o foco vai para o título da tela nova. */
     navegar(item: ItemDoMenu) {
       if (item === 'Calendário') {
-        setAberta('Calendário');
+        mostrarSemana();
         void loja.estaSemana(true);
       } else {
         abrirHoje();
@@ -33,7 +40,7 @@ export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, foca
     },
     /** Um dia escolhido no Mês (do Hoje ou da Semana): a semana dele, com o foco no título. */
     abrirSemana(dia: string) {
-      setAberta('Calendário');
+      mostrarSemana();
       void loja.irPara(dia);
     },
     /** "Montar grade", na Semana sem plano: o Hoje vazio, que tem o caminho para o assistente. */

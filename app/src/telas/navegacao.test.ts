@@ -14,6 +14,7 @@ function montar() {
     refazer: passo('refazer'),
     setAberta: vi.fn((item: string) => void ordem.push(`aberta ${item}`)),
     focarHoje: vi.fn(() => void ordem.push('focarHoje')),
+    fecharAviso: vi.fn(),
   };
   return { nav: criarNavegacao(deps), ordem, ...deps };
 }
@@ -35,6 +36,14 @@ describe('criarNavegacao', () => {
     const { nav, ordem } = montar();
     nav.abrirSemana('2027-01-27');
     expect(ordem).toEqual(['aberta Calendário', 'irPara 2027-01-27']);
+  });
+
+  it('sair do Hoje para a Semana (menu ou Mês) fecha o aviso do Hoje: na volta, o Desfazer dele seria de outra mudança', () => {
+    for (const sair of [(nav: ReturnType<typeof montar>['nav']) => nav.navegar('Calendário'), (nav: ReturnType<typeof montar>['nav']) => nav.abrirSemana('2027-01-27')]) {
+      const { nav, fecharAviso } = montar();
+      sair(nav);
+      expect(fecharAviso).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('"Montar grade" volta ao Hoje vazio, com o foco no título', () => {

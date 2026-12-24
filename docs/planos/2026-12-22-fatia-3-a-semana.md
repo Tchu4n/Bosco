@@ -468,17 +468,17 @@ Logo depois da aprovação, antes da tarefa 1: o `CLAUDE.md` manda parar quando 
 **Interfaces:**
 - Consome: `mudar_semana`, `alcances`, `semana`, `desfazer` e a janela da tarefa 9.
 
-- [ ] **Passo 1: testes que falham:**
+- [x] **Passo 1: testes que falham:**
   - (Vitest) **o menu do dia:** clicar no nome do dia abre um `Popover` com "Sábado, 16 de janeiro", Dia normal, Simulado e Folga (o atual com o check) e "O Bosco reorganiza as matérias sozinho.". Escolher chama `mudar_semana` com `TipoDoDia`, sem janela. Esc fecha, e o foco volta;
   - (Vitest) depois de gravar, o cartão mostra "Sábado virou simulado na semana 2: Química foi adiada 1 semana.", e um toast traz Desfazer;
   - (Vitest) **a troca pelo teclado:** a alça do dia trocável é um botão "Trocar terça, 12 de janeiro com…". Enter abre o menu com os outros dias trocáveis. Escolher quinta abre "Aplicar a troca", com "terça 12 ⇄ quinta 14" e as três opções do D4. Aplicar chama `mudar_semana` com `Troca::Dias` e o alcance marcado, e o toast diz "Terça e quinta trocaram de lugar", com Desfazer, e é anunciado;
   - (Vitest) hoje e os dias passados não têm alça, e o dia livre tem. Os dias passados não abrem o menu do dia;
   - (Vitest) um `drop` de arquivo (`dataTransfer.types` com `Files`) no documento fica com `defaultPrevented = true`;
   - (Playwright, `semana.spec.ts`) arrastar a alça de terça sobre quinta com o mouse (`dragTo`) abre "Aplicar a troca" para os dois dias. Na cena `semana` em 1280 × 720, `scrollWidth <= innerWidth`, e nenhum cartão sai da sua coluna.
-- [ ] **Passo 2:** falham.
-- [ ] **Passo 3:** implementar como em D3, D4 e D5. Testes visuais "Semana" e "Semana — dois dias trocados", abaixo de 2%, sem `mask` (D10).
-- [ ] **Passo 4:** passam.
-- [ ] **Passo 5:** `scripts/portoes.sh` → 0.
+- [x] **Passo 2:** falham.
+- [x] **Passo 3:** implementar como em D3, D4 e D5. Testes visuais "Semana" e "Semana — dois dias trocados", abaixo de 2%, sem `mask` (D10).
+- [x] **Passo 4:** passam.
+- [x] **Passo 5:** `scripts/portoes.sh` → 0.
 
 ### Tarefa 11: fechar a fatia
 

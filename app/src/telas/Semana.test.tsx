@@ -1,4 +1,4 @@
-import { Alert, Tooltip } from '@mantine/core';
+import { Alert, Menu, Popover, Tooltip } from '@mantine/core';
 import { MoonIcon, PencilSimpleIcon, SunHorizonIcon, SunIcon } from '@phosphor-icons/react';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -34,6 +34,13 @@ function achar(no: ReactNode, aceita: (e: El) => boolean, achados: El[] = []): E
 const texto = (no: ReactNode): string =>
   Array.isArray(no) ? no.map((n) => texto(n as ReactNode)).join('') : isValidElement<Record<string, unknown>>(no) ? filhos(no).map(texto).join('') : typeof no === 'string' || typeof no === 'number' ? String(no) : '';
 const clicaveis = (no: ReactNode) => achar(no, (e) => typeof e.props.onClick === 'function');
+/** Os nomes do que se clica sem abrir nenhum menu: os botões e o que tem `onClick`, fora dos menus. */
+const alvos = (no: ReactNode): string[] => {
+  if (Array.isArray(no)) return no.flatMap((n) => alvos(n as ReactNode));
+  if (!isValidElement<Record<string, unknown>>(no) || no.type === Popover.Dropdown || no.type === Menu.Dropdown) return [];
+  const clicavel = no.type === 'button' || typeof no.props.onClick === 'function';
+  return [...(clicavel ? [String(no.props['aria-label'] ?? texto(no))] : []), ...filhos(no).flatMap(alvos)];
+};
 const regiao = (arvore: ReactNode, nome: string) => achar(arvore, (e) => e.props['aria-label'] === nome && e.props.component === 'section')[0];
 
 const base = { naoLidas: 0, hoje: '2027-01-11', carregarMes: vi.fn(), aoIr: vi.fn(), aoEstaSemana: vi.fn(), aoMontarGrade: vi.fn(), aoNavegar: vi.fn(), aoEscolherDia: vi.fn() };
@@ -253,9 +260,16 @@ describe('Semana: trocar a matéria de uma célula (D6, D7)', () => {
     expect(aberta.props['data-editando']).toBe(true);
   });
 
-  it('a coluna do dia especial (Simulado, Livre) não tem célula para trocar', () => {
-    const arvore = tela(semanaExemplo, { edicao: edicao() });
-    for (const n of ['Sábado, 16 de janeiro', 'Domingo, 17 de janeiro']) expect(achar(regiao(arvore, n), (e) => e.type === MenuDaCelula)).toEqual([]);
+  it('na coluna do dia especial (Simulado, Livre) só o nome do dia e a alça são clicáveis, também com tarefa presa', () => {
+    const presa = diaDeEstudo('2027-01-16', [['Mat', 'Geometria plana'], null, null], { tipo: 'Simulado' });
+    const coluna = (n: string, trocavel: boolean) => {
+      const dias = semanaExemplo.dias.map((d) => (d.dia === presa.dia ? { ...presa, trocavel } : d.dia === '2027-01-17' ? { ...d, trocavel } : d));
+      return alvos(regiao(tela({ ...semanaExemplo, dias }, { edicao: edicao() }), n));
+    };
+    expect(coluna('Sábado, 16 de janeiro', true)).toEqual(['Sáb 16: sábado, 16 de janeiro, simulado', 'Trocar sábado, 16 de janeiro com…']);
+    expect(coluna('Sábado, 16 de janeiro', false)).toEqual(['Sáb 16: sábado, 16 de janeiro, simulado']);
+    expect(coluna('Domingo, 17 de janeiro', true)).toEqual(['Dom 17: domingo, 17 de janeiro, dia normal', 'Trocar domingo, 17 de janeiro com…']);
+    expect(coluna('Domingo, 17 de janeiro', false)).toEqual(['Dom 17: domingo, 17 de janeiro, dia normal']);
   });
 });
 
