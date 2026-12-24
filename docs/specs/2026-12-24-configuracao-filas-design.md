@@ -105,10 +105,10 @@ Telas: "Configuração — filas e histórico", "… novo assunto" e "… import
 ## Regras que não podem quebrar
 
 1. **O passado não muda.** Feitas ficam com dia, bloco e parte. Por isso um assunto com parte feita não troca de matéria nem é apagado. A única exceção é a pessoa desfazer a própria conclusão.
-2. **Mexer na fila não muda os blocos de hoje que já começaram.** Neles, nenhuma tarefa sai e nenhuma entra. A tarefa aberta que sairia é presa ali na mesma gravação, como a Semana já faz; e um bloco cuja tarefa já foi feita não ganha outra no lugar. Se a pessoa apaga ou muda de matéria o próprio assunto em andamento, ele sai.
+2. **Mexer na fila não muda os blocos de hoje que já começaram.** Neles, nenhuma tarefa sai e nenhuma entra. A tarefa aberta que sairia é presa ali na mesma gravação, como a Semana já faz; e um bloco cuja tarefa já foi feita não ganha outra no lugar. Se a pessoa apaga ou muda de matéria o próprio assunto em andamento, ele sai, e o próximo da fila entra. O bloco que já começou e estava vazio, por falta de assunto, recebe o assunto novo na hora, como o Hoje já faz (esclarecido ao escrever o plano).
 3. **Reordenar não muda a data em que a matéria termina**, nem num dia em que já houve tarefa feita.
 4. **Apagar um assunto, trocar a matéria dele ou tirar uma parte solta as tarefas presas** correspondentes na mesma gravação; o Desfazer as prende de novo.
-5. **Dias passados sem pendência são marcados como respondidos** na mesma gravação, como ao criar um assunto, para a nova ordem não inventar tarefas abertas em ontem.
+5. **Dias passados sem pendência são marcados como respondidos** na mesma gravação, como ao criar um assunto, para a nova ordem não inventar tarefas abertas em ontem. Se o dia virou com o app aberto e o "Ficou de ontem" ainda não foi respondido, a mudança que trocaria essas tarefas espera a resposta: "Primeiro responda o que ficou de ontem." (esclarecido ao escrever o plano).
 6. **O que não muda nada não é gravado.**
 7. Cada ação é um passo só do Desfazer, e desfazer devolve o estado idêntico, com a posição na fila.
 8. O efeito mostrado é o mesmo que será gravado: sai do núcleo, com as mesmas operações numa cópia.
@@ -132,7 +132,7 @@ Telas: "Configuração — filas e histórico", "… novo assunto" e "… import
 
 - **A ordem da fila já tem coluna no banco** (`assunto.ordem`), então nenhuma tabela muda. O que muda é o código, que hoje mantém a fila em ordem de número do assunto: criar, apagar e desfazer precisam guardar a posição.
 - **O histórico antigo continua valendo:** operações gravadas sem posição ainda desfazem e refazem com o mesmo resultado de hoje.
-- **O ponto mais arriscado é a regra 2.** O motor calcula em que bloco a tarefa feita hoje estava usando a ordem atual da fila (`planejados`, em `motor.rs`), então mudar a ordem muda essa conta. O plano começa por aqui, com o teste. Se a solução pedir guardar algo novo no banco, a tarefa para e a pergunta vai ao dono.
+- **O ponto mais arriscado é a regra 2.** O motor calcula em que bloco a tarefa feita hoje estava usando a ordem atual da fila (`planejados`, em `motor.rs`), então mudar a ordem muda essa conta. Um teste descartável em 2026-12-24 mostrou que prender a tarefa feita no bloco dela resolve, sem guardar nada novo no banco.
 - **Tirar uma mudança do meio** precisa que as mudanças da Semana guardem a posição na lista; hoje a que volta vai para o fim (`DesfazerMudancaNaGrade`, em `operacoes.rs`). O "dias respondidos" não volta atrás ao tirar uma mudança antiga.
 - **A versão do banco sobe para 6 mesmo sem tabela nova,** porque um `bosco-mcp` antigo desfaria errado as operações novas. Como na versão 5, o app e o conector são trocados juntos.
 - Toda regra no núcleo; a tela só mostra o que ele devolve, inclusive o que cada linha permite.
