@@ -23,7 +23,7 @@ App de computador para planejar estudos, que se reorganiza sozinho quando a vida
 - [Kit do Claude Code](planos/2026-12-14-kit-claude-code.md): CLAUDE.md, portões, hook e prompts-modelo para cada tipo de tarefa
 - [Stack](stack/INDEX.md): brainstorm, ADRs e spikes
 - [Design](design/INDEX.md): handoff, design system, mapa das telas, telas em imagem e tokens
-- [Spec: Configuração, parte A (filas e histórico)](specs/2026-12-24-configuracao-filas-design.md): desenho do Plano 5, aguardando o dono
+- [Spec: Configuração, parte A (filas e histórico)](specs/2026-12-24-configuracao-filas-design.md): desenho aprovado em 2026-12-24; o plano vem a seguir
 - [Spec: assistente inicial](specs/2026-12-13-assistente-configuracao-design.md) e [spec: assistente de IA](specs/2026-12-14-assistente-ia-design.md): detalhes dos dois assistentes que não estão em `sistema/`
 - [Presets](presets/INDEX.md): pedidos prontos para a IA configurar o plano
 
