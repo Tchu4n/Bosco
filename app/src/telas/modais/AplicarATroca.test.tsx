@@ -65,6 +65,12 @@ describe('JanelaAplicarATroca', () => {
     expect(t).toContain('terça 12 · tarde');
   });
 
+  it('com hoje, a data de outro ano leva o ano na opção e no aviso', () => {
+    const outroAno: OpcaoDeAlcance_Serialize = { alcance: 'SoEstaSemana', ate: '2026-12-25', fase: null, evento: 'RetaFinal', efeitos: [quimicaPassa('2028-01-14')] };
+    const t = texto(JanelaAplicarATroca({ ...base, opcoes: [outroAno], hoje: '2026-12-24' }));
+    expect(t.split('Química termina 14 jan 2028, depois da reta final')).toHaveLength(3);
+  });
+
   it('nos dias, o topo é "terça 12 ⇄ quinta 14", sem pílulas', () => {
     const arvore = JanelaAplicarATroca({ ...base, troca: { Dias: { a: '2027-01-12', b: '2027-01-14' } }, de: undefined, para: undefined, bloco: undefined });
     expect(texto(arvore)).toContain('terça 12 ⇄ quinta 14');

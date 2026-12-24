@@ -6,8 +6,8 @@ import { agoraLocal } from '../hoje-do-banco';
 import { RECUSAS } from '../semana-do-banco';
 import { diaCurto } from './ficou-de-ontem';
 
-/** Os nomes que a tela passa para os textos: o bloco e o novo conteúdo da célula, e se o bloco era tempo livre. */
-export type Rotulos = { bloco?: string; para?: string; deTempoLivre?: boolean };
+/** Os nomes que a tela passa para os textos: o bloco e o novo conteúdo da célula, se o bloco era tempo livre, e hoje (AAAA-MM-DD), para dizer o ano das datas de outro ano. */
+export type Rotulos = { bloco?: string; para?: string; deTempoLivre?: boolean; hoje?: string };
 
 const EVENTO: Record<EventoRelevante, string> = { RetaFinal: 'reta final', DataLimite: 'data limite' };
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -15,16 +15,16 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 /** "1 semana" quando os dias são múltiplo de 7, senão "2 dias". */
 export const tempo = (dias: number) => (dias % 7 === 0 ? plural(dias / 7, 'semana', 'semanas') : plural(dias, 'dia', 'dias'));
 
-/** "1º set", "3 nov". */
-const data = (iso: string) => rotuloCurto(iso).replace(/^1 /, '1º ');
+/** "1º set", "3 nov"; "14 jan 2028" se o ano não é o de hoje. */
+const data = (iso: string, hoje?: string) => rotuloCurto(iso, hoje).replace(/^1 /, '1º ');
 
 /** A matéria perde e passa do próximo evento: a linha fica vermelha (avisa, não bloqueia). */
 export const vermelho = (e: Efeito_Serialize) => e.perde && e.passa_do_evento;
 
-export function fraseDoEfeito(e: Efeito_Serialize, evento: EventoRelevante): string {
+export function fraseDoEfeito(e: Efeito_Serialize, evento: EventoRelevante, hoje?: string): string {
   if (e.perde) {
     if (!e.termina) return `${e.nome} não termina antes da ${EVENTO[evento]}`;
-    if (e.passa_do_evento) return `${e.nome} termina ${data(e.termina)}, depois da ${EVENTO[evento]}`;
+    if (e.passa_do_evento) return `${e.nome} termina ${data(e.termina, hoje)}, depois da ${EVENTO[evento]}`;
     return e.dias > 0 ? `${e.nome} é adiada ${tempo(e.dias)}` : `${e.nome} perde ${plural(-e.blocos, 'bloco', 'blocos')}`;
   }
   return e.blocos > 0 ? `${e.nome} adianta ${plural(e.blocos, 'bloco', 'blocos')}` : `${e.nome} termina ${tempo(-e.dias)} antes`;
@@ -61,11 +61,11 @@ function abertura(o: OpcaoDeAlcance_Serialize, troca: Troca, r: Rotulos): string
   if (troca.Celula) {
     const { dia } = troca.Celula;
     if (o.alcance === 'SoEstaSemana') return '';
-    return o.alcance === 'DaquiPraFrente' ? `${toda(dia)} ${noBloco(r.bloco ?? '')} vira ${r.para ?? ''}.` : `Vale até ${data(o.ate)}.`;
+    return o.alcance === 'DaquiPraFrente' ? `${toda(dia)} ${noBloco(r.bloco ?? '')} vira ${r.para ?? ''}.` : `Vale até ${data(o.ate, r.hoje)}.`;
   }
   if (!troca.Dias) return '';
   const { a, b } = troca.Dias;
-  return o.alcance === 'SoEstaSemana' ? `${diaCurto(a)} e ${minusculo(diaCurto(b))} trocam de lugar.` : `${toda(a)} troca com ${artigo(b)}, até ${data(o.ate)}.`;
+  return o.alcance === 'SoEstaSemana' ? `${diaCurto(a)} e ${minusculo(diaCurto(b))} trocam de lugar.` : `${toda(a)} troca com ${artigo(b)}, até ${data(o.ate, r.hoje)}.`;
 }
 
 const nenhuma = (r: Rotulos) => (r.deTempoLivre ? 'Esse bloco é tempo livre: continua sem assunto novo.' : 'Nenhuma matéria muda de data.');
@@ -73,7 +73,7 @@ const nenhuma = (r: Rotulos) => (r.deTempoLivre ? 'Esse bloco é tempo livre: co
 /** A linha da opção: a abertura e quem perde (ou, sem quem perde, quem ganha); vermelha se quem perde passa do evento. */
 export function linhaDaOpcao(o: OpcaoDeAlcance_Serialize, troca: Troca, r: Rotulos): { texto: string; vermelha: boolean } {
   const perdem = o.efeitos.filter((e) => e.perde);
-  const frases = (perdem.length > 0 ? perdem : o.efeitos).map((e) => fraseDoEfeito(e, o.evento));
+  const frases = (perdem.length > 0 ? perdem : o.efeitos).map((e) => fraseDoEfeito(e, o.evento, r.hoje));
   const inicio = abertura(o, troca, r);
   const vermelha = perdem.some(vermelho);
   if (frases.length === 0) return { texto: [inicio, nenhuma(r)].filter(Boolean).join(' '), vermelha };
@@ -85,20 +85,20 @@ export function linhaDaOpcao(o: OpcaoDeAlcance_Serialize, troca: Troca, r: Rotul
 /** O aviso Info da opção marcada: o título de quem mais perde; no corpo, se ainda cabe, e quem ganha. */
 export function avisoDaOpcao(o: OpcaoDeAlcance_Serialize, r: Rotulos): { titulo: string; corpo: string } {
   const pior = quemMaisPerde(o.efeitos);
-  const ganham = o.efeitos.filter((e) => !e.perde).map((e) => `${fraseDoEfeito(e, o.evento)}.`);
+  const ganham = o.efeitos.filter((e) => !e.perde).map((e) => `${fraseDoEfeito(e, o.evento, r.hoje)}.`);
   if (!pior) return ganham.length > 0 ? { titulo: ganham[0].slice(0, -1), corpo: ganham.slice(1).join(' ') } : { titulo: nenhuma(r), corpo: '' };
   const limite = o.evento === 'RetaFinal' ? ', no limite da reta final' : ', em cima da data limite';
-  const cabe = pior.termina && !pior.passa_do_evento ? `Ainda cabe: termina em ${data(pior.termina)}${pior.apertada ? limite : ''}.` : '';
-  return { titulo: fraseDoEfeito(pior, o.evento), corpo: [cabe, ...ganham].filter(Boolean).join(' ') };
+  const cabe = pior.termina && !pior.passa_do_evento ? `Ainda cabe: termina em ${data(pior.termina, r.hoje)}${pior.apertada ? limite : ''}.` : '';
+  return { titulo: fraseDoEfeito(pior, o.evento, r.hoje), corpo: [cabe, ...ganham].filter(Boolean).join(' ') };
 }
 
 /** O toast da troca de dias (D4); a de uma célula não tem. */
 export const toastDaTroca = ({ Dias: d }: Troca) => (d ? `${semana(d.a)} e ${minusculo(semana(d.b))} trocaram de lugar` : undefined);
 
 /** O efeito no cartão: quem perde primeiro, no passado para quem foi adiada. */
-function efeitoNoCartao(efeitos: Efeito_Serialize[], evento: EventoRelevante): string {
+function efeitoNoCartao(efeitos: Efeito_Serialize[], evento: EventoRelevante, hoje?: string): string {
   const ordem = [...efeitos.filter((e) => e.perde), ...efeitos.filter((e) => !e.perde)];
-  return ordem.length > 0 ? `${ordem.map((e) => fraseDoEfeito(e, evento).replace(' é adiada ', ' foi adiada ')).join('; ')}.` : 'Nenhuma matéria mudou de data.';
+  return ordem.length > 0 ? `${ordem.map((e) => fraseDoEfeito(e, evento, hoje).replace(' é adiada ', ' foi adiada ')).join('; ')}.` : 'Nenhuma matéria mudou de data.';
 }
 
 /** O cartão "Semana reorganizada" (D8): o que mudou, até quando, e o efeito no passado para quem foi adiada. */
@@ -113,16 +113,16 @@ export function cartaoDaTroca(troca: Troca, o: OpcaoDeAlcance_Serialize, r: Rotu
     const { a, b } = troca.Dias;
     oQue = o.alcance === 'DaquiPraFrente' ? `${toda(a)} troca com ${artigo(b)}` : `${toastDaTroca(troca)}${ate}`;
   }
-  return `${oQue}: ${efeitoNoCartao(o.efeitos, o.evento)}`;
+  return `${oQue}: ${efeitoNoCartao(o.efeitos, o.evento, r.hoje)}`;
 }
 
 /** O cartão e o toast do dia que mudou de tipo (D8), com o número da semana mostrada. */
-export function cartaoDoTipo(dia: string, tipo: TipoDia, s: Pick<Semana_Serialize, 'numero' | 'evento'>, efeitos: Efeito_Serialize[]): { cartao: string; toast: string } {
+export function cartaoDoTipo(dia: string, tipo: TipoDia, s: Pick<Semana_Serialize, 'numero' | 'evento'>, efeitos: Efeito_Serialize[], hoje?: string): { cartao: string; toast: string } {
   const toast = `${semana(dia)} ${tipo === 'Normal' ? 'voltou a ser dia normal' : `virou ${tipo.toLowerCase()}`}`;
   // `mudar_semana` não diz o evento do efeito (o de hoje), e o da semana mostrada pode já ser a data
   // limite; quem passa do evento sem passar do limite mostra que ele é a reta final
   const evento = efeitos.some((e) => e.termina && e.passa_do_evento && !e.passa_do_limite) ? 'RetaFinal' : s.evento;
-  return { cartao: `${toast} na semana ${s.numero}: ${efeitoNoCartao(efeitos, evento)}`, toast };
+  return { cartao: `${toast} na semana ${s.numero}: ${efeitoNoCartao(efeitos, evento, hoje)}`, toast };
 }
 
 /** O que a janela mostra depois de uma recusa: "nada a fazer" não é erro. */

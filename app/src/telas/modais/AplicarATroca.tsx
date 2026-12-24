@@ -6,7 +6,7 @@ import { commands, type Alcance, type Efeito_Serialize, type OpcaoDeAlcance_Seri
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { PilulaMateria } from '../../componentes/PilulaMateria';
 import { Selo } from '../../componentes/Selo';
-import { agoraLocal } from '../hoje-do-banco';
+import { agoraLocal, dataLocal } from '../hoje-do-banco';
 import { aplicar, avisoDaOpcao, cabecalho, cartaoDaTroca, criarAlcances, linhaDaOpcao, marcarOutra, rotuloDaOpcao, umaVez, type Aviso } from './aplicar-a-troca';
 import c from './Modais.module.css';
 
@@ -36,12 +36,14 @@ type Props = Comum & {
   aplicando?: boolean;
   /** A recusa do núcleo ou a falha do banco; "nada a fazer" não é erro. */
   aviso?: Aviso;
+  /** A data de hoje (AAAA-MM-DD): a data que cai em outro ano aparece com o ano. */
+  hoje?: string;
   aoAplicar: () => void;
 };
 
 /** "Aplicar a troca" (docs/design/telas/Semana — editar, aplicar mudança.png). Só desenha o que recebe. */
 export function JanelaAplicarATroca(p: Props) {
-  const rotulos = { bloco: p.bloco, para: p.para?.nome, deTempoLivre: p.deTempoLivre };
+  const rotulos = { bloco: p.bloco, para: p.para?.nome, deTempoLivre: p.deTempoLivre, hoje: p.hoje };
   const marcada = p.opcoes?.find((o) => o.alcance === p.marcado) ?? p.opcoes?.[0];
   const info = marcada && avisoDaOpcao(marcada, rotulos);
   return (
@@ -161,7 +163,7 @@ export function AplicarATroca({ aoAplicado, versao, ...props }: ContainerProps) 
     const r = await gravar(props.troca, o.alcance);
     if (r === undefined) return; // clique duplo: a primeira gravação ainda corre
     // o efeito do cartão é o que o `mudar_semana` devolveu (o mesmo cálculo do `alcances`)
-    if (r.tipo === 'ok') return aoAplicado(r.efeitos, o.alcance, cartaoDaTroca(props.troca, { ...o, efeitos: r.efeitos }, { bloco: props.bloco, para: props.para?.nome, deTempoLivre: props.deTempoLivre }));
+    if (r.tipo === 'ok') return aoAplicado(r.efeitos, o.alcance, cartaoDaTroca(props.troca, { ...o, efeitos: r.efeitos }, { bloco: props.bloco, para: props.para?.nome, deTempoLivre: props.deTempoLivre, hoje: dataLocal() }));
     setAviso(r);
     setAplicando(false);
   };
@@ -174,6 +176,7 @@ export function AplicarATroca({ aoAplicado, versao, ...props }: ContainerProps) 
       aoMarcar={marcarOutra(setMarcado, setAviso)}
       aplicando={aplicando}
       aviso={aviso}
+      hoje={dataLocal()}
       aoAplicar={() => {
         if (!opcao) return;
         setAplicando(true);

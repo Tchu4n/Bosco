@@ -205,6 +205,20 @@ describe('o cartão do tipo do dia e o toast da troca (D4, D8)', () => {
     expect(cartaoDoTipo('2027-08-31', 'Folga', { numero: 35, evento: 'DataLimite' }, [passa]).cartao).toBe('Terça virou folga na semana 35: Química termina 3 nov, depois da reta final.');
   });
 
+  it('uma data de outro ano leva o ano, em todas as frases: "14 jan" pareceria daqui a três semanas', () => {
+    const hoje = '2026-12-24';
+    const passa = efeito('História', { dias: 7, termina: '2028-01-14', passa_do_evento: true });
+    const frase = 'História termina 14 jan 2028, depois da reta final';
+    const r = { ...rotulos, hoje };
+    expect(linhaDaOpcao(opcao('SoEstaSemana', [passa]), celula, r).texto).toBe(frase);
+    expect(avisoDaOpcao(opcao('SoEstaSemana', [passa]), r).titulo).toBe(frase);
+    expect(avisoDaOpcao(opcao('SoEstaSemana', [quimica]), r).corpo).toBe('Ainda cabe: termina em 1º set 2027, no limite da reta final.');
+    expect(linhaDaOpcao(opcao('AteOFimDaFase', [], { ate: '2027-08-15' }), celula, r).texto).toContain('Vale até 15 ago 2027.');
+    expect(linhaDaOpcao(opcao('DaquiPraFrente', [], { ate: '2027-10-17' }), dias, r).texto).toContain('até 17 out 2027.');
+    expect(cartaoDaTroca(celula, opcao('SoEstaSemana', [passa]), r)).toContain(frase);
+    expect(cartaoDoTipo('2026-12-26', 'Folga', semana, [passa], hoje).cartao).toContain(frase);
+  });
+
   it('o toast da troca de dias; a troca de uma célula não tem toast', () => {
     expect(toastDaTroca(dias)).toBe('Terça e quinta trocaram de lugar');
     expect(toastDaTroca(celula)).toBeUndefined();

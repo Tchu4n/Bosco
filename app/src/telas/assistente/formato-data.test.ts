@@ -46,6 +46,9 @@ describe('textos de data', () => {
   it('rótulo curto e título do dia em português', () => {
     expect(rotuloCurto('2027-01-04')).toBe('4 jan');
     expect(rotuloCurto('2027-09-01')).toBe('1 set');
+    // com a data de hoje, o ano aparece só quando é outro
+    expect(rotuloCurto('2027-09-01', '2027-01-11')).toBe('1 set');
+    expect(rotuloCurto('2028-01-14', '2027-01-11')).toBe('14 jan 2028');
     expect(tituloDoDia('2027-01-04')).toBe('Segunda, 4 de janeiro');
   });
 

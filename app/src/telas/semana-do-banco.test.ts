@@ -495,6 +495,19 @@ describe('o tipo do dia e a troca de dias (D3, D4)', () => {
     expect(loja.estado().troca).toBeUndefined();
   });
 
+  it('o cartão diz o ano quando a matéria termina em outro ano (o hoje é o do relógio da loja)', async () => {
+    const cartaoEm = async (ano: number) => {
+      const f = falso([semanaExemplo]);
+      const loja = criarSemana(f.c, () => new Date(ano, 0, 12, 9, 30));
+      await loja.consultar();
+      f.c.mudarSemana.mockResolvedValueOnce([{ ...quimica, termina: '2041-01-14', passa_do_evento: true }]);
+      loja.abrirMenuDoDia('2027-01-16', 'tipo');
+      return (await loja.mudarTipo('Folga'))?.cartao;
+    };
+    expect(await cartaoEm(2040)).toContain('Química termina 14 jan 2041, depois');
+    expect(await cartaoEm(2041)).toContain('Química termina 14 jan, depois');
+  });
+
   it('o clique duplo grava uma vez só', async () => {
     const { loja, c } = await montar();
     loja.abrirMenuDoDia('2027-01-16', 'tipo');

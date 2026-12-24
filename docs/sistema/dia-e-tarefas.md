@@ -93,7 +93,7 @@ Decisão do dono em 2026-12-14. Tela: "Hoje — ficou de ontem".
 - A tarefa presa guarda a duração do bloco para o qual foi planejada, e é essa duração que ela conta no rodapé do bloco onde está: duas tarefas de 70 min num bloco livre de 4 h dão "2h20 de 4h00". Tarefa presa gravada antes disso conta a duração do bloco em que está. Decisão do dono em 2026-12-22.
 - O que já está num bloco livre gasta o tempo dele: as tarefas presas ali (de uma resposta anterior) e as escolhidas nesta janela para aquele dia e bloco. Só as tarefas que ficam em "No próximo tempo livre" ocupam o tempo livre; trocar uma delas solta o lugar.
 - Escolhida à mão "No próximo tempo livre" para uma tarefa que não cabe, ela vai para o último bloco livre da semana, e o rodapé do bloco avisa que passou do tempo (avisa, não trava).
-- Se as escolhas fazem uma matéria terminar depois da data limite, a janela mostra em vermelho: "<Matéria> passa da data limite: termina <dia mês>, a data limite é <dia mês>." O Aplicar continua habilitado.
+- Se as escolhas fazem uma matéria terminar depois da data limite, a janela mostra em vermelho: "<Matéria> passa da data limite: termina <dia mês>, a data limite é <dia mês>." Nos avisos de previsão, aqui e na Semana, a data que não é do ano de hoje leva o ano ("14 jan 2028"). O Aplicar continua habilitado.
 - Fechar a janela no X equivale a "A fila anda", a regra antiga.
 - "Não perguntar de novo" grava a escolha como padrão, que pode ser mudado em Configuração. Fica escondido até a Configuração existir (Plano 5).
 - Uma tarefa aberta que já estava presa a um dia é solta antes de ir para o destino escolhido.

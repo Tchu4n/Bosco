@@ -28,16 +28,17 @@ export async function resolver(c: Pick<typeof commands, 'resolverFicouDeOntem'>,
 
 const plural = (n: number) => (n === 1 ? 'dia' : 'dias');
 
-export function fraseDoEfeito(e: Efeito_Serialize): string {
+/** `hoje` (AAAA-MM-DD), aqui e abaixo: a data que cai em outro ano aparece com o ano. */
+export function fraseDoEfeito(e: Efeito_Serialize, hoje?: string): string {
   if (e.dias === 0) return `${e.nome} não atrasa`;
-  const quando = e.termina ? ` (${rotuloCurto(e.termina)})` : '';
+  const quando = e.termina ? ` (${rotuloCurto(e.termina, hoje)})` : '';
   return e.dias > 0 ? `${e.nome} termina ${e.dias} ${plural(e.dias)} depois${quando}` : `${e.nome} termina ${-e.dias} ${plural(-e.dias)} antes${quando}`;
 }
 
 /** O título do aviso Info: as matérias que mudam; se nenhuma muda, que não atrasa. */
-export function tituloDoEfeito(efeitos: Efeito_Serialize[], tarefas: Aberta[]): string {
+export function tituloDoEfeito(efeitos: Efeito_Serialize[], tarefas: Aberta[], hoje?: string): string {
   const afetados = efeitos.filter((e) => e.dias !== 0);
-  if (afetados.length > 0) return afetados.map(fraseDoEfeito).join(' · ');
+  if (afetados.length > 0) return afetados.map((e) => fraseDoEfeito(e, hoje)).join(' · ');
   const materias = [...new Set(tarefas.map((t) => t.materia))];
   return materias.length === 1 ? `${materias[0]} não atrasa` : 'Nenhuma matéria atrasa';
 }
@@ -56,11 +57,11 @@ export const ehRecusa = (erro: string) => /^[a-z_]+$/.test(erro);
 export const fraseDaRecusa = (codigo: string) => RECUSAS[codigo] ?? 'Não dá para gravar essa escolha: tente outro dia ou bloco.';
 
 /** O título do aviso Info: a recusa, ou o efeito; `undefined` sem nenhum dos dois. */
-export const tituloDoAviso = (efeitos: Efeito_Serialize[] | undefined, recusa: string | undefined, tarefas: Aberta[]) => recusa ?? (efeitos && tituloDoEfeito(efeitos, tarefas));
+export const tituloDoAviso = (efeitos: Efeito_Serialize[] | undefined, recusa: string | undefined, tarefas: Aberta[], hoje?: string) => recusa ?? (efeitos && tituloDoEfeito(efeitos, tarefas, hoje));
 
 /** A linha vermelha da matéria que, com as escolhas, termina depois da data limite (o núcleo diz). */
-export const linhaDoLimite = (e: Efeito_Serialize, limite: string) =>
-  e.passa_do_limite && e.termina ? `${e.nome} passa da data limite: termina ${rotuloCurto(e.termina)}, a data limite é ${rotuloCurto(limite)}.` : undefined;
+export const linhaDoLimite = (e: Efeito_Serialize, limite: string, hoje?: string) =>
+  e.passa_do_limite && e.termina ? `${e.nome} passa da data limite: termina ${rotuloCurto(e.termina, hoje)}, a data limite é ${rotuloCurto(limite, hoje)}.` : undefined;
 
 export const nomeDoBloco = (blocos: string[], n: number) => blocos[n] ?? '';
 
@@ -77,10 +78,10 @@ export function linhaTempoLivre(tempoLivre: [string, number] | null, materia: st
   return `${diaCurto(tempoLivre[0])}, ${nomeDoBloco(blocos, tempoLivre[1]).toLowerCase()}: o tempo livre da semana. A fila de ${materia} não muda.`;
 }
 
-export function linhaFilaAnda(e: Efeito_Serialize | undefined, materia: string): string {
+export function linhaFilaAnda(e: Efeito_Serialize | undefined, materia: string, hoje?: string): string {
   const inicio = `Volta para o início da fila de ${materia}`;
   if (!e) return `${inicio}.`;
-  const quando = e.termina ? ` (${rotuloCurto(e.termina)})` : '';
+  const quando = e.termina ? ` (${rotuloCurto(e.termina, hoje)})` : '';
   return e.dias === 0 ? `${inicio}, que não atrasa.` : `${inicio}, que termina ${Math.abs(e.dias)} ${plural(Math.abs(e.dias))} ${e.dias > 0 ? 'depois' : 'antes'}${quando}.`;
 }
 

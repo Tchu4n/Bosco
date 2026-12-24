@@ -160,6 +160,14 @@ describe('JanelaFicouDeOntem', () => {
     expect(texto(info)).not.toContain('não atrasa');
   });
 
+  it('com hoje, a data de outro ano leva o ano: no aviso, na opção da fila e na linha do limite', () => {
+    const e = efeito('Matemática', 7, '2028-01-06', true);
+    const t = texto(JanelaFicouDeOntem({ ...base, dados: um, hoje: '2026-12-24', efeitos: [e], efeitoFila: e }));
+    expect(t).toContain('Matemática termina 7 dias depois (6 jan 2028)');
+    expect(t).toContain('que termina 7 dias depois (6 jan 2028).');
+    expect(t).toContain('termina 6 jan 2028, a data limite é 8 ago 2027.');
+  });
+
   it('hoje como dia: os blocos que o núcleo diz que acabaram ficam desabilitados; em outro dia, não', () => {
     const dados = { ...um, blocos_acabados: [0, 1] };
     const hoje = JanelaFicouDeOntem({ ...base, dados, hoje: '2027-01-12', escolhas: [{ tipo: 'Dia', dia: '2027-01-12', bloco: 2 }] });

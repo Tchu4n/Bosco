@@ -201,7 +201,7 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
       gravando = true;
       mudar({ menu: undefined, toast: undefined });
       try {
-        return cartaoDoTipo(menu.dia, tipo, semana, await c.mudarSemana({ TipoDoDia: { dia: menu.dia, tipo } }, agoraLocal(relogio())));
+        return cartaoDoTipo(menu.dia, tipo, semana, await c.mudarSemana({ TipoDoDia: { dia: menu.dia, tipo } }, agoraLocal(relogio())), dataLocal(relogio()));
       } catch (e) {
         gravando = false;
         if (mensagem(e) !== 'lote_vazio') mudar({ erro: fraseDaRecusa(mensagem(e)) });

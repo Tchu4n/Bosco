@@ -8,6 +8,9 @@ const alca = (page: Page, nome: string) => page.getByRole('button', { name: `Tro
 const janela = (page: Page) => page.getByRole('dialog', { name: 'Aplicar a troca' });
 const toast = (page: Page) => page.locator('[aria-live="polite"][role="status"]').filter({ has: page.getByRole('button', { name: 'Desfazer' }) });
 
+// a cena se passa em 11/01/2027: o ano das datas só aparece quando não é o de hoje
+test.beforeEach(({ page }) => page.clock.setFixedTime(new Date(2027, 0, 11, 9)));
+
 test('arrastar a alça de terça sobre quinta abre "Aplicar a troca" para os dois dias', async ({ page }) => {
   await page.goto('/exemplo-semana.html');
   await alca(page, 'terça, 12 de janeiro').dragTo(dia(page, 'Quinta, 14 de janeiro'));
@@ -107,6 +110,13 @@ test('a recusa do tipo do dia aparece, e nada muda', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('Esse dia já passou: o passado não muda.');
   await expect(toast(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Sex 15.*dia normal$/ })).toBeVisible();
+});
+
+test('lida em dezembro de 2026, a janela da troca diz o ano das datas de 2027', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 24, 9));
+  await page.goto('/exemplo-semana.html');
+  await alca(page, 'terça, 12 de janeiro').dragTo(dia(page, 'Quinta, 14 de janeiro'));
+  await expect(janela(page)).toContainText('Toda terça troca com a quinta, até 27 jun 2027.');
 });
 
 test('os menus do dia, da troca e da célula nunca ficam abertos juntos', async ({ page }) => {
