@@ -33,7 +33,7 @@ O Claude Code manda; o Antigravity vem primeiro, **só quando o Claude Code cham
 
 ## Quanto custa
 
-As cotas do Antigravity são pequenas. Medido em 2026-12-24: uma revisão (`revisar 7`), um conselho, duas perguntas de arquitetura e uma equipe de três agentes Carbon High gastaram **48% da cota de 5 horas do Gemini**. Só a cadeira do Opus 5.5 gastou 10% da outra cota.
+As cotas do Antigravity são pequenas. Medido em 2026-12-24: uma revisão (`revisar 7`), um conselho, duas perguntas de arquitetura e uma equipe de três agentes Carbon High gastaram **48% da cota de 5 horas do Gemini**. Só a cadeira do Opus 5.5 gastou 10% da outra cota. Depois, um mapa do código com Sonnet 5.5 (`explorar 6`) gastou 19% dela, e a conferência de uma spec com Opus 5.5 (`desenho 8`), 47%.
 
 - Reserve o Antigravity para a leitura e a revisão que mais poupam o Claude Code, com os arquivos já indicados no pedido.
 - `agy-uso.jsonl` guarda a cota antes de cada chamada; a diferença entre duas linhas é o gasto real. Os tokens anotados são só do chefe, não dos agentes dele.

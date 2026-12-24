@@ -1,0 +1,187 @@
+---
+title: "Spec: Configuração, parte B1 (perfil, matérias e grade)"
+date: 2026-12-24
+tags: [spec, configuracao, materias, grade, perfil]
+status: à espera do dono
+---
+
+# Configuração, parte B1: perfil, matérias e grade
+
+A parte B da Configuração foi dividida em duas, e o dono pediu o desenho desta primeira em 2026-12-24. A B2 (nome e datas do plano, blocos e dias de estudo) tem spec própria depois. A [parte A](2026-12-24-configuracao-filas-design.md) já está pronta.
+
+## Intenção
+
+Depois do Começar, a pessoa ainda não consegue mudar o nome dela, criar ou renomear uma matéria, nem trocar o que cada bloco da semana recebe para sempre. Hoje isso só muda refazendo o plano. Com esta parte ela muda, vê antes o efeito na previsão e volta atrás se errar.
+
+## Metas, não-metas, anti-metas
+
+- **Metas:**
+  - mudar nome e aniversário;
+  - criar uma matéria, editar nome, ícone e cor, e apagar a que ainda não tem nada feito;
+  - mudar o que uma célula da grade recebe toda semana, inclusive uma atividade fixa nova;
+  - ver o efeito antes de gravar o que muda a previsão.
+- **Não-metas:**
+  - nome e datas do plano, blocos, dias de estudo e tempo livre (parte B2);
+  - eventos, duplicar e arquivar plano (parte C);
+  - fases e grade própria de cada fase (Planejamento);
+  - arquivar matéria;
+  - escolher qualquer cor pelo círculo ou por código (vai com os Temas);
+  - a mensagem de aniversário no Hoje;
+  - ferramentas novas para a IA no `bosco-mcp`.
+- **Anti-metas:**
+  - assunto, tarefa ou bloco apontando para uma matéria que não existe mais;
+  - uma mudança na grade que não aparece em lugar nenhum;
+  - apagar, sem a pessoa pedir, o que ela trocou no Calendário para uma semana só.
+
+## Como fica para a pessoa
+
+### A página Configuração
+
+Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "… grade, escolher célula", "… nova matéria" e "… nova atividade fixa".
+
+- No cartão **Seções**, acendem **Perfil**, **Grade semanal** e **Matérias e cores**. Plano, Blocos e dias, Revisão, IA e Temas continuam apagados, com "Em breve".
+- Ao lado das Seções aparece um grupo de cartões por vez. Clicar numa seção mostra o grupo dela e leva o foco ao cartão:
+
+| Grupo | Cartões |
+|---|---|
+| Perfil | Perfil |
+| Grade e matérias | Grade semanal em cima, Matérias e cores embaixo |
+| Filas | Cursos e filas ao lado do Histórico, como hoje |
+
+- A página continua abrindo em Cursos e filas.
+
+### Cartão Perfil
+
+- Campos **Nome** (até 40 letras; pode ficar vazio) e **Aniversário** (dia e mês; pode ficar vazio).
+- Grava ao sair do campo ou com Enter, com o aviso "Perfil salvo" e Desfazer. Valor inválido não grava, e o erro aparece embaixo do campo.
+- O texto de apoio é só "O nome aparece nas saudações." A frase sobre a mensagem de aniversário entra quando ela existir.
+
+### Cartão Matérias e cores
+
+- Cada matéria é uma pílula com ícone, cor e nome. Clicar nela abre **Editar matéria**. O botão **+ Matéria** abre **Nova matéria**.
+- A matéria que não aparece em nenhuma célula do cartão Grade semanal traz ao lado "sem bloco na grade": os assuntos dela não têm onde entrar.
+- As duas janelas são a mesma: nome (até 24 letras, sem repetir; "física" e "Física" contam como o mesmo nome), ícone, cor e a prévia da pílula. O ícone e a cor vêm sugeridos na matéria nova.
+  - **Ícones:** os 48 do desenho, em 8 campos, com busca.
+  - **Cores:** as 7 cores de matéria que o assistente já oferece e os 12 pastéis do desenho.
+  - O assistente inicial usa a mesma janela, para não haver duas listas diferentes.
+- A matéria nasce com a fila vazia e sem bloco. O aviso depois de criar diz isso e leva ao próximo passo: "Redação criada. Escolha um bloco para ela na Grade semanal."
+- Mudar nome, ícone ou cor vale em todo o app, inclusive nas tarefas já feitas. Não muda a previsão.
+- **Apagar matéria** fica na janela de editar e pede confirmação ali mesmo, dizendo o que sai: "Saem os 12 assuntos da fila. 3 blocos da grade ficam livres." Se outra matéria muda de data, a frase do efeito aparece junto.
+
+| A matéria | Apagar |
+|---|---|
+| não tem nada feito | sim |
+| tem alguma parte feita | não: "Já tem parte feita. Para parar de estudar, troque os blocos dela na Grade semanal." |
+| é a única do plano | não: "O plano precisa de pelo menos uma matéria." |
+
+### Cartão Grade semanal
+
+- Uma tabela: os blocos nas linhas, os dias de segunda a domingo nas colunas. Cada célula mostra a pílula da matéria, a atividade fixa, Revisão, Simulado ou "—" (livre).
+- **O que a tabela mostra** é a rotina sem data para acabar: a grade do plano, já com as trocas "Daqui pra frente" feitas no Calendário (Semana). As trocas que têm fim ("Só esta semana" e "Até o fim da fase") são exceções e não aparecem aqui. Uma nota embaixo da tabela diz isso.
+- Num dia que não é de estudo, as células não abrem. A dica diz "Dia livre". Um domingo que a pessoa trocou com a terça "Daqui pra frente" é dia de estudo, e a terça não.
+- Clicar numa célula abre o menu logo abaixo dela, igual ao do Calendário: as matérias, "+" (nova matéria), as atividades fixas, "+ atividade fixa", Revisão, Simulado e Livre.
+- Escolher um item não grava ainda. O menu passa a mostrar a confirmação:
+
+> **Terça · Tarde: Química → Física**
+> Vale toda semana, a partir de ter 29 dez.
+> Química é adiada 1 semana. Física adianta 1 bloco.
+> [Cancelar] [Trocar]
+
+- As frases do efeito são as mesmas da janela "Aplicar a troca" do Calendário, com o mesmo vermelho para quem perde e passa do evento.
+- Se esse bloco já tem uma troca com fim daqui em diante, a confirmação avisa: "Em ter 5 jan continua Biologia, como você trocou no Calendário." ou "Até 30 jun continua Biologia, como você trocou no Calendário."
+- Numa semana em que a pessoa trocou dois dias de lugar, a matéria nova acompanha o dia dela: se terça e quinta estão trocadas, a mudança da terça aparece na quinta.
+- Escolher o que a célula já tem fecha o menu, sem gravar.
+- Escolher "+" (nova matéria) abre a janela dela e, ao criar, volta à confirmação da célula com a matéria nova. São dois passos do Desfazer.
+- Tudo funciona pelo teclado, como no menu do Calendário.
+
+### Nova atividade fixa
+
+- Abre pelo botão **+ Atividade fixa** do cartão ou pelo menu da célula, que já traz o dia e o bloco marcados.
+- Campos: nome (até 24 letras), dias (um ou mais, só os de estudo) e bloco. O efeito aparece antes de criar.
+- **Sem duração e sem "Vale em"**, que estão no desenho. Um bloco recebe uma coisa só, então a atividade ocupa o bloco inteiro. Para um treino de 40 minutos, a pessoa vai criar um bloco de 40 minutos, na parte B2.
+- Para tirar uma atividade, a pessoa escolhe outra coisa na célula. Quando ela não está mais na tabela nem em nenhuma troca daqui em diante, some do menu.
+
+### No Calendário (Semana)
+
+No menu da célula, "+" (matéria) e "+ atividade fixa" hoje estão apagados com "Chega com a Configuração". Passam a levar à página Configuração, com a janela correspondente aberta.
+
+### No Histórico
+
+| Mudança | Linha |
+|---|---|
+| perfil | "Mudou o perfil" |
+| matéria nova | "Criou a matéria Redação" |
+| matéria editada | "Editou a matéria Redação" |
+| matéria apagada | "Apagou a matéria Redação e 12 assuntos" |
+| grade | "Terça à tarde virou Física, toda semana" |
+| atividade fixa em mais de um dia | "Pôs Treino na grade em 3 dias" |
+
+O Desfazer da linha segue a regra da parte A: tira só aquela mudança, e fica apagado com o motivo se a mesma coisa mudou depois ("Esta matéria mudou depois"). A linha que criou uma matéria só se desfaz enquanto a matéria não tem assunto nem bloco ("Esta matéria já está em uso").
+
+## Regras que não podem quebrar
+
+1. **O passado não muda.** Nenhuma feita sai, muda de dia, de bloco ou de matéria.
+2. **A grade nova começa na primeira semana em que não mexe em bloco que já começou.** Se a pessoa muda "quinta de manhã" numa quinta às 10h, vale a partir da quinta seguinte. O mesmo vale se a quinta desta semana está trocada com hoje. No plano que ainda não começou, vale desde a primeira quinta dele.
+3. **A tarefa em andamento fica no Hoje** quando a grade muda, e um bloco que já começou não ganha nem perde tarefa, com a mesma proteção da fila. A exceção é apagar a matéria dela: a tarefa sai, porque foi a pessoa que pediu.
+4. **O que a pessoa vê na tabela depois de trocar é o que ela escolheu.** A escolha vence as trocas "Daqui pra frente" feitas antes naquela célula e não toca nas que têm fim.
+5. **Apagar uma matéria não deixa nada apontando para ela:** saem os assuntos e as tarefas presas, e as células e trocas que a usavam viram Livre, na mesma gravação. O Desfazer devolve tudo, com a ordem da fila.
+6. **Mudança que mexeria no "Ficou de ontem" ainda sem resposta espera a resposta,** com o botão "Ir para o Hoje", como na fila.
+7. **O que não muda nada não é gravado.** Uma célula só abre se ainda há, até a data limite, um dia de conteúdo em que ela valeria. Quando nenhuma abre, porque a reta final chegou, o cartão diz "O plano está na reta final: a grade não vale mais."
+8. Cada ação é um passo só do Desfazer, e desfazer devolve o estado idêntico.
+9. O efeito mostrado é o mesmo que será gravado: sai do núcleo, com as mesmas operações numa cópia.
+
+## Caminhos considerados
+
+**Como guardar a mudança da grade**
+- **Como uma troca duradoura (escolhido).** É o mesmo registro do "Daqui pra frente" do Calendário, posto na lista antes das trocas que têm fim. Tem data de início, então o passado e os blocos já começados ficam protegidos, e o efeito e o Desfazer já existem.
+- Reescrever a grade da fase. Parece mais direto, mas ela não tem data de início: mudaria também a parte de hoje que já passou. E uma troca "Daqui pra frente" antiga continuaria por cima, escondendo a mudança.
+
+**Como confirmar a troca de uma célula**
+- **No próprio menu (escolhido):** um clique a mais, e a célula continua à vista.
+- A janela "Aplicar a troca" do Calendário: ela pergunta até quando vale, e aqui é sempre toda semana.
+- Gravar na hora, com Desfazer: mais rápido, mas a pessoa só veria o efeito depois.
+
+**A matéria que tem parte feita**
+- **Não se apaga (escolhido):** o que foi estudado continua no calendário com nome e cor.
+- Arquivar: esconderia a matéria das listas. É útil, mas pede uma situação nova em várias telas. Fica para quando fizer falta.
+
+## Limites para quem constrói
+
+- **A troca duradoura já existe:** `MudancaNaGrade::Celula` com `Ate::Sempre`, e `InserirMudancaNaGrade` com posição (`operacoes.rs`). A posição certa é logo depois da última troca sem fim que mexe naquela célula (inclusive uma troca de dias); sem nenhuma, no começo da lista. Assim as trocas com fim continuam por cima.
+- **O `desde` é uma data do dia da semana da célula,** nunca o início do plano direto: a mudança vale nos dias da semana iguais ao do `desde`. Ele não passa da data limite nem cai fora de fase de Conteúdo.
+- **Caso raro aceito:** se a pessoa trocou um bloco só numa semana, depois trocou aqueles dias "Daqui pra frente" e depois mudou a mesma célula na grade, a troca daquela semana se perde. A confirmação não mostra o aviso de que ela continua.
+- **As duas proteções não são iguais:** usar a da fila (`fila::proteger`), que também segura as feitas de hoje e recusa com o "Ficou de ontem" sem resposta. A da Semana (`manter_no_bloco`) sozinha não basta.
+- **Fase com grade própria (Planejamento, futuro):** uma troca sem fim passa por cima da grade de todas as fases seguintes. Hoje nenhuma tela cria fase com grade própria. Quem criar terá de fazer a grade da fase vencer o que foi mudado aqui antes dela.
+- **Cuidado com duas mudanças iguais na lista** (Física, depois Química, depois Física de novo): a inversa tira a última igual (`DesfazerMudancaNaGrade`), e o Desfazer da primeira linha não mudaria nada visível. Nesse caso o botão fica apagado, com "A grade mudou depois". Ao apagar uma matéria, a troca que vira Livre pode ficar igual a outra; a ordem da lista não pode mudar por isso.
+- **Mudar uma matéria precisa de operação nova.** Hoje só há criar e remover, e `RemoverMateria` tira apenas a matéria: assuntos, presas, células e mudanças ficariam sem dona. Apagar é um lote com tudo.
+- **A grade da fase também cita matérias.** Ao apagar, a célula da fase vira Livre. `DefinirPlano` faz isso, mas o Histórico o entende como "criou o plano" (`Gravado::troca_o_plano`, em `historico.rs`): ou entra uma operação só para a grade, ou o Histórico aprende a diferença.
+- **Livre e o tempo livre planejado:** vale a regra de hoje. Bloco de matéria trocado por Livre gasta o tempo livre da semana; célula que é Livre na grade da fase não gasta ([Motor](../sistema/motor.md#tempo-livre-planejado)). Por isso, ao apagar uma matéria, os blocos dela podem contar de um jeito ou de outro; o efeito mostrado antes já inclui isso.
+- **O Histórico hoje recusa desfazer sozinhos** o perfil e a criação de matéria (`Impedimento::CriouOPlano`). Isso muda aqui.
+- **A versão do banco sobe para 7,** porque o `bosco-mcp` antigo não entende as operações novas. O app e o conector são trocados juntos.
+- **A cor continua guardada como nome** (`materia/mat`, `paleta/rosa`), nunca como código ([decisão D3](../decisoes/2026-12-18-fatia-1-dados-e-assistente.md)). O texto sobre o pastel precisa passar no contraste AA.
+- O nome da matéria é gravado sem espaços nas pontas e comparado sem diferença de maiúsculas, no núcleo. Hoje `CriarMateria` compara o texto exato. O conector acha a matéria pelo nome exato.
+- Toda regra no núcleo; a tela só mostra o que ele devolve, inclusive quais células abrem e se a matéria pode ser apagada.
+- O que muda do desenho (grupos de cartões, sem duração, sem "Vale em", sem círculo de cores, confirmação no menu) é anotado no [mapa das telas](../design/mapa-telas.md).
+
+## Como saber que está pronto
+
+- Mudanças sorteadas (perfil, matérias, grade), misturadas com as da Semana, da fila e com feitas: desfazer tudo volta ao estado idêntico, nenhuma feita muda, e nada aponta para matéria que não existe.
+- Trocar uma célula que já tem trocas dos três alcances e uma troca de dias, em várias ordens: a tabela mostra a escolha, e as trocas com fim continuam valendo, fora o caso raro aceito.
+- Mudar a grade não tira nem põe tarefa num bloco de hoje que já começou, também quando hoje está trocado com outro dia.
+- Na última semana antes da reta final, nenhuma célula aberta grava uma mudança que o Calendário nunca mostraria.
+- Um banco da versão 6 abre, e o histórico dele desfaz e refaz igual.
+- Tudo o que o mouse faz, o teclado também faz.
+- As telas ficam abaixo de 2% de diferença do desenho, fora o que esta spec muda.
+- No app compilado, com uma cópia do plano: criar uma matéria, dar um bloco a ela, trocar uma célula, pôr uma atividade fixa, apagar uma matéria e desfazer tudo pelo Histórico.
+
+## Decisões minhas, para o dono conferir
+
+- A matéria com parte feita não se apaga, e arquivar fica para depois.
+- Ao apagar uma matéria, os blocos dela ficam livres, em vez de irem para outra matéria.
+- A atividade fixa ocupa o bloco inteiro.
+- A tabela mostra só a rotina sem data de fim: vence as trocas "Daqui pra frente" e respeita as de "Só esta semana" e "Até o fim da fase".
+- Pôr Livre na grade gasta o tempo livre planejado, igual ao Calendário.
+- O círculo de cores fica para os Temas; entram os 12 pastéis.
+- O Perfil grava ao sair do campo, sem botão Salvar.
+
+Related: [Parte A, filas e histórico](2026-12-24-configuracao-filas-design.md) · [Mapa das telas](../design/mapa-telas.md) · [Edição em níveis](../sistema/edicao-em-niveis.md) · [Motor](../sistema/motor.md) · [Operações, desfazer e IA](../sistema/operacoes-desfazer-ia.md) · [Modelo de dados](../sistema/modelo-de-dados.md)
