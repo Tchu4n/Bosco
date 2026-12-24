@@ -1,0 +1,41 @@
+/* "Painel de seleção: a marca desliza" do DESIGN.md (Para o código). O item marcado também é um `adesivo`. */
+.item {
+  position: relative;
+  z-index: 1; /* a marca desliza por trás dos outros itens */
+
+  &[aria-current] {
+    z-index: 0;
+    box-shadow: none; /* o contorno e a sombra são da marca */
+  }
+}
+
+/* A sombra segue o --sombra do adesivo, que muda no hover e ao pressionar. */
+.selecao {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 99px;
+  background: var(--fundo-superficie);
+  box-shadow:
+    inset 0 0 0 1.5px var(--contorno),
+    var(--sombra) var(--sombra) 0 0 var(--contorno);
+  transition: box-shadow 160ms cubic-bezier(0.34, 1.56, 0.64, 1); /* os tempos do adesivo, aqui e abaixo */
+}
+
+@media (hover: hover) {
+  .item:hover .selecao {
+    transition-duration: 120ms;
+    transition-timing-function: ease-out;
+  }
+}
+
+.item:active .selecao {
+  transition-duration: 80ms;
+  transition-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selecao {
+    transition: none;
+  }
+}

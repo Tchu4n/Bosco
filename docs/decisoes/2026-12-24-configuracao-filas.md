@@ -31,6 +31,7 @@ Decisões que surgiram ao construir o [Plano 5](../planos/2026-12-24-configuraca
 - **O "Ficou de ontem" não oferece mais um dia livre de dentro de uma fase Só simulados ou Folga,** como manda o [Motor](../sistema/motor.md).
 - **Menu lateral:** ao trocar de página, a marca branca desliza do item de antes até o novo, em vez de trocar de uma vez.
 - **Calendário do botão "Mês" e do "Ficou de ontem":** o dia sob o mouse se destaca, para mostrar qual o clique vai escolher.
+- **As duas animações viraram regra** no [guia de design](../design/DESIGN.md), "Para o código", e valem também no cartão "Seções" da Configuração e nas setas de semana do Calendário. "Esta semana" também desliza; um dia escolhido no Mês, não.
 
 **Para quem mexer nisto depois**
 - **O banco passou à versão 6.** O `bosco-mcp` antigo recusa o banco novo: a atualização troca o app e o conector juntos.

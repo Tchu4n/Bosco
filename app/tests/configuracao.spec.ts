@@ -537,3 +537,41 @@ test('o nome de matéria de 24 letras não sai do cartão: "…" no fim, com a s
   expect(medida.sobra).toBeGreaterThanOrEqual(15);
   expect(medida).toMatchObject({ cortado: true, setaDentro: true });
 });
+
+// a posição da marca das Seções logo depois do clique, com as animações paradas no começo
+const escolherEParar = (page: Page, nome: string) =>
+  secoes(page).evaluate(async (nav, nome) => {
+    Array.from(nav.querySelectorAll('button')).find((b) => b.textContent === nome)?.click();
+    await new Promise(requestAnimationFrame);
+    const marca = nav.querySelector('[data-marca]') as Element;
+    for (const a of marca.getAnimations()) {
+      a.pause();
+      a.currentTime = 0;
+    }
+    return marca.getBoundingClientRect().top;
+  }, nome);
+
+test('no cartão Seções, a marca desliza do item de antes até o escolhido; ao abrir a página, não', async ({ page }) => {
+  await abrir(page);
+  const marca = secoes(page).locator('[data-marca]');
+  await expect(marca).toHaveCount(1);
+  expect(await marca.evaluate((e) => e.getAnimations().length)).toBe(0);
+  const antes = await marca.boundingBox();
+  expect(await escolherEParar(page, 'Histórico')).toBeCloseTo(antes?.y ?? NaN, 0);
+  await marca.evaluate((e) => e.getAnimations().forEach((a) => a.finish()));
+  expect(await marca.boundingBox()).toEqual(await secoes(page).getByRole('button', { name: 'Histórico' }).boundingBox());
+
+  // sair e voltar à página: a marca volta a "Cursos e filas" sem deslizar
+  await page.getByRole('link', { name: 'Hoje' }).click();
+  await page.getByRole('link', { name: 'Configuração' }).click();
+  await expect(marca).toHaveCount(1);
+  expect(await marca.evaluate((e) => e.getAnimations().length)).toBe(0);
+});
+
+test('com movimento reduzido, a marca das Seções troca de lugar na hora', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await abrir(page);
+  await escolherEParar(page, 'Histórico');
+  expect(await secoes(page).locator('[data-marca]').boundingBox()).toEqual(await secoes(page).getByRole('button', { name: 'Histórico' }).boundingBox());
+  await expect(secoes(page).getByRole('button', { name: 'Histórico' })).toHaveAttribute('aria-current', 'true');
+});

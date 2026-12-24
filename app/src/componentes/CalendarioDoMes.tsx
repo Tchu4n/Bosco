@@ -7,6 +7,7 @@ import { BotaoAdesivo } from './BotaoAdesivo';
 import { BotaoRedondo } from './BotaoRedondo';
 import a from './adesivo.module.css';
 import c from './CalendarioDoMes.module.css';
+import deslize from './deslize.module.css';
 import { coresDaMateria } from './materia';
 import h from '../telas/Hoje.module.css';
 
@@ -72,7 +73,7 @@ export function GradeDoMes({ ano, mes, dados, sentido, aoMudar, aoEscolher, desa
       </div>
       <div className={c.quadro} style={{ '--linhas': Math.ceil((vazios + new Date(ano, mes, 0).getDate()) / 7) } as CSSProperties}>
         {/* a chave refaz os dias a cada mês: a entrada recomeça mesmo clicando rápido */}
-        <div key={`${ano}-${mes}`} className={`${c.semana} ${c.dias}`} data-dias="" data-sentido={sentido}>
+        <div key={`${ano}-${mes}`} className={`${c.semana} ${deslize.deslize}`} data-dias="" data-sentido={sentido}>
           {Array.from({ length: vazios }, (_, i) => (
             <span key={`v${i}`} data-vazio="" />
           ))}

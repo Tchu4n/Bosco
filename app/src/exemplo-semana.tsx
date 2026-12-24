@@ -1,6 +1,6 @@
 // Página de exemplo (exemplo-semana.html): a Semana do banco com os comandos trocados por um falso
 // (mockIPC), para o teste de interação do Playwright. Fica fora do app.
-// `?recusa=<código>`: `mudar_semana` recusa com esse código.
+// `?recusa=<código>`: `mudar_semana` recusa com esse código. `?semanas`: as setas andam (as vizinhas repetem a de 11/01).
 import '@mantine/core/styles.css';
 import './tema/variaveis.css';
 import './global.css';
@@ -40,12 +40,21 @@ function mudar(m: MudancaNaSemana): Efeito_Serialize[] {
   return efeitos;
 }
 
+const variasSemanas = new URLSearchParams(window.location.search).has('semanas');
+/** A semana do dia pedido, com os dias da de 11/01 deslocados. */
+function semanaDe(dia: string): Semana_Serialize {
+  const s = agora();
+  const n = variasSemanas ? Math.floor((Date.parse(dia) - Date.parse(s.segunda)) / (7 * 864e5)) : 0;
+  const mais = (iso: string) => new Date(Date.parse(iso) + n * 7 * 864e5).toISOString().slice(0, 10);
+  return n === 0 ? s : { ...s, numero: s.numero + n, segunda: mais(s.segunda), dias: s.dias.map((d) => ({ ...d, dia: mais(d.dia), hoje: false })) };
+}
+
 mockIPC((cmd, args) => {
   const a = (args ?? {}) as Record<string, unknown>;
   janela.__chamadas.push({ cmd, args: a });
   switch (cmd) {
     case 'semana':
-      return agora();
+      return semanaDe(a.dia as string);
     case 'versao_dados':
       return '1';
     case 'alcances':

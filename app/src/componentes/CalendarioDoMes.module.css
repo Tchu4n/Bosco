@@ -41,30 +41,9 @@
   clip-path: inset(-6px -16px); /* a linha a mais não aparece fora da janela enquanto ela cresce */
 }
 
-.dias[data-sentido] {
-  --de: 16px;
-
-  animation: entrar 200ms ease-out;
-}
-
-.dias[data-sentido='antes'] {
-  --de: -16px;
-}
-
-@keyframes entrar {
-  from {
-    opacity: 0.35; /* de 0, os dias sumiam por um instante: piscava */
-    transform: translateX(var(--de));
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .quadro {
     transition: none;
-  }
-
-  .dias[data-sentido] {
-    animation: none;
   }
 }
 

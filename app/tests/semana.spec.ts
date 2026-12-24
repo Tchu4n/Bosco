@@ -188,3 +188,48 @@ test('em 1280 × 720 a Semana cabe na largura, e nenhum cartão sai da sua colun
     }
   }
 });
+
+test('trocar de semana pelas setas: os dias não somem, deslizam para o lado da seta, e o foco fica nela', async ({ page }) => {
+  await page.goto('/exemplo-semana.html?semanas');
+  const dias = page.locator('[data-dias]');
+  await expect(dias.locator('section')).toHaveCount(7);
+  await expect(dias).not.toHaveAttribute('data-sentido'); // ao abrir, nada desliza
+  await page.evaluate(() => {
+    const w = window as unknown as { __menos: number; __deslizes: number };
+    w.__menos = 99;
+    w.__deslizes = 0;
+    document.addEventListener('animationstart', (e) => (e.target as Element).matches('[data-dias]') && w.__deslizes++);
+    new MutationObserver(() => (w.__menos = Math.min(w.__menos, document.querySelectorAll('[data-dias] section').length))).observe(document.body, { childList: true, subtree: true });
+  });
+  for (const [seta, sentido, numero, deslizes] of [['Semana seguinte', 'depois', 3, 1], ['Semana seguinte', 'depois', 4, 2], ['Semana anterior', 'antes', 3, 3]] as const) {
+    await page.getByRole('button', { name: seta }).click();
+    await expect(page.getByRole('heading', { level: 1, name: `Semana ${numero}` })).toBeVisible();
+    await expect(dias).toHaveAttribute('data-sentido', sentido);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __deslizes: number }).__deslizes)).toBe(deslizes); // recomeça a cada seta
+    await expect(page.getByRole('button', { name: seta })).toBeFocused();
+  }
+  expect(await page.evaluate(() => (window as unknown as { __menos: number }).__menos)).toBe(7);
+  // no começo do deslize, os dias 16 px para a direita ainda cabem: a página não ganha barra de rolagem
+  const sobra = await page.evaluate(async () => {
+    document.querySelector<HTMLElement>('[aria-label="Semana seguinte"]')?.click();
+    const comeco = performance.now();
+    let deslize: Animation | undefined;
+    while (!deslize && performance.now() - comeco < 3000) {
+      await new Promise(requestAnimationFrame);
+      deslize = document.querySelector('[data-dias][data-sentido="depois"]')?.getAnimations()[0];
+    }
+    if (!deslize) return NaN;
+    deslize.pause();
+    deslize.currentTime = 0;
+    const area = document.querySelector('.mantine-ScrollArea-viewport') as Element;
+    return area.scrollWidth - area.clientWidth;
+  });
+  expect(sobra).toBe(0);
+});
+
+test('com movimento reduzido, a semana troca na hora', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/exemplo-semana.html?semanas');
+  await page.getByRole('button', { name: 'Semana seguinte' }).click();
+  await expect(page.locator('[data-dias][data-sentido="depois"]')).toHaveCSS('animation-name', 'none');
+});

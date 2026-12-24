@@ -27,6 +27,8 @@ import blocoCss from '../componentes/Bloco.module.css';
 import { BotaoAdesivo } from '../componentes/BotaoAdesivo';
 import { FilaDaMateria } from '../componentes/FilaDaMateria';
 import { HistoricoDeAlteracoes } from '../componentes/HistoricoDeAlteracoes';
+import { MarcaDoItem } from '../componentes/MarcaDoItem';
+import m from '../componentes/MarcaDoItem.module.css';
 import { usarReordenar } from '../componentes/reordenar';
 import { Selo } from '../componentes/Selo';
 import { Casca, type ItemDoMenu } from './Casca';
@@ -99,6 +101,7 @@ type Props = {
 /** Tela Configuração (docs/design/telas/Configuração — filas e histórico.png). Só mostra o que recebe. */
 export function Configuracao({ config, hoje, naoLidas, erro, aoNavegar, aoDesfazer, aoRefazer, aoEscolherMateria, aoImportar, aoNovoAssunto, aoEditar, aoMover, historico, aoDesfazerLote, aoMostrarMais, fraseComo, tipoComo, refDoTitulo, refDaFila }: Props) {
   const [secao, setSecao] = useState<Secao>('Cursos e filas');
+  const ondeEstaAMarca = useRef<number | undefined>(undefined);
   const daFila = useRef<HTMLElement>(null);
   const cartoes = { 'Cursos e filas': refDaFila ?? daFila, Histórico: useRef<HTMLHeadingElement>(null) };
   const abrir = (s: Secao) => {
@@ -141,12 +144,13 @@ export function Configuracao({ config, hoje, naoLidas, erro, aoNavegar, aoDesfaz
                   <button
                     key={nome}
                     type="button"
-                    className={[c.secao, 'foco', abre === secao ? a.adesivo : ''].join(' ')}
+                    className={[c.secao, m.item, 'foco', abre === secao ? a.adesivo : ''].join(' ')}
                     aria-current={abre === secao ? 'true' : undefined}
                     aria-disabled={abre ? undefined : true}
                     aria-describedby={abre ? undefined : 'em-breve'}
                     onClick={abre && (() => abrir(abre))}
                   >
+                    {abre === secao && <MarcaDoItem onde={ondeEstaAMarca} />}
                     <Icone size={20} />
                     {nome}
                   </button>

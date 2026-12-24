@@ -8,6 +8,7 @@ import { Aviso } from '../componentes/Aviso';
 import { BotaoAdesivo } from '../componentes/BotaoAdesivo';
 import { BotaoRedondo } from '../componentes/BotaoRedondo';
 import { CalendarioDoMes } from '../componentes/CalendarioDoMes';
+import deslize from '../componentes/deslize.module.css';
 import { DiaDaSemana, type AcoesDaSemana } from '../componentes/DiaDaSemana';
 import { Selo } from '../componentes/Selo';
 import { Casca, type ItemDoMenu } from './Casca';
@@ -26,6 +27,8 @@ type Props = {
   semPlano: boolean;
   /** A semana do núcleo; antes da primeira leitura, só a barra e o título. */
   semana?: Semana_Serialize;
+  /** O lado para onde a pessoa andou: os dias entram deslizando dele. */
+  sentido?: 'antes' | 'depois';
   /** O texto do cartão "Semana reorganizada"; sem ele, o cartão não existe. */
   cartao?: string;
   naoLidas: number;
@@ -53,7 +56,7 @@ type Props = {
 };
 
 /** Tela Semana (docs/design/telas/Semana*.png). Só mostra o que recebe; nada é calculado aqui. */
-export function Semana({ semPlano, semana: s, cartao, naoLidas, hoje, carregarMes, aoIr, aoEstaSemana, aoMontarGrade, aoNavegar, aoEscolherDia, refDoTitulo, aoDesfazer, aoRefazer, aviso, metas, edicao }: Props) {
+export function Semana({ semPlano, semana: s, sentido, cartao, naoLidas, hoje, carregarMes, aoIr, aoEstaSemana, aoMontarGrade, aoNavegar, aoEscolherDia, refDoTitulo, aoDesfazer, aoRefazer, aviso, metas, edicao }: Props) {
   if (semPlano)
     return (
       <Casca larga ativo="Calendário" aoNavegar={aoNavegar} pilulas={[['Plano ainda não criado', InfoIcon]]} naoLidas={0} atalhos={false} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
@@ -125,9 +128,9 @@ export function Semana({ semPlano, semana: s, cartao, naoLidas, hoje, carregarMe
         </div>
       )}
       {s && (
-        <div className={c.grade}>
-          {s.dias.map((d) => (
-            <DiaDaSemana key={d.dia} dia={d} blocos={s.blocos} materias={s.materias} atividades={s.atividades_fixas} trocaveis={s.dias.filter((x) => x.trocavel).map((x) => x.dia)} edicao={edicao} />
+        <div key={s.segunda} className={`${c.grade} ${deslize.deslize}`} data-dias="" data-sentido={sentido}>
+          {s.dias.map((dia) => (
+            <DiaDaSemana key={dia.dia} dia={dia} blocos={s.blocos} materias={s.materias} atividades={s.atividades_fixas} trocaveis={s.dias.filter((x) => x.trocavel).map((x) => x.dia)} edicao={edicao} />
           ))}
         </div>
       )}
@@ -146,7 +149,7 @@ type PropsDoBanco = Pick<Props, 'semPlano' | 'aoMontarGrade' | 'aoNavegar' | 'ao
 
 /** A Semana de verdade: lida do núcleo, relida quando os dados mudam, com Desfazer e Refazer. */
 export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGrade, aoNavegar, aoEscolherDia }: PropsDoBanco) {
-  const { semana, cartao, toast, erro, focar, versao, menu, troca, focarCelula } = usarSemana(loja);
+  const { semana, sentido, cartao, toast, erro, focar, versao, menu, troca, focarCelula } = usarSemana(loja);
   const titulo = useRef<HTMLHeadingElement>(null);
   // a semana do dia escolhido no Mês chegou: o foco vai para o título "Semana N"
   useEffect(() => {
@@ -169,6 +172,7 @@ export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGr
       <Semana
         semPlano={semPlano}
         semana={semana}
+        sentido={sentido}
         cartao={cartao}
         naoLidas={0}
         hoje={dataLocal()}

@@ -79,7 +79,6 @@ div:has(> .grade) {
 
   &[aria-current] {
     margin-block: 2px 1px;
-    background: var(--fundo-superficie);
     font-weight: 800;
   }
 
