@@ -69,13 +69,29 @@ Em **Configuração → Seções**, "Plano" e "Blocos e dias" deixam de estar ap
 ### Cartão Blocos e dias
 
 - Os mesmos campos do passo "Dia" do assistente: uma linha por bloco (nome, início e fim, lixeira), **+ Bloco** com a ajuda (?), os dias de estudo e o tempo livre em horas por semana.
-- As mudanças ficam no cartão até a pessoa salvar, porque trocar dois horários de lugar passa por um momento em que eles se sobrepõem. Embaixo aparecem o efeito e os botões **Cancelar** e **Salvar**:
+- As mudanças ficam no cartão até a pessoa salvar, porque trocar dois horários de lugar passa por um momento em que eles se sobrepõem. Embaixo aparecem a escolha de quando começa, o efeito e os botões **Cancelar** e **Salvar**:
 
-> **Vale a partir de amanhã, sáb 26 dez.** Hoje e os dias que já passaram ficam como estão.
+> **Vale a partir de:** ( ) Hoje  (•) Amanhã, sáb 26 dez
+> Os dias que já passaram ficam como estão.
 > Matemática termina 2 semanas depois (26 ago).
 > 2 tarefas marcadas para a Noite voltam para a fila.
 
-- **Quando começa a valer:** sempre amanhã. No plano que ainda não começou, desde o primeiro dia dele.
+- **Quando começa a valer:** a pessoa escolhe **Hoje** ou **Amanhã**, e o efeito muda junto com a escolha. Começa marcado Amanhã. A pergunta só aparece se algum bloco foi criado, tirado ou mudou de horário, com o plano já começado; no que ainda não começou, vale desde o primeiro dia dele.
+- **Com "Hoje", o que já aconteceu fica,** e o resto do dia segue os blocos novos:
+
+| O bloco de hoje | O que acontece |
+|---|---|
+| já acabou | fica como foi |
+| está em andamento e continua valendo nesta hora | mantém o começo e ganha o fim novo |
+| está em andamento e passou para mais tarde | vai para o horário novo, com a tarefa dele |
+| está em andamento e foi tirado, ou o horário novo já passou | termina agora, e **a tarefa aberta pula para o próximo bloco de hoje** como Atrasada |
+| ainda não começou | segue o horário novo; se a hora de começar já passou, começa agora |
+| ainda não começou e foi tirado, ou o horário novo já passou | sai de hoje, e a tarefa volta para a fila |
+| é novo | entra vazio, se ainda não acabou |
+
+- **A tarefa que pula** usa o [arrasto](../sistema/dia-e-tarefas.md#arrasto-entre-blocos) que já existe, com o mesmo aviso, e conserva a duração que tinha. Sem outro bloco hoje, ela fica onde estava e aparece no "Ficou de ontem" do dia seguinte. O efeito diz antes de salvar: "Cálculo mental passa da Tarde para a Noite."
+- **"Hoje" fica apagado** se tiraria de hoje um bloco que ainda não começou e já tem algo feito: "A Noite de hoje já tem tarefa feita."
+- **Os dias de estudo mudam sempre de amanhã em diante.** Para folgar hoje, existe a Folga no Calendário.
 - **O tempo livre novo vale da próxima segunda,** porque ele é contado por semana. O efeito diz a data: "O tempo livre novo vale de seg 28 dez."
 - No último dia do plano, e depois dele, o cartão não abre: "O plano terminou em 7 nov."
 - **Mudar só o nome de um bloco** vale no app inteiro, também nos dias que passaram, como o nome da matéria. O efeito diz "Só o nome muda."
@@ -107,7 +123,7 @@ O Desfazer do menu e o Ctrl+Z, que tiram sempre a última mudança, continuam va
 ## Regras que não podem quebrar
 
 1. **O passado não muda.** Nenhuma feita sai nem muda de dia ou de bloco, e um dia que passou mostra os blocos, os horários e os dias de estudo que valiam nele. A única exceção é o nome do bloco.
-2. **Os blocos, os horários e o tempo livre de hoje não mudam.** Se a semana perde blocos de amanhã em diante, o tempo livre pode passar para um bloco de hoje que ainda não começou, como já acontece na Grade semanal. O bloco que já começou com tarefa fica com ela, com a mesma proteção da fila.
+2. **Hoje só muda se a pessoa escolher "Hoje",** e mesmo assim nenhum bloco que já acabou muda, nenhum se sobrepõe a outro e nenhuma tarefa some: ela fica, pula de bloco ou volta para a fila. Se a semana perde blocos, o tempo livre pode passar para um bloco de hoje que ainda não começou, como já acontece na Grade semanal. O bloco que já começou com tarefa e continua fica com ela, com a mesma proteção da fila.
 3. **Nenhuma tarefa aponta para um bloco que não existe no dia dela.** A tarefa presa a um bloco que continua vai com ele, mesmo que ele mude de lugar na ordem; a de um bloco que saiu volta para a fila.
 4. **A grade continua ligada ao bloco certo.** Criar um bloco no meio do dia não empurra as matérias dos outros, e tirar um bloco não apaga a linha dele na grade: o Desfazer a traz de volta.
 5. **Toda fase tem pelo menos um dia,** as fases ficam em ordem e sem buraco, e a última acaba na data limite. Se a fase que sai tem grade própria e a seguinte a herdava, a grade passa para a seguinte.
@@ -126,8 +142,9 @@ O Desfazer do menu e o Ctrl+Z, que tiram sempre a última mudança, continuam va
 - Marcar cada bloco com data de entrada e de saída, como a matéria apagada. Resolve criar e tirar, mas não resolve mudar o horário, os dias nem o tempo livre.
 
 **Quando começa a valer**
-- **Sempre amanhã (escolhido).** Uma regra só, fácil de dizer, e o dia em andamento nunca muda.
-- Hoje, se nada começou ainda. Serve para quem mexe nos blocos cedo, mas a resposta mudaria conforme a hora, e as tarefas de hoje teriam de ser remanejadas.
+- **A pessoa escolhe Hoje ou Amanhã (escolhido pelo dono em 2026-12-25).** Custa montar o dia de hoje com um pedaço de antes e outro de depois, mas atende quem muda o horário no próprio dia.
+- Sempre amanhã. Uma regra só, mas quem precisa mudar hoje teria de esperar.
+- Hoje, só se nada começou ainda. A resposta mudaria conforme a hora, sem a pessoa entender por quê.
 
 **Como ligar a grade ao bloco**
 - **Cada bloco leva o número da linha dele na grade (escolhido).** A posição na lista continua em ordem de horário, como o motor espera, e a linha nunca muda nem é reusada: senão um bloco novo nasceria com as matérias de um que a pessoa tirou.
@@ -149,6 +166,10 @@ O Desfazer do menu e o Ctrl+Z, que tiram sempre a última mudança, continuam va
 - **A leitura traduz linha em posição num lugar só,** `montar_semana` (`motor.rs`), dia a dia, porque uma semana pode ter duas rotinas. Linha sem bloco naquele dia é ignorada.
 - **Quem grava ou compara célula traduz no sentido contrário:** `semana.rs`, `rotina.rs` e também `historico.rs` (`segurar_hoje`, `venceu` e `nome_do_bloco`).
 - **`blocos_do_plano` passa a receber o dia.** Hoje é chamada em `motor`, `semana`, `rotina`, `ontem`, `operacoes` e `historico`: cada chamada tem de dizer de que dia fala. `Semana.blocos` passa a existir por dia.
+- **"Hoje" grava duas rotinas:** a de hoje, montada pela tabela do cartão, com os dias de estudo de antes; e a de amanhã, como a pessoa a deixou. "Amanhã" grava só a segunda. Outra mudança no mesmo dia parte da rotina de hoje que já está gravada.
+- **O bloco que começa exatamente na hora da mudança conta como ainda não começado.** Sem isso, dois blocos se sobrepõem. A regra montada assim passou em 900 mil dias sorteados, com até três mudanças em cada um, sem sobreposição, bloco vazio nem mudança no que já acabou (sorteio fora do Bosco, só com horários; repetir no núcleo, com tarefas).
+- **O bloco cortado guarda a duração que tinha,** para a tarefa que pula e o tempo livre da semana não encolherem com ele.
+- **A tarefa presa a um bloco cortado** não é arrastada, e `semana::manter_no_bloco` prenderia a que ele perdeu. Ali a proteção não vale: o lote prende a tarefa no próximo bloco, com a mesma duração, se houver um. As feitas, as presas e as atividades de hoje são regravadas com a posição nova do bloco delas.
 - **Tempo livre numa semana com duas rotinas:** vale o da rotina da segunda-feira, para a semana toda; na semana em que o plano começa, o da primeira rotina.
 - **Operações novas:** uma para as rotinas e uma para nome, datas e fases, cada uma com o valor de antes como inversa. `DefinirPlano` fica para criar e importar o plano, com um campo opcional para as rotinas: a inversa de uma importação precisa devolver todas. O que está gravado no histórico precisa continuar sendo lido, desfeito e refeito. Uma segunda mudança com o mesmo `desde` substitui a primeira.
 - **Um lote de rotina** tem a operação das rotinas, a proteção da fila (`fila::proteger`) e, para as presas de `desde` em diante, `Desagendar` e `Agendar` com a posição nova. A presa guarda a duração com que foi planejada.
@@ -167,7 +188,9 @@ O Desfazer do menu e o Ctrl+Z, que tiram sempre a última mudança, continuam va
 - Mudanças sorteadas de rotina e de datas, misturadas com as da Semana, da fila, da grade e com feitas, avançando os dias: desfazer tudo volta ao idêntico; nenhuma feita muda; e cada dia que passou mostra os mesmos blocos, horários, matérias e dias de estudo de antes, fora o tempo livre da semana em curso. O efeito mostrado é sempre o aplicado.
 - Nenhuma tarefa, presa ou não, num bloco que não existe no dia dela.
 - Um bloco criado antes da Manhã, e outro entre a Manhã e a Tarde: as matérias de cada bloco continuam nele, no Hoje, no Calendário e na Grade.
-- Mudar de rotina numa quarta: segunda e terça com os blocos antigos, de quinta em diante com os novos, na mesma tela da Semana.
+- Mudar de rotina numa quarta, com "Amanhã": segunda a quarta com os blocos antigos, de quinta em diante com os novos, na mesma tela da Semana.
+- Com "Hoje", às 15h, tirar a Tarde em andamento: a tarefa aberta aparece na Noite como Atrasada, com a mesma duração, e a Tarde fica no Calendário até as 15h. Ctrl+Z devolve tudo.
+- O mesmo sem Noite: a tarefa aparece no "Ficou de ontem" do dia seguinte.
 - Criar um bloco, dar matéria a ele, tirá-lo e criar outro no mesmo dia: o novo nasce vazio.
 - Com uma rotina que mudou ontem, desfazer pelo Histórico uma troca antiga da grade: os blocos de hoje ficam com a matéria certa.
 - Plano sem reta final, com a data limite antecipada para antes do fim de Matemática: o efeito avisa em vermelho.
@@ -179,7 +202,9 @@ O Desfazer do menu e o Ctrl+Z, que tiram sempre a última mudança, continuam va
 
 ## Decisões minhas, para o dono conferir
 
-- Blocos, horários e dias novos valem sempre de amanhã; o tempo livre, da próxima segunda.
+- A escolha começa marcada em "Amanhã", e o tempo livre novo vale sempre da próxima segunda.
+- Os dias de estudo mudam sempre de amanhã em diante, mesmo com "Hoje".
+- Com "Hoje", a mudança só se desfaz pelo Ctrl+Z ou pelo Desfazer: no Histórico ela já conta como valendo.
 - A reta final tem campo no cartão Plano e acompanha a data limite.
 - Se a prova for adiada durante a reta final, a pessoa pode voltar a receber assuntos.
 - O início só muda antes de o plano começar.
