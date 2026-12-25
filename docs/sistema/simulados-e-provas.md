@@ -6,6 +6,9 @@ tags: [sistema, simulados]
 
 # Simulados
 
+> [!NOTE]
+> **Situação em 2026-12-24:** **planejado.** Hoje só existem o dia de simulado, o bloco Simulado na Semana e a fase Só simulados, que ficam sem assunto novo.
+
 ## Categoria
 
 A pessoa cria as categorias (ENEM, "ENCCEJA · Fatec · UERJ", Treinamento…) e define em cada uma:

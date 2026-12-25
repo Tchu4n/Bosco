@@ -7,7 +7,7 @@ export function mostraHojeVazio(situacao: Situacao): boolean {
   return situacao === 'SemPlano';
 }
 
-export type Tela = 'espera' | 'so-aviso' | 'hoje-vazio' | 'assistente' | 'hoje' | 'semana';
+export type Tela = 'espera' | 'so-aviso' | 'hoje-vazio' | 'assistente' | 'hoje' | 'semana' | 'configuracao';
 
 type Entrada = {
   /** `hoje` já respondeu uma vez. */
@@ -29,7 +29,8 @@ export function escolherTela(e: Entrada): Tela {
   if (!e.carregado) return e.erro === undefined ? 'espera' : 'so-aviso';
   // sem plano, a Semana mostra o próprio estado vazio
   if (e.aberta === 'Calendário') return 'semana';
-  if (!mostraHojeVazio(e.situacao)) return 'hoje';
+  // sem plano, a Configuração mostra o mesmo convite do Hoje vazio
+  if (!mostraHojeVazio(e.situacao)) return e.aberta === 'Configuração' ? 'configuracao' : 'hoje';
   if (e.assistenteAberto) return 'assistente';
   return e.rascunhoLido ? 'hoje-vazio' : 'espera';
 }

@@ -85,8 +85,8 @@ test('matéria com nome repetido: o erro aparece na linha repetida e Continuar e
   await abrir(page, 'modelo=DoZero&passo=3');
   for (const nome of ['Física', 'Física']) {
     await page.getByRole('button', { name: 'Matéria', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Nome da matéria' }).fill(nome);
-    await page.getByRole('button', { name: 'Salvar' }).click();
+    await page.getByRole('textbox', { name: 'Nome', exact: true }).fill(nome);
+    await page.getByRole('button', { name: 'Criar matéria' }).click();
   }
   const linhas = page.getByRole('group', { name: 'Física' });
   await expect(linhas).toHaveCount(2);
@@ -153,7 +153,7 @@ test.describe('Assuntos (passo 5)', () => {
     const gravado = (await chamadas(page, 'salvar_rascunho')).at(-1)?.args.r?.materias;
     expect(gravado?.find((m) => m.nome === 'Física')?.assuntos).toEqual(['Ondas']);
     expect(gravado?.find((m) => m.nome === 'Química')?.assuntos).toEqual(['Ligações', 'Soluções']);
-    expect((await chamadas(page)).filter((c) => c.cmd === 'criar_assunto' || c.cmd === 'colar_assuntos')).toEqual([]);
+    expect((await chamadas(page)).filter((c) => c.cmd === 'mudar_fila')).toEqual([]);
   });
 
   test('o cartão de IA tem só o texto, sem botão', async ({ page }) => {

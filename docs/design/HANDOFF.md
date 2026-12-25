@@ -6,7 +6,10 @@ tags: [design, v2, handoff, stack]
 
 # Handoff do design para o código
 
-Para quem constrói (o Claude Code). Stack: [Tauri 2 + núcleo em Rust + React 19 + Mantine 9](../decisoes/2026-12-14-stack.md). Este documento junta o que já está decidido e completa o que faltava para programar sem adivinhar.
+> [!NOTE]
+> **Situação em 2026-12-25:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês) e, na Configuração, Perfil, "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
+
+Para quem constrói. Stack: [Tauri 2 + núcleo em Rust + React 19 + Mantine 9](../decisoes/2026-12-14-stack.md). Este documento junta o que já está decidido e completa o que faltava para programar sem adivinhar.
 
 ## Onde está cada coisa
 
@@ -14,7 +17,7 @@ Para quem constrói (o Claude Code). Stack: [Tauri 2 + núcleo em Rust + React 1
 |---|---|---|
 | **Imagens das 84 telas** (1440 × 900) | [telas/](telas) | referência visual de cada tela; o nome do arquivo é o nome do frame |
 | Folha de componentes (7 seções) | [componentes/](componentes) | estados e variantes de cada peça |
-| Regras de cada tela | [mapa-configuracao.md](mapa-telas.md) | comportamento, textos, limites, casos especiais |
+| Regras de cada tela | [mapa-telas.md](mapa-telas.md) | comportamento, textos, limites, casos especiais |
 | Design system | [DESIGN.md](DESIGN.md) | regras de cor, régua, componentes, foco, animação, "Para o código" |
 | Tokens | [tokens.dtcg.json](tokens.dtcg.json) e [tokens.css](tokens.css) | **única fonte de cor**; gerados por `~/Documents/Figma/Bosco/gerador/gen_tokens.py` |
 | Tokens semânticos propostos | [auditoria/tokens-proposta.json](auditoria/tokens-proposta.json) | nomes para o código (`color.status.*`, `radius.*`, `type.size.*`) |
@@ -42,23 +45,23 @@ Regra do [ADR-006](../stack/adr/ADR-006-mantine.md): usar o componente do Mantin
 | Botão de ícone, Selo clicável | `ActionIcon` (radius `xl`) | selo não clicável → `ThemeIcon` |
 | Item de menu | `NavLink` | recolhido: só o ícone, com tooltip do nome |
 | Campo | `TextInput`, `Select`, `Autocomplete` | rótulo em cima; erro embaixo, em vermelho |
-| Campo de data | `DatePickerInput` (`@mantine/dates`) | formato `ddd, DD / MM / YYYY` em pt-BR; aniversário só `DD / MM` |
+| Campo de data | próprio (`CampoData`), sobre `TextInput` | a data é digitada, com máscara; formato `ddd, DD / MM / YYYY` em pt-BR; aniversário só `DD / MM` |
 | Caixa de marcar | `Checkbox` | a linha inteira clicável (alvo de 24) |
 | Opção de rádio | `Radio.Card` | estado Alerta: efeito em vermelho, mas a opção continua escolhível |
 | Opção de menu | `Menu.Item` | |
 | Aviso (Alerta, Info) | `Alert` | Alerta em `alerta/*`, Info em `info/*` |
-| Toast desfazer | `@mantine/notifications`, com o botão Desfazer | |
+| Toast desfazer | próprio (`componentes/Aviso.tsx`), com o botão Desfazer | |
 | Chip, Pílula de grade | `Badge` | |
-| Pílula de matéria | `Badge` com cor por propriedade | a cor é dado da pessoa: escala gerada na hora, texto claro ou escuro automático (AA) |
+| Pílula de matéria | `Badge` com cor por propriedade | a cor é um nome de token do tema (`materia/…`); cor livre, com o texto escolhido sozinho (AA), é planejada |
 | Botão de nível | `Chip` (em `Chip.Group`) | semáforo + barras: nunca só cor |
 | Sugestão de revisão | `Pill` com `withRemoveButton` | X com alvo de 24 |
-| Amostra de cor, Círculo de cores | `ColorSwatch`, `ColorPicker` | 12 pastéis + qualquer cor |
+| Amostra de cor, Círculo de cores | `ColorSwatch`, `ColorPicker` | 12 pastéis; qualquer cor é planejada (vai com os Temas) |
 | Modais | `Modal` | Esc fecha; "Ficou de ontem" com X = a fila anda |
 | Popups do topo do Hoje | `Popover` | |
 | Tabelas de simulados | `Table` | |
-| Gráficos | `@mantine/charts` (`LineChart`, `BarChart`) | **todo gráfico tem eixo X, eixo Y e grade**; dado geral usa `grafico/serie*` |
+| Gráficos | planejado: `@mantine/charts` (`LineChart`, `BarChart`), ainda não instalado | **todo gráfico tem eixo X, eixo Y e grade**; dado geral usa `grafico/serie*` |
 | Bloco, Tarefa, Etiqueta, Pendência, Dia, Mês do ano, Pílula de fase, Simulado do dia, Relógio | **componentes próprios** | compostos de `Paper`, `Checkbox`, `Badge` e `Text`; a Tarefa recebe a matéria como propriedade |
-| Arrastar (dia sobre dia, reordenar fila) | **fora do Mantine** | biblioteca a escolher no plano; precisa de teclado e leitor de tela |
+| Arrastar (dia sobre dia, reordenar fila) | **fora do Mantine** | o arrastar do navegador (`app/src/arrasto.ts`), sem biblioteca; o menu de cada item faz o mesmo pelo teclado |
 | Cronômetro em tela cheia | API de janela do Tauri (`setFullscreen`) | Esc sai; o tempo continua contando |
 
 ## Estados que valem para todo o app
@@ -68,7 +71,7 @@ Regra do [ADR-006](../stack/adr/ADR-006-mantine.md): usar o componente do Mantin
 | Hover, pressionado, foco, desabilitado | componentes do [DESIGN.md](DESIGN.md); foco = anel navy tracejado de 2,5, 3 px por fora |
 | Carregando | o app é local: sem tela de carregamento. Se uma operação demorar (importar PDF), o botão mostra `loading` e a tela continua usável (proposta minha) |
 | Vazio | telas "… — vazio" de Hoje, Semana, Pendências, Simulados e Desempenho |
-| Erro ao gravar | nada é perdido (transação do [ADR-003](../stack/adr/ADR-003-dados-sqlite-oplog.md)); aviso Alerta com "Tentar de novo" |
+| Erro ao gravar | nada é perdido (transação do [ADR-003](../stack/adr/ADR-003-dados-sqlite-oplog.md)); aviso "Não deu para gravar. Tente de novo.", sem botão |
 | Mudança feita pela IA | aparece sozinha na tela, sem recarregar, e entra no Histórico como "IA via MCP" |
 | Avisa, não bloqueia | tudo que "estoura" (meta, bloco cheio, matéria que passa do evento) mostra o aviso e deixa seguir |
 
@@ -81,7 +84,7 @@ Regra do [ADR-006](../stack/adr/ADR-006-mantine.md): usar o componente do Mantin
 
 ## Movimento
 
-Tudo está em [DESIGN.md → Para o código](DESIGN.md): o botão de tecla (hover 120 ms, pressionar 80 ms, soltar 160 ms com quique), o cronômetro e o sino que pulsa. Com `prefers-reduced-motion`, nada se desloca.
+Tudo está em [DESIGN.md → Para o código](DESIGN.md): o botão de tecla (hover 120 ms, pressionar 80 ms, soltar 160 ms com quique), a marca que desliza nos painéis de seleção, o conteúdo que desliza ao passar páginas, o cronômetro e o sino que pulsa. Com `prefers-reduced-motion`, nada se desloca.
 
 ## Acessibilidade
 

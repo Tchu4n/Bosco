@@ -4,15 +4,17 @@
 use std::collections::BTreeMap;
 use std::error::Error;
 
+use bosco_nucleo::banco::Erro;
 use bosco_nucleo::exemplo;
 use bosco_nucleo::modelo::{
-    Agendada, Assunto, AssuntoId, Celula, Conteudo, Estado, Fase, Materia, MateriaId, Plano,
-    Tarefa, TipoAssunto, TipoFase,
+    Agendada, Assunto, AssuntoId, Ate, Celula, Conteudo, Estado, Fase, Materia, MateriaId,
+    MudancaNaGrade, Plano, Tarefa, TipoAssunto, TipoDia, TipoFase,
 };
 use bosco_nucleo::modelos::{blocos_padrao, dias_padrao};
-use bosco_nucleo::motor::{self, Arrasto, BlocoDoDia, EstadoTarefa, Situacao};
-use bosco_nucleo::operacoes::Operacao;
-use jiff::civil::{Weekday, date, datetime, time};
+use bosco_nucleo::motor::{self, Arrasto, AtividadeDeHoje, BlocoDoDia, EstadoTarefa, Situacao};
+use bosco_nucleo::ontem;
+use bosco_nucleo::operacoes::{self, Operacao};
+use jiff::civil::{Date, DateTime, Weekday, date, datetime, time};
 
 fn exemplo_pronto() -> Result<Estado, Box<dyn Error>> {
     let mut estado = Plano::default();
@@ -54,6 +56,7 @@ fn plano_sem_assuntos() -> Plano {
                     nome: "Cálculo".into(),
                     icone: "sigma".into(),
                     cor: "materia/mat".into(),
+                    apagada: None,
                 },
             ),
             (
@@ -62,6 +65,7 @@ fn plano_sem_assuntos() -> Plano {
                     nome: "Redação".into(),
                     icone: "pen".into(),
                     cor: "materia/lin".into(),
+                    apagada: None,
                 },
             ),
         ]),
@@ -656,7 +660,7 @@ mod semana {
     use std::error::Error;
 
     use bosco_nucleo::modelo::{
-        Agendada, AssuntoId, Ate, DiaEspecial, MudancaNaGrade, Plano, Tarefa, TipoDia,
+        Agendada, AssuntoId, Ate, DiaEspecial, MateriaId, MudancaNaGrade, Plano, Tarefa, TipoDia,
     };
     use bosco_nucleo::motor::{self, Situacao};
     use bosco_nucleo::ontem;
@@ -772,6 +776,33 @@ mod semana {
         Ok(())
     }
 
+    /// Física da Tarde (150 min) feita na Noite (120 min): apagar a matéria no mesmo dia não muda
+    /// a duração dela no Hoje.
+    #[test]
+    fn feita_de_materia_apagada_hoje_guarda_os_minutos() -> R {
+        let segunda = date(2027, 1, 11);
+        let mut plano = semana()?;
+        let agora = segunda.at(20, 0, 0, 0);
+        let fisica = plano.filas[&MateriaId(2)][0].id;
+        plano.feitas = vec![Tarefa {
+            dia: segunda,
+            bloco: 2,
+            assunto: fisica,
+            parte: 1,
+        }];
+        let minutos = |p: &Plano| -> Vec<u16> {
+            let hoje = motor::hoje(p, agora);
+            let tarefas = hoje.blocos.iter().flat_map(|b| &b.tarefas);
+            let dela = tarefas.filter(|t| t.assunto == fisica);
+            dela.map(|t| t.minutos).collect()
+        };
+        assert_eq!(minutos(&plano), [150]);
+        let materia = plano.materias.get_mut(&MateriaId(2));
+        materia.ok_or("sem Física")?.apagada = Some(segunda);
+        assert_eq!(minutos(&plano), [150]);
+        Ok(())
+    }
+
     #[test]
     fn folga_sem_assunto() -> R {
         let segunda = date(2027, 1, 18);
@@ -879,4 +910,263 @@ mod semana {
         );
         Ok(())
     }
+}
+
+// A atividade fixa no Hoje (plano 6, D11).
+
+const NOITE: u8 = 2;
+
+/// `plano_sem_assuntos` com "Treino" no `bloco` de segunda e um assunto em cada matéria.
+fn com_treino(bloco: u8) -> Plano {
+    let mut p = plano_sem_assuntos();
+    let grade = p.fases[0].grade.get_or_insert_default();
+    grade.retain(|c| c.bloco != bloco);
+    grade.push(Celula {
+        dia_semana: Weekday::Monday,
+        bloco,
+        conteudo: Conteudo::AtividadeFixa("Treino".into()),
+    });
+    for n in [1u8, 2] {
+        let materia = MateriaId(n.into());
+        p.filas.insert(
+            materia,
+            vec![Assunto {
+                id: AssuntoId(n.into()),
+                materia,
+                nome: format!("Assunto {n}"),
+                blocos: 1,
+                adiamentos: 0,
+                tipo: TipoAssunto::Aula,
+            }],
+        );
+    }
+    p
+}
+
+const SEG: Date = date(2026, 12, 14);
+
+fn as_9h() -> DateTime {
+    SEG.at(9, 0, 0, 0)
+}
+
+fn treino(feita: bool, minutos: u16) -> AtividadeDeHoje {
+    AtividadeDeHoje {
+        bloco: NOITE,
+        nome: "Treino".into(),
+        minutos,
+        feita,
+    }
+}
+
+fn minutos_da_noite() -> u16 {
+    blocos_padrao()[usize::from(NOITE)].minutos()
+}
+
+fn aplicar(p: &mut Plano, ops: &[Operacao]) -> R {
+    for op in ops {
+        op.aplicar(p)?;
+    }
+    Ok(())
+}
+
+fn marcar_treino(p: &mut Plano) -> R {
+    let ops = operacoes::marcar_atividade(p, SEG, NOITE, as_9h())?;
+    aplicar(p, &ops)
+}
+
+#[test]
+fn hoje_mostra_a_atividade() {
+    let h = motor::hoje(&com_treino(NOITE), as_9h());
+    let noite = &h.blocos[usize::from(NOITE)];
+    assert_eq!(noite.atividade, Some(treino(false, minutos_da_noite())));
+    assert_eq!(noite.tarefas, []);
+    assert_eq!(noite.sem_assuntos, []);
+    assert_eq!(h.blocos.iter().filter(|b| b.atividade.is_some()).count(), 1);
+}
+
+#[test]
+fn atividade_nao_atrasa() -> R {
+    let mut p = com_treino(MANHA);
+    let h = motor::hoje(&p, SEG.at(15, 0, 0, 0));
+    assert_eq!(h.arrastadas, []);
+    let manha = &h.blocos[usize::from(MANHA)];
+    assert!(manha.atividade.as_ref().is_some_and(|a| !a.feita));
+    assert_eq!(manha.tarefas, []);
+    assert_eq!(manha.cronometro_desde, None);
+    // no dia seguinte, com a tarefa da tarde feita, não sobra pergunta nenhuma
+    marcar(&mut p, TARDE, 2)?;
+    let terca = date(2026, 12, 15).at(9, 0, 0, 0);
+    assert_eq!(ontem::ficou_de_ontem(&p, terca), None);
+    Ok(())
+}
+
+#[test]
+fn atividade_e_o_dourado() -> R {
+    // tudo feito menos o Treino: dourado
+    let mut p = com_treino(NOITE);
+    for (bloco, assunto) in [(MANHA, 1), (TARDE, 2)] {
+        let tarefa = Tarefa {
+            dia: SEG,
+            bloco,
+            assunto: AssuntoId(assunto),
+            parte: 1,
+        };
+        let ops = operacoes::marcar_feita(&p, tarefa, as_9h());
+        aplicar(&mut p, &ops)?;
+    }
+    assert!(p.dias_completos.contains(&SEG));
+    // marcada depois, o dia continua como estava
+    marcar_treino(&mut p)?;
+    assert!(motor::hoje(&p, as_9h()).dia_completo);
+
+    // só o Treino no dia: marcado, não doura
+    let mut p = com_treino(NOITE);
+    p.filas.clear();
+    let ops = operacoes::marcar_atividade(&p, SEG, NOITE, as_9h())?;
+    assert!(
+        matches!(ops.as_slice(), [Operacao::MarcarAtividade(_)]),
+        "{ops:?}"
+    );
+    aplicar(&mut p, &ops)?;
+    let h = motor::hoje(&p, as_9h());
+    assert!(!h.tudo_feito() && !h.dia_completo);
+    Ok(())
+}
+
+#[test]
+fn atividade_marcada_sobrevive() -> R {
+    let mut marcada = com_treino(NOITE);
+    marcar_treino(&mut marcada)?;
+    let feito = Some(treino(true, minutos_da_noite()));
+
+    // a célula virou matéria: a atividade feita e a tarefa da matéria, juntas
+    let mut p = marcada.clone();
+    let fila = p.filas.get_mut(&MateriaId(1)).ok_or("sem fila")?;
+    fila[0].blocos = 2;
+    Operacao::MudarGrade(MudancaNaGrade::Celula {
+        desde: SEG,
+        ate: Ate::Sempre,
+        bloco: NOITE,
+        conteudo: Conteudo::Materia(MateriaId(1)),
+    })
+    .aplicar(&mut p)?;
+    // o horário mudou depois: vale a duração do dia em que foi feita
+    p.blocos[usize::from(NOITE)].fim = time(23, 0, 0, 0);
+    let noite = &motor::hoje(&p, as_9h()).blocos[usize::from(NOITE)];
+    assert_eq!(noite.atividade, feito);
+    let tarefas: Vec<_> = noite.tarefas.iter().map(|t| (t.assunto, t.parte)).collect();
+    assert_eq!(tarefas, [(AssuntoId(1), 2)]);
+
+    // a célula virou Livre, ou outra atividade: continua o Treino feito, até desmarcar
+    for (conteudo, depois) in [
+        (Conteudo::Livre, None),
+        (Conteudo::AtividadeFixa("Yoga".into()), Some("Yoga")),
+    ] {
+        let mut p = marcada.clone();
+        Operacao::MudarGrade(MudancaNaGrade::Celula {
+            desde: SEG,
+            ate: Ate::Sempre,
+            bloco: NOITE,
+            conteudo,
+        })
+        .aplicar(&mut p)?;
+        let na_noite = |p: &Plano| {
+            let mut blocos = motor::hoje(p, as_9h()).blocos;
+            blocos.swap_remove(usize::from(NOITE)).atividade
+        };
+        assert_eq!(na_noite(&p), feito);
+        let ops = operacoes::desmarcar_atividade(&p, SEG, NOITE, as_9h())?;
+        aplicar(&mut p, &ops)?;
+        let ficou = na_noite(&p);
+        assert_eq!(ficou.as_ref().map(|a| a.nome.as_str()), depois);
+        assert!(ficou.is_none_or(|a| !a.feita));
+    }
+
+    // o dia virou folga: só o bloco da marcada
+    let mut p = marcada.clone();
+    Operacao::DefinirTipoDia {
+        dia: SEG,
+        tipo: TipoDia::Folga,
+    }
+    .aplicar(&mut p)?;
+    let h = motor::hoje(&p, as_9h());
+    assert_eq!(h.situacao, Situacao::Folga);
+    assert_eq!(h.blocos.len(), 1);
+    assert_eq!(h.blocos[0].atividade, feito);
+
+    // e num dia que deixou de ser de estudo
+    let mut p = marcada;
+    p.dias_ativos.retain(|d| *d != Weekday::Monday);
+    let h = motor::hoje(&p, as_9h());
+    assert_eq!(h.blocos.len(), 1);
+    assert_eq!(h.blocos[0].atividade, feito);
+    // com ela, o dia livre aparece como de estudo, e as frases são as do bloco dela
+    let de_noite = &blocos_padrao()[usize::from(NOITE)];
+    let em = |hora| motor::hoje(&p, SEG.to_datetime(hora));
+    for (hora, mensagem) in [
+        (time(9, 0, 0, 0), ""),
+        (de_noite.inicio, "— Noite já começou."),
+        (de_noite.fim, "— os blocos de hoje já fecharam."),
+    ] {
+        let h = em(hora);
+        assert_eq!(h.situacao, Situacao::DiaDeEstudo);
+        assert_eq!(h.mensagem, mensagem);
+    }
+    let ops = operacoes::desmarcar_atividade(&p, SEG, NOITE, as_9h())?;
+    aplicar(&mut p, &ops)?;
+    let h = motor::hoje(&p, as_9h());
+    assert_eq!((h.situacao, h.blocos.len()), (Situacao::DiaLivre, 0));
+    Ok(())
+}
+
+#[test]
+fn desmarcar_a_atividade() -> R {
+    let mut p = com_treino(NOITE);
+    let antes = p.clone();
+    let ops = operacoes::desmarcar_atividade(&p, SEG, NOITE, as_9h())?;
+    assert!(matches!(
+        aplicar(&mut p, &ops),
+        Err(e) if e.to_string() == Erro::AtividadeNaoFeita.to_string()
+    ));
+    marcar_treino(&mut p)?;
+    let ops = operacoes::desmarcar_atividade(&p, SEG, NOITE, as_9h())?;
+    aplicar(&mut p, &ops)?;
+    assert_eq!(p, antes);
+    Ok(())
+}
+
+#[test]
+fn atividade_de_ontem_e_recusada() {
+    let p = com_treino(NOITE);
+    let terca = date(2026, 12, 15).at(9, 0, 0, 0);
+    for lote in [
+        operacoes::marcar_atividade(&p, SEG, NOITE, terca),
+        operacoes::desmarcar_atividade(&p, SEG, NOITE, terca),
+    ] {
+        assert!(matches!(lote, Err(Erro::DiaPassado(d)) if d == SEG));
+    }
+}
+
+#[test]
+fn bloco_sem_atividade_e_recusado() -> R {
+    let p = com_treino(NOITE);
+    let mut folga = p.clone();
+    Operacao::DefinirTipoDia {
+        dia: SEG,
+        tipo: TipoDia::Folga,
+    }
+    .aplicar(&mut folga)?;
+    // um bloco de matéria, um que não existe e o Treino sem marcar num dia de folga
+    for (plano, bloco) in [(&p, MANHA), (&p, 9), (&folga, NOITE)] {
+        assert!(matches!(
+            operacoes::marcar_atividade(plano, SEG, bloco, as_9h()),
+            Err(Erro::AtividadeInexistente)
+        ));
+        assert!(matches!(
+            operacoes::desmarcar_atividade(plano, SEG, bloco, as_9h()),
+            Err(Erro::AtividadeInexistente)
+        ));
+    }
+    assert_eq!(motor::hoje(&folga, as_9h()).blocos, []);
+    Ok(())
 }

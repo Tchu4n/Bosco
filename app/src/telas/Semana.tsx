@@ -8,9 +8,11 @@ import { Aviso } from '../componentes/Aviso';
 import { BotaoAdesivo } from '../componentes/BotaoAdesivo';
 import { BotaoRedondo } from '../componentes/BotaoRedondo';
 import { CalendarioDoMes } from '../componentes/CalendarioDoMes';
+import deslize from '../componentes/deslize.module.css';
 import { DiaDaSemana, type AcoesDaSemana } from '../componentes/DiaDaSemana';
 import { Selo } from '../componentes/Selo';
 import { Casca, type ItemDoMenu } from './Casca';
+import type { Pedido } from './configuracao-do-banco';
 import { dataLocal } from './hoje-do-banco';
 import v from './HojeVazio.module.css';
 import { toastDaTroca } from './modais/aplicar-a-troca';
@@ -26,6 +28,8 @@ type Props = {
   semPlano: boolean;
   /** A semana do núcleo; antes da primeira leitura, só a barra e o título. */
   semana?: Semana_Serialize;
+  /** O lado para onde a pessoa andou: os dias entram deslizando dele. */
+  sentido?: 'antes' | 'depois';
   /** O texto do cartão "Semana reorganizada"; sem ele, o cartão não existe. */
   cartao?: string;
   naoLidas: number;
@@ -53,7 +57,7 @@ type Props = {
 };
 
 /** Tela Semana (docs/design/telas/Semana*.png). Só mostra o que recebe; nada é calculado aqui. */
-export function Semana({ semPlano, semana: s, cartao, naoLidas, hoje, carregarMes, aoIr, aoEstaSemana, aoMontarGrade, aoNavegar, aoEscolherDia, refDoTitulo, aoDesfazer, aoRefazer, aviso, metas, edicao }: Props) {
+export function Semana({ semPlano, semana: s, sentido, cartao, naoLidas, hoje, carregarMes, aoIr, aoEstaSemana, aoMontarGrade, aoNavegar, aoEscolherDia, refDoTitulo, aoDesfazer, aoRefazer, aviso, metas, edicao }: Props) {
   if (semPlano)
     return (
       <Casca larga ativo="Calendário" aoNavegar={aoNavegar} pilulas={[['Plano ainda não criado', InfoIcon]]} naoLidas={0} atalhos={false} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
@@ -125,9 +129,9 @@ export function Semana({ semPlano, semana: s, cartao, naoLidas, hoje, carregarMe
         </div>
       )}
       {s && (
-        <div className={c.grade}>
-          {s.dias.map((d) => (
-            <DiaDaSemana key={d.dia} dia={d} blocos={s.blocos} materias={s.materias} atividades={s.atividades_fixas} trocaveis={s.dias.filter((x) => x.trocavel).map((x) => x.dia)} edicao={edicao} />
+        <div key={s.segunda} className={`${c.grade} ${deslize.deslize}`} data-dias="" data-sentido={sentido}>
+          {s.dias.map((dia) => (
+            <DiaDaSemana key={dia.dia} dia={dia} blocos={s.blocos} materias={s.materias} atividades={s.atividades_fixas} trocaveis={s.dias.filter((x) => x.trocavel).map((x) => x.dia)} edicao={edicao} />
           ))}
         </div>
       )}
@@ -135,18 +139,22 @@ export function Semana({ semPlano, semana: s, cartao, naoLidas, hoje, carregarMe
   );
 }
 
-type PropsDoBanco = Pick<Props, 'semPlano' | 'aoMontarGrade' | 'aoNavegar' | 'aoEscolherDia'> & {
+type PropsDoBanco = Pick<Props, 'semPlano' | 'aoMontarGrade' | 'aoEscolherDia'> & {
+  /** O menu e, com `pedido`, as portas da célula para a Configuração. */
+  aoNavegar: (item: ItemDoMenu, pedido?: Pedido) => void;
   /** A loja do App: a semana e o cartão sobrevivem à ida ao Hoje. */
   loja: LojaDaSemana;
   /** Desfazer ou refazer (menu ou Ctrl+Z): a loja volta, e o App relê o Hoje. */
   voltar: (qual: 'desfazer' | 'refazer') => Promise<void>;
   /** Uma mudança aplicada: o cartão, o toast (se houver), a semana relida e o Hoje relido. */
   reorganizada: (texto: string, toast?: string) => Promise<void>;
+  /** O que outra tela deixou por gravar (o Perfil). */
+  aviso?: string;
 };
 
 /** A Semana de verdade: lida do núcleo, relida quando os dados mudam, com Desfazer e Refazer. */
-export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGrade, aoNavegar, aoEscolherDia }: PropsDoBanco) {
-  const { semana, cartao, toast, erro, focar, versao, menu, troca, focarCelula } = usarSemana(loja);
+export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGrade, aoNavegar, aoEscolherDia, aviso }: PropsDoBanco) {
+  const { semana, sentido, cartao, toast, erro, focar, versao, menu, troca, focarCelula } = usarSemana(loja);
   const titulo = useRef<HTMLHeadingElement>(null);
   // a semana do dia escolhido no Mês chegou: o foco vai para o título "Semana N"
   useEffect(() => {
@@ -163,12 +171,17 @@ export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGr
   usarAtalhosDeHistorico(desfazer, refazer);
   // estável entre renders: um objeto novo reiniciaria o prazo do toast
   const dadosDoToast = useMemo(() => (toast === undefined ? undefined : { texto: toast, aoDesfazer: desfazer }), [toast, desfazer]);
+  const pedir = (pedido: Pedido) => {
+    loja.fecharMenu(); // na volta, a Semana não reabre com ele
+    aoNavegar('Configuração', pedido);
+  };
   const mudarTipo = (tipo: TipoDia) => void loja.mudarTipo(tipo).then((textos) => textos && reorganizada(textos.cartao, textos.toast));
   return (
     <>
       <Semana
         semPlano={semPlano}
         semana={semana}
+        sentido={sentido}
         cartao={cartao}
         naoLidas={0}
         hoje={dataLocal()}
@@ -181,7 +194,7 @@ export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGr
         refDoTitulo={titulo}
         aoDesfazer={desfazer}
         aoRefazer={refazer}
-        aviso={erro}
+        aviso={erro ?? aviso}
         edicao={{
           menu,
           editando: troca?.chave,
@@ -190,6 +203,9 @@ export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGr
           aoAbrir: loja.abrirMenu,
           aoFechar: loja.fecharMenu,
           aoEscolher: loja.escolher,
+          aoNovaMateria: () => pedir({ nova: 'materia' }),
+          // o dia da semana como no núcleo (1 = segunda): a data é lida à meia-noite UTC
+          aoNovaAtividade: (dia, bloco) => pedir({ nova: 'atividade', dia: new Date(dia).getUTCDay() || 7, bloco }),
           aoAbrirDoDia: loja.abrirMenuDoDia,
           aoEscolherTipo: mudarTipo,
           aoTrocar: loja.trocarDias,

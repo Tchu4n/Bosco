@@ -8,9 +8,10 @@ use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
-use crate::modelo::{Agendada, AssuntoId, Bloco, MateriaId, Plano, Tarefa};
+use crate::modelo::{Agendada, AssuntoId, Bloco, MateriaId, Plano, Tarefa, TipoFase};
 use crate::motor;
 use crate::operacoes::Operacao;
+use crate::semana;
 
 /// O que a janela mostra.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -221,8 +222,9 @@ pub fn ficou_de_ontem(plano: &Plano, agora: DateTime) -> Option<FicouDeOntem> {
 /// Cada dia é refeito como o Hoje o mostrava: o encaixe daquele dia com as feitas até ele (as
 /// de depois, de hoje inclusive, não mudam o passado) e com as abertas dos dias anteriores da
 /// conta presas onde estavam, para a fila não voltar a pôr a mesma parte no dia seguinte.
-/// Aberta é a tarefa do dia, agendadas incluídas, cuja parte não foi feita em data nenhuma.
-fn abertas(plano: &Plano, hoje: Date) -> Vec<Tarefa> {
+/// Aberta é a tarefa do dia, agendadas incluídas, cuja parte não foi feita em data nenhuma; a de
+/// matéria apagada não conta.
+pub(crate) fn abertas(plano: &Plano, hoje: Date) -> Vec<Tarefa> {
     let Ok(ontem) = hoje.yesterday() else {
         return Vec::new();
     };
@@ -273,6 +275,14 @@ fn abertas(plano: &Plano, hoje: Date) -> Vec<Tarefa> {
                 .filter(|t| t.dia == dia && !feitas.contains(&(t.assunto, t.parte))),
         );
     }
+    // só no fim: durante a conta, ela segura os dias em que estava
+    let assuntos = motor::assuntos(plano);
+    abertas.retain(|t| {
+        let materia = assuntos.get(&t.assunto).map(|a| a.materia);
+        materia
+            .and_then(|m| plano.materias.get(&m))
+            .is_none_or(|m| m.apagada.is_none())
+    });
     abertas
 }
 
@@ -290,9 +300,10 @@ fn tempo_livre(plano: &Plano, agora: DateTime) -> Option<(Date, u8)> {
 }
 
 /// O tempo livre da semana do próximo tempo livre, em ordem: os blocos liberados pelo tempo
-/// livre, de `agora` até a data limite e sem os blocos de hoje que já acabaram, e o primeiro
-/// bloco de cada dia que não é de estudo (`motor::dia_de_estudo`, depois das trocas) nem especial
-/// (hoje, o primeiro que não acabou). Vazio se não há nenhum até a data limite.
+/// livre e os de matéria trocados por Livre (`motor::livres_escolhidos`), de `agora` até a data
+/// limite e sem os blocos de hoje que já acabaram, e o primeiro bloco de cada dia que não é de
+/// estudo (`motor::dia_de_estudo`, depois das trocas), nem especial, nem de fase Só simulados ou
+/// Folga (hoje, o primeiro que não acabou). Vazio se não há nenhum até a data limite.
 fn tempo_livre_da_semana(plano: &Plano, agora: DateTime) -> Vec<(Date, u8)> {
     let hoje = agora.date();
     let desde = hoje.max(plano.inicio);
@@ -308,6 +319,7 @@ fn tempo_livre_da_semana(plano: &Plano, agora: DateTime) -> Vec<(Date, u8)> {
     while segunda <= plano.limite {
         let mut livres: Vec<(Date, u8)> = motor::livres_da_semana(plano, segunda)
             .into_iter()
+            .chain(motor::livres_escolhidos(plano, segunda))
             .filter(serve)
             .collect();
         livres.extend(
@@ -315,7 +327,9 @@ fn tempo_livre_da_semana(plano: &Plano, agora: DateTime) -> Vec<(Date, u8)> {
                 .series(1.day())
                 .take(7)
                 .filter(|dia| {
-                    !motor::dia_de_estudo(plano, *dia) && motor::dia_especial(plano, *dia).is_none()
+                    !motor::dia_de_estudo(plano, *dia)
+                        && motor::dia_especial(plano, *dia).is_none()
+                        && semana::fase_de(plano, *dia).is_none_or(|f| f.tipo == TipoFase::Conteudo)
                 })
                 .filter_map(|dia| (0..n).map(|b| (dia, b)).find(serve)),
         );

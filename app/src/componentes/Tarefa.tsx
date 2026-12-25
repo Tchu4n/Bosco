@@ -13,7 +13,7 @@ export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro, 
     <Paper
       className={[c.tarefa, estado === 'feita' ? undefined : a.adesivo].filter(Boolean).join(' ')}
       data-estado={estado}
-      style={atual ? { '--cor-materia': materia.cor, '--cor-texto-materia': materia.corTexto } : undefined}
+      style={atual && materia ? { '--cor-materia': materia.cor, '--cor-texto-materia': materia.corTexto } : undefined}
     >
       <Checkbox
         className={c.caixa}
@@ -23,7 +23,7 @@ export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro, 
         onChange={aoAlternar}
         readOnly={!aoAlternar}
         icon={({ className }) => <CheckIcon className={className} />}
-        aria-label={`${titulo}, ${materia.nome}`}
+        aria-label={`${titulo}, ${materia?.nome ?? detalhe.toLowerCase()}`}
         vars={() => ({
           root: {
             '--checkbox-size': '28px',
@@ -34,6 +34,7 @@ export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro, 
       />
       <div className={c.textos}>
         <div className={c.linha}>
+          {!materia && <Selo Icone={TimerIcon} cor="var(--selo-cronometro)" tamanho={22} />}
           {estado === 'atrasada' && <Selo Icone={PersonSimpleRunIcon} cor="var(--atrasada-selo)" tamanho={22} />}
           {atual && (
             <span className={c.atual}>
@@ -48,24 +49,26 @@ export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro, 
         </div>
         <Text className={c.detalhe}>{detalhe}</Text>
       </div>
-      <Badge
-        className={c.materia}
-        leftSection={<materia.Icone size={18} />}
-        vars={() => ({
-          root: {
-            '--badge-bg': atual ? 'var(--fundo-superficie)' : materia.cor,
-            // na Atual o selo é claro: o texto é a cor da matéria escurecida (Física, azul claro, lê escuro; Matemática segue roxa)
-            '--badge-color': atual ? 'color-mix(in srgb, var(--cor-materia) 40%, var(--texto-primario))' : materia.corTexto,
-            '--badge-bd': '0 solid transparent',
-            '--badge-height': '27px',
-            '--badge-padding-x': '8px',
-            '--badge-section-margin': '5px',
-            '--badge-fz': '13px',
-          },
-        })}
-      >
-        {materia.nome}
-      </Badge>
+      {materia && (
+        <Badge
+          className={c.materia}
+          leftSection={<materia.Icone size={18} />}
+          vars={() => ({
+            root: {
+              '--badge-bg': atual ? 'var(--fundo-superficie)' : materia.cor,
+              // na Atual o selo é claro: o texto é a cor da matéria escurecida (Física, azul claro, lê escuro; Matemática segue roxa)
+              '--badge-color': atual ? 'color-mix(in srgb, var(--cor-materia) 40%, var(--texto-primario))' : materia.corTexto,
+              '--badge-bd': '0 solid transparent',
+              '--badge-height': '27px',
+              '--badge-padding-x': '8px',
+              '--badge-section-margin': '5px',
+              '--badge-fz': '13px',
+            },
+          })}
+        >
+          {materia.nome}
+        </Badge>
+      )}
       {duracao && <Text className={c.duracao}>{duracao}</Text>}
     </Paper>
   );

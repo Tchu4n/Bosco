@@ -73,6 +73,8 @@ export type EstadoDaSemana = {
   /** O dia (AAAA-MM-DD) cuja semana está na tela. */
   dia: string;
   semana?: Semana_Serialize;
+  /** O lado para onde a pessoa andou na tela aberta; quem chega de outra tela ou pelo Mês não tem. */
+  sentido?: 'antes' | 'depois';
   /** O texto do cartão "Semana reorganizada": a última mudança feita nesta sessão. */
   cartao?: string;
   /** O toast com Desfazer da última mudança; sai com o cartão, no prazo, ou quando o Desfazer já não seria dela. */
@@ -116,6 +118,8 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
     alvo = dia;
     // desliga antes de ler: cada pedido de foco liga de novo, e a tela vê a mudança
     if (estado.focar) mudar({ focar: false });
+    // já, e não com a resposta: a tela monta com a semana de antes, que deslizaria ao abrir
+    if (focar && estado.sentido) mudar({ sentido: undefined });
     // quem chega pelo menu ou pelo Mês pode ter gravado outra coisa no Hoje: o Desfazer do toast seria dela
     if (focar && estado.toast !== undefined) mudar({ toast: undefined });
     lendo++;
@@ -126,8 +130,10 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
       chave = chaveDeLeitura(versao, agora);
       const semana = await c.semana(dia, agora);
       // o menu e o pedido de foco são da semana que estava na tela; a releitura da mesma semana os mantém
-      const outra = semana.segunda !== estado.semana?.segunda;
-      if (dia === alvo) mudar({ dia, semana, versao, erro: undefined, focar, ...(outra && { menu: undefined, focarCelula: undefined }) });
+      const antes = estado.semana?.segunda;
+      const outra = semana.segunda !== antes;
+      const sentido = focar || !antes ? undefined : semana.segunda > antes ? 'depois' : 'antes';
+      if (dia === alvo) mudar({ dia, semana, versao, erro: undefined, focar, ...(outra && { sentido, menu: undefined, focarCelula: undefined }) });
     } catch (e) {
       chave = undefined; // a próxima consulta tenta de novo
       if (dia === alvo) mudar({ erro: mensagem(e) });

@@ -26,12 +26,94 @@
   font-size: var(--mantine-font-size-xs);
   color: var(--texto-secundario);
 }
+/* como o `.ontemInfo[data-velho]` do efeito */
+.dica[data-velho] {
+  opacity: 0.55;
+}
 
 .rodape {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
   margin-top: 4px;
+}
+
+/* "Apagar assunto" fica do lado oposto ao de salvar. */
+.rodape > .apagar {
+  margin-right: auto;
+}
+
+.duas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+/* Só nas janelas da fila: a prévia cinza do design. */
+.ontemCorpoJanela .previaLinha {
+  background: var(--fundo-app);
+}
+
+/* Em 1280 × 720 a janela rola: o título e o rodapé ficam, com fundo, por cima do que passa. */
+.ontemTopo.topoFixo {
+  background: var(--fundo-superficie);
+}
+
+.rodape.rodapeFixo {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: -4px 0 -24px;
+  padding: 8px 0 24px;
+  background: var(--fundo-superficie);
+}
+
+/* dois seletores: o `.ontemInfo` é do "Ficou de ontem", que tem 64 de altura */
+.efeito .ontemInfo {
+  min-height: 46px;
+  margin-top: 0;
+}
+
+.efeito .ontemInfo[data-vazio] {
+  visibility: hidden;
+}
+
+.efeito .ontemInfo[data-velho] {
+  opacity: 0.55;
+}
+
+.efeitoFrase {
+  font-size: var(--mantine-font-size-md);
+  font-weight: 700;
+}
+
+.efeito .ontemInfo .efeitoFrase {
+  color: var(--info-cor);
+}
+
+.efeito .ontemInfo[data-excede] {
+  border-color: var(--alerta-cor);
+  background: var(--alerta-fundo);
+}
+
+.efeito .ontemInfo[data-excede] :global(.mantine-Alert-icon) {
+  color: var(--alerta-cor);
+}
+
+.efeito .ontemInfo[data-excede] .efeitoFrase {
+  color: var(--texto-primario);
+}
+
+/* por último: empata com a regra de cima e tem de ganhar */
+.efeito .ontemInfo .efeitoFrase[data-vermelha] {
+  color: var(--alerta-cor);
+}
+
+.previaBlocos {
+  margin-left: auto;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--texto-secundario);
 }
 
 .previa {

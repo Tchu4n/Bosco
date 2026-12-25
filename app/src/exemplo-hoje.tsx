@@ -3,6 +3,7 @@
 // `?situacao=DiaLivre` (ou AntesDoInicio, DepoisDoLimite, SoSimulados) mostra o dia sem blocos.
 // `?ficou`: abre com o "Ficou de ontem" e uma tarefa arrastada da Manhã; responder a janela tira o arrasto.
 // `?ficoufalha`: o comando do "Ficou de ontem" falha.
+// `__iaDesfaz()`: a IA desfaz a resposta com a página aberta; a pergunta volta a valer e o núcleo recusa a fila.
 const ficouFalha = new URLSearchParams(window.location.search).has('ficoufalha');
 import '@mantine/core/styles.css';
 import './tema/variaveis.css';
@@ -13,7 +14,7 @@ import { mockIPC } from '@tauri-apps/api/mocks';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import type { Arrasto, BlocoDoDia, FicouDeOntem_Serialize, Hoje, Situacao, TarefaDeHoje } from './bindings';
+import type { Arrasto, BlocoDoDia, FicouDeOntem_Serialize, Hoje, MudancaNaFila_Serialize, Situacao, TarefaDeHoje } from './bindings';
 import { tema, variaveisMantine } from './tema/mantine';
 import { HojeDoBanco } from './telas/HojeDoBanco';
 import { usarHoje } from './telas/hoje-do-banco';
@@ -26,10 +27,16 @@ janela.__chamadas = [];
 // `desfazer` e `refazer` percorrem, como o de verdade.
 const situacao = (new URLSearchParams(window.location.search).get('situacao') ?? 'DiaDeEstudo') as Situacao;
 const feitas = new Set<number>([1]);
+// o Treino (atividade fixa da Noite) entra no mesmo histórico, com o número 0
+const TREINO = 0;
 let versao = 0;
 // `?lento` atrasa a gravação; `__gravarFora()` imita a IA gravando de outra conexão (a versão muda).
 const lento = new URLSearchParams(window.location.search).has('lento');
 (window as unknown as { __gravarFora: () => void }).__gravarFora = () => void versao++;
+(window as unknown as { __iaDesfaz: () => void }).__iaDesfaz = () => {
+  ficouAberto = true;
+  versao++;
+};
 // Os assuntos de Física que a pessoa criou ou colou; como no núcleo, gravar não muda `versao_dados`.
 const novos: string[] = [];
 const desfeitos: [number, boolean][] = [];
@@ -55,7 +62,7 @@ const dia = (): Hoje => {
   const manha = [t(1, 'Razão e proporção', 'Matemática', 'materia/mat'), t(2, 'Porcentagem', 'Matemática', 'materia/mat'), t(3, 'Leitura livre', 'Antiga', '')];
   const atual = manha.find((x) => !x.feita);
   if (atual) atual.estado = 'Atual';
-  const bloco = (nome: string, inicio: string, fim: string, extra: Partial<BlocoDoDia> = {}): BlocoDoDia => ({ nome, inicio, fim, agora: false, tarefas: [], sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0, ...extra });
+  const bloco = (nome: string, inicio: string, fim: string, extra: Partial<BlocoDoDia> = {}): BlocoDoDia => ({ nome, inicio, fim, agora: false, tarefas: [], atividade: null, sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0, ...extra });
   return {
     situacao,
     inicio_do_plano: null, arrastadas: ficouAberto ? [arrasto] : [], dia_completo: false, nome: '', saudacao: '', mensagem: '',
@@ -65,7 +72,7 @@ const dia = (): Hoje => {
         tarefas: novos.map((nome, i) => ({ ...t(100 + i, nome, 'Física', 'materia/fis'), bloco: 1 })),
         sem_assuntos: novos.length > 0 ? [] : [{ id: 7, nome: 'Física' }],
       }),
-      bloco('Noite', '19:00:00', '21:00:00'),
+      bloco('Noite', '19:00:00', '21:00:00', { atividade: { bloco: 2, nome: 'Treino', minutos: 120, feita: feitas.has(TREINO) } }),
       bloco('Madrugada', '22:00:00', '23:30:00'),
     ],
   };
@@ -93,6 +100,12 @@ mockIPC(async (cmd, args) => {
       return gravar(alvo, true) ?? null;
     case 'desmarcar_feita':
       return gravar(alvo, false) ?? null;
+    case 'marcar_atividade':
+      if (lento) await new Promise((r) => setTimeout(r, 500));
+      if (feitas.has(TREINO)) throw 'atividade_ja_feita'; // como o núcleo
+      return gravar(TREINO, true) ?? null;
+    case 'desmarcar_atividade':
+      return gravar(TREINO, false) ?? null;
     case 'desfazer': {
       const p = historico.pop();
       if (!p) return false;
@@ -107,12 +120,13 @@ mockIPC(async (cmd, args) => {
       passo(p);
       return true;
     }
-    case 'colar_assuntos':
-      novos.push(...String(a.texto).split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== ''));
-      return null;
-    case 'criar_assunto':
-      novos.push(String(a.nome));
-      return null;
+    case 'mudar_fila': {
+      if (ficouAberto) throw 'ontem_sem_resposta'; // como o núcleo, para o assunto que troca as perguntas
+      const { Criar, Importar } = a.mudanca as MudancaNaFila_Serialize;
+      if (Criar) novos.push(Criar.dados.nome);
+      if (Importar) novos.push(...Importar.texto.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== ''));
+      return [];
+    }
     case 'ficou_de_ontem':
       if (ficouFalha) throw 'o banco não pôde ser lido';
       return ficouAberto ? ficou : null;
@@ -122,7 +136,7 @@ mockIPC(async (cmd, args) => {
       const [ano, mes] = [Number(a.ano), Number(a.mes)];
       const n = new Date(ano, mes, 0).getDate();
       const dia = (d: number) => `${ano}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      return { dias: Array.from({ length: n }, (_, i) => ({ dia: dia(i + 1), dourado: i + 1 === 16, hoje: dia(i + 1) === a.hoje, cores: i + 1 === 14 ? ['materia/mat'] : [] })), anterior: false, seguinte: true };
+      return { dias: Array.from({ length: n }, (_, i) => ({ dia: dia(i + 1), dourado: i + 1 === 16, hoje: dia(i + 1) === a.hoje, cores: i + 1 === 14 ? ['materia/mat'] : [] })), anterior: dia(1) > String(a.hoje), seguinte: true };
     }
     case 'bloco_cheio':
       return false;

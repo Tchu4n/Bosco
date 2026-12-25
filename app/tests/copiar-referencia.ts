@@ -16,6 +16,7 @@ export default function copiarReferencia() {
     ['Semana — dois dias trocados.png', 'semana-trocados.png'],
     ['Semana — vazio.png', 'semana-vazio.png'],
     ['Semana — editar, aplicar mudança.png', 'semana-editar.png'],
+    ['Configuração — filas e histórico.png', 'configuracao.png'],
   ]) {
     copyFileSync(new URL(`../../docs/design/telas/${origem}`, import.meta.url), new URL(nome, destino));
   }

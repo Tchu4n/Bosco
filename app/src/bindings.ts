@@ -132,23 +132,23 @@ export const commands = {
 	 */
 	desmarcarFeita: (t: Tarefa, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("desmarcar_feita", { t, agora }, options),
 	/**
-	 * Cria um assunto no fim da fila da matéria.
+	 * Marca a atividade fixa de hoje como feita, num lote da pessoa.
 	 * 
 	 * # Errors
-	 * Matéria que não existe, nome vazio, 0 blocos ou o banco não gravou; nada muda.
+	 * Não é a de hoje, o bloco não tem atividade, já está feita ou o banco não gravou; nada muda.
 	 */
-	criarAssunto: (materia: MateriaId, nome: string, tipo: TipoAssunto, blocos: number, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("criar_assunto", { materia, nome, tipo, blocos, agora }, options),
+	marcarAtividade: (dia: string, bloco: number, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("marcar_atividade", { dia, bloco, agora }, options),
 	/**
-	 * Cria os assuntos de uma lista colada, um por linha, num lote só.
+	 * Desmarca a atividade fixa de hoje, num lote da pessoa.
 	 * 
 	 * # Errors
-	 * Matéria que não existe, lista sem nenhuma linha com texto, 0 blocos ou o banco não gravou;
-	 * nada muda.
+	 * Não é a de hoje, ela não estava feita ou o banco não gravou; nada muda.
 	 */
-	colarAssuntos: (materia: MateriaId, texto: string, tipo: TipoAssunto, blocos: number, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("colar_assuntos", { materia, texto, tipo, blocos, agora }, options),
+	desmarcarAtividade: (dia: string, bloco: number, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("desmarcar_atividade", { dia, bloco, agora }, options),
 	/**
-	 * As linhas de uma lista colada que virariam assuntos (vazias fora, pontas cortadas), para a
-	 * interface contar e mostrar antes de salvar. Só lê; não grava nada.
+	 * As linhas de uma lista colada que virariam assuntos (vazias fora, pontas cortadas e sem a
+	 * contagem do começo, como "Semana 1 —" e "1."), para a interface contar e mostrar antes de
+	 * salvar. Só lê; não grava nada.
 	 */
 	linhasDaLista: (texto: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("linhas_da_lista", { texto }, options),
 	/**
@@ -159,6 +159,69 @@ export const commands = {
 	 * O banco não pôde ser lido.
 	 */
 	versaoDados: (options?: InvokeOptions) => __TAURI_INVOKE<string>("versao_dados", undefined, options),
+	/**
+	 * A tela Configuração com a fila de `materia` (sem ela, a da tarefa atual); `None` sem plano.
+	 * 
+	 * # Errors
+	 * O banco não pôde ser lido.
+	 */
+	configuracao: (materia: MateriaId | null, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<Configuracao_Serialize | null>("configuracao", { materia, agora }, options),
+	/**
+	 * O efeito que a mudança na fila teria; não grava.
+	 * 
+	 * # Errors
+	 * O código (`Erro::tipo`) que a janela traduz: `lote_vazio` quando nada mudaria,
+	 * `assunto_com_parte_feita`, `blocos_abaixo_do_feito`, `ontem_sem_resposta`.
+	 */
+	efeitoNaFila: (mudanca: MudancaNaFila_Deserialize, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<EfeitoNaFila_Serialize[]>("efeito_na_fila", { mudanca, agora }, options),
+	/**
+	 * Grava a mudança na fila num lote da pessoa, montado com o plano relido na mesma transação, e
+	 * devolve o efeito desse lote.
+	 * 
+	 * # Errors
+	 * Os códigos de `efeito_na_fila`, ou a falha do banco; nada muda.
+	 */
+	mudarFila: (mudanca: MudancaNaFila_Deserialize, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<EfeitoNaFila_Serialize[]>("mudar_fila", { mudanca, agora }, options),
+	/**
+	 * Os cartões de perfil, matérias e grade da Configuração; `None` sem plano.
+	 * 
+	 * # Errors
+	 * O banco não pôde ser lido.
+	 */
+	rotina: (agora: string, options?: InvokeOptions) => __TAURI_INVOKE<Rotina_Serialize | null>("rotina", { agora }, options),
+	/**
+	 * O efeito que a mudança no perfil, nas matérias ou na grade teria; não grava.
+	 * 
+	 * # Errors
+	 * O código (`Erro::tipo`) que a tela traduz: `lote_vazio` quando nada mudaria ou a célula não
+	 * valeria em nenhum dia até a data limite (não é falha), `ultima_materia`,
+	 * `ontem_sem_resposta`, `nome_de_atividade_invalido`, os de nome de matéria e os demais de
+	 * `rotina::mudar`.
+	 */
+	efeitoNaRotina: (mudanca: MudancaNaRotina_Deserialize, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<EfeitoNaRotina_Serialize>("efeito_na_rotina", { mudanca, agora }, options),
+	/**
+	 * Grava a mudança num lote da pessoa, montado com o plano relido na mesma transação, e devolve
+	 * o número da matéria criada, se criou uma.
+	 * 
+	 * # Errors
+	 * Os códigos de `efeito_na_rotina`, ou a falha do banco; nada muda.
+	 */
+	mudarRotina: (mudanca: MudancaNaRotina_Deserialize, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<MateriaId | null>("mudar_rotina", { mudanca, agora }, options),
+	/**
+	 * As `quantas` linhas mais novas do Histórico.
+	 * 
+	 * # Errors
+	 * O banco não pôde ser lido.
+	 */
+	historico: (quantas: number, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<Historico_Serialize>("historico", { quantas, agora }, options),
+	/**
+	 * Desfaz só a mudança `lote` do Histórico.
+	 * 
+	 * # Errors
+	 * O código `nao_desfaz` quando ela não pode mais ser desfeita sozinha (a tela relê e mostra o
+	 * motivo na linha), ou a falha do banco; nada muda.
+	 */
+	desfazerLote: (lote: number, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("desfazer_lote", { lote, agora }, options),
 	/**
 	 * Desfaz o último passo do histórico, seja da pessoa ou da IA; `false` se não havia nada.
 	 * 
@@ -251,6 +314,149 @@ export type Aberta_Serialize = {
 	tempo_livre: [string, number] | null,
 };
 
+/**  O que um lote fez, com os nomes da época. */
+export type Acao = Acao_Serialize | Acao_Deserialize;
+
+/**  O que um lote fez, com os nomes da época. */
+export type Acao_Deserialize = "CriouPlano" | ({ CriouAssunto: {
+	nome: string,
+	materia: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ImportouAssuntos: {
+	quantos: number,
+	materia: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ReordenouFila: {
+	materia: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never } | ({ EditouAssunto: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ MudouDeMateria: {
+	nome: string,
+	materia: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ApagouAssunto: {
+	nome: string,
+	materia: string,
+} }) & { ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ Concluiu: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ Desmarcou: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+/**  A atividade fixa marcada no Hoje; `nome` é o dela. */
+({ FezAtividade: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ DesmarcouAtividade: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+/**
+ *  `materia` e `bloco` são os nomes, quando a mudança é de célula; `fase`, o da fase em
+ *  "até o fim da fase".
+ */
+({ MudouGrade: {
+	mudanca: MudancaNaGrade_Deserialize,
+	materia?: string | null,
+	bloco?: string | null,
+	fase?: string | null,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ MudouDia: {
+	dia: string,
+	tipo: TipoDia,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "RespondeuOntem" | ({ PrendeuTarefa: {
+	nome: string,
+	dia: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; ReordenouFila?: never } | ({ CriouMateria: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ EditouMateria: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ApagouMateria: {
+	nome: string,
+} }) & { ApagouAssunto?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+/**
+ *  Uma célula da Grade semanal, sem fim (a do Calendário é `MudouGrade`). `materia` é o nome,
+ *  quando o conteúdo é uma.
+ */
+({ MudouRotina: {
+	/**  O dia da semana como número ISO 8601 (1 = segunda), como em `Celula`. */
+	dia: number,
+	bloco: string,
+	conteudo: Conteudo,
+	materia?: string | null,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+/**  O mesmo conteúdo em mais de uma célula da Grade semanal, em `dias` dias da semana. */
+({ PosNaGrade: {
+	conteudo: Conteudo,
+	materia?: string | null,
+	dias: number,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "MudouPerfil" | 
+/**  O Desfazer, pelo Histórico, de um lote que não era o último. */
+({ Desfez: Acao_Deserialize }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "Outra";
+
+/**  O que um lote fez, com os nomes da época. */
+export type Acao_Serialize = "CriouPlano" | ({ CriouAssunto: {
+	nome: string,
+	materia: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ImportouAssuntos: {
+	quantos: number,
+	materia: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ReordenouFila: {
+	materia: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never } | ({ EditouAssunto: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ MudouDeMateria: {
+	nome: string,
+	materia: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ApagouAssunto: {
+	nome: string,
+	materia: string,
+} }) & { ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ Concluiu: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ Desmarcou: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+/**  A atividade fixa marcada no Hoje; `nome` é o dela. */
+({ FezAtividade: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ DesmarcouAtividade: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+/**
+ *  `materia` e `bloco` são os nomes, quando a mudança é de célula; `fase`, o da fase em
+ *  "até o fim da fase".
+ */
+({ MudouGrade: {
+	mudanca: MudancaNaGrade_Serialize,
+	materia: string | null,
+	bloco: string | null,
+	fase: string | null,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ MudouDia: {
+	dia: string,
+	tipo: TipoDia,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "RespondeuOntem" | ({ PrendeuTarefa: {
+	nome: string,
+	dia: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; ReordenouFila?: never } | ({ CriouMateria: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ EditouMateria: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ApagouMateria: {
+	nome: string,
+} }) & { ApagouAssunto?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+/**
+ *  Uma célula da Grade semanal, sem fim (a do Calendário é `MudouGrade`). `materia` é o nome,
+ *  quando o conteúdo é uma.
+ */
+({ MudouRotina: {
+	/**  O dia da semana como número ISO 8601 (1 = segunda), como em `Celula`. */
+	dia: number,
+	bloco: string,
+	conteudo: Conteudo,
+	materia: string | null,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+/**  O mesmo conteúdo em mais de uma célula da Grade semanal, em `dias` dias da semana. */
+({ PosNaGrade: {
+	conteudo: Conteudo,
+	materia: string | null,
+	dias: number,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "MudouPerfil" | 
+/**  O Desfazer, pelo Histórico, de um lote que não era o último. */
+({ Desfez: Acao_Serialize }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "Outra";
+
 /**  Até quando uma mudança feita na Semana vale (D1). */
 export type Alcance = "SoEstaSemana" | "DaquiPraFrente" | "AteOFimDaFase";
 
@@ -272,6 +478,35 @@ export type Arrasto = {
 };
 
 export type AssuntoId = number;
+
+/**  Até quando uma `MudancaNaGrade` vale (decisão D1 do plano 4). */
+export type Ate = 
+/**  Só até este dia (o próprio dia, ou o mais tarde dos dois de uma troca). */
+({ Dia: string }) & { FimDaFase?: never } | 
+/**
+ *  Até o fim da fase que começa em `inicio`; `fim` é a data de fim que ela tinha quando a
+ *  mudança foi gravada, e vale quando nenhuma fase começa mais em `inicio`.
+ */
+({ FimDaFase: {
+	inicio: string,
+	fim: string,
+} }) & { Dia?: never } | 
+/**  Sem fim: vale até a data limite e também na projeção depois dela. */
+"Sempre";
+
+/**
+ *  A atividade fixa de um bloco de hoje (D11 do plano 6). Não é tarefa: não arrasta, não é a
+ *  Atual e não conta para o dourado.
+ */
+export type AtividadeDeHoje = {
+	/**  O número do bloco no plano: num dia só com algumas coisas, `Hoje.blocos` pula os vazios. */
+	bloco: number,
+	nome: string,
+	minutos: number,
+	feita: boolean,
+};
+
+export type Autor = "Pessoa" | "IaMcp";
 
 export type AvisoRascunho = 
 /**  O plano tem menos de 4 semanas (arredondado para baixo). */
@@ -300,6 +535,8 @@ export type BlocoDoDia_Deserialize = {
 	/**  A hora de `agora` está dentro de [início, fim). */
 	agora: boolean,
 	tarefas: TarefaDeHoje_Deserialize[],
+	/**  A marcada hoje neste bloco; senão, num dia de estudo, a da grade. */
+	atividade?: AtividadeDeHoje | null,
 	/**  As matérias que a grade põe neste bloco hoje e que não têm nada a encaixar. */
 	sem_assuntos: MateriaSemAssuntos[],
 	/**  O começo do bloco, quando ele tem uma Atual: a pílula dela conta desde aí (D5). */
@@ -317,6 +554,8 @@ export type BlocoDoDia_Serialize = {
 	/**  A hora de `agora` está dentro de [início, fim). */
 	agora: boolean,
 	tarefas: TarefaDeHoje_Serialize[],
+	/**  A marcada hoje neste bloco; senão, num dia de estudo, a da grade. */
+	atividade: AtividadeDeHoje | null,
 	/**  As matérias que a grade põe neste bloco hoje e que não têm nada a encaixar. */
 	sem_assuntos: MateriaSemAssuntos[],
 	/**  O começo do bloco, quando ele tem uma Atual: a pílula dela conta desde aí (D5). */
@@ -327,6 +566,26 @@ export type BlocoDoDia_Serialize = {
 };
 
 export type Celula = Celula_Serialize | Celula_Deserialize;
+
+export type CelulaDaRotina = CelulaDaRotina_Serialize | CelulaDaRotina_Deserialize;
+
+export type CelulaDaRotina_Deserialize = {
+	dia: number,
+	bloco: number,
+	conteudo: Conteudo,
+	de_estudo: boolean,
+	/**  Há data, até a data limite, para uma mudança nela começar (D4). */
+	abre: boolean,
+};
+
+export type CelulaDaRotina_Serialize = {
+	dia: number,
+	bloco: number,
+	conteudo: Conteudo,
+	de_estudo: boolean,
+	/**  Há data, até a data limite, para uma mudança nela começar (D4). */
+	abre: boolean,
+};
 
 export type CelulaDaSemana = {
 	bloco: number,
@@ -395,8 +654,43 @@ export type Conferencia_Serialize = {
 	materias_com_erro: ([number, string])[],
 };
 
+export type Configuracao = Configuracao_Serialize | Configuracao_Deserialize;
+
+export type Configuracao_Deserialize = {
+	/**  O nome do plano. */
+	nome: string,
+	inicio: string,
+	reta_final?: string | null,
+	limite: string,
+	materias: MateriaDaFila[],
+	/**  A matéria das `linhas`. */
+	materia: MateriaId,
+	/**  Os concluídos, pela data em que terminaram, e depois os abertos, na ordem da fila. */
+	linhas: LinhaDaFila[],
+};
+
+export type Configuracao_Serialize = {
+	/**  O nome do plano. */
+	nome: string,
+	inicio: string,
+	reta_final: string | null,
+	limite: string,
+	materias: MateriaDaFila[],
+	/**  A matéria das `linhas`. */
+	materia: MateriaId,
+	/**  Os concluídos, pela data em que terminaram, e depois os abertos, na ordem da fila. */
+	linhas: LinhaDaFila[],
+};
+
 /**  O que uma célula (dia × bloco) da grade semanal recebe. */
 export type Conteudo = ({ Materia: MateriaId }) & { AtividadeFixa?: never } | "Revisao" | "Simulado" | ({ AtividadeFixa: string }) & { Materia?: never } | "Livre";
+
+export type DadosDoAssunto = {
+	nome: string,
+	materia: MateriaId,
+	tipo: TipoAssunto,
+	blocos: number,
+};
 
 /**  Para onde a tarefa aberta vai. */
 export type Destino = "TempoLivre" | { Dia: {
@@ -459,6 +753,71 @@ export type DiaDoMes = {
  *  Semana, de antes para depois da mudança.
  */
 export type Efeito = Efeito_Serialize | Efeito_Deserialize;
+
+/**  O que a mudança faz com a data em que uma matéria termina. */
+export type EfeitoNaFila = EfeitoNaFila_Serialize | EfeitoNaFila_Deserialize;
+
+/**  O que a mudança faz com a data em que uma matéria termina. */
+export type EfeitoNaFila_Deserialize = {
+	materia: MateriaId,
+	nome: string,
+	antes?: string | null,
+	termina?: string | null,
+	/**  Não sobrou nenhum assunto aberto. */
+	vazia: boolean,
+	evento: EventoRelevante,
+	/**
+	 *  Não cabe: termina depois do evento, e mais tarde do que antes ou sem ter data antes; ou
+	 *  tinha data e deixa de terminar.
+	 */
+	vermelho: boolean,
+};
+
+/**  O que a mudança faz com a data em que uma matéria termina. */
+export type EfeitoNaFila_Serialize = {
+	materia: MateriaId,
+	nome: string,
+	antes: string | null,
+	termina: string | null,
+	/**  Não sobrou nenhum assunto aberto. */
+	vazia: boolean,
+	evento: EventoRelevante,
+	/**
+	 *  Não cabe: termina depois do evento, e mais tarde do que antes ou sem ter data antes; ou
+	 *  tinha data e deixa de terminar.
+	 */
+	vermelho: boolean,
+};
+
+export type EfeitoNaRotina = EfeitoNaRotina_Serialize | EfeitoNaRotina_Deserialize;
+
+export type EfeitoNaRotina_Deserialize = {
+	/**  O dia em que a grade nova começa: a primeira das células, na atividade em vários dias. */
+	desde?: string | null,
+	/**  As matérias cuja data em que terminam mudou, como na fila. */
+	efeitos: EfeitoNaFila_Deserialize[],
+	/**  As mudanças com fim, feitas no Calendário, que continuam por cima da grade nova. */
+	continuam: TrocaQueContinua_Deserialize[],
+	/**  Quando o plano termina: a última data entre as matérias com assunto aberto (D6). */
+	termina_antes?: string | null,
+	termina?: string | null,
+	/**  Só ao apagar uma matéria. */
+	saem?: OQueSai | null,
+};
+
+export type EfeitoNaRotina_Serialize = {
+	/**  O dia em que a grade nova começa: a primeira das células, na atividade em vários dias. */
+	desde: string | null,
+	/**  As matérias cuja data em que terminam mudou, como na fila. */
+	efeitos: EfeitoNaFila_Serialize[],
+	/**  As mudanças com fim, feitas no Calendário, que continuam por cima da grade nova. */
+	continuam: TrocaQueContinua_Serialize[],
+	/**  Quando o plano termina: a última data entre as matérias com assunto aberto (D6). */
+	termina_antes: string | null,
+	termina: string | null,
+	/**  Só ao apagar uma matéria. */
+	saem: OQueSai | null,
+};
 
 /**
  *  Quanto a previsão de uma matéria muda de um plano para outro (`comparar_previsoes`): no
@@ -608,13 +967,55 @@ export type FicouDeOntem_Serialize = {
 	limite: string,
 };
 
+export type FimDoPlano = FimDoPlano_Serialize | FimDoPlano_Deserialize;
+
+export type FimDoPlano_Deserialize = {
+	evento: EventoRelevante,
+	/**  O último dia que recebe assunto antes do `evento`. */
+	ultimo_dia: string,
+	/**  Como `EfeitoNaRotina::termina`. */
+	termina?: string | null,
+	/**  `termina - ultimo_dia`: negativo é antes, positivo é depois; 0 sem `termina`. */
+	dias: number,
+	passam: string[],
+	/**  As matérias com assunto aberto que não têm data para terminar. */
+	nao_terminam: string[],
+};
+
+export type FimDoPlano_Serialize = {
+	evento: EventoRelevante,
+	/**  O último dia que recebe assunto antes do `evento`. */
+	ultimo_dia: string,
+	/**  Como `EfeitoNaRotina::termina`. */
+	termina: string | null,
+	/**  `termina - ultimo_dia`: negativo é antes, positivo é depois; 0 sem `termina`. */
+	dias: number,
+	passam: string[],
+	/**  As matérias com assunto aberto que não têm data para terminar. */
+	nao_terminam: string[],
+};
+
+export type Historico = Historico_Serialize | Historico_Deserialize;
+
+export type Historico_Deserialize = {
+	/**  Da mais nova para a mais velha. */
+	linhas: LinhaDoHistorico_Deserialize[],
+	tem_mais: boolean,
+};
+
+export type Historico_Serialize = {
+	/**  Da mais nova para a mais velha. */
+	linhas: LinhaDoHistorico_Serialize[],
+	tem_mais: boolean,
+};
+
 export type Hoje = Hoje_Serialize | Hoje_Deserialize;
 
 export type Hoje_Deserialize = {
 	situacao: Situacao,
 	/**
 	 *  Vazio fora de `DiaDeEstudo`, salvo num dia de `Folga` ou `Simulado`, que traz os blocos
-	 *  com feitas ou com presas.
+	 *  com feitas, presas ou atividade marcada.
 	 */
 	blocos: BlocoDoDia_Deserialize[],
 	/**  O primeiro dia do plano; `None` sem plano. */
@@ -638,7 +1039,7 @@ export type Hoje_Serialize = {
 	situacao: Situacao,
 	/**
 	 *  Vazio fora de `DiaDeEstudo`, salvo num dia de `Folga` ou `Simulado`, que traz os blocos
-	 *  com feitas ou com presas.
+	 *  com feitas, presas ou atividade marcada.
 	 */
 	blocos: BlocoDoDia_Serialize[],
 	/**  O primeiro dia do plano; `None` sem plano. */
@@ -656,6 +1057,122 @@ export type Hoje_Serialize = {
 	 *  de estudo e quando não há nada a dizer.
 	 */
 	mensagem: string,
+};
+
+/**  Por que o lote não pode ser desfeito sozinho. */
+export type Impedimento = "AssuntoMudou" | 
+/**  O vizinho de antes saiu do lugar: não se sabe mais para onde o assunto voltaria. */
+"FilaMudou" | 
+/**  `quantos` dos `de` assuntos criados já têm parte feita. */
+{ ParteFeita: {
+	quantos: number,
+	de: number,
+} } | "TarefaMudou" | "DiaMudou" | "GradeMudou" | "JaPassou" | 
+/**  Só valia para um bloco de hoje, que já começou com tarefa. */
+"BlocoComecou" | "JaDesfeita" | "CriouOPlano" | "MateriaMudou" | 
+/**  A matéria criada já tem assunto ou bloco, ou é a única que sobrou. */
+"MateriaEmUso" | 
+/**  A linha é de assunto ou tarefa de matéria apagada, ou poria a apagada de volta na grade. */
+"MateriaApagada" | 
+/**  O nome da matéria que voltaria já é de outra. */
+"NomeDeMateriaRepetido" | "PerfilMudou";
+
+export type LinhaDaFila = {
+	assunto: AssuntoId,
+	nome: string,
+	tipo: TipoAssunto,
+	blocos: number,
+	situacao: SituacaoNaFila,
+	/**  O menor número de blocos que o assunto aceita: a última parte feita, ou 1. */
+	minimo_de_blocos: number,
+	/**  Sem parte feita: pode mudar de lugar e de matéria, e ser apagado. */
+	solto: boolean,
+};
+
+export type LinhaDoHistorico = LinhaDoHistorico_Serialize | LinhaDoHistorico_Deserialize;
+
+export type LinhaDoHistorico_Deserialize = {
+	/**  O número do lote; `u32` porque o specta não exporta `u64` sem perda. */
+	lote: number,
+	autor: Autor,
+	/**  O instante gravado, em UTC (RFC 3339); a tela converte para a hora do computador. */
+	quando: string,
+	acao: Acao_Deserialize,
+	impedimento?: Impedimento | null,
+};
+
+export type LinhaDoHistorico_Serialize = {
+	/**  O número do lote; `u32` porque o specta não exporta `u64` sem perda. */
+	lote: number,
+	autor: Autor,
+	/**  O instante gravado, em UTC (RFC 3339); a tela converte para a hora do computador. */
+	quando: string,
+	acao: Acao_Serialize,
+	impedimento: Impedimento | null,
+};
+
+/**  Onde o assunto entra, entre os abertos da fila. */
+export type Lugar = 
+/**  Antes do primeiro aberto. */
+"Comeco" | "Fim" | 
+/**  Logo depois de um aberto da mesma matéria. */
+{ DepoisDe: AssuntoId };
+
+/**  Uma célula da grade semanal. */
+export type LugarNaGrade = LugarNaGrade_Serialize | LugarNaGrade_Deserialize;
+
+/**  Uma célula da grade semanal. */
+export type LugarNaGrade_Deserialize = {
+	/**  O dia da semana como número ISO 8601 (1 = segunda), como em `Celula`. */
+	dia: number,
+	bloco: number,
+};
+
+/**  Uma célula da grade semanal. */
+export type LugarNaGrade_Serialize = {
+	/**  O dia da semana como número ISO 8601 (1 = segunda), como em `Celula`. */
+	dia: number,
+	bloco: number,
+};
+
+export type MateriaDaFila = {
+	id: MateriaId,
+	nome: string,
+	icone: string,
+	/**  Token de cor como gravado (`materia/mat`). */
+	cor: string,
+};
+
+export type MateriaDaRotina = MateriaDaRotina_Serialize | MateriaDaRotina_Deserialize;
+
+export type MateriaDaRotina_Deserialize = {
+	id: MateriaId,
+	nome: string,
+	icone: string,
+	cor: string,
+	/**  As células dela na `tabela`. */
+	blocos_por_semana: number,
+	/**  Sem assunto com parte a fazer. */
+	sem_assuntos: boolean,
+	termina?: string | null,
+	/**  Termina depois do `FimDoPlano::ultimo_dia`. */
+	passa: boolean,
+	pode_apagar: boolean,
+};
+
+export type MateriaDaRotina_Serialize = {
+	id: MateriaId,
+	nome: string,
+	icone: string,
+	cor: string,
+	/**  As células dela na `tabela`. */
+	blocos_por_semana: number,
+	/**  Sem assunto com parte a fazer. */
+	sem_assuntos: boolean,
+	termina: string | null,
+	/**  Termina depois do `FimDoPlano::ultimo_dia`. */
+	passa: boolean,
+	pode_apagar: boolean,
 };
 
 export type MateriaDaSemana = {
@@ -733,6 +1250,131 @@ export type Mes = {
 /**  Com o que o plano começa: a grade, as fases e as matérias do ENEM, ou nada. */
 export type Modelo = "Enem" | "DoZero";
 
+export type MudancaNaFila = MudancaNaFila_Serialize | MudancaNaFila_Deserialize;
+
+export type MudancaNaFila_Deserialize = ({ Mover: {
+	assunto: AssuntoId,
+	lugar: Lugar,
+} }) & { Apagar?: never; Criar?: never; Editar?: never; Importar?: never } | ({ Criar: {
+	dados: DadosDoAssunto,
+	lugar: Lugar,
+} }) & { Apagar?: never; Editar?: never; Importar?: never; Mover?: never } | 
+/**  Sem `lugar`, fica onde está (ou no fim, se mudou de matéria). */
+({ Editar: {
+	assunto: AssuntoId,
+	dados: DadosDoAssunto,
+	lugar?: Lugar | null,
+} }) & { Apagar?: never; Criar?: never; Importar?: never; Mover?: never } | ({ Apagar: {
+	assunto: AssuntoId,
+} }) & { Criar?: never; Editar?: never; Importar?: never; Mover?: never } | 
+/**  Uma lista colada, um assunto por linha. */
+({ Importar: {
+	materia: MateriaId,
+	texto: string,
+	blocos: number,
+	lugar: Lugar,
+} }) & { Apagar?: never; Criar?: never; Editar?: never; Mover?: never };
+
+export type MudancaNaFila_Serialize = ({ Mover: {
+	assunto: AssuntoId,
+	lugar: Lugar,
+} }) & { Apagar?: never; Criar?: never; Editar?: never; Importar?: never } | ({ Criar: {
+	dados: DadosDoAssunto,
+	lugar: Lugar,
+} }) & { Apagar?: never; Editar?: never; Importar?: never; Mover?: never } | 
+/**  Sem `lugar`, fica onde está (ou no fim, se mudou de matéria). */
+({ Editar: {
+	assunto: AssuntoId,
+	dados: DadosDoAssunto,
+	lugar: Lugar | null,
+} }) & { Apagar?: never; Criar?: never; Importar?: never; Mover?: never } | ({ Apagar: {
+	assunto: AssuntoId,
+} }) & { Criar?: never; Editar?: never; Importar?: never; Mover?: never } | 
+/**  Uma lista colada, um assunto por linha. */
+({ Importar: {
+	materia: MateriaId,
+	texto: string,
+	blocos: number,
+	lugar: Lugar,
+} }) & { Apagar?: never; Criar?: never; Editar?: never; Mover?: never };
+
+/**  Uma regra por cima da grade da fase, guardada na ordem em que foi gravada; vale a última. */
+export type MudancaNaGrade = MudancaNaGrade_Serialize | MudancaNaGrade_Deserialize;
+
+/**  Uma regra por cima da grade da fase, guardada na ordem em que foi gravada; vale a última. */
+export type MudancaNaGrade_Deserialize = 
+/**  Neste bloco, nos dias da semana iguais ao de `desde`, vale este conteúdo. */
+({ Celula: {
+	desde: string,
+	ate: Ate,
+	bloco: number,
+	conteudo: Conteudo,
+} }) & { Troca?: never } | 
+/**  Cada um dos dois dias da semana recebe o que o outro teria, na mesma semana. */
+({ Troca: {
+	desde: string,
+	ate: Ate,
+	/**  O dia da semana como número ISO 8601 (1 = segunda), como em `Celula`. */
+	a: number,
+	b: number,
+} }) & { Celula?: never };
+
+/**  Uma regra por cima da grade da fase, guardada na ordem em que foi gravada; vale a última. */
+export type MudancaNaGrade_Serialize = 
+/**  Neste bloco, nos dias da semana iguais ao de `desde`, vale este conteúdo. */
+({ Celula: {
+	desde: string,
+	ate: Ate,
+	bloco: number,
+	conteudo: Conteudo,
+} }) & { Troca?: never } | 
+/**  Cada um dos dois dias da semana recebe o que o outro teria, na mesma semana. */
+({ Troca: {
+	desde: string,
+	ate: Ate,
+	/**  O dia da semana como número ISO 8601 (1 = segunda), como em `Celula`. */
+	a: number,
+	b: number,
+} }) & { Celula?: never };
+
+export type MudancaNaRotina = MudancaNaRotina_Serialize | MudancaNaRotina_Deserialize;
+
+export type MudancaNaRotina_Deserialize = ({ Perfil: Perfil_Deserialize }) & { ApagarMateria?: never; CriarMateria?: never; EditarMateria?: never; Grade?: never } | ({ CriarMateria: {
+	nome: string,
+	icone: string,
+	cor: string,
+} }) & { ApagarMateria?: never; EditarMateria?: never; Grade?: never; Perfil?: never } | ({ EditarMateria: {
+	id: MateriaId,
+	nome: string,
+	icone: string,
+	cor: string,
+} }) & { ApagarMateria?: never; CriarMateria?: never; Grade?: never; Perfil?: never } | ({ ApagarMateria: {
+	id: MateriaId,
+} }) & { CriarMateria?: never; EditarMateria?: never; Grade?: never; Perfil?: never } | 
+/**  Toda semana, sem fim: as células passam a ter este conteúdo. */
+({ Grade: {
+	celulas: LugarNaGrade_Deserialize[],
+	conteudo: Conteudo,
+} }) & { ApagarMateria?: never; CriarMateria?: never; EditarMateria?: never; Perfil?: never };
+
+export type MudancaNaRotina_Serialize = ({ Perfil: Perfil_Serialize }) & { ApagarMateria?: never; CriarMateria?: never; EditarMateria?: never; Grade?: never } | ({ CriarMateria: {
+	nome: string,
+	icone: string,
+	cor: string,
+} }) & { ApagarMateria?: never; EditarMateria?: never; Grade?: never; Perfil?: never } | ({ EditarMateria: {
+	id: MateriaId,
+	nome: string,
+	icone: string,
+	cor: string,
+} }) & { ApagarMateria?: never; CriarMateria?: never; Grade?: never; Perfil?: never } | ({ ApagarMateria: {
+	id: MateriaId,
+} }) & { CriarMateria?: never; EditarMateria?: never; Grade?: never; Perfil?: never } | 
+/**  Toda semana, sem fim: as células passam a ter este conteúdo. */
+({ Grade: {
+	celulas: LugarNaGrade_Serialize[],
+	conteudo: Conteudo,
+} }) & { ApagarMateria?: never; CriarMateria?: never; EditarMateria?: never; Perfil?: never };
+
 /**  O que a pessoa pediu na Semana. */
 export type MudancaNaSemana = ({ Troca: {
 	troca: Troca,
@@ -741,6 +1383,15 @@ export type MudancaNaSemana = ({ Troca: {
 	dia: string,
 	tipo: TipoDia,
 } }) & { Troca?: never };
+
+export type OQueSai = {
+	/**  Os que ainda têm parte a fazer. */
+	assuntos: number,
+	/**  As células dela na `tabela`. */
+	blocos: number,
+	/**  As tarefas já feitas, que continuam guardadas. */
+	feitas: number,
+};
 
 /**  Uma opção da janela "Aplicar a troca" (D7). */
 export type OpcaoDeAlcance = OpcaoDeAlcance_Serialize | OpcaoDeAlcance_Deserialize;
@@ -919,6 +1570,37 @@ export type RetaFinal =
 /**  Começa neste dia. */
 { Personalizada: string };
 
+/**  O que os três cartões da Configuração mostram (`ler`). */
+export type Rotina = Rotina_Serialize | Rotina_Deserialize;
+
+/**  O que os três cartões da Configuração mostram (`ler`). */
+export type Rotina_Deserialize = {
+	perfil: Perfil_Deserialize,
+	/**  Os nomes dos blocos, na posição que `CelulaDaRotina::bloco` usa. */
+	blocos: string[],
+	celulas: CelulaDaRotina_Deserialize[],
+	materias: MateriaDaRotina_Deserialize[],
+	/**  As atividades fixas do menu: as da tabela e as que ainda aparecem de hoje em diante. */
+	atividades: string[],
+	fim: FimDoPlano_Deserialize,
+	/**  Nenhuma célula abre, na reta final ou perto da data limite: a grade não vale mais. */
+	nada_abre: boolean,
+};
+
+/**  O que os três cartões da Configuração mostram (`ler`). */
+export type Rotina_Serialize = {
+	perfil: Perfil_Serialize,
+	/**  Os nomes dos blocos, na posição que `CelulaDaRotina::bloco` usa. */
+	blocos: string[],
+	celulas: CelulaDaRotina_Serialize[],
+	materias: MateriaDaRotina_Serialize[],
+	/**  As atividades fixas do menu: as da tabela e as que ainda aparecem de hoje em diante. */
+	atividades: string[],
+	fim: FimDoPlano_Serialize,
+	/**  Nenhuma célula abre, na reta final ou perto da data limite: a grade não vale mais. */
+	nada_abre: boolean,
+};
+
 export type Semana = Semana_Serialize | Semana_Deserialize;
 
 export type Semana_Deserialize = {
@@ -935,7 +1617,7 @@ export type Semana_Deserialize = {
 	seguinte: boolean,
 	/**  Os blocos (nome e horário), em ordem de bloco: a tela tira do início o selo do bloco. */
 	blocos: Bloco[],
-	/**  Todas as matérias do plano, na ordem do id: o menu da célula oferece qualquer uma (D6). */
+	/**  As matérias ativas do plano, na ordem do id: o menu da célula oferece qualquer uma (D6). */
 	materias: MateriaDaSemana[],
 	/**
 	 *  As atividades fixas das grades dos sete dias, já com as mudanças, sem repetir. Na folga e
@@ -959,7 +1641,7 @@ export type Semana_Serialize = {
 	seguinte: boolean,
 	/**  Os blocos (nome e horário), em ordem de bloco: a tela tira do início o selo do bloco. */
 	blocos: Bloco[],
-	/**  Todas as matérias do plano, na ordem do id: o menu da célula oferece qualquer uma (D6). */
+	/**  As matérias ativas do plano, na ordem do id: o menu da célula oferece qualquer uma (D6). */
 	materias: MateriaDaSemana[],
 	/**
 	 *  As atividades fixas das grades dos sete dias, já com as mudanças, sem repetir. Na folga e
@@ -981,6 +1663,26 @@ export type Situacao =
 "Folga" | 
 /**  Dia especial de simulado: sem assunto novo; só os blocos com feitas ou presas. */
 "Simulado";
+
+export type SituacaoNaFila = 
+/**  O dia da última parte feita. */
+({ Concluido: {
+	dia: string,
+} }) & { Atual?: never; EmParte?: never; Marcado?: never; Proximo?: never } | 
+/**  Todas as partes que faltam estão presas; o dia mais próximo. */
+({ Marcado: {
+	dia: string,
+} }) & { Atual?: never; Concluido?: never; EmParte?: never; Proximo?: never } | 
+/**  A tarefa atual do Hoje é deste assunto. */
+({ Atual: {
+	faltam: number,
+} }) & { Concluido?: never; EmParte?: never; Marcado?: never; Proximo?: never } | 
+/**  Sem tarefa atual nesta fila: o primeiro aberto com parte nem feita nem presa. */
+({ Proximo: {
+	faltam: number,
+} }) & { Atual?: never; Concluido?: never; EmParte?: never; Marcado?: never } | ({ EmParte: {
+	feitos: number,
+} }) & { Atual?: never; Concluido?: never; Marcado?: never; Proximo?: never } | "Espera";
 
 /**  Ícone e cor sugeridos para uma matéria nova. */
 export type SugestaoDeMateria = {
@@ -1080,6 +1782,28 @@ export type Troca =
 	a: string,
 	b: string,
 } }) & { Celula?: never };
+
+export type TrocaQueContinua = TrocaQueContinua_Serialize | TrocaQueContinua_Deserialize;
+
+export type TrocaQueContinua_Deserialize = {
+	/**  `Livre` se é de uma matéria apagada. */
+	conteudo: Conteudo,
+	/**  O nome da matéria do `conteudo`. */
+	materia?: string | null,
+	ate: Ate,
+	/**  O primeiro dia em que ela aparece no lugar da grade nova. */
+	desde: string,
+};
+
+export type TrocaQueContinua_Serialize = {
+	/**  `Livre` se é de uma matéria apagada. */
+	conteudo: Conteudo,
+	/**  O nome da matéria do `conteudo`. */
+	materia: string | null,
+	ate: Ate,
+	/**  O primeiro dia em que ela aparece no lugar da grade nova. */
+	desde: string,
+};
 
 /**  O que as escolhas gastam do tempo livre da semana. */
 export type UsoDoTempoLivre = {

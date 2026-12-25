@@ -2,7 +2,7 @@
 title: "Plano 2: fatia 1, do Hoje vazio ao dia de estudo"
 date: 2026-12-18
 tags: [plano, nucleo, assistente, hoje]
-status: aprovado
+status: concluído
 ---
 
 # Plano 2: fatia 1, do Hoje vazio ao dia de estudo
@@ -19,7 +19,7 @@ status: aprovado
 
 ## As fatias do núcleo
 
-A [ordem de valor](../workflow.md#fases) é cronograma, reorganização, lembretes; depois simulados, gráficos e a IA. Cada fatia é um plano, termina com o instalador na mão da cliente e só começa depois do retorno dela sobre a anterior.
+A [ordem de valor](../proximas-fatias.md) é cronograma, reorganização, lembretes; depois simulados, gráficos e a IA. Cada fatia é um plano, termina com o instalador na mão da cliente e só começa depois do retorno dela sobre a anterior.
 
 | Fatia | Plano | O que entrega |
 |---|---|---|

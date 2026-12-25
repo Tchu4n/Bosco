@@ -1,0 +1,381 @@
+// Página de exemplo (exemplo-configuracao.html): o app inteiro (main.tsx) com os comandos trocados por
+// um falso (mockIPC), para o teste do Playwright chegar à Configuração pelo menu. Fica fora do app.
+// `?longa`: 40 concluídos antes da linha amarela, e a Física só com 60 concluídos; `?abertos=150`: mais abertos no
+// fim da Química; `?materias`: 18 matérias; `?nomelongo`: a matéria com um nome de 24 letras; `?parte`: o 4º
+// tem parte feita; `?recusa=codigo`: o núcleo recusa a mudança na fila; `?ianomeio`: a IA grava entre a
+// gravação da fila e a releitura. `?historico`: o Histórico já vem com 4 linhas; `?muitas`: com 64;
+// `?lento`: o Desfazer de uma linha demora; `?lento-gravar`: a mudança na fila e na rotina demora; `?lenta-fila`: a
+// leitura da Física demora.
+// `window.__ia()`: a IA grava um assunto e mexe na Estequiometria (outra conexão: `versao_dados` muda).
+// `window.__ia(true)`: o mesmo, sem a versão mudar ainda, como se a pessoa clicasse antes da releitura.
+// `window.__iaEdita()`: a IA troca o nome e os blocos da Estequiometria; `window.__iaTira()`: ela apaga a
+// Estequiometria; `window.__iaParte()`: a Estequiometria ganha parte feita.
+// Na rotina, `?recusa=codigo` também recusa o efeito e a gravação; `?sem-feitas`: a matéria apagada não tem
+// feitas; `?unica`: nenhuma matéria pode ser apagada. `window.__iaMateria()`: a IA cria um assunto na matéria
+// que se ia apagar; `window.__iaRenomeia()`: ela troca o nome da Física.
+// `?lento-efeito`: o efeito na rotina demora; `?lenta-releitura`: a releitura depois de gravar demora;
+// `?sem-sugestao`: a sugestão de ícone e cor falha. `window.__falhar(cmd, sim)`: o comando passa a falhar (ou volta);
+// `window.__iaPerfil(nome)`: a IA troca o nome da pessoa.
+// Na grade: `?continua` uma troca do Calendário continua por cima; `?fim=passa|nao|vazio|limite` muda o "Quando
+// termina"; `?reta` nenhuma célula abre; `?sem-data` só o sábado à noite não abre; `?falha-gravar=codigo` só o
+// `mudar_rotina` recusa; `?releitura-falha`: a rotina não é relida depois de gravar; `?sem-fila`: não há fila, e a
+// tela relê tudo a cada 500 ms.
+// Com o menu aberto: `window.__iaCelula(dia, bloco, conteudo, quieta)` a IA muda a célula; `window.__iaFecha(dia,
+// bloco)` a célula deixa de abrir (ou volta); `window.__iaApaga(id)` a IA apaga a matéria.
+// `?janela`: há uma janela do Tauri, e `window.__fechar()` é o sistema pedindo para fechá-la (Alt+F4).
+import { emit } from '@tauri-apps/api/event';
+import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
+
+import type { Acao_Serialize, Configuracao_Serialize, Conteudo, EfeitoNaRotina_Serialize, Hoje_Serialize, LinhaDaFila, LinhaDoHistorico_Serialize, Lugar, MateriaDaRotina_Serialize, MateriaId, MudancaNaFila_Serialize, MudancaNaRotina_Serialize, Rotina_Serialize } from './bindings';
+import { configuracaoExemplo } from './telas/configuracao-exemplo';
+import { semanaExemplo } from './telas/semana-exemplo';
+
+type Chamada = { cmd: string; args: Record<string, unknown> };
+const janela = window as unknown as { __iaCelula: (dia: number, bloco: number, conteudo: Conteudo, quieta?: boolean) => void; __iaFecha: (dia: number, bloco: number) => void; __iaApaga: (id: number) => void; __chamadas: Chamada[]; __ia: (quieta?: boolean) => void; __iaEdita: () => void; __iaTira: () => void; __iaParte: () => void; __iaMateria: () => void; __iaRenomeia: () => void; __iaPerfil: (nome: string) => void; __falhar: (cmd: string, sim: boolean) => void; __fechar: () => Promise<void> };
+janela.__chamadas = [];
+const falhando = new Set<string>();
+janela.__falhar = (cmd, sim) => void (sim ? falhando.add(cmd) : falhando.delete(cmd));
+const consulta = new URLSearchParams(window.location.search);
+const QUIMICA = configuracaoExemplo.materia;
+const FISICA = 2;
+
+const muitos = (n: number, de: number, nome: string, situacao: LinhaDaFila['situacao']): LinhaDaFila[] =>
+  Array.from({ length: n }, (_, i) => ({ assunto: de + i, nome: `${nome} ${i + 1}`, tipo: 'Aula', blocos: 1, situacao, minimo_de_blocos: 1, solto: situacao === 'Espera' }));
+const concluido = { Concluido: { dia: '2027-01-04' } };
+const longa = consulta.has('longa');
+const doFisica = longa ? muitos(60, 200, 'Física antiga', concluido) : [];
+let daQuimica = [...(longa ? muitos(40, 100, 'Assunto antigo', concluido) : []), ...configuracaoExemplo.linhas, ...muitos(Number(consulta.get('abertos') ?? 0), 1000, 'Assunto novo', 'Espera')];
+if (consulta.has('parte')) daQuimica = daQuimica.map((l) => (l.assunto === 4 ? { ...l, blocos: 3, situacao: { EmParte: { feitos: 1 } }, solto: false } : l));
+const doExemplo = configuracaoExemplo.materias.map((m) => (m.id === QUIMICA && consulta.has('nomelongo') ? { ...m, nome: 'Literatura Luso-Africana' } : m));
+const materias = consulta.has('materias') ? [...doExemplo, ...Array.from({ length: 15 }, (_, i) => ({ id: 10 + i, nome: `Matéria ${i + 1}`, icone: 'atom', cor: 'materia/fis' }))] : doExemplo;
+
+const apagadas = new Set<MateriaId>(); // pela IA
+// sem matéria pedida, a da tarefa atual (Química); as outras não têm assuntos
+const configuracao = (materia: MateriaId | null): Configuracao_Serialize => {
+  // como o núcleo: apagada pela IA, a fila mostrada passa a ser a de outra
+  const vivas = materias.filter((m) => !apagadas.has(m.id));
+  const id = [materia, QUIMICA].find((x) => vivas.some((m) => m.id === x)) ?? vivas[0].id;
+  return { ...configuracaoExemplo, materias: vivas, materia: id, linhas: id === QUIMICA ? daQuimica : id === FISICA ? doFisica : [] };
+};
+
+// o Histórico (da mais nova para a mais velha) e o Desfazer do falso: cada lote gravado guarda a fila de antes
+// (e, na rotina, como voltar a ela)
+let versao = 1;
+let iaNoMeio = false;
+let lotes: { linha: LinhaDoHistorico_Serialize; antes?: LinhaDaFila[]; desfez?: number; voltar?: () => void }[] = [];
+const gravarLote = (acao: Acao_Serialize, autor: LinhaDoHistorico_Serialize['autor'] = 'Pessoa', antes: LinhaDaFila[] | undefined = daQuimica, desfez?: number, voltar?: () => void) => {
+  const lote = (lotes[0]?.linha.lote ?? 0) + 1;
+  lotes = [{ linha: { lote, autor, quando: new Date(2027, 0, 11, 8, lote % 60).toISOString(), acao, impedimento: null }, antes, desfez, voltar }, ...lotes];
+};
+
+// a rotina que os cartões Perfil e Matérias leem; só o que eles usam vem preenchido
+let perfil: Rotina_Serialize['perfil'] = { nome: 'Fulana', aniversario: null };
+const daRotinaNova = (m: { id: number; nome: string; icone: string; cor: string }, blocos: number): MateriaDaRotina_Serialize => ({ ...m, blocos_por_semana: blocos, sem_assuntos: blocos === 0, termina: null, passa: false, pode_apagar: !consulta.has('unica') });
+let daRotina = materias.map((m) => daRotinaNova(m, 3));
+let assuntosQueSaem = 12;
+// de segunda a domingo, um conteúdo por bloco; o domingo não é dia de estudo
+const materia = (id: number): Conteudo => ({ Materia: id });
+let grade = (
+  [
+    [materia(1), materia(2), { AtividadeFixa: 'Treino' }],
+    [materia(1), materia(3), materia(2)],
+    [materia(1), 'Revisao', materia(2)],
+    [materia(1), materia(2), materia(3)],
+    [materia(1), materia(3), 'Livre'],
+    ['Simulado', 'Simulado', 'Livre'],
+    ['Livre', 'Livre', 'Livre'],
+  ] satisfies Conteudo[][]
+).flatMap((dia, d) => dia.map((conteudo: Conteudo, bloco) => ({ dia: d + 1, bloco, conteudo })));
+// `?atividadelonga`: na sexta de manhã, uma atividade com mais de 24 letras, como as do assistente
+if (consulta.has('atividadelonga')) grade = grade.map((c) => (c.dia === 5 && c.bloco === 0 ? { ...c, conteudo: { AtividadeFixa: 'Provas isoladas de Matemática' } } : c));
+const fechadas = new Set<string>(); // as que a IA fez deixar de abrir
+const TERMINA: Record<number, string> = { 1: '2027-08-12', 2: '2027-07-03', 3: '2027-07-20' };
+function rotina(): Rotina_Serialize {
+  const fim = consulta.get('fim');
+  const materias = daRotina.map((m) => {
+    if (fim === 'vazio') return { ...m, sem_assuntos: true };
+    if (m.id === QUIMICA && fim === 'nao') return m;
+    if (m.id === QUIMICA && fim === 'passa') return { ...m, termina: '2027-09-08', passa: true };
+    return { ...m, termina: m.sem_assuntos ? null : (TERMINA[m.id] ?? '2027-08-02') };
+  });
+  const base = { evento: 'RetaFinal' as const, ultimo_dia: '2027-08-31', termina: '2027-08-12', dias: -19, passam: [], nao_terminam: [] };
+  const fins: Record<string, Rotina_Serialize['fim']> = {
+    passa: { ...base, termina: '2027-09-08', dias: 8, passam: ['Química'] },
+    passam: { ...base, termina: '2027-09-08', dias: 8, passam: ['Química', 'Física'] },
+    'nao-passa': { ...base, termina: '2027-09-08', dias: 8, passam: ['Física'], nao_terminam: ['Química'] },
+    ultimo: { ...base, termina: '2027-08-31', dias: 0 },
+    nao: { ...base, nao_terminam: ['Química'] },
+    vazio: { ...base, termina: null, dias: 0 },
+    limite: { ...base, evento: 'DataLimite', ultimo_dia: '2027-11-07', dias: -87 },
+  };
+  const celulas = grade.map((c) => ({ ...c, de_estudo: c.dia !== 7, abre: c.dia !== 7 && !consulta.has('reta') && !(consulta.has('sem-data') && c.dia === 6 && c.bloco === 2) && !fechadas.has(`${c.dia}:${c.bloco}`) }));
+  const atividades = [...new Set(grade.flatMap((c) => (typeof c.conteudo === 'object' && c.conteudo.AtividadeFixa !== undefined ? [c.conteudo.AtividadeFixa] : [])))];
+  return { perfil, blocos: ['Manhã', 'Tarde', 'Noite'], celulas, materias, atividades, fim: fins[fim ?? ''] ?? base, nada_abre: consulta.has('reta') };
+}
+const naFila = (materia: number, nome: string, antes: string, termina: string) => ({ materia, nome, antes, termina, vazia: false, evento: 'RetaFinal' as const, vermelho: false });
+// como o núcleo: o que as células já têm é `lote_vazio`
+function mudaAGrade({ celulas, conteudo }: NonNullable<MudancaNaRotina_Serialize['Grade']>) {
+  const nova = grade.map((c) => (celulas.some((x) => x.dia === c.dia && x.bloco === c.bloco) ? { ...c, conteudo } : c));
+  if (JSON.stringify(nova) === JSON.stringify(grade)) throw 'lote_vazio';
+  return nova;
+}
+// como o Histórico do núcleo: uma célula que muda é "virou"; mais de uma, "Pôs … na grade em N dias"
+function acaoDaGrade({ celulas, conteudo }: NonNullable<MudancaNaRotina_Serialize['Grade']>, antes: typeof grade): Acao_Serialize {
+  const mudam = celulas.filter((x) => JSON.stringify(antes.find((c) => c.dia === x.dia && c.bloco === x.bloco)?.conteudo) !== JSON.stringify(conteudo));
+  const materia = typeof conteudo === 'object' && conteudo.Materia !== undefined ? (daRotina.find((m) => m.id === conteudo.Materia)?.nome ?? null) : null;
+  if (mudam.length > 1) return { PosNaGrade: { conteudo, materia, dias: mudam.length } };
+  return { MudouRotina: { dia: mudam[0].dia, bloco: ['Manhã', 'Tarde', 'Noite'][mudam[0].bloco], conteudo, materia } };
+}
+/** Quem estava na célula perde uma semana; a matéria escolhida ganha. */
+function efeitosNaGrade({ celulas: [{ dia, bloco }], conteudo }: NonNullable<MudancaNaRotina_Serialize['Grade']>) {
+  const de = (c: Conteudo | undefined) => (typeof c === 'object' && c.Materia !== undefined ? daRotina.find((m) => m.id === c.Materia) : undefined);
+  const sai = de(grade.find((c) => c.dia === dia && c.bloco === bloco)?.conteudo);
+  const entra = de(conteudo);
+  if (typeof conteudo === 'object' && conteudo.Materia !== undefined && !entra) throw 'materia_inexistente';
+  return [...(sai ? [naFila(sai.id, sai.nome, '2027-08-12', '2027-08-19')] : []), ...(entra ? [naFila(entra.id, entra.nome, '2027-07-03', '2027-06-26')] : [])];
+}
+const efeitoNaGrade = (m: NonNullable<MudancaNaRotina_Serialize['Grade']>): EfeitoNaRotina_Serialize => (mudaAGrade(m), {
+  desde: `2027-01-${10 + m.celulas[0].dia + (m.celulas[0].dia === 1 && m.celulas[0].bloco === 2 && new Date().getHours() >= 18 ? 7 : 0)}`,
+  efeitos: efeitosNaGrade(m),
+  // uma por célula, como o núcleo
+  continuam: consulta.has('continua') ? m.celulas.map(() => ({ conteudo: materia(4), materia: 'Biologia', ate: { Dia: '2027-01-19' }, desde: '2027-01-19' })) : [],
+  termina_antes: '2027-08-12',
+  termina: '2027-08-19',
+  saem: null,
+});
+const efeitoNaRotina = (m: MudancaNaRotina_Serialize): EfeitoNaRotina_Serialize => (m.Grade ? efeitoNaGrade(m.Grade) : {
+  desde: null,
+  efeitos: [{ materia: 1, nome: 'Matemática', antes: '2027-08-12', termina: '2027-08-05', vazia: false, evento: 'RetaFinal', vermelho: false }],
+  continuam: [],
+  termina_antes: null,
+  termina: null,
+  saem: { assuntos: assuntosQueSaem, blocos: 3, feitas: consulta.has('sem-feitas') ? 0 : 5 },
+});
+// como o núcleo, só o bastante para os testes: os mesmos códigos de recusa
+function mudarRotina(m: MudancaNaRotina_Serialize): MateriaId | null {
+  const [perfilDeAntes, materiasDeAntes, gradeDeAntes] = [perfil, daRotina, grade];
+  const voltar = () => ([perfil, daRotina, grade] = [perfilDeAntes, materiasDeAntes, gradeDeAntes]);
+  const conferirNome = (nome: string, id?: number) => {
+    if (nome.trim() === '' || [...nome.trim()].length > 24) throw 'nome_de_materia_invalido';
+    if (daRotina.some((x) => x.id !== id && x.nome.toLowerCase() === nome.trim().toLowerCase())) throw 'nome_de_materia_repetido';
+  };
+  let criada: MateriaId | null = null;
+  let acao: Acao_Serialize = 'Outra';
+  if (m.Perfil) {
+    const { nome, aniversario } = m.Perfil;
+    if ([...nome].length > 40) throw 'nome_longo';
+    if (aniversario && aniversario.dia > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][aniversario.mes - 1]) throw 'aniversario_invalido';
+    const novo = { nome: nome.trim(), aniversario };
+    if (JSON.stringify(novo) === JSON.stringify(perfil)) throw 'lote_vazio';
+    perfil = novo;
+  } else if (m.CriarMateria) {
+    conferirNome(m.CriarMateria.nome);
+    criada = Math.max(...daRotina.map((x) => x.id)) + 1;
+    daRotina = [...daRotina, daRotinaNova({ id: criada, ...m.CriarMateria, nome: m.CriarMateria.nome.trim() }, 0)];
+  } else if (m.EditarMateria) {
+    const { id, nome, icone, cor } = m.EditarMateria;
+    conferirNome(nome, id);
+    if (daRotina.some((x) => x.id === id && x.nome === nome.trim() && x.icone === icone && x.cor === cor)) throw 'lote_vazio';
+    daRotina = daRotina.map((x) => (x.id === id ? { ...x, nome: nome.trim(), icone, cor } : x));
+  } else if (m.ApagarMateria) {
+    const { id } = m.ApagarMateria;
+    daRotina = daRotina.filter((x) => x.id !== id);
+  } else if (m.Grade) {
+    grade = mudaAGrade(m.Grade);
+    acao = acaoDaGrade(m.Grade, gradeDeAntes);
+  }
+  gravarLote(acao, 'Pessoa', daQuimica, undefined, voltar);
+  return criada;
+}
+janela.__iaPerfil = (nome) => {
+  perfil = { ...perfil, nome };
+  versao++;
+};
+const impedir = (lote: number, impedimento: LinhaDoHistorico_Serialize['impedimento']) => (lotes = lotes.map((x) => (x.linha.lote === lote ? { ...x, linha: { ...x.linha, impedimento } } : x)));
+for (let i = 1; consulta.has('muitas') && i <= 60; i++) gravarLote({ CriouAssunto: { nome: `Antigo ${i}`, materia: 'Química' } }, 'Pessoa', undefined);
+if (consulta.has('historico') || consulta.has('muitas')) {
+  gravarLote({ Concluiu: { nome: 'Substâncias e misturas' } }, 'Pessoa', undefined);
+  gravarLote({ ReordenouFila: { materia: 'Química' } }, 'Pessoa', undefined);
+  gravarLote({ CriouAssunto: { nome: 'Estequiometria', materia: 'Química' } }, 'Pessoa', undefined);
+  gravarLote({ MudouDia: { dia: '2027-01-09', tipo: 'Folga' } }, 'Pessoa', undefined);
+}
+
+let proximo = 9000;
+const nova = (nome: string): LinhaDaFila => ({ assunto: ++proximo, nome, tipo: 'Aula', blocos: 1, situacao: 'Espera', minimo_de_blocos: 1, solto: true });
+janela.__ia = (quieta) => {
+  lotes = lotes.map((x) => {
+    const { acao } = x.linha;
+    return typeof acao === 'object' && acao.CriouAssunto?.nome === 'Estequiometria' ? { ...x, linha: { ...x.linha, impedimento: 'AssuntoMudou' as const } } : x;
+  });
+  gravarLote({ CriouAssunto: { nome: 'Assunto da IA', materia: 'Química' } }, 'IaMcp');
+  daQuimica = [...daQuimica, nova('Assunto da IA')];
+  gravarLote({ EditouAssunto: { nome: 'Estequiometria' } }, 'IaMcp');
+  if (!quieta) versao++;
+};
+
+janela.__iaEdita = () => {
+  gravarLote({ EditouAssunto: { nome: 'Nome da IA' } }, 'IaMcp');
+  daQuimica = daQuimica.map((l) => (l.nome === 'Estequiometria' ? { ...l, nome: 'Nome da IA', blocos: 5 } : l));
+  versao++;
+};
+
+janela.__iaTira = () => {
+  gravarLote({ ApagouAssunto: { nome: 'Estequiometria', materia: 'Química' } }, 'IaMcp');
+  daQuimica = daQuimica.filter((l) => l.nome !== 'Estequiometria');
+  versao++;
+};
+
+janela.__iaParte = () => {
+  daQuimica = daQuimica.map((l) => (l.nome === 'Estequiometria' ? { ...l, blocos: 3, situacao: { EmParte: { feitos: 1 } }, solto: false, minimo_de_blocos: 2 } : l));
+  versao++;
+};
+
+janela.__iaMateria = () => {
+  assuntosQueSaem++;
+  gravarLote({ CriouAssunto: { nome: 'Assunto da IA', materia: 'Química' } }, 'IaMcp');
+  versao++;
+};
+
+janela.__iaRenomeia = () => {
+  daRotina = daRotina.map((x) => (x.id === FISICA ? { ...x, nome: 'Física da IA' } : x));
+  gravarLote('Outra', 'IaMcp');
+  versao++;
+};
+
+janela.__iaCelula = (dia, bloco, conteudo, quieta) => {
+  grade = grade.map((c) => (c.dia === dia && c.bloco === bloco ? { ...c, conteudo } : c));
+  if (!quieta) versao++;
+};
+
+janela.__iaFecha = (dia, bloco) => {
+  const chave = `${dia}:${bloco}`;
+  if (!fechadas.delete(chave)) fechadas.add(chave);
+  versao++;
+};
+
+janela.__iaApaga = (id) => {
+  apagadas.add(id);
+  daRotina = daRotina.filter((x) => x.id !== id);
+  versao++;
+};
+
+// como o núcleo: só a mais nova sai; desfazer o "Desfez" libera a linha que ele tinha marcado
+const desfazer = () => {
+  const [ultimo, ...resto] = lotes;
+  if (!ultimo) return false;
+  daQuimica = ultimo.antes ?? daQuimica;
+  ultimo.voltar?.();
+  lotes = resto;
+  if (ultimo.desfez !== undefined) impedir(ultimo.desfez, null);
+  return true;
+};
+const linhasDaLista = (texto: string) =>
+  texto
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l !== '');
+function mover(assunto: number, lugar: Lugar) {
+  const movido = daQuimica.find((l) => l.assunto === assunto);
+  if (!movido) throw 'assunto_inexistente';
+  const resto = daQuimica.filter((l) => l !== movido);
+  const onde =
+    lugar === 'Fim' ? resto.length : lugar === 'Comeco' ? resto.findIndex((l) => typeof l.situacao !== 'object' || !('Concluido' in l.situacao)) : resto.findIndex((l) => l.assunto === lugar.DepoisDe) + 1;
+  daQuimica = resto.toSpliced(onde, 0, movido);
+}
+function mudarFila(m: MudancaNaFila_Serialize) {
+  const antes = daQuimica;
+  if (m.Mover) {
+    mover(m.Mover.assunto, m.Mover.lugar);
+    gravarLote({ ReordenouFila: { materia: 'Química' } }, 'Pessoa', antes);
+    iaNoMeio = consulta.has('ianomeio');
+  } else if (m.Criar) {
+    daQuimica = [...daQuimica, nova(m.Criar.dados.nome)];
+    gravarLote({ CriouAssunto: { nome: m.Criar.dados.nome, materia: 'Química' } }, 'Pessoa', antes);
+  } else if (m.Editar) {
+    const { assunto, dados, lugar } = m.Editar;
+    daQuimica = daQuimica.map((l) => (l.assunto === assunto ? { ...l, nome: dados.nome, tipo: dados.tipo, blocos: dados.blocos } : l));
+    if (lugar) mover(assunto, lugar);
+    // mudou de matéria: sai da fila da Química
+    if (dados.materia !== QUIMICA) daQuimica = daQuimica.filter((l) => l.assunto !== assunto);
+    gravarLote({ EditouAssunto: { nome: dados.nome } }, 'Pessoa', antes);
+  } else if (m.Apagar) {
+    const { assunto } = m.Apagar;
+    daQuimica = daQuimica.filter((l) => l.assunto !== assunto);
+    gravarLote({ ApagouAssunto: { nome: 'um assunto', materia: 'Química' } }, 'Pessoa', antes);
+  } else if (m.Importar) {
+    const nomes = linhasDaLista(m.Importar.texto);
+    daQuimica = [...daQuimica, ...nomes.map(nova)];
+    gravarLote({ ImportouAssuntos: { quantos: nomes.length, materia: 'Química' } }, 'Pessoa', antes);
+  }
+  return [];
+}
+
+const hoje: Hoje_Serialize = { situacao: 'DiaDeEstudo', blocos: [], inicio_do_plano: '2027-01-04', arrastadas: [], dia_completo: false, nome: '', saudacao: 'Bom dia', mensagem: '' };
+
+if (consulta.has('janela')) mockWindows('main');
+janela.__fechar = () => emit('tauri://close-requested');
+
+mockIPC(async (cmd, args) => {
+  const a = (args ?? {}) as Record<string, unknown>;
+  janela.__chamadas.push({ cmd, args: a });
+  if (falhando.has(cmd)) throw `falha em ${cmd}`;
+  switch (cmd) {
+    case 'semana':
+      return semanaExemplo;
+    case 'hoje':
+      if (iaNoMeio) janela.__ia();
+      iaNoMeio = false;
+      return hoje;
+    case 'versao_dados':
+      return String(versao);
+    case 'configuracao':
+      if (a.materia === FISICA && consulta.has('lenta-fila')) await new Promise((r) => setTimeout(r, 1000));
+      return consulta.has('sem-fila') ? null : configuracao(a.materia as MateriaId | null);
+    case 'historico':
+      return { linhas: lotes.slice(0, a.quantas as number).map((l) => l.linha), tem_mais: lotes.length > (a.quantas as number) };
+    case 'efeito_na_fila':
+    case 'mudar_fila': {
+      if (cmd === 'mudar_fila' && consulta.has('lento-gravar')) await new Promise((r) => setTimeout(r, 1500));
+      const recusa = consulta.get('recusa');
+      if (recusa) throw recusa;
+      const m = a.mudanca as MudancaNaFila_Serialize;
+      if (apagadas.has(m.Importar?.materia ?? (m.Criar ?? m.Editar)?.dados.materia ?? 0)) throw 'materia_inexistente';
+      return cmd === 'mudar_fila' ? mudarFila(m) : [];
+    }
+    case 'desfazer_lote': {
+      if (consulta.has('lento')) await new Promise((r) => setTimeout(r, 1500));
+      const alvo = lotes.find((l) => l.linha.lote === a.lote);
+      if (!alvo || alvo.linha.impedimento) throw 'nao_desfaz';
+      if (alvo === lotes[0]) desfazer();
+      else {
+        impedir(alvo.linha.lote, 'JaDesfeita');
+        gravarLote({ Desfez: alvo.linha.acao }, 'Pessoa', daQuimica, alvo.linha.lote);
+      }
+      return null;
+    }
+    case 'rotina':
+      // `?lenta-releitura`: a releitura depois de uma gravação demora
+      if (consulta.has('lenta-releitura') && lotes.length > 0) await new Promise((r) => setTimeout(r, 1500));
+      if (consulta.has('releitura-falha') && lotes.length > 0) throw 'io';
+      return structuredClone(rotina()); // como o IPC: cada leitura é um objeto novo
+    case 'sugestao_de_materia':
+      if (consulta.has('sem-sugestao')) throw 'io';
+      return { icone: 'globe', cor: 'materia/hum' };
+    case 'efeito_na_rotina':
+    case 'mudar_rotina': {
+      if (cmd === 'mudar_rotina' && consulta.has('lento-gravar')) await new Promise((r) => setTimeout(r, 1500));
+      if (cmd === 'efeito_na_rotina' && consulta.has('lento-efeito')) await new Promise((r) => setTimeout(r, 1500));
+      const recusa = consulta.get('recusa') ?? (cmd === 'mudar_rotina' ? consulta.get('falha-gravar') : null);
+      if (recusa) throw recusa;
+      return cmd === 'mudar_rotina' ? mudarRotina(a.mudanca as MudancaNaRotina_Serialize) : efeitoNaRotina(a.mudanca as MudancaNaRotina_Serialize);
+    }
+    case 'linhas_da_lista':
+      return linhasDaLista(a.texto as string);
+    case 'desfazer':
+      return desfazer();
+    default:
+      return null;
+  }
+}, { shouldMockEvents: consulta.has('janela') });
+
+void import('./main');

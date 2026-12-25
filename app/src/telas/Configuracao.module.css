@@ -1,0 +1,569 @@
+/* Medidas de "Configuração — filas e histórico" (1440 × 900): as seções em 210, a fila em 440 e o
+   Histórico em 420 (a terceira coluna leva os 20 da margem dele). Os cartões são o Bloco com a Etiqueta (Bloco.module.css). */
+.grade {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 440px) minmax(0, 440px);
+  column-gap: 24px;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  align-items: start;
+  min-height: 0;
+  margin-top: 28px;
+  padding-bottom: 6px; /* até 31 do pé, como a Semana */
+}
+
+/* a coluna da Casca (o pai da grade) com a altura da janela: o que a recusa ou o "ficou de ontem" ocupam
+   em cima sai dos cartões, e a tela não ganha outra rolagem */
+div:has(> .grade) {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: calc(100dvh - 20px); /* a da rolagem da Casca */
+}
+
+/* o que não cabe rola dentro do cartão (o do Histórico é o do componente) */
+.cartao,
+.historico {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  max-height: 100%;
+}
+
+.historico {
+  margin-left: 20px;
+}
+
+/* o `h2` das etiquetas: sem a margem do navegador, que as desceria */
+.cartao h2 {
+  top: -20px;
+  left: 16px;
+  max-width: calc(100% - 32px);
+  margin: 0;
+}
+
+/* a folga de 6 deixa o anel do foco e a sombra do item selecionado fora do corte da rolagem */
+.rola {
+  min-height: 0;
+  margin: -6px;
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.secoes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-inline: 1px;
+}
+
+.secao {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--texto-primario);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  /* no WebKitGTK a letra é um pouco mais larga e "Matérias e cores" quebrava: sobra vai para a folga da direita */
+  white-space: nowrap;
+  cursor: pointer;
+
+  &[aria-current] {
+    margin-block: 2px 1px;
+    font-weight: 800;
+  }
+
+  &[aria-disabled] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+/* na janela baixa as dez seções cabem sem rolar */
+@media (max-height: 760px) {
+  .secoes {
+    gap: 0;
+  }
+
+  .secao {
+    height: 40px;
+  }
+}
+
+.nota {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--texto-secundario);
+}
+
+.ontem {
+  margin-top: 12px;
+  border: 1.5px solid var(--alerta-cor);
+  border-radius: 16px;
+  background: var(--alerta-fundo);
+  color: var(--texto-primario);
+}
+
+/* O título da fila é o botão que troca a matéria: ocupa a Etiqueta inteira. O texto termina no nome
+   da matéria, então é nele que o "…" cai; a seta fica por cima da folga da direita. */
+.titulo {
+  position: relative;
+  display: block;
+  min-width: 0;
+  height: 100%;
+  margin: 0 -16px 0 -6px;
+  padding: 0 40px 0 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+
+  /* o selo do ícone */
+  & > :first-child {
+    margin-right: 8px;
+    vertical-align: middle;
+  }
+
+  & > svg:last-child {
+    position: absolute;
+    top: calc(50% - 8px);
+    right: 16px;
+  }
+}
+
+.menu {
+  padding: 10px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--fundo-superficie);
+  box-shadow:
+    inset 0 0 0 1.5px var(--contorno),
+    3px 3px 0 0 var(--contorno);
+}
+
+.menuItem {
+  border-radius: 10px;
+  color: var(--texto-primario);
+  font-size: 15px;
+  font-weight: 600;
+
+  &:hover,
+  &:focus {
+    background: var(--ligado-claro);
+  }
+}
+
+.dica {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--texto-secundario);
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 8px;
+}
+
+.lista {
+  position: relative; /* o `offsetTop` das linhas conta a partir dela */
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin: 6px -6px -6px;
+  padding: 2px 6px 6px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+/* o contorno da linha amarela tem 1,5 por dentro: sombra, porque o Chromium arredonda a borda para 1 */
+.linha {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  border-radius: 16px;
+  background: var(--calendario-dia);
+
+  &[data-destaque] {
+    padding: 1.5px;
+    box-shadow: inset 0 0 0 1.5px var(--contorno);
+    background: var(--agora-fundo-bloco);
+  }
+}
+
+.alca {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  margin-left: 8px;
+  color: var(--texto-secundario);
+}
+
+.abrir {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: 40px;
+  padding: 10px 12px 10px 8px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--texto-primario);
+  font: inherit;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline-offset: -4px;
+  }
+}
+
+.numero {
+  flex: none;
+  min-width: 16px;
+  margin-right: 12px;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--texto-secundario);
+}
+
+/* o nome longo vai para a segunda linha, como no desenho; além dela, "…" (o nome inteiro na dica) */
+.nome {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 700;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.resto {
+  flex: none;
+  margin-left: 13px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
+
+/* Perfil, ou Grade semanal com Matérias e cores: um grupo por vez, nas colunas da fila e do Histórico.
+   A folga de 20 em cima é a das etiquetas, que saem da borda dos cartões. */
+.grupo {
+  display: flex;
+  grid-column: 2 / -1;
+  flex-direction: column;
+  gap: 30px;
+  box-sizing: border-box;
+  min-height: 0;
+  max-height: calc(100% + 26px);
+  margin: -20px -6px -6px;
+  padding: 20px 6px 6px;
+  overflow-y: auto;
+
+  &[hidden] {
+    display: none;
+  }
+
+  & > .cartao {
+    flex: none;
+    max-height: none;
+  }
+}
+
+.perfil {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+
+  & :global(.mantine-Input-input) {
+    height: 43px;
+    border: 0;
+    border-radius: 99px;
+    box-shadow: inset 0 0 0 1.5px var(--contorno);
+    font-size: 15px;
+  }
+
+  & :global(.mantine-InputWrapper-label) {
+    margin-bottom: 4px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+}
+
+.nomeDoPerfil,
+.aniversario {
+  flex: 1;
+}
+
+.apoio {
+  margin-top: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
+
+.erro {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--alerta-cor);
+}
+
+.materias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.materia {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.abrirMateria {
+  display: flex;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  cursor: pointer;
+}
+
+.pilulaDaMateria {
+  display: flex;
+  min-width: 0;
+}
+
+.semBloco {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
+
+/* A Grade semanal: as colunas seguem o conteúdo; o nome que não cabe vira "…" (inteiro no hover). */
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6px;
+
+  & th {
+    padding: 4px 3px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--texto-secundario);
+    text-align: left;
+  }
+
+  & tbody th {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--texto-primario);
+  }
+
+  & td {
+    /* o nome comprido de uma atividade não alarga a coluna à custa das matérias */
+    max-width: 130px;
+    padding: 4px 3px;
+  }
+}
+
+.colunaDosBlocos {
+  width: 64px;
+}
+
+/* corta em "…" mas pode encolher até uma letra: com `nowrap`, a coluna não ficaria menor que o nome */
+.corte,
+.pilulaDaGrade :global(.mantine-Badge-label),
+.marca > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  /* a altura de uma linha, para o corte não depender do motor do navegador */
+  line-height: 1.4;
+  max-height: 1.4em;
+  overflow: hidden;
+  white-space: normal;
+  word-break: break-all;
+}
+
+/* o cartão mede a si mesmo: estreito (janela de 1024), sai o ícone e ficam a cor e o começo do nome */
+.cartaoDaGrade {
+  container-type: inline-size;
+}
+
+.topoDaGrade {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* a célula que abre (o alvo do menu) e a que não abre: o anel, na pílula, é o do cartão da Semana */
+.celulaDaGrade {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--texto-primario);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &[aria-disabled] {
+    cursor: default;
+  }
+
+  &:hover:not([aria-disabled]) > *,
+  &[data-aberta] > * {
+    box-shadow:
+      0 0 0 2px var(--fundo-superficie),
+      0 0 0 3.5px var(--contorno);
+  }
+}
+
+.pilulaDaGrade {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 99px;
+
+  & :global(.mantine-Badge-root) {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 26px;
+  padding: 0 12px;
+  overflow: hidden;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+  font-size: 14px;
+  font-weight: 800;
+
+  & > svg {
+    flex: none;
+  }
+
+  &[data-tipo='Revisao'] {
+    border: 1.5px dashed var(--contorno);
+    background: var(--ligado-claro);
+    box-shadow: none;
+  }
+
+  &[data-tipo='Simulado'] {
+    background: var(--ligado);
+  }
+
+  &[data-tipo='fixa'] {
+    background: var(--contorno);
+    color: var(--texto-invertido);
+  }
+}
+
+.blocoLivre {
+  padding: 0 4px;
+  border-radius: 99px;
+  font-size: 14px;
+  color: var(--texto-secundario);
+}
+
+.confirmacao {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.troca {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 20px;
+}
+
+.quando {
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+
+  & p {
+    margin: 0;
+  }
+
+  & [data-vermelha] {
+    color: var(--alerta-cor);
+
+    & svg {
+      margin-right: 3px;
+      vertical-align: -2px;
+    }
+  }
+}
+
+@container (max-width: 560px) {
+  .pilulaDaGrade :global(.mantine-Badge-root) {
+    padding-inline: 6px;
+    font-size: 12px;
+
+    & :global(.mantine-Badge-section) {
+      display: none;
+    }
+  }
+
+  .marca {
+    gap: 3px;
+    padding: 0 6px;
+    font-size: 12px;
+
+    & > svg {
+      display: none;
+    }
+  }
+
+  .colunaDosBlocos {
+    width: 52px;
+  }
+}

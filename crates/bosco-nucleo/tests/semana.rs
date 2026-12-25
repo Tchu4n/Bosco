@@ -283,6 +283,7 @@ fn materias_do_plano() -> R {
             nome: "Redação".into(),
             icone: "pen".into(),
             cor: "materia/lin".into(),
+            apagada: None,
         },
     );
     let s = semana(&p, date(2027, 1, 11), agora());
@@ -701,6 +702,20 @@ fn tipo_sem_mudanca_nao_grava() -> R {
     Ok(())
 }
 
+/// O menu do Calendário aberto enquanto a IA apaga a matéria: o bloco não vira Livre calado.
+#[test]
+fn materia_apagada_recusada() -> R {
+    let mut p = plano()?;
+    let fisica = p.materias.get_mut(&FISICA).ok_or("sem Física")?;
+    fisica.apagada = Some(agora().date());
+    let m = celula(TER, 1, FIS, Alcance::SoEstaSemana);
+    assert!(matches!(
+        operacoes(&p, &m, agora()),
+        Err(Erro::MateriaInexistente(FISICA))
+    ));
+    Ok(())
+}
+
 #[test]
 fn materia_inexistente_recusada() -> R {
     let p = plano()?;
@@ -769,6 +784,19 @@ fn adiada_uma_semana() -> R {
     assert_eq!(de(&e, FISICA)?.blocos, 1);
     // só quem mudou: Matemática, Biologia e Humanas ficam de fora
     assert_eq!(e.len(), 2);
+    Ok(())
+}
+
+/// A apagada fica fora do efeito, também se o relógio voltou para antes do dia em que ela saiu: ali
+/// a fila dela ainda anda.
+#[test]
+fn apagada_fora_do_efeito() -> R {
+    let mut p = plano()?;
+    let quimica = p.materias.get_mut(&QUIMICA).ok_or("sem Química")?;
+    quimica.apagada = Some(date(2027, 2, 2));
+    let e = efeito(&p, &na_celula(Alcance::SoEstaSemana), agora())?;
+    let materias: Vec<_> = e.iter().map(|e| e.materia).collect();
+    assert_eq!(materias, [FISICA]);
     Ok(())
 }
 
@@ -1399,6 +1427,59 @@ fn presa_nao_tira_outra_do_bloco() -> R {
     assert_eq!(
         mantem(&p, &m, agora)?,
         [preso(1007, QUA, 1, 150), preso(1006, QUA, 0, 290)]
+    );
+    Ok(())
+}
+
+/// A Atrasada da Manhã que passa a ser a da Tarde, onde já aparecia, não é presa: a Semana olha o
+/// bloco em que ela aparece.
+#[test]
+fn atrasada_que_continua_onde_aparecia_nao_e_presa() -> R {
+    let mut p = plano()?;
+    // a quarta recebe o sábado, com Matemática na Manhã e na Tarde, e encaixa depois da sexta
+    p.mudancas = vec![
+        MudancaNaGrade::Celula {
+            desde: SAB,
+            ate: Ate::Sempre,
+            bloco: 1,
+            conteudo: Conteudo::Materia(MateriaId(1)),
+        },
+        MudancaNaGrade::Troca {
+            desde: QUA,
+            ate: Ate::Dia(SAB),
+            a: Weekday::Wednesday,
+            b: Weekday::Saturday,
+        },
+    ];
+    p.feitas = vec![Tarefa {
+        dia: QUA,
+        bloco: 1,
+        assunto: AssuntoId(1005),
+        parte: 1,
+    }];
+    let agora = QUA.at(15, 52, 0, 0);
+    let na_tarde = |p: &Plano| -> Vec<_> {
+        abertas_no_hoje(p, agora)
+            .into_iter()
+            .filter(|t| t.0 == 1)
+            .collect()
+    };
+    assert_eq!(na_tarde(&p), [(1, AssuntoId(1004), EstadoTarefa::Atrasada)]);
+    let ops = operacoes(&p, &tipo(QUI, TipoDia::Folga), agora)?;
+    assert_eq!(
+        ops,
+        [Operacao::DefinirTipoDia {
+            dia: QUI,
+            tipo: TipoDia::Folga
+        }]
+    );
+    aplicar(&mut p, &ops)?;
+    assert_eq!(
+        na_tarde(&p),
+        [
+            (1, AssuntoId(1003), EstadoTarefa::Atrasada),
+            (1, AssuntoId(1004), EstadoTarefa::Atual)
+        ]
     );
     Ok(())
 }

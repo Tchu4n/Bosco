@@ -6,6 +6,9 @@ tags: [sistema, assistente, onboarding]
 
 # Assistente inicial
 
+> [!NOTE]
+> **Situação em 2026-12-24:** **em parte.** Funcionam os 5 passos, a prévia, o rascunho, o Resumo e o Começar. Ainda não existem o "Mais detalhes", o assistente de conectar a IA e a importação por arquivo (só a lista colada). O tempo livre é só por semana.
+
 Aprovado pela cliente em 2026-12-14. Origem: [spec do assistente](../specs/2026-12-13-assistente-configuracao-design.md).
 
 ## Ideia

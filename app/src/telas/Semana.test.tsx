@@ -189,7 +189,7 @@ describe('Semana: os dias', () => {
   });
 });
 
-const edicao = (extra = {}) => ({ aoAbrir: vi.fn(), aoFechar: vi.fn(), aoEscolher: vi.fn(), aoAbrirDoDia: vi.fn(), aoEscolherTipo: vi.fn(), aoTrocar: vi.fn(), ...extra });
+const edicao = (extra = {}) => ({ aoAbrir: vi.fn(), aoFechar: vi.fn(), aoEscolher: vi.fn(), aoNovaMateria: vi.fn(), aoNovaAtividade: vi.fn(), aoAbrirDoDia: vi.fn(), aoEscolherTipo: vi.fn(), aoTrocar: vi.fn(), ...extra });
 
 describe('Semana: trocar a matéria de uma célula (D6, D7)', () => {
   it('clicar num cartão editável (ou no alvo do bloco vazio) abre o menu dessa célula', () => {
@@ -314,6 +314,24 @@ describe('Semana: o tipo do dia e a troca de dias (D2 a D5)', () => {
     expect(abertos({ dia: '2027-01-12', doDia: 'tipo' })).toEqual([['2027-01-12'], [], []]);
     expect(abertos({ dia: '2027-01-12', doDia: 'troca' })).toEqual([[], ['2027-01-12'], []]);
     expect(abertos({ dia: '2027-01-12', bloco: 0 })).toEqual([[], [], ['2027-01-12']]);
+  });
+
+  it('o dia trocável se arrasta inteiro e leva a data; hoje e o único trocável, não; nem o arrasto que sai do menu', () => {
+    const arvore = tela(semanaExemplo, { edicao: edicao() });
+    const terca = regiao(arvore, 'Terça, 12 de janeiro');
+    expect(terca.props.draggable).toBe(true);
+    const coluna = { getBoundingClientRect: () => ({ left: 100, top: 50 }) };
+    const dataTransfer = { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: '' };
+    const arrastar = (target: unknown) => (terca.props.onDragStart as (e: unknown) => void)({ dataTransfer, target, currentTarget: coluna, clientX: 130, clientY: 90 });
+    arrastar({});
+    expect(dataTransfer.setData).not.toHaveBeenCalled();
+    arrastar(coluna);
+    expect(dataTransfer.setData).toHaveBeenCalledWith(TIPO_DO_DIA, '2027-01-12');
+    expect(dataTransfer.effectAllowed).toBe('move');
+    expect(dataTransfer.setDragImage).toHaveBeenCalledWith(coluna, 30, 40);
+    expect(regiao(arvore, 'Segunda, 11 de janeiro').props.draggable).toBeUndefined();
+    const dias = semanaExemplo.dias.map((d, i) => ({ ...d, trocavel: i === 6 }));
+    expect(regiao(tela({ ...semanaExemplo, dias }, { edicao: edicao() }), 'Domingo, 17 de janeiro').props.draggable).toBeUndefined();
   });
 
   it('soltar um dia sobre outro trocável pede a troca; hoje não aceita, nem outro arrasto', () => {

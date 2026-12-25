@@ -3,10 +3,6 @@ import type { Bloco, MateriaDoRascunho_Serialize as MateriaDoRascunho, Rascunho_
 
 type R = Rascunho_Serialize;
 
-/** As cores e os ícones que a troca oferece (D3, D6): os do tema e da folha de componentes. A sugestão para matéria nova vem do núcleo. */
-export const CORES_DE_MATERIA = ['materia/mat', 'materia/fis', 'materia/qui', 'materia/bio', 'materia/lin', 'materia/hum', 'materia/nat'];
-export const ICONES_DE_MATERIA = ['sigma', 'atom', 'flask', 'dna', 'book-open-text', 'globe', 'leaf'];
-
 const trocar = <T>(lista: T[], i: number, f: (x: T) => T) => lista.map((x, j) => (j === i ? f(x) : x));
 
 export const acrescentarMateria = (r: R, m: Pick<MateriaDoRascunho, 'nome' | 'icone' | 'cor'>): R => ({ ...r, materias: [...r.materias, { ...m, marcada: true, modelo: null, assuntos: [] }] });

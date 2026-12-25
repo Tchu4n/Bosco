@@ -13,6 +13,9 @@ const CAMPO = 'input:not([type="checkbox"], [type="radio"], [type="button"], [ty
 export function usarAtalhosDeHistorico(desfazer: () => void, refazer: () => void) {
   useEffect(() => {
     const ouvir = (e: KeyboardEvent) => {
+      // com uma janela aberta, desfazer mudaria o plano por baixo dela. O foco não basta para saber:
+      // gravando, o botão desabilita e ele cai no `body`. Os balões têm `role="dialog"`, mas não `aria-modal`.
+      if (document.querySelector('[aria-modal="true"]')) return;
       const alvo = e.target instanceof Element ? e.target : null;
       const acao = acaoDoAtalho({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, emCampo: alvo?.closest(CAMPO) != null });
       if (!acao) return;

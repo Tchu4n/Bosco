@@ -7,7 +7,7 @@ status: concluído (todos passaram em 2026-12-18)
 
 # Spikes da stack
 
-Código descartável, só depois da aprovação do dono. Cada spike tem de 1 a 2 dias e um critério objetivo.
+Os testes curtos que provaram a stack antes de o app ser construído, com o critério de cada um e o que foi medido. É um registro: o código de hoje está na [Arquitetura](../arquitetura.md).
 
 | # | Incerteza | O que fazer | Passa se | Falha se | Decide |
 |---|---|---|---|---|---|
@@ -49,7 +49,7 @@ Código descartável, só depois da aprovação do dono. Cada spike tem de 1 a 2
 
 ## Resultado do spike 3 (2026-12-15)
 - **Testes:** 4 em `tests/concorrencia.rs` (mais o auxiliar `filho`), com **processos de verdade**: o binário de teste roda de novo a si mesmo como o "outro processo". Todos verdes no Ubuntu (~2 s). Dois processos gravando 200 lotes cada, ao mesmo tempo, deixam **400 lotes** e nenhum erro. Dois processos alternando 200 vezes `aplicar`, `desfazer` e `refazer` (cada um lê antes de gravar) também não deixam nenhum `SQLITE_BUSY` chegar a quem chamou, e no fim os lotes feitos batem com os assuntos. A gravação de B muda o `versao_dados` de A. Dois processos criando assuntos ao mesmo tempo nunca repetem id. Windows (CI, run 49578715536): verdes.
-- **Conferido por mutação:** com as transações trocadas por `DEFERRED`, os testes falham com `database is locked` (o caso A-09).
+- **Conferido por mutação:** com as transações trocadas por `DEFERRED`, os testes falham com `database is locked`.
 - **Conector:** `bosco-mcp` (rmcp 3.14, stdio) abre o banco direto. Uso: `bosco-mcp <caminho do banco>`. Ferramentas: `listar_materias`, `criar_assuntos(materia, nomes, blocos)` (um lote só, autor `IaMcp`) e `desfazer_ultimo`. O teste `tests/stdio.rs` sobe o binário e manda `initialize` e dois `tools/call` por stdio. Depois confere no banco que o lote existe, e que uma matéria inexistente volta como erro à IA (`isError`) sem gravar nada.
 - **Núcleo:** a Matéria ganhou nome (`Plano.materias`, com `#[serde(default)]`; ícone e cor ficam para quando a tela precisar), mais as operações `CriarMateria` e `RemoverMateria` com inversa. O nome tem de 1 a 24 caracteres (contados em `char`) e não pode repetir. `Banco::criar_assuntos` acha a matéria pelo nome exato e tira os ids novos do estado relido dentro da mesma transação `IMMEDIATE`. Entraram também `Banco::versao_dados` (`PRAGMA data_version`, devolve `Result`) e `Banco::recarregar`.
 - **Correção, rodada 1 (revisão):** o próximo id de assunto agora olha também as feitas. Antes, um assunto novo podia reusar o id de um apagado, herdar as feitas dele e nunca ser encaixado. `CriarAssunto` também recusa nome vazio e 0 blocos, e o lote inteiro é recusado; antes, um assunto de 0 blocos ficava na fila para sempre.
@@ -127,4 +127,4 @@ Código descartável, só depois da aprovação do dono. Cada spike tem de 1 a 2
 ## Respondido pelo dono (2026-12-14)
 Computador da cliente: Ryzen 3, 4 GB, Windows. Prioridade: código confiável gerado pelo Claude Code, sem precisar auditar. Prazo de janeiro: não importa. Backup: arquivo exportado. Instalador: sem assinatura.
 
-Related: [Brainstorm](BRAINSTORM.md) · [ADRs](adr/INDEX.md)
+Related: [ADRs](adr/INDEX.md)

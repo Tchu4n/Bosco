@@ -39,13 +39,15 @@ gantt
     title Plano Fulana — ENEM 2027
     section Fases
     1º semestre (Conteúdo)       :a1, 2027-01-04, 2027-06-30
-    2º semestre (Conteúdo)       :a2, 2027-07-01, 2027-08-31
-    Reta final (Só simulados)    :crit, s1, 2027-09-01, 2027-11-06
+    2º semestre (Conteúdo)       :a2, 2027-07-01, 2027-09-04
+    Reta final (Só simulados)    :crit, s1, 2027-09-05, 2027-11-06
     section Eventos
     ENEM (data limite)           :milestone, 2027-11-07, 0d
 ```
 
 ## Metas
+
+O que já existe e o que falta está em [Próximas fatias](proximas-fatias.md).
 
 - Reorganização automática em cascata ao marcar atraso, folga ou dia de simulado.
 - Aviso quando uma matéria não termina antes do próximo evento (avisa, não bloqueia).
@@ -66,4 +68,4 @@ gantt
 - Configurabilidade que obriga a configurar tudo antes de usar (precisa vir com um modelo pronto).
 - Lembretes demais, que viram ruído (ela pediu: só o importante).
 
-Related: [Sistema: regras e lógica](sistema/INDEX.md) · [Decisão: público e configurabilidade](decisoes/2026-12-08-publico-e-configurabilidade.md)
+Related: [Arquitetura](arquitetura.md) · [Sistema: regras e lógica](sistema/INDEX.md) · [Decisão: público e configurabilidade](decisoes/2026-12-08-publico-e-configurabilidade.md)

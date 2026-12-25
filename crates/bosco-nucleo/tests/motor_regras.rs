@@ -1,5 +1,7 @@
 //! Uma regra de `docs/sistema/motor.md` por teste, com a fixture mínima do plano.
 
+mod comum;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use bosco_nucleo::modelo::{
@@ -628,6 +630,24 @@ mod semana {
         Ok(())
     }
 
+    /// Na semana arrastada, a terça é encaixada na vez da quinta: a fila acaba nela, mas a última
+    /// tarefa da matéria é a de quinta.
+    #[test]
+    fn previsao_na_semana_da_troca_e_o_dia_mais_tarde() -> R {
+        let mut plano = com(vec![troca(
+            d(2027, 1, 12),
+            Ate::Dia(d(2027, 1, 14)),
+            Weekday::Tuesday,
+            Weekday::Thursday,
+        )])?;
+        // segunda, quinta (na vez da terça), quarta e terça (na vez da quinta)
+        plano.filas.get_mut(&MAT).ok_or("sem fila")?.truncate(4);
+        let enc = encaixar(&plano, HOJE);
+        assert!(tarefa_em(&enc, d(2027, 1, 12), MANHA).is_some_and(|t| t.assunto.0 == 1004));
+        assert_eq!(enc.previsao.get(&MAT), Some(&d(2027, 1, 14)));
+        Ok(())
+    }
+
     #[test]
     fn troca_daqui_pra_frente_na_fase_nova() -> R {
         let enc = encaixar(
@@ -879,5 +899,220 @@ mod semana {
             (EventoRelevante::DataLimite, plano.limite)
         );
         Ok(())
+    }
+}
+
+/// Matéria apagada (D1 do plano 6), na fixture `semana.json`.
+mod apagada {
+    use std::error::Error;
+
+    use super::comum::{SEG, aplicar, materia_de, plano, sorteio};
+    use bosco_nucleo::modelo::{
+        AssuntoId, Ate, Conteudo, MateriaId, MudancaNaGrade, Plano, Tarefa, TipoFase,
+    };
+    use bosco_nucleo::motor::{self, Aviso, encaixar, livres_da_semana};
+    use bosco_nucleo::ontem;
+    use bosco_nucleo::operacoes::Operacao;
+    use bosco_nucleo::semana::{CelulaDaSemana, semana};
+    use jiff::ToSpan;
+    use jiff::civil::{Date, date as d};
+    use proptest::prelude::*;
+
+    type R = Result<(), Box<dyn Error>>;
+
+    const FIS: MateriaId = MateriaId(2);
+
+    /// O lote mínimo: a matéria com a data e as presas abertas dela soltas.
+    fn apagar(p: &Plano, m: MateriaId, dia: Date) -> Vec<Operacao> {
+        let feita =
+            |a: AssuntoId, parte| p.feitas.iter().any(|t| (t.assunto, t.parte) == (a, parte));
+        let presas = p
+            .agendadas
+            .iter()
+            .filter(|a| materia_de(p, a.assunto) == Some(m) && !feita(a.assunto, a.parte));
+        let mut materia = p.materias[&m].clone();
+        materia.apagada = Some(dia);
+        let mut ops = vec![Operacao::DefinirMateria(m, materia)];
+        ops.extend(presas.map(|a| Operacao::Desagendar(*a)));
+        ops
+    }
+
+    #[test]
+    fn apagada_nao_gasta_tempo_livre() -> R {
+        let mut p = plano(200, None)?;
+        p.tempo_livre_minutos_semana = 240;
+        let q = aplicar(&p, &apagar(&p, FIS, d(2027, 1, 13)))?;
+        let minutos = |p: &Plano, segunda| -> u16 {
+            livres_da_semana(p, segunda)
+                .iter()
+                .map(|(_, b)| p.blocos[usize::from(*b)].minutos())
+                .sum()
+        };
+        // no sábado, a tarde é de Física e a manhã de Matemática
+        let sabado = d(2027, 1, 23);
+        assert_eq!(
+            livres_da_semana(&p, d(2027, 1, 18)),
+            [(sabado, 0), (sabado, 1)]
+        );
+        assert_eq!(livres_da_semana(&q, d(2027, 1, 18)), [(sabado, 0)]);
+        assert!(minutos(&q, d(2027, 1, 18)) >= 240);
+        // a semana que já tinha passado não muda
+        assert_eq!(livres_da_semana(&q, SEG), livres_da_semana(&p, SEG));
+        Ok(())
+    }
+
+    #[test]
+    fn apagada_sai_da_previsao() -> R {
+        let mut p = plano(200, None)?;
+        let hoje = d(2027, 1, 13);
+        p.filas.get_mut(&FIS).ok_or("sem Física")?[5].adiamentos = 3;
+        p.feitas = vec![Tarefa {
+            dia: d(2027, 1, 11),
+            bloco: 1,
+            assunto: AssuntoId(2001),
+            parte: 1,
+        }];
+        let da_fisica = |a: &Aviso| match a {
+            Aviso::PassaDoLimite { materia, .. } => *materia == FIS,
+            Aviso::AssuntoAdiado { assunto } => materia_de(&p, *assunto) == Some(FIS),
+        };
+        let antes = encaixar(&p, hoje);
+        assert_eq!(antes.avisos.iter().filter(|a| da_fisica(a)).count(), 2);
+        let q = aplicar(&p, &apagar(&p, FIS, hoje))?;
+        let depois = encaixar(&q, hoje);
+        assert!(!depois.avisos.iter().any(da_fisica));
+        // sobra só o dia da última feita
+        assert_eq!(depois.previsao.get(&FIS), Some(&d(2027, 1, 11)));
+        let dela: Vec<_> = depois
+            .tarefas
+            .iter()
+            .filter(|t| materia_de(&q, t.assunto) == Some(FIS))
+            .collect();
+        assert_eq!(dela, p.feitas.iter().collect::<Vec<_>>());
+        // as outras matérias não mudam
+        for (m, dia) in antes.previsao.iter().filter(|(m, _)| **m != FIS) {
+            assert_eq!(depois.previsao.get(m), Some(dia));
+        }
+        Ok(())
+    }
+
+    /// Apagada na quarta 20/01 e vista antes, ela ainda anda até a véspera.
+    #[test]
+    fn apagada_depois_de_hoje_ainda_anda() -> R {
+        let p = plano(200, None)?;
+        let (hoje, desde) = (d(2027, 1, 13), d(2027, 1, 20));
+        let q = aplicar(&p, &apagar(&p, FIS, desde))?;
+        let dela = |p: &Plano| -> Vec<Tarefa> {
+            let mut tarefas = encaixar(p, hoje).tarefas;
+            tarefas.retain(|t| materia_de(p, t.assunto) == Some(FIS));
+            tarefas
+        };
+        let mut esperadas = dela(&p);
+        esperadas.retain(|t| t.dia < desde);
+        // quarta 13 à noite, sábado 16 e segunda 18 à tarde
+        assert_eq!(esperadas.len(), 3);
+        assert_eq!(dela(&q), esperadas);
+        Ok(())
+    }
+
+    /// As células da semana de `segunda`, vistas na segunda: a grade inteira, sem o passado vazio.
+    fn grade_da_semana(p: &Plano, segunda: Date) -> Vec<(Date, CelulaDaSemana)> {
+        semana(p, segunda, segunda.at(0, 0, 0, 0))
+            .dias
+            .into_iter()
+            .flat_map(|dia| dia.celulas.into_iter().map(move |c| (dia.dia, c)))
+            .collect()
+    }
+
+    /// Mudanças com fim, por cima das do sorteio: (dias depois de hoje, bloco, conteúdo, até o
+    /// fim da fase).
+    fn com_fim(p: &mut Plano, hoje: Date, extra: &[(i8, u8, u8, bool)]) {
+        for (dias, bloco, c, fase) in extra {
+            let desde = hoje.saturating_add(dias.days());
+            let f = &p.fases[0];
+            assert_eq!(f.tipo, TipoFase::Conteudo);
+            let ate = if *fase {
+                Ate::FimDaFase {
+                    inicio: f.inicio,
+                    fim: f.fim,
+                }
+            } else {
+                Ate::Dia(desde)
+            };
+            p.mudancas.push(MudancaNaGrade::Celula {
+                desde,
+                ate,
+                bloco: *bloco,
+                conteudo: match c {
+                    0 => Conteudo::Livre,
+                    4 => Conteudo::Revisao,
+                    m => Conteudo::Materia(MateriaId(u32::from(*m))),
+                },
+            });
+        }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(700))]
+
+        #[test]
+        fn sorteado_apagar(
+            s in sorteio(),
+            m in (1..4u32).prop_map(MateriaId),
+            extra in prop::collection::vec((0..14i8, 0..3u8, 0..5u8, any::<bool>()), 0..4),
+        ) {
+            let (mut p, agora) = s.montar().map_err(|e| TestCaseError::fail(e.to_string()))?;
+            let hoje = agora.date();
+            com_fim(&mut p, hoje, &extra);
+            let da_materia = |id| materia_de(&p, id) == Some(m);
+            // com a pergunta de ontem sobre ela, apagar é recusado (D3): a tarefa 2 recusa
+            let ficou = ontem::ficou_de_ontem(&p, agora);
+            if ficou.is_some_and(|f| f.tarefas.iter().any(|t| da_materia(t.tarefa.assunto))) {
+                return Ok(());
+            }
+            // `aplicar` confere que desfazer volta ao idêntico
+            let q = aplicar(&p, &apagar(&p, m, hoje))
+                .map_err(|e| TestCaseError::fail(format!("{e:?}")))?;
+            prop_assert_eq!(&q.feitas, &p.feitas);
+
+            let pergunta = ontem::ficou_de_ontem(&q, agora);
+            prop_assert!(pergunta.is_none_or(|f| f.tarefas.iter().all(|t| !da_materia(t.tarefa.assunto))));
+
+            // o planejado de antes da data fica igual, também na semana dela
+            for segunda in SEG.series(1.week()).take_while(|d| *d < hoje) {
+                let conteudos = |p: &Plano| -> Vec<(Date, u8, Conteudo)> {
+                    grade_da_semana(p, segunda)
+                        .into_iter()
+                        .filter(|(dia, _)| *dia < hoje)
+                        .map(|(dia, c)| (dia, c.bloco, c.conteudo))
+                        .collect()
+                };
+                prop_assert_eq!(conteudos(&q), conteudos(&p));
+                // só as acabadas: na semana da data, o tempo livre pode mudar de lugar até nos dias
+                // que passaram (limite aceito na spec)
+                if segunda.saturating_add(7.days()) <= hoje {
+                    prop_assert_eq!(livres_da_semana(&q, segunda), livres_da_semana(&p, segunda));
+                }
+            }
+
+            // da data em diante, nada dela além das feitas
+            let e = encaixar(&q, hoje);
+            prop_assert!(e.tarefas.iter().all(|t| q.feitas.contains(t) || !da_materia(t.assunto)));
+            prop_assert!(e.previsao.get(&m).is_none_or(|dia| *dia <= hoje));
+            let avisa = |a: &Aviso| matches!(a, Aviso::PassaDoLimite { materia, .. } if *materia == m);
+            prop_assert!(!e.avisos.iter().any(avisa));
+            for dia in hoje.series(1.week()).take(8) {
+                let s = semana(&q, dia, agora);
+                prop_assert!(s.materias.iter().all(|x| x.id != m));
+                let celulas = s.dias.iter().flat_map(|d| &d.celulas);
+                prop_assert!(celulas.into_iter().all(|c| c.conteudo != Conteudo::Materia(m)));
+            }
+            // as feitas de hoje continuam no Hoje
+            let no_hoje = motor::hoje(&q, agora);
+            if !no_hoje.blocos.is_empty() {
+                let feitas = no_hoje.blocos.iter().flat_map(|b| &b.tarefas).filter(|t| t.feita);
+                prop_assert_eq!(feitas.count(), p.feitas.iter().filter(|t| t.dia == hoje).count());
+            }
+        }
     }
 }

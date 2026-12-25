@@ -1,3 +1,5 @@
+import { NOMES_DE_MATERIA } from '../frases-da-fila';
+
 // Apresentação, não regra: cada código fixo de `Conferencia.erros` (e de erro de comando) vira uma frase.
 const MENSAGENS: Record<string, string> = {
   sem_data_limite: 'Escolha a data limite do plano.',
@@ -5,8 +7,7 @@ const MENSAGENS: Record<string, string> = {
   nome_longo: 'O nome pode ter até 40 caracteres.',
   aniversario_invalido: 'Esse dia não existe. Confira o dia e o mês.',
   sem_materia: 'Escolha pelo menos uma matéria.',
-  nome_de_materia_invalido: 'O nome da matéria precisa ter de 1 a 24 caracteres.',
-  nome_de_materia_repetido: 'Já existe uma matéria com esse nome.',
+  ...NOMES_DE_MATERIA,
   blocos_sobrepostos: 'Os horários dos blocos não podem se sobrepor.',
   sem_bloco: 'Inclua pelo menos um bloco.',
   sem_dia: 'Escolha pelo menos um dia de estudo.',

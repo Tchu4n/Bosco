@@ -1,5 +1,8 @@
 pub mod banco;
+pub mod configuracao;
 pub mod exemplo;
+pub mod fila;
+pub mod historico;
 pub mod mes;
 pub mod modelo;
 pub mod modelos;
@@ -7,6 +10,7 @@ pub mod motor;
 pub mod ontem;
 pub mod operacoes;
 pub mod rascunho;
+pub mod rotina;
 pub mod semana;
 pub mod tabelas;
 

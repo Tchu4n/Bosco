@@ -1,18 +1,17 @@
-import { Popover, Text, Tooltip } from '@mantine/core';
+import { Popover, Text } from '@mantine/core';
 import { ArrowsClockwiseIcon, CalendarXIcon, ExamIcon, PlusIcon, TimerIcon, type Icon } from '@phosphor-icons/react';
 import type { KeyboardEvent, ReactNode } from 'react';
 
 import type { CelulaDaSemana, Conteudo, MateriaDaSemana } from '../bindings';
 import { titulo } from '../telas/hoje-do-banco';
 import c from '../telas/Semana.module.css';
+import a from './adesivo.module.css';
 import { PilulaMateria } from './PilulaMateria';
 
-const EM_BREVE = 'Chega com a Configuração';
-
 type Props = {
-  /** O dia (AAAA-MM-DD) e a célula; o `editavel` do núcleo já foi conferido por quem chama. */
+  /** O dia (AAAA-MM-DD; na grade, o da semana) e a célula; quem chama já conferiu se o núcleo deixa mudar. */
   dia: string;
-  celula: CelulaDaSemana;
+  celula: Pick<CelulaDaSemana, 'bloco' | 'conteudo' | 'tarefas'>;
   /** O nome do bloco, como a pessoa escreveu. */
   bloco: string;
   /** As matérias do plano e as atividades fixas da semana (D6). */
@@ -26,17 +25,29 @@ type Props = {
   aoAbrir: () => void;
   aoFechar: () => void;
   aoEscolher: (conteudo: Conteudo) => void;
+  /** "+" (matéria) e "+ atividade fixa": na Semana, levam à Configuração. */
+  aoNovaMateria: () => void;
+  aoNovaAtividade: () => void;
   /** Os cartões da célula; sem eles (`null`), o alvo do bloco vazio. */
   children: ReactNode;
+  /** A Grade semanal da Configuração, que vale toda semana: o que muda do menu da Semana. */
+  grade?: {
+    cabeca: string;
+    /** O nome falado do alvo, com o dia e o bloco. */
+    rotulo: string;
+    classe: string;
+    /** Depois da escolha, no lugar das opções. */
+    confirmacao?: ReactNode;
+  };
 };
 
 /** O menu da célula (D6): um Popover logo abaixo da célula, como em "Configuração — grade, escolher célula". Só desenha. */
-export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto, editando, escolhido, aoAbrir, aoFechar, aoEscolher, children }: Props) {
+export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto, editando, escolhido, aoAbrir, aoFechar, aoEscolher, aoNovaMateria, aoNovaAtividade, children, grade }: Props) {
   const atual = JSON.stringify(celula.conteudo);
   const k = celula.conteudo;
   const semTarefa = k === 'Revisao' ? 'Revisão livre' : k === 'Simulado' ? 'Simulado' : typeof k === 'object' && k.AtividadeFixa !== undefined ? k.AtividadeFixa : 'vazio';
   const nomes = celula.tarefas.length > 0 ? celula.tarefas.map((t) => `${t.materia}, ${t.nome}`).join('; ') : semTarefa;
-  const cabeca = `${titulo(dia).split(',')[0]} · ${bloco}`;
+  const cabeca = grade?.cabeca ?? `${titulo(dia).split(',')[0]} · ${bloco}`;
   const teclar = (e: KeyboardEvent) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
@@ -59,12 +70,12 @@ export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto,
         <div
           role="button"
           tabIndex={0}
-          className={`${c.celula} ${c.alvo} foco`}
+          className={grade ? `${grade.classe} foco` : `${c.celula} ${c.alvo} foco`}
           data-celula={`${dia}:${celula.bloco}`}
           data-vazio={children === null || undefined}
           data-aberta={aberto || undefined}
           data-editando={editando || undefined}
-          aria-label={`${bloco}: ${escolhido ?? nomes}`}
+          aria-label={grade?.rotulo ?? `${bloco}: ${escolhido ?? nomes}`}
           onClick={aoAbrir}
           onKeyDown={teclar}
         >
@@ -72,33 +83,33 @@ export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto,
         </div>
       </Popover.Target>
       <Popover.Dropdown aria-label={cabeca}>
-        <Text className={c.menuCabeca}>{cabeca}</Text>
-        <Text className={c.menuRotulo}>Matéria</Text>
-        <div className={c.menuPilulas}>
-          {materias.map((m) => (
-            <button key={m.id} type="button" className={`${c.menuPilula} foco`} aria-pressed={JSON.stringify({ Materia: m.id }) === atual} onClick={() => aoEscolher({ Materia: m.id })}>
-              <PilulaMateria nome={m.nome} icone={m.icone} cor={m.cor} />
-            </button>
-          ))}
-          <Tooltip label={EM_BREVE} events={{ hover: true, focus: true, touch: false }}>
-            <button type="button" className={`${c.menuMais} foco`} aria-label="+ matéria" aria-disabled data-disabled onClick={() => undefined}>
-              <PlusIcon size={14} weight="bold" />
-            </button>
-          </Tooltip>
-        </div>
-        <div className={c.menuLista}>
-          {atividades.map((a) => item(TimerIcon, a, 'atividade fixa', { AtividadeFixa: a }))}
-          <Tooltip label={EM_BREVE} events={{ hover: true, focus: true, touch: false }}>
-            <button type="button" className={`${c.menuItem} foco`} aria-disabled data-disabled onClick={() => undefined}>
-              <PlusIcon size={16} />
-              <span className={c.menuItemNome}>+ atividade fixa</span>
-            </button>
-          </Tooltip>
-          {item(ArrowsClockwiseIcon, 'Revisão', 'bloco livre com sugestões', 'Revisao')}
-          {item(ExamIcon, 'Simulado', 'só este bloco', 'Simulado')}
-          {item(CalendarXIcon, 'Livre', 'sem nada neste bloco', 'Livre')}
-        </div>
-        <Text className={c.menuRodape}>Ao aplicar, você escolhe até quando vale.</Text>
+        {grade?.confirmacao ?? (
+          <>
+            <Text className={c.menuCabeca}>{cabeca}</Text>
+            <Text className={c.menuRotulo}>Matéria</Text>
+            <div className={c.menuPilulas}>
+              {materias.map((m) => (
+                <button key={m.id} type="button" className={`${c.menuPilula} foco`} aria-pressed={JSON.stringify({ Materia: m.id }) === atual} onClick={() => aoEscolher({ Materia: m.id })}>
+                  <PilulaMateria nome={m.nome} icone={m.icone} cor={m.cor} />
+                </button>
+              ))}
+              <button type="button" className={`${c.menuMais} ${a.adesivo} foco`} aria-label="+ matéria" onClick={aoNovaMateria}>
+                <PlusIcon size={14} weight="bold" />
+              </button>
+            </div>
+            <div className={c.menuLista}>
+              {atividades.map((f) => item(TimerIcon, f, 'atividade fixa', { AtividadeFixa: f }))}
+              <button type="button" className={`${c.menuItem} foco`} onClick={aoNovaAtividade}>
+                <PlusIcon size={16} />
+                <span className={c.menuItemNome}>+ atividade fixa</span>
+              </button>
+              {item(ArrowsClockwiseIcon, 'Revisão', 'bloco livre com sugestões', 'Revisao')}
+              {item(ExamIcon, 'Simulado', 'só este bloco', 'Simulado')}
+              {item(CalendarXIcon, 'Livre', 'sem nada neste bloco', 'Livre')}
+            </div>
+            <Text className={c.menuRodape}>{grade ? 'Vale toda semana. Para mudar só uma semana, use a tela Semana.' : 'Ao aplicar, você escolhe até quando vale.'}</Text>
+          </>
+        )}
       </Popover.Dropdown>
     </Popover>
   );

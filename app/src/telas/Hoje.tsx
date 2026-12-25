@@ -64,8 +64,9 @@ export function Hoje({ dados, aoDesfazer, aoRefazer, aviso, aoNavegar, aoEscolhe
       </div>
 
       <div className={c.blocos}>
-        {dados.blocos.map((b) => (
-          <Bloco key={b.periodo} {...b} />
+        {dados.blocos.map((b, i) => (
+          // a ordem é fixa; o período se repete com dois blocos depois das 18h
+          <Bloco key={i} {...b} />
         ))}
       </div>
       {dados.frase && <Text className={c.frase}>{dados.frase}</Text>}

@@ -2,7 +2,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { DiaDoMes, Mes } from '../bindings';
-import { dadosDaVista, GradeDoMes, PROPS_DO_POPOVER, ROTULO_ESCOLHER } from './CalendarioDoMes';
+import { comSentido, GradeDoMes, PROPS_DO_POPOVER, ROTULO_ESCOLHER } from './CalendarioDoMes';
 
 // Sem jsdom: o componente é função pura; o teste desce pela árvore.
 type El = ReactElement<Record<string, unknown>>;
@@ -75,11 +75,21 @@ describe('CalendarioDoMes', () => {
     expect(aoMudar).toHaveBeenCalledWith(2026, 12);
   });
 
-  it('ao trocar de mês, os dias do mês anterior não aparecem', () => {
-    const carregado = { ano: 2027, mes: 1, dados: mes };
-    expect(dadosDaVista(carregado, 2027, 1)).toBe(mes);
-    expect(dadosDaVista(carregado, 2027, 2)).toBeUndefined();
-    expect(dadosDaVista(undefined, 2027, 1)).toBeUndefined();
+  it('os dias deslizam para o lado do mês pedido, também na virada do ano; ao abrir e ao reler o mesmo mês, não', () => {
+    const em = (ano: number, m: number) => ({ ano, mes: m, dados: mes });
+    expect(comSentido(undefined, em(2027, 1)).sentido).toBeUndefined();
+    expect(comSentido(em(2026, 12), em(2027, 1)).sentido).toBe('depois');
+    expect(comSentido(em(2027, 1), em(2026, 12)).sentido).toBe('antes');
+    expect(comSentido(em(2027, 1), em(2027, 1)).sentido).toBeUndefined();
+  });
+
+  it('a altura acompanha as linhas do mês: janeiro de 2027 tem 5 e agosto tem 6', () => {
+    const linhas = (m: number) => {
+      const arvore = GradeDoMes({ ano: 2027, mes: m, dados: mes, aoMudar: vi.fn() });
+      return um(achar(arvore, (e) => (e.props.style as Record<string, unknown> | undefined)?.['--linhas'] !== undefined)).props.style;
+    };
+    expect(linhas(1)).toEqual({ '--linhas': 5 });
+    expect(linhas(8)).toEqual({ '--linhas': 6 });
   });
 
   it('as props do Popover pedem Esc, foco preso e retorno do foco ao botão', () => {

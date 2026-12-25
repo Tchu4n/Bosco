@@ -11,6 +11,8 @@ import { commands, type Modelo, type Rascunho_Serialize } from './bindings';
 import { tema, variaveisMantine } from './tema/mantine';
 import { Assistente } from './telas/assistente/Assistente';
 import { Casca, type ItemDoMenu } from './telas/Casca';
+import { ConfiguracaoDoBanco } from './telas/Configuracao';
+import { criarConfiguracao } from './telas/configuracao-do-banco';
 import { escolherTela, mostraHojeVazio } from './telas/escolher-tela';
 import { dataLocal, usarHoje } from './telas/hoje-do-banco';
 import { HojeDoBanco } from './telas/HojeDoBanco';
@@ -29,10 +31,20 @@ function App() {
   const [rascunho, setRascunho] = useState<{ lido: boolean; valor?: Rascunho_Serialize }>({ lido: false });
   const [assistente, setAssistente] = useState<Rascunho_Serialize>();
   const [erroDoAssistente, setErroDoAssistente] = useState<string>();
+  // o que o Perfil não gravou: avisado na Configuração ou na página para onde a pessoa foi
+  const [doPerfil, setDoPerfil] = useState<string>();
   // a tela aberta pelo menu; a loja da Semana vive aqui para o cartão "Semana reorganizada" durar
   // enquanto o app está aberto (D8), indo e voltando do Hoje
   const [aberta, setAberta] = useState<ItemDoMenu>('Hoje');
   const [semana] = useState(() => criarSemana(commands));
+  // uma gravação na Configuração atinge o Hoje (relido, com o "Ficou de ontem") e o cartão da Semana (D8)
+  const [configuracao] = useState(() =>
+    criarConfiguracao(commands, async () => {
+      semana.tirarCartao();
+      perguntarDeNovo();
+      await reler();
+    }),
+  );
 
   const tela = escolherTela({ carregado, erro, situacao: hoje.situacao, rascunhoLido: rascunho.lido, assistenteAberto: assistente !== undefined, aberta });
 
@@ -43,8 +55,16 @@ function App() {
     if (focoNoHoje > 0) tituloDoHoje.current?.focus();
   }, [focoNoHoje]);
   const nav = useMemo(
-    () => criarNavegacao({ loja: semana, reler, desfazer, refazer, setAberta, focarHoje: () => setFocoNoHoje((n) => n + 1), fecharAviso, perguntarDeNovo }),
-    [semana, reler, desfazer, refazer, fecharAviso, perguntarDeNovo],
+    () => criarNavegacao({ loja: semana, reler, desfazer, refazer, setAberta, focarHoje: () => setFocoNoHoje((n) => n + 1), abrirConfiguracao: configuracao.abrir, fecharAviso, perguntarDeNovo }),
+    [semana, configuracao, reler, desfazer, refazer, fecharAviso, perguntarDeNovo],
+  );
+
+  // ao sair de outra página, o aviso do Perfil não vai junto
+  useEffect(
+    () => () => {
+      if (aberta !== 'Configuração') setDoPerfil(undefined);
+    },
+    [aberta],
   );
 
   // O rascunho só importa sem plano. Lê uma vez; ao sair do assistente o app já tem o rascunho gravado.
@@ -85,6 +105,8 @@ function App() {
               setAssistente(undefined);
             }}
             aoComecar={async () => {
+              // antes de reler: o assistente aberto pela Configuração sem plano termina no Hoje, sem passar por ela
+              setAberta('Hoje');
               await reler();
               setRascunho({ lido: true });
               setAssistente(undefined);
@@ -101,15 +123,18 @@ function App() {
           aoContinuar={() => setAssistente(rascunho.valor)}
           aoDesfazer={() => void nav.desfazerTudo()}
           aoRefazer={() => void nav.refazerTudo()}
-          aviso={erroDoAssistente ?? erro}
+          aviso={erroDoAssistente ?? erro ?? doPerfil}
           aoNavegar={nav.navegar}
+          ativo={aberta}
           refDoTitulo={tituloDoHoje}
         />
       );
     case 'hoje':
-      return <HojeDoBanco estado={{ ...estado, desfazer: nav.desfazerTudo, refazer: nav.refazerTudo }} aoNavegar={nav.navegar} aoEscolherDia={nav.abrirSemana} refDoTitulo={tituloDoHoje} />;
+      return <HojeDoBanco estado={{ ...estado, erro: erro ?? doPerfil, desfazer: nav.desfazerTudo, refazer: nav.refazerTudo }} aoNavegar={nav.navegar} aoEscolherDia={nav.abrirSemana} refDoTitulo={tituloDoHoje} />;
+    case 'configuracao':
+      return <ConfiguracaoDoBanco loja={configuracao} recusaDoPerfil={doPerfil} aoAvisarPerfil={setDoPerfil} aoNavegar={nav.navegar} refDoTitulo={tituloDoHoje} />;
     case 'semana':
-      return <SemanaDoBanco loja={semana} voltar={nav.voltarNaSemana} reorganizada={nav.reorganizada} semPlano={mostraHojeVazio(hoje.situacao)} aoMontarGrade={nav.montarGrade} aoNavegar={nav.navegar} aoEscolherDia={nav.abrirSemana} />;
+      return <SemanaDoBanco loja={semana} aviso={doPerfil} voltar={nav.voltarNaSemana} reorganizada={nav.reorganizada} semPlano={mostraHojeVazio(hoje.situacao)} aoMontarGrade={nav.montarGrade} aoNavegar={nav.navegar} aoEscolherDia={nav.abrirSemana} />;
   }
 }
 

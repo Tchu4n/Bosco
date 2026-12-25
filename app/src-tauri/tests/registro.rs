@@ -91,6 +91,72 @@ fn recusar_lote_vazio(janela: &WebviewWindow<MockRuntime>) -> Result<(), Box<dyn
     Ok(())
 }
 
+/// Recusa do dia a dia não é falha: desses comandos, só o assunto que não existe deixa erro.
+fn sem_erro_de_recusa(linhas: &[Value], texto: &str) {
+    let recusam = ["mudar_semana", "mudar_fila", "desfazer_lote"];
+    let erro = linhas.iter().find(|v| {
+        v["level"] == "ERROR"
+            && v["tipo"] != "assunto_inexistente"
+            && recusam.iter().any(|c| v["comando"] == *c)
+    });
+    assert!(erro.is_none(), "{texto}");
+}
+
+/// As recusas do dia a dia da tela Configuração (o registro delas é conferido no fim).
+fn recusar_na_fila(pasta: &Path) -> Result<(), Box<dyn Error>> {
+    let mut banco = bosco_app::preparar(&pasta.join("fila.db"))?;
+    banco.importar(
+        Autor::Pessoa,
+        serde_json::from_str(include_str!(
+            "../../../crates/bosco-nucleo/tests/fixtures/semana.json"
+        ))?,
+    )?;
+    let app = mock_builder()
+        .invoke_handler(bosco_app::construtor().invoke_handler())
+        .manage(bosco_app::Dados::novo(banco, pasta.to_path_buf()))
+        .build(mock_context(noop_assets()))?;
+    let janela = tauri::WebviewWindowBuilder::new(&app, "main", WebviewUrl::default()).build()?;
+    // segunda 04/01/2027, o primeiro dia do plano
+    let agora = "2027-01-04T05:00:00";
+    let mudar = |mudanca: Value, agora: &str| {
+        chamar(
+            &janela,
+            "mudar_fila",
+            serde_json::json!({ "mudanca": mudanca, "agora": agora }),
+        )
+    };
+    let recusada = |r: Result<(), String>, codigo: &str| {
+        assert!(
+            r.as_ref().is_err_and(|e| e.contains(codigo)),
+            "{codigo}: {r:?}"
+        );
+    };
+    let mover = serde_json::json!({ "Mover": { "assunto": 1003, "lugar": "Comeco" } });
+    recusada(mudar(mover, "2027-01-05T08:00:00"), "ontem_sem_resposta");
+    let desfazer = serde_json::json!({ "lote": 999, "agora": agora });
+    recusada(chamar(&janela, "desfazer_lote", desfazer), "nao_desfaz");
+    let editar = |blocos: u8| {
+        serde_json::json!({ "Editar": {
+            "assunto": 1001, "lugar": null,
+            "dados": { "nome": "Um", "materia": 1, "tipo": "Aula", "blocos": blocos },
+        } })
+    };
+    mudar(editar(3), agora)?;
+    let t = serde_json::json!({ "dia": "2027-01-04", "bloco": 0, "assunto": 1001, "parte": 2 });
+    chamar(
+        &janela,
+        "marcar_feita",
+        serde_json::json!({ "t": t, "agora": agora }),
+    )?;
+    let apagar = serde_json::json!({ "Apagar": { "assunto": 1001 } });
+    recusada(mudar(apagar, agora), "assunto_com_parte_feita");
+    recusada(mudar(editar(1), agora), "blocos_abaixo_do_feito");
+    // falha de verdade continua no registro (conferida no fim)
+    let sumido = serde_json::json!({ "Apagar": { "assunto": 9999 } });
+    recusada(mudar(sumido, agora), "assunto_inexistente");
+    Ok(())
+}
+
 /// Um panic com o banco travado o deixa envenenado: o comando passa a falhar.
 fn envenenar(app: &tauri::App<MockRuntime>) {
     let estado = app.state::<bosco_app::Dados>();
@@ -123,6 +189,7 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
     // o rascunho ilegível vira um aviso e `None`, sem derrubar o comando
     chamar(&janela, "rascunho", serde_json::json!({}))?;
     recusar_lote_vazio(&janela)?;
+    recusar_na_fila(&pasta)?;
     envenenar(&app);
     assert!(
         chamar(
@@ -196,18 +263,14 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
         ("hoje", "mutex_envenenado"),
         ("desfazer", "json"),
         ("abrir", "sqlite"),
+        ("mudar_fila", "assunto_inexistente"),
     ] {
         let v = achar(comando, tipo)?;
         linha_de_erro_completa(v);
     }
     let aviso = achar("rascunho", "rascunho_ilegivel")?;
     assert_eq!(aviso["level"], "WARN");
-    assert!(
-        !linhas
-            .iter()
-            .any(|v| v["comando"] == "mudar_semana" && v["level"] == "ERROR"),
-        "{texto}"
-    );
+    sem_erro_de_recusa(&linhas, &texto);
     assert!(!texto.contains("SegredoDaPessoa"), "{texto}");
     // nenhum nome do plano de exemplo
     assert!(

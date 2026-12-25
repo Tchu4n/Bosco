@@ -7,6 +7,7 @@ import { BotaoAdesivo } from './BotaoAdesivo';
 import { BotaoRedondo } from './BotaoRedondo';
 import a from './adesivo.module.css';
 import c from './CalendarioDoMes.module.css';
+import deslize from './deslize.module.css';
 import { coresDaMateria } from './materia';
 import h from '../telas/Hoje.module.css';
 
@@ -17,15 +18,20 @@ const LETRAS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 /** Esc fecha, o Tab fica dentro do calendário (ele abre num portal) e o foco volta para o botão Mês. */
 export const PROPS_DO_POPOVER = { closeOnEscape: true, trapFocus: true, returnFocus: true } as const;
 
-type Carregado = { ano: number; mes: number; dados: Mes };
+type Carregado = { ano: number; mes: number; dados: Mes; sentido?: 'antes' | 'depois' };
 
-/** Só os dados do mês que está na vista: nunca o mês anterior sob o título novo. */
-export const dadosDaVista = (c: Carregado | undefined, ano: number, mes: number) => (c && c.ano === ano && c.mes === mes ? c.dados : undefined);
+/** O mês que chegou, com o lado de onde os dias entram; sem lado ao abrir e ao reler o mesmo mês. */
+export function comSentido(antes: Carregado | undefined, novo: Carregado): Carregado {
+  const passo = antes ? novo.ano * 12 + novo.mes - (antes.ano * 12 + antes.mes) : 0;
+  return passo === 0 ? novo : { ...novo, sentido: passo > 0 ? 'depois' : 'antes' };
+}
 
 type GradeProps = {
   ano: number;
   mes: number;
   dados: Mes;
+  /** O lado para onde a pessoa andou: os dias entram deslizando dele. */
+  sentido?: 'antes' | 'depois';
   /** Pede o mês vizinho (já com o ano ajustado). */
   aoMudar: (ano: number, mes: number) => void;
   /** Modo escolher: cada dia vira botão e clicar chama isto com AAAA-MM-DD. Sem isto, só leitura. */
@@ -43,7 +49,7 @@ function nomeDoDia(numero: number, mes: number, d: { dourado: boolean; hoje: boo
 }
 
 /** O miolo do calendário: título, setas, letras e dias (docs/design/telas/Hoje — calendário aberto.png). */
-export function GradeDoMes({ ano, mes, dados, aoMudar, aoEscolher, desabilitado }: GradeProps): ReactNode {
+export function GradeDoMes({ ano, mes, dados, sentido, aoMudar, aoEscolher, desabilitado }: GradeProps): ReactNode {
   const antes: [number, number] = mes === 1 ? [ano - 1, 12] : [ano, mes - 1];
   const depois: [number, number] = mes === 12 ? [ano + 1, 1] : [ano, mes + 1];
   // semana de segunda a domingo: Date.getDay() dá domingo = 0
@@ -64,38 +70,43 @@ export function GradeDoMes({ ano, mes, dados, aoMudar, aoEscolher, desabilitado 
             {l}
           </span>
         ))}
-        {Array.from({ length: vazios }, (_, i) => (
-          <span key={`v${i}`} data-vazio="" />
-        ))}
-        {dados.dias.map((d, i) => {
-          const miolo = (
-            <>
-              <span aria-hidden="true">{i + 1}</span>
-              <span className={c.pontos} aria-hidden="true">
-                {d.cores.map((cor) => (
-                  <i key={cor} data-ponto="" className={c.ponto} style={{ background: coresDaMateria(cor).fundo }} />
-                ))}
+      </div>
+      <div className={c.quadro} style={{ '--linhas': Math.ceil((vazios + new Date(ano, mes, 0).getDate()) / 7) } as CSSProperties}>
+        {/* a chave refaz os dias a cada mês: a entrada recomeça mesmo clicando rápido */}
+        <div key={`${ano}-${mes}`} className={`${c.semana} ${deslize.deslize}`} data-dias="" data-sentido={sentido}>
+          {Array.from({ length: vazios }, (_, i) => (
+            <span key={`v${i}`} data-vazio="" />
+          ))}
+          {dados.dias.map((d, i) => {
+            const miolo = (
+              <>
+                <span aria-hidden="true">{i + 1}</span>
+                <span className={c.pontos} aria-hidden="true">
+                  {d.cores.map((cor) => (
+                    <i key={cor} data-ponto="" className={c.ponto} style={{ background: coresDaMateria(cor).fundo }} />
+                  ))}
+                </span>
+              </>
+            );
+            const comum = {
+              className: c.dia,
+              'aria-label': nomeDoDia(i + 1, mes, d),
+              'data-dia': d.dia,
+              'data-dourado': d.dourado,
+              'data-hoje': d.hoje,
+              style: { '--dia-fundo': d.dourado ? 'var(--ouro)' : 'var(--calendario-dia)' } as CSSProperties,
+            };
+            return aoEscolher ? (
+              <button key={d.dia} {...comum} type="button" disabled={desabilitado?.(d.dia) ?? false} onClick={() => aoEscolher(d.dia)}>
+                {miolo}
+              </button>
+            ) : (
+              <span key={d.dia} {...comum} role="img">
+                {miolo}
               </span>
-            </>
-          );
-          const comum = {
-            className: c.dia,
-            'aria-label': nomeDoDia(i + 1, mes, d),
-            'data-dia': d.dia,
-            'data-dourado': d.dourado,
-            'data-hoje': d.hoje,
-            style: { '--dia-fundo': d.dourado ? 'var(--ouro)' : 'var(--calendario-dia)' } as CSSProperties,
-          };
-          return aoEscolher ? (
-            <button key={d.dia} {...comum} type="button" disabled={desabilitado?.(d.dia) ?? false} onClick={() => aoEscolher(d.dia)}>
-              {miolo}
-            </button>
-          ) : (
-            <span key={d.dia} {...comum} role="img">
-              {miolo}
-            </span>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
     </div>
   );
@@ -126,7 +137,7 @@ export function CalendarioDoMes({ hoje, carregar, selo, aoEscolherDia }: Props) 
     let vivo = true;
     setErro(undefined);
     carregar(ano, mes, hoje).then(
-      (m) => vivo && setCarregado({ ano, mes, dados: m }),
+      (m) => vivo && setCarregado((antes) => comSentido(antes, { ano, mes, dados: m })),
       (e: unknown) => vivo && setErro(`Não deu para abrir o mês: ${e instanceof Error ? e.message : String(e)}`),
     );
     return () => {
@@ -134,7 +145,6 @@ export function CalendarioDoMes({ hoje, carregar, selo, aoEscolherDia }: Props) 
     };
   }, [aberto, ano, mes, hoje, carregar]);
 
-  const dados = dadosDaVista(carregado, ano, mes);
   // sempre abre no mês de hoje, sem o retrato da vez anterior
   function alternar() {
     if (!aberto) {
@@ -154,11 +164,10 @@ export function CalendarioDoMes({ hoje, carregar, selo, aoEscolherDia }: Props) 
       </Popover.Target>
       <Popover.Dropdown aria-label="Calendário do mês">
         {erro && <Text className={c.erro}>{erro}</Text>}
-        {dados && (
+        {/* o mês de antes fica, com o seu título, até o novo chegar: sem ele a janela some e volta */}
+        {!erro && carregado && (
           <GradeDoMes
-            ano={ano}
-            mes={mes}
-            dados={dados}
+            {...carregado}
             aoMudar={(a, m) => setVista([a, m])}
             aoEscolher={
               aoEscolherDia &&
@@ -200,7 +209,7 @@ export function EscolherNoCalendario({ hoje, limite, carregar, aoEscolher }: Pro
     let vivo = true;
     setErro(undefined);
     carregar(ano, mes, hoje).then(
-      (m) => vivo && setCarregado({ ano, mes, dados: m }),
+      (m) => vivo && setCarregado((antes) => comSentido(antes, { ano, mes, dados: m })),
       (e: unknown) => vivo && setErro(`Não deu para abrir o mês: ${e instanceof Error ? e.message : String(e)}`),
     );
     return () => {
@@ -208,7 +217,6 @@ export function EscolherNoCalendario({ hoje, limite, carregar, aoEscolher }: Pro
     };
   }, [aberto, ano, mes, hoje, carregar]);
 
-  const dados = dadosDaVista(carregado, ano, mes);
   return (
     <Popover opened={aberto} onChange={setAberto} position="bottom" withArrow={false} {...PROPS_DO_POPOVER} classNames={{ dropdown: c.popover }}>
       <Popover.Target>
@@ -231,11 +239,10 @@ export function EscolherNoCalendario({ hoje, limite, carregar, aoEscolher }: Pro
       {/* o Esc fecha só o calendário: o evento sobe pelo portal até a janela, que o trataria como "fechar" */}
       <Popover.Dropdown aria-label="Escolher o dia" onKeyDown={(e) => e.key === 'Escape' && e.stopPropagation()}>
         {erro && <Text className={c.erro}>{erro}</Text>}
-        {dados && (
+        {/* o mês de antes fica, com o seu título, até o novo chegar: sem ele a janela some e volta */}
+        {!erro && carregado && (
           <GradeDoMes
-            ano={ano}
-            mes={mes}
-            dados={dados}
+            {...carregado}
             aoMudar={(x, m) => setVista([x, m])}
             desabilitado={(d) => d < hoje || d > limite}
             aoEscolher={(d) => {

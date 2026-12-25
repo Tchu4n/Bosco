@@ -34,6 +34,9 @@ test-results/
 !.env.example
 .claude/settings.local.json
 
+# Estado da ponte com o Antigravity (cotas, uso, conversa em andamento)
+.claude/state/
+
 # Sistema e editores
 .DS_Store
 Thumbs.db

@@ -23,7 +23,7 @@ type Props = {
 
 /** O Hoje de verdade: o dia do núcleo, marcar tarefa com aviso e Desfazer, atalhos e modais. */
 export function HojeDoBanco({ estado, aoNavegar, aoEscolherDia, refDoTitulo }: Props) {
-  const { hoje, dia, agora, erro, aviso, fecharAviso, arrasto, prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, desfazer, refazer, reler } = estado;
+  const { hoje, dia, agora, erro, aviso, fecharAviso, arrasto, prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, alternarAtividade, desfazer, refazer, reler, perguntarDeNovo } = estado;
   const [adicionando, setAdicionando] = useState<OpcaoMateria>();
   const desfazerSemEspera = useCallback(() => void desfazer(), [desfazer]);
   const refazerSemEspera = useCallback(() => void refazer(), [refazer]);
@@ -37,6 +37,7 @@ export function HojeDoBanco({ estado, aoNavegar, aoEscolherDia, refDoTitulo }: P
     dia,
     {
       alternar: (t) => void alternarTarefa(t),
+      alternarAtividade: (a) => void alternarAtividade(a),
       adicionar: setAdicionando,
     },
     agora,
@@ -56,7 +57,16 @@ export function HojeDoBanco({ estado, aoNavegar, aoEscolherDia, refDoTitulo }: P
           }}
         />
       )}
-      <AdicionarAssuntos materia={adicionando} aoFechar={() => setAdicionando(undefined)} aoGravado={async () => void (await reler())} />
+      <AdicionarAssuntos
+        materia={adicionando}
+        aoFechar={() => {
+          setAdicionando(undefined);
+          // aqui a recusa `ontem_sem_resposta` não tem "Ir para o Hoje": a pergunta é refeita ao fechar (o núcleo só a devolve se vale)
+          perguntarDeNovo();
+          void reler();
+        }}
+        aoGravado={async () => void (await reler())}
+      />
     </>
   );
 }

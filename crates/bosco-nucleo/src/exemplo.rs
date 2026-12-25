@@ -67,6 +67,7 @@ pub fn operacoes() -> Vec<Operacao> {
                 nome: nome.into(),
                 icone: icone.into(),
                 cor: cor.into(),
+                apagada: None,
             },
         ));
     }
@@ -78,14 +79,17 @@ pub fn operacoes() -> Vec<Operacao> {
         (BIOLOGIA, "Membrana celular — função"),
     ];
     for ((materia, nome), id) in assuntos.into_iter().zip(1..) {
-        ops.push(Operacao::CriarAssunto(Assunto {
-            id: AssuntoId(id),
-            materia,
-            nome: nome.into(),
-            blocos: 1,
-            adiamentos: 0,
-            tipo: TipoAssunto::Aula,
-        }));
+        ops.push(Operacao::InserirAssunto {
+            assunto: Assunto {
+                id: AssuntoId(id),
+                materia,
+                nome: nome.into(),
+                blocos: 1,
+                adiamentos: 0,
+                tipo: TipoAssunto::Aula,
+            },
+            antes_de: None,
+        });
     }
     ops
 }

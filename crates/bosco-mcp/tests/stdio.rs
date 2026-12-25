@@ -8,12 +8,13 @@ use bosco_nucleo::banco::Banco;
 use bosco_nucleo::modelo::{Materia, MateriaId, Tarefa};
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
 
-const PEDIDOS: [&str; 5] = [
+const PEDIDOS: [&str; 6] = [
     r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"teste","version":"0"}}}"#,
     r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
     r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"criar_assuntos","arguments":{"materia":"Física","nomes":["Cinemática","Dinâmica"],"blocos":2}}}"#,
     r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"criar_assuntos","arguments":{"materia":"Biologia","nomes":["Célula"],"blocos":1}}}"#,
     r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"criar_assuntos","arguments":{"materia":"Física","nomes":["Óptica"],"blocos":0}}}"#,
+    r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"criar_assuntos","arguments":{"materia":"Química","nomes":["Mol"],"blocos":1}}}"#,
 ];
 
 #[test]
@@ -22,16 +23,25 @@ fn criar_assuntos_por_stdio() -> Result<(), Box<dyn Error>> {
     let _ = std::fs::remove_dir_all(&pasta);
     std::fs::create_dir_all(&pasta)?;
     let caminho = pasta.join("bosco.db");
+    // Química, apagada: a IA não cria assunto nela
     Banco::abrir(&caminho)?.aplicar(Lote {
         id: 0,
         autor: Autor::Pessoa,
-        operacoes: vec![Operacao::CriarMateria(
-            MateriaId(1),
-            Materia {
-                nome: "Física".into(),
+        operacoes: [
+            ("Física", None),
+            ("Química", Some(jiff::civil::date(2027, 1, 4))),
+        ]
+        .into_iter()
+        .zip(1..)
+        .map(|((nome, apagada), id)| {
+            let materia = Materia {
+                nome: nome.into(),
+                apagada,
                 ..Materia::default()
-            },
-        )],
+            };
+            Operacao::CriarMateria(MateriaId(id), materia)
+        })
+        .collect(),
     })?;
 
     let mut mcp = Command::new(env!("CARGO_BIN_EXE_bosco-mcp"))
@@ -46,7 +56,7 @@ fn criar_assuntos_por_stdio() -> Result<(), Box<dyn Error>> {
     for pedido in PEDIDOS {
         writeln!(entrada, "{pedido}")?;
     }
-    let (mut criou, mut recusou, mut sem_blocos) = (None, None, None);
+    let (mut criou, mut recusou, mut sem_blocos, mut apagada) = (None, None, None, None);
     for linha in BufReader::new(mcp.stdout.take().ok_or("sem stdout")?).lines() {
         let linha = linha?;
         if linha.contains(r#""id":2"#) {
@@ -55,8 +65,10 @@ fn criar_assuntos_por_stdio() -> Result<(), Box<dyn Error>> {
             recusou = Some(linha);
         } else if linha.contains(r#""id":4"#) {
             sem_blocos = Some(linha);
+        } else if linha.contains(r#""id":5"#) {
+            apagada = Some(linha);
         }
-        if criou.is_some() && recusou.is_some() && sem_blocos.is_some() {
+        if criou.is_some() && recusou.is_some() && sem_blocos.is_some() && apagada.is_some() {
             break;
         }
     }
@@ -75,8 +87,12 @@ fn criar_assuntos_por_stdio() -> Result<(), Box<dyn Error>> {
     assert!(sem_blocos.contains(r#""isError":true"#), "{sem_blocos}");
     assert!(sem_blocos.contains("bloco"), "{sem_blocos}");
 
+    let apagada = apagada.ok_or("sem resposta ao pedido 5")?;
+    assert!(apagada.contains(r#""isError":true"#), "{apagada}");
+
     let banco = Banco::abrir(&caminho)?;
     assert_eq!(banco.historico()?, [1, 2]);
+    assert!(!banco.estado().filas.contains_key(&MateriaId(2)));
     let nomes: Vec<_> = banco.estado().filas[&MateriaId(1)]
         .iter()
         .map(|a| a.nome.as_str())
@@ -89,12 +105,13 @@ fn criar_assuntos_por_stdio() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-const PEDIDOS_LISTAR: [&str; 5] = [
+const PEDIDOS_LISTAR: [&str; 6] = [
     r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"teste","version":"0"}}}"#,
     r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
     r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"listar_assuntos","arguments":{"materia":"Física"}}}"#,
     r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"listar_assuntos","arguments":{"materia":"Biologia"}}}"#,
     r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"listar_assuntos","arguments":{"materia":"Física"}}}"#,
+    r#"{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"listar_materias","arguments":{}}}"#,
 ];
 
 #[test]
@@ -106,13 +123,22 @@ fn listar_assuntos_por_stdio() -> Result<(), Box<dyn Error>> {
     Banco::abrir(&caminho)?.aplicar(Lote {
         id: 0,
         autor: Autor::Pessoa,
-        operacoes: vec![Operacao::CriarMateria(
-            MateriaId(1),
-            Materia {
-                nome: "Física".into(),
+        // Biologia, apagada: para a IA, é como se não existisse
+        operacoes: [
+            ("Física", None),
+            ("Biologia", Some(jiff::civil::date(2027, 1, 4))),
+        ]
+        .into_iter()
+        .zip(1..)
+        .map(|((nome, apagada), id)| {
+            let materia = Materia {
+                nome: nome.into(),
+                apagada,
                 ..Materia::default()
-            },
-        )],
+            };
+            Operacao::CriarMateria(MateriaId(id), materia)
+        })
+        .collect(),
     })?;
 
     // Cinemática (1): nenhuma parte feita; Dinâmica (2): só a parte 1, marcada em 2 dias;
@@ -163,10 +189,10 @@ fn listar_assuntos_por_stdio() -> Result<(), Box<dyn Error>> {
     for pedido in PEDIDOS_LISTAR {
         writeln!(entrada, "{pedido}")?;
     }
-    let mut respostas = [None, None, None];
+    let mut respostas = [None, None, None, None];
     for linha in BufReader::new(mcp.stdout.take().ok_or("sem stdout")?).lines() {
         let linha = linha?;
-        for (i, id) in [3, 4, 5].into_iter().enumerate() {
+        for (i, id) in [3, 4, 5, 6].into_iter().enumerate() {
             if linha.contains(&format!(r#""id":{id},"#)) {
                 respostas[i] = Some(linha.clone());
             }
@@ -178,8 +204,10 @@ fn listar_assuntos_por_stdio() -> Result<(), Box<dyn Error>> {
     drop(entrada);
     assert!(mcp.wait()?.success());
 
-    let [lista, inexistente, de_novo] = respostas.map(|r| r.ok_or("sem resposta"));
+    let [lista, inexistente, de_novo, materias] = respostas.map(|r| r.ok_or("sem resposta"));
     let (lista, inexistente, de_novo) = (lista?, inexistente?, de_novo?);
+    let materias = materias?;
+    assert!(materias.contains(r#""text":"Física""#), "{materias}");
     assert!(!lista.contains(r#""isError":true"#), "{lista}");
     // a resposta é um JSON com as linhas separadas por \n; confere cada linha inteira, em ordem
     let linhas = [

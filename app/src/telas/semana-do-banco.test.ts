@@ -70,6 +70,26 @@ describe('criarSemana', () => {
     expect(loja.estado().semana?.segunda).toBe('2027-01-11');
   });
 
+  it('a semana entra pelo lado para onde a pessoa andou; ao abrir, ao reler e ao chegar de outra tela, por nenhum', async () => {
+    const { c } = falso();
+    const loja = criarSemana(c, relogio);
+    await loja.consultar();
+    expect(loja.estado().sentido).toBeUndefined();
+    await loja.ir(1);
+    expect(loja.estado().sentido).toBe('depois');
+    await loja.ir(-1);
+    expect(loja.estado().sentido).toBe('antes');
+    await loja.ir(1);
+    await loja.estaSemana(); // o botão, com a tela aberta
+    expect(loja.estado().sentido).toBe('antes');
+    // o menu monta a tela com a semana de antes: o lado sai já, senão ela deslizaria ao abrir
+    const chegando = loja.estaSemana(true);
+    expect(loja.estado().sentido).toBeUndefined();
+    await chegando;
+    await loja.irPara('2027-01-20');
+    expect(loja.estado().sentido).toBeUndefined();
+  });
+
   it('as setas pedem a semana vizinha, e não andam para fora do plano', async () => {
     const { c } = falso();
     const loja = criarSemana(c, relogio);

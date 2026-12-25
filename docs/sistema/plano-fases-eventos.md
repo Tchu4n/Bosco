@@ -6,6 +6,9 @@ tags: [sistema, plano, fases, eventos]
 
 # Plano, fases e eventos
 
+> [!NOTE]
+> **Situação em 2026-12-24:** **em parte.** O assistente cria um plano com data limite e fases, e a fase sem grade própria herda a da anterior. As fases vêm prontas do modelo. Ainda não existem: dividir o plano (semestres, trimestres, meses, ciclos), mudar o plano ou as fases depois do Começar, fase com atividades, metas ou matérias próprias, eventos, salvar como modelo, duplicar e arquivar.
+
 ## Plano
 
 - Tem nome, início e a **data limite** (obrigatória). Mudar uma data recalcula a previsão de todas as matérias.
@@ -39,9 +42,6 @@ flowchart LR
 
 ## Eventos
 
-Chamados de "marcos" até 2026-12-13; o dono trocou o nome para **Eventos** em 2026-12-14.
-
-
 - Data com nome (prova, entrega, inscrição), do **plano todo** ou de **uma matéria**.
 - **Previsão por evento de matéria:** o motor diz se a fila termina antes ("Matemática termina 11 ago, 11 dias antes"). Se não termina, avisa.
 - Uma meta de prazo pode apontar para um evento.
@@ -57,4 +57,4 @@ flowchart TD
     S -->|sim| H[Aviso no topo do Hoje]
 ```
 
-Related: [Sistema](INDEX.md) · [Motor](motor.md) · [Metas](metas.md) · Spec: plano genérico
+Related: [Sistema](INDEX.md) · [Motor](motor.md) · [Metas](metas.md)

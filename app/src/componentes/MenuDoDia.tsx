@@ -1,8 +1,7 @@
 import { Menu, Popover, Text } from '@mantine/core';
 import { CalendarXIcon, CheckIcon, DotsSixVerticalIcon, ExamIcon, SunIcon, type Icon } from '@phosphor-icons/react';
-import type { DragEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
-import { TIPO_DO_DIA } from '../arrasto';
 import type { TipoDia } from '../bindings';
 import { titulo } from '../telas/hoje-do-banco';
 import c from '../telas/Semana.module.css';
@@ -66,18 +65,12 @@ type PropsDaAlca = {
   aoTrocar: (a: string, b: string) => void;
 };
 
-/** A alça ⠿ (D5): com o mouse, arrasta o dia inteiro; pelo teclado e pelo leitor de tela, abre o menu dos outros dias. */
+/** A alça ⠿ (D5): com o mouse, arrasta o dia, como o resto da coluna; pelo teclado e pelo leitor de tela, abre o menu dos outros dias. */
 export function AlcaDoDia({ dia, outros, aberto, editando, aoAbrir, aoFechar, aoTrocar }: PropsDaAlca) {
-  const arrastar = (e: DragEvent<HTMLButtonElement>) => {
-    e.dataTransfer.setData(TIPO_DO_DIA, dia);
-    e.dataTransfer.effectAllowed = 'move';
-    const coluna = e.currentTarget.closest('section');
-    if (coluna) e.dataTransfer.setDragImage(coluna, 130, 40);
-  };
   return (
     <Menu opened={aberto} onChange={(o) => (o ? aoAbrir() : aoFechar())} position="bottom-end" returnFocus={!editando} classNames={{ dropdown: c.menuDaTroca, item: c.menuDaTrocaItem }}>
       <Menu.Target>
-        <button type="button" className={`${c.alcaBotao} foco`} data-celula={`${dia}:troca`} draggable aria-label={`Trocar ${titulo(dia).toLowerCase()} com…`} onDragStart={arrastar}>
+        <button type="button" className={`${c.alcaBotao} foco`} data-celula={`${dia}:troca`} aria-label={`Trocar ${titulo(dia).toLowerCase()} com…`}>
           <DotsSixVerticalIcon size={24} />
         </button>
       </Menu.Target>

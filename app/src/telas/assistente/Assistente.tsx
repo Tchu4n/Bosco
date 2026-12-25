@@ -1,5 +1,4 @@
 import { Alert, Text, Title } from '@mantine/core';
-import { getCurrentWindow } from '@tauri-apps/api/window';
 import { CaretLeftIcon, CaretRightIcon, CheckIcon, XIcon } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -10,7 +9,7 @@ import c from './Assistente.module.css';
 import { Assuntos } from './Assuntos';
 import { Datas } from './Datas';
 import { Dia } from './Dia';
-import { esperarAntesDeFechar, Gravador } from './gravador';
+import { gravarAoFechar, Gravador } from './gravador';
 import { Materias } from './Materias';
 import type { PropsPasso } from './passo';
 import { Perfil } from './Perfil';
@@ -85,25 +84,9 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
     void gravador.descarregar();
     const fechar = () => void gravador.descarregar();
     window.addEventListener('pagehide', fechar);
-    // fechar a janela espera a gravação terminar (no máximo 1,5 s); fora do Tauri não há janela para vigiar
-    let soltar: (() => void) | undefined;
-    let vivo = true;
-    try {
-      const janela = getCurrentWindow();
-      void janela
-        .onCloseRequested(async (e) => {
-          e.preventDefault();
-          await esperarAntesDeFechar(() => gravador.descarregar(), 1500);
-          await janela.destroy();
-        })
-        .then((f) => (vivo ? (soltar = f) : f()))
-        .catch(() => undefined);
-    } catch {
-      /* sem janela do Tauri */
-    }
+    const soltar = gravarAoFechar(() => gravador.descarregar());
     return () => {
-      vivo = false;
-      soltar?.();
+      soltar();
       window.removeEventListener('pagehide', fechar);
     };
   }, [gravador]);

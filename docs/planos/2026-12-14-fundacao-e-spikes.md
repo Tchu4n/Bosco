@@ -15,9 +15,9 @@ status: concluído
 
 **Ferramentas:** Rust estável (rustup), Tauri 2, rusqlite (`bundled`), rmcp 3.x, React 19, Mantine 9, Vite, Vitest, Playwright, pnpm, GitHub Actions.
 
-**Ajustes de 2026-12-14:** este plano já incorpora a [auditoria do workflow](2026-12-14-auditoria-workflow-e-caminho.md) (achados A-01, A-03 a A-11, A-13 a A-15, revisão R-1) e o [kit do Claude Code](2026-12-14-kit-claude-code.md).
+**Ajustes de 2026-12-14:** este plano já incorpora a auditoria do workflow (achados A-01, A-03 a A-11, A-13 a A-15, revisão R-1) e o [kit do Claude Code](2026-12-14-kit-claude-code.md).
 
-**Spec:** [spikes](../stack/spikes.md), [brainstorm, seção 9](../stack/BRAINSTORM.md), [ADRs](../stack/adr/INDEX.md), [handoff](../design/HANDOFF.md), [sistema](../sistema/INDEX.md).
+**Spec:** [spikes](../stack/spikes.md), [ADRs](../stack/adr/INDEX.md), [handoff](../design/HANDOFF.md), [sistema](../sistema/INDEX.md).
 
 ## Restrições globais
 

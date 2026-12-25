@@ -1,7 +1,7 @@
 //! O plano nas tabelas do modelo (ADR-003): `ler` monta o `Plano` e `gravar` troca o conteúdo
 //! das tabelas por ele. O histórico (`operacao`) não passa por aqui.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::civil::{Date, Time, Weekday};
 use rusqlite::types::Type;
@@ -9,8 +9,9 @@ use rusqlite::{OptionalExtension, Transaction, params};
 
 use crate::banco::Erro;
 use crate::modelo::{
-    Agendada, Aniversario, Assunto, AssuntoId, Ate, Bloco, Celula, Conteudo, DiaEspecial, Fase,
-    Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa, TipoAssunto, TipoDia, TipoFase,
+    Agendada, Aniversario, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, Celula, Conteudo,
+    DiaEspecial, Fase, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa, TipoAssunto,
+    TipoDia, TipoFase,
 };
 
 /// Troca tudo o que as tabelas guardam por `plano`.
@@ -22,6 +23,7 @@ use crate::modelo::{
 /// Falha do SQLite.
 pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
     for tabela in [
+        "atividade_feita",
         "dia_especial",
         "mudanca_na_grade",
         "dia_completo",
@@ -72,10 +74,17 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
         dia.execute(params![ordem, d.to_monday_one_offset()])?;
     }
     gravar_fases(tx, &plano.fases)?;
-    let mut materia =
-        tx.prepare_cached("INSERT INTO materia (id, nome, icone, cor) VALUES (?1, ?2, ?3, ?4)")?;
+    let mut materia = tx.prepare_cached(
+        "INSERT INTO materia (id, nome, icone, cor, apagada) VALUES (?1, ?2, ?3, ?4, ?5)",
+    )?;
     for (id, m) in &plano.materias {
-        materia.execute(params![id.0, m.nome, m.icone, m.cor])?;
+        materia.execute(params![
+            id.0,
+            m.nome,
+            m.icone,
+            m.cor,
+            m.apagada.map(|d| d.to_string())
+        ])?;
     }
     let mut fila = tx.prepare_cached("INSERT INTO fila (materia) VALUES (?1)")?;
     let mut assunto = tx.prepare_cached(
@@ -245,7 +254,7 @@ fn ler_grade(tx: &Transaction<'_>) -> Result<(Vec<MudancaNaGrade>, Vec<DiaEspeci
     Ok((mudancas, especiais))
 }
 
-/// As partes agendadas e os dias completos.
+/// As partes agendadas, os dias completos e as atividades feitas.
 fn gravar_agenda(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
     let mut agendada = tx.prepare_cached(
         "INSERT INTO agendada (ordem, assunto, parte, dia, bloco, minutos) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -264,6 +273,12 @@ fn gravar_agenda(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
         tx.prepare_cached("INSERT INTO dia_completo (ordem, dia) VALUES (?1, ?2)")?;
     for (ordem, d) in (0_u32..).zip(&plano.dias_completos) {
         completo.execute(params![ordem, d.to_string()])?;
+    }
+    let mut atividade = tx.prepare_cached(
+        "INSERT INTO atividade_feita (dia, bloco, nome, minutos) VALUES (?1, ?2, ?3, ?4)",
+    )?;
+    for a in &plano.atividades_feitas {
+        atividade.execute(params![a.dia.to_string(), a.bloco, a.nome, a.minutos])?;
     }
     Ok(())
 }
@@ -310,16 +325,12 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
             "SELECT nome, inicio, limite, tempo_livre_minutos_semana, dia_resolvido FROM plano WHERE id = 1",
             [],
             |l| {
-                let resolvido = match l.get::<_, Option<String>>(4)? {
-                    Some(_) => Some(data(l, 4)?),
-                    None => None,
-                };
                 Ok((
                     l.get::<_, String>(0)?,
                     data(l, 1)?,
                     data(l, 2)?,
                     l.get::<_, u16>(3)?,
-                    resolvido,
+                    data_opcional(l, 4)?,
                 ))
             },
         )
@@ -328,7 +339,8 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
         return Ok(Plano::default());
     };
     let mut materias = BTreeMap::new();
-    let mut consulta = tx.prepare_cached("SELECT id, nome, icone, cor FROM materia ORDER BY id")?;
+    let mut consulta =
+        tx.prepare_cached("SELECT id, nome, icone, cor, apagada FROM materia ORDER BY id")?;
     for linha in consulta.query_map([], |l| {
         Ok((
             MateriaId(l.get(0)?),
@@ -336,6 +348,7 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
                 nome: l.get(1)?,
                 icone: l.get(2)?,
                 cor: l.get(3)?,
+                apagada: data_opcional(l, 4)?,
             },
         ))
     })? {
@@ -395,6 +408,7 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
         dia_resolvido,
         mudancas,
         dias_especiais,
+        atividades_feitas: ler_atividades(tx)?,
     })
 }
 
@@ -419,6 +433,22 @@ fn ler_agenda(tx: &Transaction<'_>) -> Result<(Vec<Agendada>, Vec<Date>), Erro> 
         .query_map([], |l| data(l, 0))?
         .collect::<Result<_, _>>()?;
     Ok((agendadas, dias_completos))
+}
+
+fn ler_atividades(tx: &Transaction<'_>) -> Result<BTreeSet<AtividadeFeita>, Erro> {
+    let mut consulta =
+        tx.prepare_cached("SELECT dia, bloco, nome, minutos FROM atividade_feita")?;
+    let atividades = consulta
+        .query_map([], |l| {
+            Ok(AtividadeFeita {
+                dia: data(l, 0)?,
+                bloco: l.get(1)?,
+                nome: l.get(2)?,
+                minutos: l.get(3)?,
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(atividades)
 }
 
 fn ler_perfil(tx: &Transaction<'_>) -> Result<Perfil, Erro> {
@@ -546,6 +576,13 @@ fn hora(linha: &rusqlite::Row<'_>, coluna: usize) -> rusqlite::Result<Time> {
 fn data(linha: &rusqlite::Row<'_>, coluna: usize) -> rusqlite::Result<Date> {
     let texto: String = linha.get(coluna)?;
     texto.parse().map_err(|_| invalido(coluna))
+}
+
+fn data_opcional(linha: &rusqlite::Row<'_>, coluna: usize) -> rusqlite::Result<Option<Date>> {
+    linha
+        .get::<_, Option<String>>(coluna)?
+        .map(|texto| texto.parse().map_err(|_| invalido(coluna)))
+        .transpose()
 }
 
 fn tipo_lido(linha: &rusqlite::Row<'_>, coluna: usize) -> rusqlite::Result<TipoFase> {

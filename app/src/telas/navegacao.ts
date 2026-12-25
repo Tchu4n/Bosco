@@ -1,6 +1,7 @@
 // As ações do App que atravessam as telas: o menu, o dia escolhido no Mês e o histórico.
 // Fora do React, para o teste dirigir sem montar nada; o App só as liga.
 import type { ItemDoMenu } from './Casca';
+import type { Pedido } from './configuracao-do-banco';
 import type { LojaDaSemana } from './semana-do-banco';
 
 type Dependencias = {
@@ -10,15 +11,17 @@ type Dependencias = {
   desfazer: () => Promise<void>;
   refazer: () => Promise<void>;
   setAberta: (item: ItemDoMenu) => void;
-  /** Pede o foco no título do Hoje (ou do Hoje vazio), depois de a tela aparecer. */
+  /** Pede o foco no título da tela (Hoje, Hoje vazio ou Configuração), depois de ela aparecer. */
   focarHoje: () => void;
+  /** Lê a Configuração do zero: a matéria da tarefa atual. Com `pedido`, ela abre a janela pedida. */
+  abrirConfiguracao: (pedido?: Pedido) => unknown;
   /** Fecha o aviso da marcação no Hoje. */
   fecharAviso: () => void;
   /** Faz a próxima releitura consultar o "Ficou de ontem" de novo. */
   perguntarDeNovo: () => void;
 };
 
-export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, focarHoje, fecharAviso, perguntarDeNovo }: Dependencias) {
+export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, focarHoje, abrirConfiguracao, fecharAviso, perguntarDeNovo }: Dependencias) {
   // o aviso do Hoje fica para trás: na volta, o Desfazer dele desfaria o que foi gravado na Semana
   const mostrarSemana = () => {
     fecharAviso();
@@ -31,12 +34,19 @@ export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, foca
   return {
     /** O menu. A gravação desta conexão não muda `versao_dados`: a tela que abre relê na hora.
      *  O Calendário abre na semana de hoje (D9); o foco vai para o título da tela nova. */
-    navegar(item: ItemDoMenu) {
+    navegar(item: ItemDoMenu, pedido?: Pedido) {
       if (item === 'Calendário') {
         mostrarSemana();
         void loja.estaSemana(true);
+      } else if (item === 'Configuração') {
+        fecharAviso();
+        setAberta(item);
+        void abrirConfiguracao(pedido);
+        focarHoje();
       } else {
         abrirHoje();
+        // o "Ir para o Hoje" das janelas da fila: a IA pode ter desfeito a resposta do "Ficou de ontem"
+        perguntarDeNovo();
         void reler();
       }
     },

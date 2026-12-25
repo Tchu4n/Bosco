@@ -96,6 +96,9 @@ export type AcoesDaSemana = {
   aoAbrir: (dia: string, bloco: number) => void;
   aoFechar: () => void;
   aoEscolher: (conteudo: Conteudo) => void;
+  /** As portas do menu para a Configuração: "+" (matéria) e "+ atividade fixa". */
+  aoNovaMateria: () => void;
+  aoNovaAtividade: (dia: string, bloco: number) => void;
   /** Clicar no nome do dia (o tipo dele) ou na alça (trocar com outro dia). */
   aoAbrirDoDia: (dia: string, doDia: 'tipo' | 'troca') => void;
   aoEscolherTipo: (tipo: TipoDia) => void;
@@ -126,7 +129,7 @@ export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], troca
   const doDia = edicao?.menu?.dia === dia.dia ? edicao.menu.doDia : undefined;
   const trocando = edicao?.trocando?.a === dia.dia || edicao?.trocando?.b === dia.dia;
   const outros = trocaveis.filter((d) => d !== dia.dia);
-  // só o arrasto que sai de uma alça, sobre um dia trocável
+  // só o arrasto que sai de um dia, sobre um dia trocável
   const alvo = edicao &&
     dia.trocavel && {
       onDragOver: (e: DragEvent) => {
@@ -140,6 +143,20 @@ export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], troca
         if (!outros.includes(de)) return;
         e.preventDefault();
         edicao.aoTrocar(de, dia.dia);
+      },
+    };
+  // o dia inteiro se arrasta, pego por qualquer parte (a alça é só a dica e o caminho do teclado)
+  const origem = edicao &&
+    dia.trocavel &&
+    outros.length > 0 && {
+      draggable: true,
+      onDragStart: (e: DragEvent<HTMLElement>) => {
+        // o menu aberto fica fora da coluna, mas o React entrega aqui o arrasto que sai dele
+        if (e.target !== e.currentTarget) return;
+        const { left, top } = e.currentTarget.getBoundingClientRect();
+        e.dataTransfer.setData(TIPO_DO_DIA, dia.dia);
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setDragImage(e.currentTarget, e.clientX - left, e.clientY - top);
       },
     };
   const nome = (
@@ -158,6 +175,7 @@ export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], troca
       data-editando={trocando || undefined}
       aria-current={dia.hoje ? 'date' : undefined}
       {...alvo}
+      {...origem}
     >
       {edicao && dia.muda_tipo ? (
         <MenuDoDia
@@ -216,6 +234,8 @@ export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], troca
             aoAbrir={() => edicao.aoAbrir(dia.dia, x.bloco)}
             aoFechar={edicao.aoFechar}
             aoEscolher={edicao.aoEscolher}
+            aoNovaMateria={edicao.aoNovaMateria}
+            aoNovaAtividade={() => edicao.aoNovaAtividade(dia.dia, x.bloco)}
           >
             {cartoes.length > 0 ? cartoes : null}
           </MenuDaCelula>

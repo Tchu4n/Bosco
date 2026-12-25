@@ -8,9 +8,9 @@ tags: [decisoes, indice]
 
 Uma nota por decisão, nomeada `AAAA-MM-DD-assunto.md`. Uma decisão nunca é editada para mudar de ideia: a nova nota diz qual substitui.
 
-- [Público e configurabilidade](2026-12-08-publico-e-configurabilidade.md): Fulana primeiro, multiusuário e configurável desde o início
+- [Público e configurabilidade](2026-12-08-publico-e-configurabilidade.md): Fulana primeiro, configurável desde o início
 - [IA via MCP, chat depois](2026-12-08-ia-via-mcp.md): IA manipula os dados do app pelo MCP; chat interno fica para o futuro
-- [Mantine como biblioteca de componentes](2026-12-08-mantine.md): design system espelha o tema Mantine; interface web em todas as plataformas
+- [Mantine como biblioteca de componentes](2026-12-08-mantine.md): o design system espelha o tema do Mantine
 - [Temas personalizáveis (futuro)](2026-12-08-temas-futuros.md): editor de temas no futuro; design system 100% por tokens desde já
 - [Eventos, reta final opcional, tempo livre e Mais detalhes](2026-12-14-eventos-reta-final-tempo-livre.md): marcos viram eventos; seletor de matéria no assunto; reta final Sem/Padrão/Personalizada; tempo livre planejado; Mais detalhes opcional após o Resumo
 - [Stack do Bosco](2026-12-14-stack.md): Tauri 2, núcleo em Rust, SQLite com op log, MCP local em Rust, React 19 + Mantine 9
@@ -20,3 +20,6 @@ Uma nota por decisão, nomeada `AAAA-MM-DD-assunto.md`. Uma decisão nunca é ed
 - [Fatia 2, o dia se reorganiza](2026-12-21-fatia-2-o-dia-se-reorganiza.md): fatia dividida; tarefa presa, dourado e dia respondido no banco; arrasto calculado; Ficou de ontem; barra de título
 - [A Semana — respostas do dono](2026-12-22-semana-respostas-do-dono.md): troca de qualquer dia com as três opções e os assuntos junto; daqui pra frente até o fim; fim de fase móvel; folga gasta o tempo livre
 - [Fatia 3, a Semana](2026-12-23-fatia-3-a-semana.md): a tarefa em andamento fica no bloco; "nada a fazer" não grava; o que cuidar no Histórico, na Configuração e no Planejamento
+- [Configuração, parte A](2026-12-24-configuracao-filas.md): o bloco começado não muda; o Histórico tira só uma mudança e diz quando não dá; banco na versão 6
+- [Orquestração com o Antigravity](2026-12-24-orquestracao-multiagente-antigravity.md): leitura e revisão vão primeiro para o Antigravity, chamado só pelo Claude Code, numa caixa só de leitura
+- [Configuração, parte B1](2026-12-25-configuracao-rotina.md): apagar matéria guarda o que foi feito; a troca da grade diz a data do fim; a janela aberta fica com a matéria dela; banco na versão 7

@@ -6,26 +6,16 @@ tags: [workflow, processo]
 
 # Workflow do projeto
 
-Como o Bosco é desenvolvido a partir de agora: design fechado, [stack decidida](decisoes/2026-12-14-stack.md), código pela frente. Quem programa é o Claude Code; o dono decide, testa e aprova. O dono não audita código, então **a máquina audita**: portões automáticos e um revisor independente.
+Como o Bosco é desenvolvido: o design está fechado, a [stack](decisoes/2026-12-14-stack.md) está decidida e o app cresce em fatias. O que já foi entregue e o que vem depois está em [Próximas fatias](proximas-fatias.md). Quem programa é o Claude Code; o dono decide, testa e aprova. O dono não audita código, então **a máquina audita**: portões automáticos e um revisor independente.
 
 ## Onde fica cada coisa
 
 | Pasta | O que tem | Quem mexe |
 |---|---|---|
 | `~/Documents/Projetos/Bosco` (repositório [Tchu4n/Bosco](https://github.com/Tchu4n/Bosco)) | código (`crates/`, `app/`), CI e este vault em `docs/` | Claude Code; o dono faz commit e merge |
-| `docs/` (vault Obsidian) | só o que vale hoje: regras, decisões, stack, planos, design que o código usa | atualizado no mesmo pull request da mudança |
+| `docs/` (vault Obsidian) | a memória do projeto e o guia de quem programa: arquitetura, regras, decisões, stack, planos e o design que o código usa | atualizado no mesmo pull request da mudança |
 | `~/Documents/Figma/Bosco` | arquivo do FigCraft, gerador, conferência, fontes da cliente, histórico | trabalho de design |
 | `~/Documents/ArtCraft/Agents/FigCraft/` | cópia de trabalho do `.figcraft` | FigCraft |
-
-## Fases
-
-```mermaid
-flowchart LR
-    R[Regras<br/>concluída] --> D[Design<br/>concluído] --> S[Stack<br/>decidida] --> P1[Plano 1<br/>fundação e spikes] --> P2[Planos seguintes<br/>núcleo, depois o resto] --> V[Cliente usa<br/>e dá retorno]
-    V -. ajuste de regra ou de tela .-> R
-```
-
-Ordem de valor: primeiro o núcleo (cronograma, reorganização, lembretes), depois simulados, gráficos e a IA.
 
 ## O ciclo de cada mudança
 
@@ -51,7 +41,7 @@ flowchart TD
 3. **Uma branch por plano**, criada pelo dono ou com o ok dele.
 4. **Teste antes do código** (skill `superpowers:test-driven-development`). Toda regra do núcleo vem com teste.
 5. **Portões automáticos**, num só comando: `scripts/portoes.sh` (fmt, clippy estrito, testes com propriedades, `cargo deny`, tsc, eslint, vitest, cor fora do tema). Pronto = código 0. Um hook do Claude Code impede que ele encerre com portão vermelho, e o CI roda o mesmo comando no Windows e no Linux ([kit do Claude Code](planos/2026-12-14-kit-claude-code.md)).
-6. **Revisor independente** (skill `superpowers:subagent-driven-development`). Um agente novo revisa cada tarefa contra o plano antes da próxima, com o prompt do [kit](planos/2026-12-14-kit-claude-code.md). É a auditoria que o dono não faz.
+6. **Revisor independente** (skill `superpowers:subagent-driven-development`). Um agente novo revisa cada tarefa contra o plano antes da próxima, com os prompts do [kit](planos/2026-12-14-kit-claude-code.md). É a auditoria que o dono não faz. O revisor é do Antigravity enquanto houver cota, para ser de outra família de modelo ([decisão](decisoes/2026-12-24-orquestracao-multiagente-antigravity.md)).
 7. **Pull request** com o CI rodando no **Windows** (a máquina da cliente) e no Linux.
 8. **O dono testa** o app de verdade e decide.
 9. **O dono faz commit, merge e branch.** O Claude Code não faz.
@@ -72,7 +62,11 @@ flowchart LR
 
 ## O vault
 
-- Só fica o que vale hoje. O que for superado vai para `~/Documents/Figma/Bosco/historico/` (design) ou é apagado, e os links são corrigidos (skill `obsidian-notes`).
+Serve a dois leitores: quem continua o projeto e precisa da memória dele, e o programador que nunca o viu e precisa entendê-lo só lendo.
+
+- Só fica o que vale hoje. O que for superado é apagado (o git guarda o histórico) ou, se for do design, vai para `~/Documents/Figma/Bosco/historico/`. Os links são corrigidos (skill `obsidian-notes`).
+- **Um plano só termina com o vault em dia:** a [Arquitetura](arquitetura.md), a situação de cada regra em [Sistema](sistema/INDEX.md#o-que-já-existe) e as [Próximas fatias](proximas-fatias.md).
+- Os planos concluídos ficam como registro do que foi feito; a regra que vale está em `sistema/`.
 - Uma nota por decisão nova em [decisoes/](decisoes/INDEX.md). Regra que muda é editada em `sistema/`, e a decisão diz o porquê.
 - Lint do vault antes de cada pull request.
 
@@ -83,10 +77,11 @@ flowchart LR
 | Regra ou funcionalidade nova | `superpowers:brainstorming` |
 | Plano | `superpowers:writing-plans` |
 | Execução | `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `rust-cli-skills:*` (Rust), `tanstack-*` (se usar tabelas) |
+| Delegar a agentes, em qualquer etapa | `orquestracao-antigravity` (do projeto, em `.claude/skills/`) |
 | Bug | `superpowers:systematic-debugging` |
 | Revisão final de cada plano | `ponytail:ponytail-review`, `security-review`, `superpowers:verification-before-completion` |
 | Interface | `emil:animate`, `emil:animation-performance`, MCP `mantine` |
 | IA (MCP) | `claude-api` |
 | Vault | `obsidian-notes` |
 
-Related: [Índice](INDEX.md) · [Stack](decisoes/2026-12-14-stack.md) · [Plano 1](planos/2026-12-14-fundacao-e-spikes.md)
+Related: [Índice](INDEX.md) · [Arquitetura](arquitetura.md) · [Como rodar](como-rodar.md) · [Próximas fatias](proximas-fatias.md)

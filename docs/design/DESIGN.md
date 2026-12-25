@@ -11,9 +11,9 @@ Derivado do que está construído no arquivo `~/Documents/Figma/Bosco/Bosco v2.f
 | Página | Conteúdo | Script |
 |---|---|---|
 | 01 Tokens | — (a coleção **Tema** fica no arquivo) | `gen_tokens.py` |
-| 02 Componentes | 164 componentes com variantes, em 6 seções numeradas (Ícones · Matéria e selos · Botões e navegação · Tarefa · Tempo e calendário · Avisos e formulários); cada grupo tem nome e para que serve | `gen_ds.py` |
+| 02 Componentes | os componentes com variantes, em seções numeradas (Ícones · Matéria e selos · Botões e navegação · Tarefa · Tempo e calendário · Avisos e formulários); cada grupo tem nome e para que serve | `gen_ds.py` |
 | 03 Conferência | a prancha, com uma instância de cada variante, as peças e os casos de estresse | `prancha.py` |
-| 04 Desktop | as 36 telas | `gen_telas.py` |
+| 04 Desktop | as telas | `gen_telas.py` |
 
 ## Tokens (coleção "Tema", 76 cores)
 Fonte única: `~/Documents/Figma/Bosco/gerador/gen_tokens.py`, que grava os tokens aqui em `docs/design/`. Nenhum outro script tem hex: `lint_tokens.py` confere o código e `rebarba.py` confere o arquivo. Saídas: [tokens.dtcg.json](tokens.dtcg.json) e [tokens.css](tokens.css).
@@ -26,7 +26,7 @@ Regras de cor ([auditoria](auditoria/AUDITORIA.md), 2026-12-14):
 
 | Grupo | Tokens |
 |---|---|
-| Tinta | `texto/primario` `#1D2B4F` (com o apelido `contorno`), `texto/secundario` `#5B6478`, `texto/invertido` |
+| Tinta | `texto/primario` `#1D2B4F` (com o apelido `contorno`), `texto/secundario` `#4A5468`, `texto/invertido` |
 | Fundo | `fundo/app` `#E9EBEF`, `fundo/superficie` `#FFFFFF`, `sobreposicao` `#1D2B4F66` |
 | Estado | `ligado` `#D0BFFF`, `ligado-claro` `#E5DBFF`, `agora/fundo-bloco` `#FBEEC4`, `agora/etiqueta` `#F2C230`, `cumprida/*`, `ouro` `#FCC419`, `calendario/dia` `#F1F3F5` |
 | Painel | `painel/topo` `#DCD3FA` → `painel/base` `#CDE4F7` (gradiente ligado às variáveis) |
@@ -82,7 +82,7 @@ Card com 30 de espaço em cima (a etiqueta sai da borda) e 16 nas laterais e emb
 **Peças montadas por função** (`pecas.py` e `graficos.py`): Card, Bloco (com as listras de agora), Barra de meta, Barra de rolagem, Calendário, Painel, eixos de gráfico, colunas, linhas, Tabela, Trilho e Cronômetro. Viraram funções porque mudam de tamanho a cada uso. Também ficam como função, por enquanto: o anel de seleção (embrulha qualquer peça) e as linhas de lista (eventos, fila, ordem das revisões), porque o conteúdo muda muito de uma tela para outra.
 
 ## Telas (`gen_telas.py`)
-53 telas: as 19 que correspondem às da v1, mais as variantes, as telas do planejamento configurável (2026-12-12) e as do assistente de configuração inicial (2026-12-13, em avaliação com a cliente). As 19 da v1 têm 100% das funções da v1 cobertas ou com uma decisão registrada no checklist. A lista com as imagens está no mapa de telas.
+Hoje são 84 telas (imagens em [telas/](telas)). Em 2026-12-13 eram 53: as 19 que correspondem às da v1, mais as variantes, as telas do planejamento configurável (2026-12-12) e as do assistente de configuração inicial (2026-12-13, em avaliação com a cliente). As 19 da v1 têm 100% das funções da v1 cobertas ou com uma decisão registrada no checklist. A lista com as imagens está no mapa de telas.
 - **Rolagem:** colunas `Rolável/…` medidas depois de construídas; só as que passam da altura ganham a barra, com o polegar proporcional. Decisão do dono (2026-12-11): a rolagem aparece só quando o conteúdo passa da tela, sem "ver mais N". A barra é fina, de 6 px, sem contorno: trilho lilás-claro e polegar lilás.
 - **Barra superior (todas as telas):**
   - `topo(título, subtítulo, pílulas, *ações)`, com a barra branca de 50 px. Pílulas à esquerda; ações da tela e sino à direita.
@@ -109,6 +109,17 @@ Card com 30 de espaço em cima (a etiqueta sai da borda) e 16 nas laterais e emb
   - **soltar:** volta ao hover em 160 ms, com um pequeno quique (`cubic-bezier(.34, 1.56, .64, 1)`);
   - só `transform` e `box-shadow`, para rodar leve; desabilitado não se mexe;
   - com `prefers-reduced-motion`, nada se desloca: só a sombra muda, sem transição.
+- **Painel de seleção: a marca desliza.** Vale para lista ou troca em que um só item fica marcado e escolher outro muda o que a tela mostra, como o menu lateral e o cartão "Seções" da Configuração. Pedido do dono em 2026-12-24:
+  - a marca (fundo, contorno e sombra) é uma peça só, que vai do item de antes até o novo em 200 ms, `ease-out`, por trás dos nomes. O conteúdo troca na hora, sem esperar a marca;
+  - outra escolha no meio do caminho: ela segue de onde está, sem pular;
+  - ao abrir a tela, nada desliza;
+  - não vale para respostas dentro de janelas e formulários, nem onde dá para marcar vários: ali o botão só muda de cor.
+- **Passar páginas: o conteúdo desliza para o lado da seta.** Vale para setas de anterior e seguinte, como as do mês e as da semana. Pedido do dono em 2026-12-24:
+  - o conteúdo novo entra do lado da seta, com 16 px de deslize e opacidade de 0,35 a 1, em 200 ms, `ease-out`. De 0, piscava;
+  - o conteúdo de antes fica na tela até o novo chegar: nada some nem fica em branco;
+  - numa janela, se a altura muda, ela acompanha nos mesmos 200 ms;
+  - só o conteúdo se mexe: título e setas ficam parados, e o foco continua na seta.
+- **Nas duas,** com `prefers-reduced-motion` a troca é na hora. As peças prontas são `MarcaDoItem.tsx` e `deslize.module.css`, em `app/src/componentes/`.
 - **Foco:** contorno de foco `outline: 2.5px dashed` na cor do contorno, `outline-offset: 3px`, em toda peça clicável.
 - O selo do cronômetro na pílula ATUAL marca o tempo andando. Com `prefers-reduced-motion`, fica parado.
 - A saudação muda com o período ("Bom dia", "Boa tarde", "Boa noite"), e a mensagem acompanha.

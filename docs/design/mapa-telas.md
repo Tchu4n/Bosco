@@ -6,11 +6,16 @@ tags: [design, v2, configuracao, metas, fases]
 
 # Mapa da configuração e do planejamento
 
+> [!NOTE]
+> **Situação em 2026-12-24:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês) e, na Configuração, Perfil, "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
+
 Regras que cada tela fixou. Este mapa é vivo: cada tarefa do plano acrescenta a sua parte. A origem das regras está na spec.
 
 ## Menu
 - O item do menu se chama **Planejamento** (ícone `flag-banner`) e fica entre Calendário e Pendências. A escolha do nome foi do dono, em 2026-12-12.
+- **Menu lateral, ao trocar de página:** a marca branca do item desliza do item de antes até o novo, em 200 ms (pedido do dono em 2026-12-24); com `prefers-reduced-motion`, troca na hora.
 - O botão do topo do menu o recolhe (só os ícones, com o nome no tooltip) e o abre de novo. A escolha vale para todas as telas e fica guardada no computador, fora do Desfazer. Tela: "Hoje — menu recolhido". Pedido do dono em 2026-12-24, para dar mais espaço ao conteúdo.
+- O menu abre e recolhe **com animação**: menu, conteúdo e aviso andam juntos, e os nomes somem e voltam aos poucos. Com animações desligadas no sistema, a troca é instantânea. Ao abrir o app já recolhido, não anima (decisão de 2026-12-24).
 - O item tem a troca **Metas | Fases**, no mesmo padrão da troca Semana/Mês/Ano do Calendário.
 - O popup "Metas" do Hoje continua e mostra só as metas da semana.
 
@@ -88,16 +93,44 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 - **Blocos e dias:** os blocos com nome, início e fim, mais os dias ativos (de Seg a Dom) e os dias livres por semana.
 - **Grade:**
   - a célula Treino é uma **atividade fixa**: não vem da fila e volta toda semana no mesmo bloco;
-  - o botão "+ Atividade fixa" fica no card.
+  - o botão "+ Atividade fixa" fica no card. Ver [Perfil, grade e matérias](#perfil-grade-e-matérias).
 - **Revisão:**
   - intervalos editáveis (Rev 1 = 1 dia, Rev 2 = 7, Rev 3 = 15, Rev 4 = 30), com um botão para acrescentar uma revisão;
   - as sugestões seguem a ordem mais erros → pendentes → semana anterior, e a ordem se muda arrastando.
 - **Nova matéria** (pedido do dono, 2026-12-12):
   - nome livre, com até 24 caracteres e contador, cortado com "…" nas telas estreitas;
   - **ícone**: 48 ícones genéricos em 8 campos do conhecimento (Exatas, Natureza, Humanas, Linguagens, Tecnologia, Artes, Saúde, Negócios e direito), com busca. O app não é só para o ENEM: serve também a um curso online ou a um semestre de faculdade;
-  - **cor**: uma paleta de 12 pastéis predefinidos (tokens `paleta/…`) ou qualquer cor pelo círculo ao lado. O círculo é branco no centro e fica mais saturado em direção à borda, e a cor também pode ser digitada em hex;
+  - **cor**: as 7 cores de matéria do assistente e os 12 pastéis predefinidos (tokens `paleta/…`). (≠) **Sem o círculo de cores nem hex**, que estão no desenho: vão com os Temas (2026-12-24);
   - a prévia mostra a pílula com o nome, o ícone e a cor escolhidos;
-  - curso ou fila: começa com uma fila vazia ou importa um cronograma.
+  - curso ou fila: (≠) a matéria nasce com a fila vazia e sem bloco; o cronograma é importado depois, em Cursos e filas (2026-12-24).
+
+### Perfil, grade e matérias
+Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "… grade, escolher célula", "… nova matéria" e "… nova atividade fixa". Textos e regras na [spec](../specs/2026-12-24-configuracao-rotina-design.md). Diferenças do desenho estão marcadas com (≠).
+
+- Nas **Seções** abrem **Perfil**, **Grade semanal** e **Matérias e cores**, além de Cursos e filas e Histórico; Plano, Blocos e dias, Revisão, IA e Temas continuam com "Em breve".
+- (≠) Ao lado das Seções, **um grupo de cartões por vez**: Perfil; Grade semanal em cima e Matérias e cores embaixo; ou Cursos e filas ao lado do Histórico (o grupo que abre). Clicar numa seção mostra o grupo e leva o foco ao cartão.
+- **Perfil:** grava ao sair do campo, com Enter ou ao fechar a janela, sem botão Salvar, com o aviso "Perfil salvo" e Desfazer. Valor inválido não grava, e o erro aparece embaixo do campo. (≠) O texto de apoio é só "O nome aparece nas saudações."
+- **Matérias e cores:** uma pílula por matéria (clicar edita) e "+ Matéria". A que não está em nenhuma célula diz "sem bloco na grade". O assistente inicial usa a mesma janela. **Apagar matéria** fica na janela de editar e confirma ali mesmo, dizendo o que sai e o que fica.
+- **Grade semanal:** blocos nas linhas, segunda a domingo nas colunas, com uma nota dizendo que as trocas com fim não aparecem ([Edição em níveis](../sistema/edicao-em-niveis.md#configuração--grade-semanal)).
+- (≠) **Quando termina**, embaixo da tabela (não está no desenho): até quando o plano recebe assunto, quando termina no ritmo atual e uma data por matéria. Se passa, vermelho com ícone e texto, dizendo quem passa ([Motor](../sistema/motor.md#quando-termina)).
+- (≠) **Confirmação no menu:** clicar na célula abre o menu do Calendário; escolher um item não grava, e o mesmo menu mostra a troca, a data em que passa a valer, o efeito e **Cancelar | Trocar**.
+- (≠) **Nova atividade fixa:** nome, dias (só os de estudo) e bloco, com o efeito antes de criar. **Sem duração e sem "Vale em"**: a atividade ocupa o bloco inteiro.
+- No menu da célula da Semana, "+" e "+ atividade fixa" abrem a Configuração com a janela correspondente.
+
+### Filas e histórico (decisões de 2026-12-24)
+Tela: "Configuração — filas e histórico". Regras na [spec](../specs/2026-12-24-configuracao-filas-design.md). Diferenças do desenho estão marcadas com (≠).
+
+- O item **Configuração** do menu abre a tela, com as pílulas do topo (plano, início, reta final, data limite). Sem plano, o mesmo convite do Hoje vazio.
+- Os dois cartões ficam lado a lado, cada um rolando por dentro, também em 1280 × 720. Clicar em Histórico leva o foco ao cartão dele.
+- (≠) O título "Cursos e filas · Química" é um **botão com seta** que abre a lista de matérias. Abre na matéria da tarefa atual do Hoje; sem ela, na primeira. Matéria sem assunto: "Química ainda não tem assuntos."
+- **Linha da fila:** posição, nome, tipo e, à direita, "concluído 5 jan", "marcado para sáb 26" (quando todas as partes que faltam estão presas a um dia; mostra o da primeira), "atual · 1 bloco" ou "próximo · 1 bloco" (em amarelo), "1 de 3 blocos feitos" ou "2 blocos"; a data que não é deste ano leva o ano. (≠) No lugar do curso ("Ferretto") vai o **tipo** (Aula, Questões…), porque curso não existe nos dados.
+  - Concluídos primeiro, pela data em que terminaram e sem alça; depois os abertos, na ordem da fila. O número é o da linha. A tela abre com a linha amarela à vista.
+  - Há uma linha amarela só: "atual" é a mesma tarefa com o selo ATUAL no Hoje; sem tarefa atual nesta matéria, "próximo" é o primeiro aberto que ainda tem parte sem dia marcado. (≠) O desenho diz "agora".
+  - Só assunto sem parte feita tem alça. Arrastar muda a ordem (perto da borda, a lista rola); pelo teclado, a alça abre um menu: uma acima, uma abaixo, para o começo, para o fim. "No começo" é antes de todos os abertos.
+  - Reordenar grava na hora, com o aviso "Fila de Química reordenada" e Desfazer. Clicar na linha abre **Editar assunto**.
+- **Histórico:** uma linha por mudança, da mais nova para a mais velha: o que foi, quem fez (você ou IA via MCP) e quando. 50 por vez, com "Mostrar mais".
+  - (≠) A linha **não diz o efeito** que a mudança teve: ele não é guardado.
+  - O Desfazer da linha que não pode fica apagado e diz por quê (ver [Operações, desfazer e IA](../sistema/operacoes-desfazer-ia.md#desfazer-uma-linha-do-histórico)).
 
 ## Aniversário
 Tela: "Hoje — aniversário".
@@ -109,19 +142,21 @@ Tela: "Hoje — aniversário".
 Telas: "Configuração — novo assunto", "… importar cronograma" e "… grade, escolher célula".
 
 - **Novo assunto** (na fila de uma matéria):
-  - campos: nome, **matéria** (seletor), tipo (Aula, Questões, Leitura, Projeto), quantos blocos ocupa, onde entra na fila, material ou link (com anexo) e prazo opcional;
+  - campos: nome, **matéria** (seletor), tipo (Aula, Questões, Leitura, Projeto), quantos blocos ocupa e onde entra na fila ("no fim", o padrão, "no começo" ou "depois de…", com busca);
+  - (≠) **sem material, link, anexo nem prazo**, que estão no desenho mas só aparecem quando existirem de verdade (2026-12-24);
+  - a mesma janela é **Editar assunto**, com **Apagar assunto**, que mostra o efeito e pede confirmação ali mesmo. Assunto com parte feita não troca de matéria nem de lugar, não fica com menos blocos que a última parte feita e não é apagado ("Já tem parte feita. Para encerrar, diminua os blocos."). Concluído: só nome, tipo e mais blocos;
   - a matéria vem preenchida com a da fila de onde a janela abriu e pode ser trocada no seletor (pílula com `caret-down`). Pedido do dono em 2026-12-14;
   - o efeito na previsão da matéria aparece antes de salvar ("Química termina 1 semana depois").
 - **Importar cronograma:**
-  - entrada por lista colada ou por arquivo (planilha, texto ou PDF);
-  - cada linha vira um assunto, e prefixos como "Semana 1 —" e números são tirados do nome;
+  - entrada por lista colada ou por arquivo (planilha, texto ou PDF). (≠) Por enquanto só a lista colada: a aba **Arquivo não aparece** (2026-12-24);
+  - cada linha vira um assunto, e a contagem do começo ("Semana 1 —", "1.", "01)", "1 -") é tirada do nome; o número que faz parte do nome fica ("3 leis de Newton"). Só sai número de 1 a 3 algarismos seguido de separador (`.`, `)`, `-`, `–`, `—` ou `:`) e de espaço (depois do `)`, o espaço é dispensável), com ou sem "Semana" antes: "1914 - Primeira Guerra", "1.1 Razões" e a linha que é só "1." ficam como estão. Vale também para a lista colada do assistente e do Hoje;
   - a prévia numerada mostra quantos assuntos foram encontrados;
   - dá para escolher os blocos por assunto e onde os assuntos entram na fila;
   - o efeito na previsão aparece antes de confirmar, e a importação pode ser desfeita pelo Histórico.
 - **Célula da grade:**
   - um clique abre um menu logo abaixo da célula, que fica com um anel em volta;
   - no menu: as matérias como pílulas (a atual tem o anel), "+" para criar uma matéria, atividade fixa, revisão, simulado e livre;
-  - a escolha vale para toda semana. Para mudar uma semana só, a pessoa usa a tela Semana, com a edição em níveis.
+  - a escolha vale para toda semana (depois de [confirmar no próprio menu](#perfil-grade-e-matérias)). Para mudar uma semana só, a pessoa usa a tela Semana, com a edição em níveis.
 
 ## Plano genérico (2026-12-12)
 Spec: plano genérico. Telas: "Configuração — novo evento", "Simulados — ENCCEJA · Fatec · UERJ" e "Hoje — semana de evento". Também mudaram: Configuração — perfil e plano, Planejamento — fases, Mês e ano e Simulados — nova categoria.
@@ -160,7 +195,7 @@ Spec: [assistente](../specs/2026-12-13-assistente-configuracao-design.md). Regra
 - **Fim do dia com tarefa aberta** (tela "Hoje — ficou de ontem"): na abertura seguinte, a janela "Ficou de ontem" (ícone `person-simple-run`) pergunta: No próximo tempo livre · Num dia que eu escolher · A fila anda, com o efeito de cada opção e um aviso Info para a opção marcada. A caixa "Não perguntar de novo" vem desmarcada. Regra em [Dia e tarefas](../sistema/dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta).
 
 ## Telas que faltavam (2026-12-14)
-Pedido do dono: fechar todas as telas do computador. As do celular ficam fora por enquanto, e o assistente de conectar a IA vem depois de um brainstorm.
+Pedido do dono: fechar todas as telas do computador.
 
 - **Mais detalhes, uma tela por seção:** Fases, Metas, Atividades fixas, Simulados, Lembretes e Revisão, além de Eventos. Todas usam o molde do assistente: topo "Mais detalhes · <seção>", Voltar, Pular por enquanto e Salvar. A prévia destaca a parte que a seção muda: a faixa do plano em Fases e Eventos, a semana em Atividades fixas (a atividade fica escura, como a pílula Treino). Nas outras seções, nada fica em destaque.
   - Metas começa vazia, com os 4 tipos e um exemplo de cada; Criar abre a janela Nova meta já com o tipo.
@@ -171,8 +206,9 @@ Pedido do dono: fechar todas as telas do computador. As do celular ficam fora po
   - "várias tarefas": cada tarefa tem o próprio destino (Tempo livre · Escolher dia · Fila anda), e "Para todas" aplica um destino a todas de uma vez. O aviso mostra o efeito somado.
 - **Registrar simulado:** categoria, prova, data, tempo (vem do cronômetro, se usado) e acertos por parte da categoria, com o total. "Erros por assunto" é opcional e alimenta as sugestões de revisão.
 - **Registrar lista:** lista, data, acertos, tempo e o diagnóstico calculado na hora (chip do semáforo).
-- **Semana — dois dias trocados:** depois de arrastar um dia sobre outro, os dois trocam de lugar e um toast traz Desfazer.
-- **Nova atividade fixa:** nome, dias, bloco, duração e em que fases vale, com o efeito na matéria que perde o tempo.
+- **Calendário do Mês (e o do "Ficou de ontem"):** o dia sob o mouse fica em `ligado`, para mostrar qual será escolhido; o dia que não se escolhe não muda.
+- **Semana — dois dias trocados:** depois de arrastar um dia sobre outro, a janela "Aplicar a troca" pergunta o alcance ([edição em níveis](../sistema/edicao-em-niveis.md)); aplicada, um toast traz Desfazer. O dia se pega por qualquer parte (nome, cartão ou espaço vazio); os seis pontinhos são a dica e o caminho pelo teclado. Hoje e os dias que passaram não se arrastam.
+- **Nova atividade fixa:** nome, dias e bloco, com o efeito na matéria que perde o tempo. (≠) Sem duração nem "Vale em", que estão no desenho (2026-12-24).
 - **Nova categoria de lembrete:** nome e ícone; a categoria vira um filtro em Pendências.
 - **Gerar relatório:** período, o que entra (caixas), a prévia do texto, e os botões Copiar texto e Baixar arquivo. Nada sai do Bosco sem a pessoa copiar ou baixar.
 

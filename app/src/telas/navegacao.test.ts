@@ -14,6 +14,7 @@ function montar() {
     refazer: passo('refazer'),
     setAberta: vi.fn((item: string) => void ordem.push(`aberta ${item}`)),
     focarHoje: vi.fn(() => void ordem.push('focarHoje')),
+    abrirConfiguracao: vi.fn(() => void ordem.push('abrirConfiguracao')),
     fecharAviso: vi.fn(),
     perguntarDeNovo: vi.fn(() => void ordem.push('perguntarDeNovo')),
   };
@@ -27,10 +28,26 @@ describe('criarNavegacao', () => {
     expect(ordem).toEqual(['aberta Calendário', 'estaSemana true']);
   });
 
-  it('o item Hoje volta ao Hoje, relê o dia e pede o foco no título do Hoje', () => {
+  it('o item Hoje volta ao Hoje, pede o foco no título e relê o dia, consultando de novo o "Ficou de ontem"', () => {
     const { nav, ordem } = montar();
     nav.navegar('Hoje');
-    expect(ordem).toEqual(['aberta Hoje', 'focarHoje', 'reler']);
+    expect(ordem).toEqual(['aberta Hoje', 'focarHoje', 'perguntarDeNovo', 'reler']);
+  });
+
+  it('o item Configuração abre a tela do zero, foca o título e fecha o aviso do Hoje', () => {
+    const { nav, ordem, fecharAviso } = montar();
+    nav.navegar('Configuração');
+    expect(ordem).toEqual(['aberta Configuração', 'abrirConfiguracao', 'focarHoje']);
+    expect(fecharAviso).toHaveBeenCalledTimes(1);
+  });
+
+  it('as portas do Calendário: a Configuração abre com o que a pessoa pediu', () => {
+    const { nav, abrirConfiguracao } = montar();
+    nav.navegar('Configuração', { nova: 'atividade', dia: 2, bloco: 1 });
+    expect(abrirConfiguracao).toHaveBeenLastCalledWith({ nova: 'atividade', dia: 2, bloco: 1 });
+    // pelo menu, nada pedido
+    nav.navegar('Configuração');
+    expect(abrirConfiguracao).toHaveBeenLastCalledWith(undefined);
   });
 
   it('um dia escolhido no Mês (do Hoje ou da Semana) abre a Semana desse dia', () => {

@@ -207,6 +207,7 @@ pub fn materias_enem() -> Vec<Materia> {
         nome: nome.into(),
         icone: icone.into(),
         cor: cor.into(),
+        apagada: None,
     })
     .collect()
 }

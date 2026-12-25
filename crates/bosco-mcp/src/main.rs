@@ -46,7 +46,10 @@ impl Bosco {
         let estado = banco
             .recarregar()
             .map_err(|e| registrar("listar_materias", "ler as matérias", &e))?;
-        let nomes: Vec<_> = estado.materias.values().map(|m| m.nome.as_str()).collect();
+        let nomes: Vec<_> = estado
+            .materias_ativas()
+            .map(|(_, m)| m.nome.as_str())
+            .collect();
         Ok(nomes.join("\n"))
     }
 

@@ -20,13 +20,12 @@ Decisões que surgiram ao construir o [Plano 4](../planos/2026-12-22-fatia-3-a-s
 - **Enquanto uma mudança da Semana está sendo gravada, Desfazer e Refazer não fazem nada**, e ir do Hoje à Semana fecha o aviso do Hoje: um Desfazer antigo desfaria outra mudança.
 
 **Para quem mexer nisto depois**
-- **A ordem do Desfazer importa.** O Desfazer do app é sempre do último lote, então as mudanças na grade saem na ordem inversa da gravação. O Histórico (fatia 4), se desfizer fora de ordem, precisa rever isso: vale a mudança gravada por último.
+- **A ordem do Desfazer importa.** O Desfazer do app é sempre do último lote, então as mudanças na grade saem na ordem inversa da gravação. O Histórico (fatia 4), se desfizer fora de ordem, precisa rever isso: vale a mudança gravada por último. (Resolvido no [Plano 5](2026-12-24-configuracao-filas.md): a linha só se desfaz se nada mudou depois a mesma coisa.)
 - **Quem renumerar blocos ou remover matéria** (Configuração) reescreve `mudancas` e `dias_especiais` no mesmo lote.
 - **Quem remover uma fase ou mudar o início dela** (Planejamento) atualiza, no mesmo lote, a data guardada das mudanças "Até o fim da fase", para a do fim da fase naquele momento.
 - **O `bosco-mcp` antigo recusa o banco da versão 5:** a atualização troca o app e o conector juntos.
 
 **Em aberto, para o dono**
-- Um bloco posto em "Livre" ainda não é oferecido como "próximo tempo livre" no "Ficou de ontem".
 - Mudar outro dia pode pôr uma tarefa nova num bloco de hoje que já começou ou já terminou.
 - Com o "Ficou de ontem" ainda sem resposta (o app aberto na Semana à meia-noite), mudar um dia pode tirar ou pôr tarefas na pergunta; as que saem voltam para a fila.
 - Entre dois blocos (ex.: 11:00), uma Atrasada que já aparece no bloco seguinte ainda pode sair do Hoje.

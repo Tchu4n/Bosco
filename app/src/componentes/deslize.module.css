@@ -1,0 +1,24 @@
+/* "Passar páginas" do DESIGN.md (Para o código): o conteúdo novo entra do lado da seta, dito em `data-sentido`.
+   Quem usa troca a `key` a cada página, para a animação recomeçar. */
+.deslize[data-sentido] {
+  --de: 16px;
+
+  animation: entrar 200ms ease-out;
+}
+
+.deslize[data-sentido='antes'] {
+  --de: -16px;
+}
+
+@keyframes entrar {
+  from {
+    opacity: 0.35; /* de 0, os dias sumiam por um instante: piscava */
+    transform: translateX(var(--de));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deslize[data-sentido] {
+    animation: none;
+  }
+}

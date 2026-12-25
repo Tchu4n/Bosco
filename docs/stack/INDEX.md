@@ -1,13 +1,13 @@
 ---
-title: Stack (fase 3)
+title: Stack
 date: 2026-12-14
 tags: [stack, indice]
 ---
 
-# Stack (fase 3)
+# Stack
 
-- [Brainstorm](BRAINSTORM.md): requisitos com citação, partes difíceis, três stacks, matriz e recomendação (concluído; a decisão está em [Stack do Bosco](../decisoes/2026-12-14-stack.md))
+- [Decisão da stack](../decisoes/2026-12-14-stack.md): o resumo do que foi escolhido e por quê
 - [ADRs](adr/INDEX.md): uma decisão por arquivo, Tauri 2 + núcleo em Rust; todas confirmadas pelos spikes
-- [Spikes](spikes.md): plano de validação e resultados (todos passaram em 2026-12-18)
+- [Spikes](spikes.md): as provas da stack e as medidas (todas passaram em 2026-12-18)
 
 Related: [Índice](../INDEX.md)

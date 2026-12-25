@@ -2,11 +2,11 @@
 // (outra conexão, como a IA pelo bosco-mcp, gravou). Nada é calculado aqui além do formato.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { commands, type Arrasto, type FicouDeOntem_Serialize, type Hoje, type Situacao, type TarefaDeHoje } from '../bindings';
+import { commands, type Arrasto, type AtividadeDeHoje, type FicouDeOntem_Serialize, type Hoje, type Situacao, type TarefaDeHoje } from '../bindings';
 import { coresDaMateria, iconeDaMateria } from '../componentes/materia';
 import { fraseDoDia } from './frases';
 import { tiposDeAssunto } from './modais/formulario';
-import type { DadosHoje, Periodo } from './tipos';
+import type { DadosHoje, DadosTarefa, Periodo } from './tipos';
 
 const dois = (n: number) => String(n).padStart(2, '0');
 
@@ -52,7 +52,17 @@ export const duracao = (min: number) => (min < 60 ? `${min} min` : `${Math.floor
 /** "0:05": o tempo decorrido da pílula da Atual. */
 const decorrido = (min: number) => `${Math.floor(min / 60)}:${dois(min % 60)}`;
 
-type Acoes = { alternar: (t: TarefaDeHoje) => void; adicionar?: (materia: { id: number; nome: string }) => void };
+type Acoes = { alternar: (t: TarefaDeHoje) => void; alternarAtividade: (a: AtividadeDeHoje) => void; adicionar?: (materia: { id: number; nome: string }) => void };
+
+/** A linha da atividade fixa: não é tarefa, só o nome, a duração do bloco e o círculo. */
+const linhaDaAtividade = (a: AtividadeDeHoje, acoes?: Acoes): DadosTarefa => ({
+  titulo: a.nome,
+  detalhe: 'Atividade fixa',
+  duracao: duracao(a.minutos),
+  estado: a.feita ? 'feita' : 'pendente',
+  chave: `atividade-${a.bloco}`,
+  aoAlternar: acoes && (() => acoes.alternarAtividade(a)),
+});
 
 /** O dia do núcleo no formato da tela; `data` é o dia (AAAA-MM-DD) em que ele foi lido. */
 export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: string): DadosHoje {
@@ -83,7 +93,7 @@ export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: stri
             : { horario },
         semAssuntos: bloco.sem_assuntos,
         aoAdicionarAssuntos: acoes?.adicionar,
-        tarefas: bloco.tarefas.map((t) => {
+        tarefas: bloco.tarefas.map((t): DadosTarefa => {
           const cores = coresDaMateria(t.materia_cor);
           return {
             titulo: t.blocos > 1 ? `${t.nome} (parte ${t.parte} de ${t.blocos})` : t.nome,
@@ -102,7 +112,7 @@ export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: stri
             chave: `${t.bloco}-${t.assunto}-${t.parte}`,
             aoAlternar: acoes && (() => acoes.alternar(t)),
           };
-        }),
+        }).concat(bloco.atividade ? [linhaDaAtividade(bloco.atividade, acoes)] : []),
       };
     }),
   };
@@ -119,6 +129,16 @@ export async function alternar(c: Marcador, dia: string, t: TarefaDeHoje, agora:
   }
   await c.marcarFeita(id, agora);
   return `Feita: ${t.nome}`;
+}
+
+/** O mesmo para a atividade fixa. */
+export async function alternarFixa(c: Pick<typeof commands, 'marcarAtividade' | 'desmarcarAtividade'>, dia: string, a: AtividadeDeHoje, agora: string): Promise<string> {
+  if (a.feita) {
+    await c.desmarcarAtividade(dia, a.bloco, agora);
+    return `Desmarcada: ${a.nome}`;
+  }
+  await c.marcarAtividade(dia, a.bloco, agora);
+  return `Feita: ${a.nome}`;
 }
 
 export type AvisoDeArrasto = { chave: string; texto: string; arrasto: Arrasto; desfeito?: boolean };
@@ -262,27 +282,35 @@ export function usarHoje() {
   const desfazer = useCallback(() => voltar(commands.desfazer), [voltar]);
   const refazer = useCallback(() => voltar(commands.refazer), [voltar]);
 
-  const alternarTarefa = useCallback(
-    async (t: TarefaDeHoje) => {
-      if (ocupado.current) return; // clique duplo: `t.feita` é do render antigo e repetiria o comando
+  /** Grava uma marcação, avisa com Desfazer e devolve o dia relido; `oQue` entra na frase da falha. */
+  const marcar = useCallback(
+    async (oQue: string, gravar: () => Promise<string>) => {
+      if (ocupado.current) return undefined; // clique duplo: o `feita` é do render antigo e repetiria o comando
       ocupado.current = true;
       try {
-        const texto = await alternar(commands, lido.dia, t, agoraLocal());
+        const texto = await gravar();
         versaoDoAviso.current = await commands.versaoDados();
         setAviso({ texto });
-        const depois = await reler();
-        if (depois && fechouODia(lido.hoje, depois, t)) setCompleto(lido.dia);
+        return await reler();
       } catch (e) {
         setAviso(undefined);
         await reler();
-        setErro(`Não deu para marcar a tarefa: ${mensagem(e)}`);
-        return;
+        setErro(`Não deu para marcar ${oQue}: ${mensagem(e)}`);
+        return undefined;
       } finally {
         ocupado.current = false;
       }
     },
-    [lido.dia, lido.hoje, reler],
+    [reler],
   );
+  const alternarTarefa = useCallback(
+    async (t: TarefaDeHoje) => {
+      const depois = await marcar('a tarefa', () => alternar(commands, lido.dia, t, agoraLocal()));
+      if (depois && fechouODia(lido.hoje, depois, t)) setCompleto(lido.dia);
+    },
+    [lido.dia, lido.hoje, marcar],
+  );
+  const alternarAtividade = useCallback((a: AtividadeDeHoje) => marcar('a atividade', () => alternarFixa(commands, lido.dia, a, agoraLocal())), [lido.dia, marcar]);
   const fecharAviso = useCallback(() => setAviso(undefined), []);
 
   // o Desfazer do toast do arrasto: prende a tarefa no bloco de origem e desabilita o botão
@@ -303,5 +331,5 @@ export function usarHoje() {
   const fecharCompleto = useCallback(() => setCompleto(undefined), []);
   const fecharFicou = useCallback(() => setFicou(undefined), []);
 
-  return { hoje: lido.hoje, dia: lido.dia, agora: lido.agora, carregado, erro, aviso, fecharAviso, arrasto: fila[0], prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, desfazer, refazer, reler, perguntarDeNovo };
+  return { hoje: lido.hoje, dia: lido.dia, agora: lido.agora, carregado, erro, aviso, fecharAviso, arrasto: fila[0], prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, alternarAtividade, desfazer, refazer, reler, perguntarDeNovo };
 }

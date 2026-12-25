@@ -192,17 +192,20 @@
     "1": {
       "nome": "Matemática",
       "icone": "sigma",
-      "cor": "materia/mat"
+      "cor": "materia/mat",
+      "apagada": null
     },
     "2": {
       "nome": "Física",
       "icone": "atom",
-      "cor": "materia/fis"
+      "cor": "materia/fis",
+      "apagada": null
     },
     "3": {
       "nome": "Biologia",
       "icone": "dna",
-      "cor": "materia/bio"
+      "cor": "materia/bio",
+      "apagada": null
     }
   },
   "filas": {
@@ -257,5 +260,6 @@
   "dias_completos": [],
   "dia_resolvido": null,
   "mudancas": [],
-  "dias_especiais": []
+  "dias_especiais": [],
+  "atividades_feitas": []
 }

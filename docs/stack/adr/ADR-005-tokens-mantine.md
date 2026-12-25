@@ -17,7 +17,7 @@ A fonte única de cor é `~/Documents/Figma/Bosco/gerador/gen_tokens.py` (fora d
 - Escrever o tema à mão: diverge do FigCraft com o tempo.
 
 ## Decisão (proposta)
-**Gerar.** Um script lê `tokens.dtcg.json` e escreve o tema (`createTheme`), as variáveis CSS e as escalas. Componentes próprios (Bloco, Tarefa, Pílula de matéria, botão adesivo) usam as variáveis, nunca hex. A cor da matéria é dado da pessoa: escala gerada em tempo de execução, com o texto escolhido automaticamente (AA).
+**Gerar.** Um script lê `tokens.dtcg.json` e escreve o tema (`createTheme`), as variáveis CSS e as escalas. Componentes próprios (Bloco, Tarefa, Pílula de matéria, botão adesivo) usam as variáveis, nunca hex. A cor da matéria é dado da pessoa: escala gerada em tempo de execução, com o texto escolhido automaticamente (AA). (Em 2026-12-24 a cor da matéria ainda é um token do tema; a cor livre não foi construída.)
 
 ## Consequências
 - Mudar uma cor no gerador muda o app.
@@ -27,4 +27,4 @@ A fonte única de cor é `~/Documents/Figma/Bosco/gerador/gen_tokens.py` (fora d
 ## Resultado dos spikes
 - **Spike 4 (2026-12-15):** o tema é gerado dos 76 tokens do design; a tela Hoje difere 1,55% da imagem no Linux e fica abaixo de 2% no Windows (CI). O botão adesivo tem os 5 estados e a animação.
 
-Related: [ADRs](INDEX.md) · [Brainstorm](../BRAINSTORM.md)
+Related: [ADRs](INDEX.md) · [Arquitetura](../../arquitetura.md)

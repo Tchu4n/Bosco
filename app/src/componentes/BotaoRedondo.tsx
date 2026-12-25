@@ -9,8 +9,10 @@ type PropsRedondo = { rotulo: string; Icone: Icon; cor?: string; tamanho?: numbe
 export function BotaoRedondo({ rotulo, Icone, cor = 'var(--fundo-superficie)', tamanho = 34, icone = 20, aoClicar, desabilitado }: PropsRedondo) {
   return (
     <ActionIcon
-      onClick={aoClicar}
-      disabled={desabilitado}
+      // apagado, continua no teclado: com `disabled`, a seta que chega ao fim perderia o foco
+      onClick={desabilitado ? undefined : aoClicar}
+      data-disabled={desabilitado || undefined}
+      aria-disabled={desabilitado || undefined}
       className={[a.adesivo, c.redondo].join(' ')}
       aria-label={rotulo}
       radius="xl"

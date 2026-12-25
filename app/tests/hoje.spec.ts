@@ -38,6 +38,35 @@ test('desmarcar chama desmarcar_feita', async ({ page }) => {
   await expect(page.getByRole('status')).toContainText('Desmarcada: Razão e proporção');
 });
 
+test('a atividade fixa marca pelo teclado, avisa com Desfazer e desmarca', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html');
+  const noite = page.getByRole('region', { name: 'Noite' });
+  const treino = noite.getByRole('checkbox', { name: 'Treino, atividade fixa', exact: true });
+  await expect(noite.locator('[data-estado]')).toHaveText('TreinoAtividade fixa2h00');
+  await treino.focus();
+  await page.keyboard.press('Space');
+  await expect(treino).toBeChecked();
+  await expect(treino).toBeFocused();
+  const aviso = page.getByRole('status');
+  await expect(aviso).toContainText('Feita: Treino');
+  expect(await argumentos(page, 'marcar_atividade')).toMatchObject({ bloco: 2, dia: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+  await aviso.getByRole('button', { name: 'Desfazer' }).click();
+  await expect(treino).not.toBeChecked();
+  await treino.check();
+  await treino.uncheck();
+  await expect(aviso).toContainText('Desmarcada: Treino');
+  expect(await chamadas(page)).toContain('desmarcar_atividade');
+});
+
+test('clique duplo rápido na atividade marca uma vez só, sem erro', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?lento');
+  await caixa(page, 'Treino').dblclick();
+  await expect(page.getByRole('status')).toContainText('Feita: Treino');
+  await page.waitForTimeout(800);
+  expect((await chamadas(page)).filter((c) => c === 'marcar_atividade')).toHaveLength(1);
+  await expect(page.getByText('Algo deu errado')).toHaveCount(0);
+});
+
 test('Ctrl+Z desfaz e Ctrl+Shift+Z refaz', async ({ page }) => {
   await page.goto('/exemplo-hoje.html');
   await caixa(page, 'Porcentagem').check();
@@ -71,12 +100,11 @@ test('Adicionar assuntos escolhe entre Digitar e Colar lista, com a matéria, e 
   await expect(lista.getByText('2 assuntos', { exact: true })).toBeVisible();
   await lista.getByRole('button', { name: 'Importar 2 assuntos' }).click();
   await expect(lista).toBeHidden();
-  expect(await chamadas(page)).toContain('colar_assuntos');
-  expect((await argumentos(page, 'colar_assuntos')).materia).toBe(7);
+  expect((await argumentos(page, 'mudar_fila')).mudanca).toEqual({ Importar: { materia: 7, texto: 'Ondas\n\n  Óptica  ', blocos: 1, lugar: 'Fim' } });
 });
 
 test('o assunto colado aparece no bloco na hora, sem esperar o minuto virar', async ({ page }) => {
-  // o relógio parado: nem a virada do minuto nem o tempo real releem o dia; só o `aoGravado`
+  // o relógio parado: nem a virada do minuto nem o tempo real releem o dia; só a janela (`aoGravado` e o fechar)
   await page.clock.install({ time: new Date(2027, 0, 11, 9, 30, 10) });
   await page.goto('/exemplo-hoje.html');
   await expect(page.getByText('Física · sem assuntos ainda')).toBeVisible();
@@ -102,7 +130,7 @@ test('o assunto digitado aparece no bloco na hora', async ({ page }) => {
   await expect(caixa(page, 'Ondas')).toBeVisible();
 });
 
-test('Adicionar assuntos > Digitar grava criar_assunto com o id da matéria do bloco', async ({ page }) => {
+test('Adicionar assuntos > Digitar põe o assunto no fim da fila da matéria do bloco', async ({ page }) => {
   await page.goto('/exemplo-hoje.html');
   await page.getByRole('button', { name: 'Adicionar assuntos' }).click();
   await page.getByRole('button', { name: 'Digitar' }).click();
@@ -111,7 +139,7 @@ test('Adicionar assuntos > Digitar grava criar_assunto com o id da matéria do b
   await modal.getByRole('textbox', { name: 'Assunto' }).fill('Ondas');
   await modal.getByRole('button', { name: 'Adicionar assunto' }).click();
   await expect(modal).toBeHidden();
-  expect(await argumentos(page, 'criar_assunto')).toMatchObject({ materia: 7, nome: 'Ondas' });
+  expect((await argumentos(page, 'mudar_fila')).mudanca).toMatchObject({ Criar: { dados: { materia: 7, nome: 'Ondas' }, lugar: 'Fim' } });
 });
 
 for (const [situacao, frase] of [
@@ -178,4 +206,115 @@ test('a falha do Ficou de ontem fica na tela, e o dia aparece mesmo assim', asyn
   await expect(page.getByText('o banco não pôde ser lido')).toBeVisible();
   await page.waitForTimeout(1500); // a releitura seguinte não apaga
   await expect(page.getByText('o banco não pôde ser lido')).toBeVisible();
+});
+
+test('clique duplo em Adicionar assunto e em Importar grava uma vez só', async ({ page }) => {
+  for (const [como, janela, campo, botao] of [
+    ['Digitar', 'Novo assunto', 'Assunto', 'Adicionar assunto'],
+    ['Colar lista', 'Colar lista', 'Lista de assuntos', 'Importar 1 assunto'],
+  ]) {
+    await page.goto('/exemplo-hoje.html');
+    await page.getByRole('button', { name: 'Adicionar assuntos' }).click();
+    await page.getByRole('button', { name: como }).click();
+    const modal = page.getByRole('dialog', { name: janela });
+    await modal.getByRole('textbox', { name: campo }).fill('Ondas');
+    await page.waitForTimeout(400);
+    const alvo = await modal.getByRole('button', { name: botao }).boundingBox();
+    if (!alvo) throw new Error('sem botão');
+    await page.mouse.click(alvo.x + alvo.width / 2, alvo.y + alvo.height / 2);
+    await page.waitForTimeout(50);
+    await page.mouse.click(alvo.x + alvo.width / 2, alvo.y + alvo.height / 2);
+    await expect(modal).toBeHidden();
+    expect((await chamadas(page)).filter((c) => c === 'mudar_fila')).toHaveLength(1);
+  }
+});
+
+test('a IA desfaz a resposta do "Ficou de ontem" com o app aberto: fechada a janela recusada, a pergunta volta', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html');
+  await expect(page.getByText('Física · sem assuntos ainda')).toBeVisible();
+  await page.evaluate(() => (window as unknown as { __iaDesfaz: () => void }).__iaDesfaz());
+  await page.getByRole('button', { name: 'Adicionar assuntos' }).click();
+  await page.getByRole('button', { name: 'Digitar' }).click();
+  const modal = page.getByRole('dialog', { name: 'Novo assunto' });
+  await modal.getByRole('textbox', { name: 'Assunto' }).fill('Ondas');
+  await modal.getByRole('button', { name: 'Adicionar assunto' }).click();
+  await expect(modal.getByText('Primeiro responda o que ficou de ontem.')).toBeVisible();
+  await modal.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Ficou de ontem');
+});
+
+test('trocar de mês pelas setas: o calendário não some, os dias deslizam para o lado da seta e o foco fica nela', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html');
+  await page.getByRole('button', { name: 'Mês', exact: true }).click();
+  const calendario = page.getByRole('dialog', { name: 'Mês' });
+  const dias = calendario.locator('[data-dias]');
+  await expect(dias).toBeVisible();
+  await expect(dias).not.toHaveAttribute('data-sentido'); // ao abrir, nada desliza
+  await calendario.evaluate((el) => {
+    const w = window as unknown as { __menos: number };
+    w.__menos = 99;
+    new MutationObserver(() => (w.__menos = Math.min(w.__menos, el.querySelectorAll('[data-dia]').length))).observe(el, { childList: true, subtree: true });
+  });
+  for (const [seta, sentido] of [['Mês seguinte', 'depois'], ['Mês seguinte', 'depois'], ['Mês anterior', 'antes']]) {
+    const antes = await dias.locator('[data-dia]').first().getAttribute('data-dia');
+    await calendario.getByRole('button', { name: seta }).click();
+    await expect(dias.locator('[data-dia]').first()).not.toHaveAttribute('data-dia', antes ?? '');
+    await expect(dias).toHaveAttribute('data-sentido', sentido);
+    await expect(calendario.getByRole('button', { name: seta })).toBeFocused();
+  }
+  expect(await page.evaluate(() => (window as unknown as { __menos: number }).__menos)).toBeGreaterThanOrEqual(28);
+});
+
+test('no "Ficou de ontem", a seta que se apaga no começo do plano guarda o foco: o Esc fecha só o calendário', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?ficou');
+  const janela = page.getByRole('dialog', { name: 'Ficou de ontem' });
+  await janela.getByRole('radio', { name: /dia/ }).first().check();
+  await janela.getByRole('button', { name: 'Escolher no calendário' }).first().click();
+  await page.getByRole('button', { name: 'Mês seguinte' }).press('Enter');
+  const anterior = page.getByRole('button', { name: 'Mês anterior' });
+  await expect(anterior).toBeEnabled();
+  await anterior.press('Enter');
+  await expect(anterior).toBeDisabled();
+  await expect(anterior).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(anterior).toBeHidden();
+  await expect(janela).toBeVisible();
+  expect(await chamadas(page)).not.toContain('resolver_ficou_de_ontem');
+});
+
+test('no calendário do Mês, o dia sob o mouse se destaca, também o dourado e o hoje; o que não se escolhe, não', async ({ page }) => {
+  const fundo = (d: ReturnType<Page['locator']>) => d.evaluate(async (e) => {
+      await Promise.all(e.getAnimations().map((x) => x.finished)); // a cor no fim da transição
+      return getComputedStyle(e).backgroundColor;
+    });
+  await page.goto('/exemplo-hoje.html');
+  await page.getByRole('button', { name: 'Mês', exact: true }).click();
+  const calendario = page.getByRole('dialog', { name: 'Mês' });
+  const livre = calendario.locator('[data-dia$="-03"]');
+  const antes = await fundo(livre);
+  await livre.hover();
+  await expect.poll(() => fundo(livre)).not.toBe(antes);
+  const destaque = await fundo(livre);
+  for (const seletor of ['[data-dourado="true"]', '[data-hoje="true"]']) {
+    await calendario.locator(seletor).first().hover();
+    await expect.poll(() => fundo(calendario.locator(seletor).first())).toBe(destaque);
+  }
+  await expect.poll(() => fundo(livre)).toBe(antes);
+
+  await page.goto('/exemplo-hoje.html?ficou');
+  const janela = page.getByRole('dialog', { name: 'Ficou de ontem' });
+  await janela.getByRole('radio', { name: /dia/ }).first().check();
+  await janela.getByRole('button', { name: 'Escolher no calendário' }).first().click();
+  const passado = page.locator('button[data-dia]:disabled').first();
+  const doPassado = await fundo(passado);
+  await passado.hover({ force: true });
+  await page.waitForTimeout(200);
+  expect(await fundo(passado)).toBe(doPassado);
+});
+
+test('com movimento reduzido, o dia sob o mouse muda de cor na hora', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/exemplo-hoje.html');
+  await page.getByRole('button', { name: 'Mês', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Mês' }).locator('button[data-dia$="-03"]')).toHaveCSS('transition-property', 'none');
 });

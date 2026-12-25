@@ -7,6 +7,13 @@
   display: flex;
   justify-content: center;
   pointer-events: none;
+  transition: left 200ms ease-out; /* junto com o menu (Casca) */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .regiao {
+    transition: none;
+  }
 }
 
 .aviso {

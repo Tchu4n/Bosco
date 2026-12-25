@@ -101,6 +101,12 @@
   box-shadow: inset 0 0 0 1.5px var(--contorno);
 }
 
+/* O dia que troca de lugar se pega por qualquer parte; sem isto, o ponteiro selecionaria o texto. */
+.dia[draggable='true'] {
+  cursor: grab;
+  user-select: none;
+}
+
 /* A etiqueta do dia que pode mudar de tipo é um botão com a mesma cara. */
 .nomeDoDia {
   border: 0;
@@ -422,8 +428,7 @@
   border-radius: 99px;
   background: var(--fundo-superficie);
   color: var(--texto-primario);
-  opacity: 0.45;
-  cursor: not-allowed;
+  cursor: pointer;
 }
 
 .menuLista {
@@ -445,14 +450,9 @@
   text-align: left;
   cursor: pointer;
 
-  &:hover:not([data-disabled]),
+  &:hover,
   &[aria-pressed='true'] {
     background: var(--ligado-claro);
-  }
-
-  &[data-disabled] {
-    opacity: 0.45;
-    cursor: not-allowed;
   }
 }
 
