@@ -80,15 +80,19 @@ function Formulario({ onde, rotina, hoje, versao, gravar, aoFechar, aoIrParaOHoj
   const [lido, setLido] = useState<Pedido & { efeito?: EfeitoNaRotina_Serialize; erro?: string }>();
   const [recusado, setRecusado] = useState<{ codigo: string; para?: Pedido }>();
   useEffect(() => {
-    // gravando, a releitura já traz a grade nova: o efeito dela não interessa
-    if (!chave || gravando) return;
+    // gravando, a releitura já traz a grade nova: o efeito dela não interessa; o já lido não se pede de novo
+    if (!chave || gravando || (lido?.chave === chave && lido.dados === dados)) return;
     let atual = true;
     commands.efeitoNaRotina(JSON.parse(chave) as MudancaNaRotina_Deserialize, agoraLocal()).then(
       (efeito) => atual && setLido({ chave, dados, efeito }),
-      (e: unknown) => atual && setLido({ chave, dados, erro: String(e) }),
+      (e: unknown) => {
+        if (!atual) return;
+        setRecusado(undefined); // o erro de agora não fica atrás da recusa antiga
+        setLido({ chave, dados, erro: String(e) });
+      },
     );
     return () => void (atual = false);
-  }, [chave, dados, gravando]);
+  }, [chave, dados, gravando, lido]);
 
   const vale = (p?: Pedido) => p?.chave === chave && p.dados === dados;
   // só o nome mudando, o efeito de antes fica esmaecido; com outros dados, some

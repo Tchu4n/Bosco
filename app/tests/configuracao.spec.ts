@@ -1914,6 +1914,29 @@ for (const jeito of ['clique', 'Enter']) {
   });
 }
 
+test('com o banco falhando também para o efeito, "Criar atividade" não fica desligado', async ({ page }) => {
+  await preencher(page);
+  await falhar(page, 'mudar_rotina');
+  await falhar(page, 'efeito_na_rotina');
+  await criar(page).click();
+  await expect(fixa(page).getByRole('alert')).toHaveText('Não deu para gravar. Tente de novo.');
+  await page.waitForTimeout(700); // o efeito já calculado destes dados não se pede de novo
+  await falhar(page, 'mudar_rotina', false);
+  await falhar(page, 'efeito_na_rotina', false);
+  await expect(criar(page)).toBeEnabled();
+  await criar(page).click();
+  await expect(fixa(page)).toBeHidden();
+});
+
+test('o erro novo do efeito não fica atrás da recusa da janela', async ({ page }) => {
+  await preencher(page, '?lento-gravar&falha-gravar=io');
+  await criar(page).click();
+  await falhar(page, 'efeito_na_rotina');
+  await gancho(page, '__iaCelula', 1, 0, { Materia: 2 });
+  await expect(fixa(page).getByRole('alert')).toHaveText('Não deu para calcular o efeito.');
+  await expect(criar(page)).toBeDisabled();
+});
+
 test('os dados mudam durante a gravação: a recusa aparece mesmo assim', async ({ page }) => {
   await preencher(page, '?lento-gravar&falha-gravar=io');
   await criar(page).click();

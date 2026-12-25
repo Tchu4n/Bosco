@@ -228,7 +228,7 @@ Ordem: 0 e 1 juntas; depois 2; depois 3 e 4 juntas, em cópias separadas; 5; 10;
 
 A lista foi lida do PNG "Configuração — nova matéria": quem implementa confere cada um com a imagem ampliada e anota as trocas no relatório.
 
-- [ ] Testes, vistos falhar:
+- [x] Testes, vistos falhar:
   - Perfil: sair do campo grava uma vez e mostra "Perfil salvo" com Desfazer; 31/2 mostra o erro e não grava; sair sem mudar não grava;
   - Seções: "Perfil", "Grade semanal" e "Matérias e cores" mostram o grupo delas e levam o foco ao cartão; a página abre em Cursos e filas;
   - criar "Redação" mostra "Redação criada. Escolha um bloco para ela na Grade semanal." e a pílula com "sem bloco na grade";
@@ -236,33 +236,33 @@ A lista foi lida do PNG "Configuração — nova matéria": quem implementa conf
   - com "Ficou de ontem" pendente aparece "Primeiro responda o que ficou de ontem." e "Ir para o Hoje";
   - a busca "música" deixa só o ícone de notas; tudo pelo teclado; o foco volta à pílula ao fechar;
   - contraste AA do texto sobre as 19 cores.
-- [ ] Implementar, com as regras de animação do [DESIGN](../design/DESIGN.md).
-- [ ] Pronto: testes do navegador passam, e "Configuração — filas e histórico" segue abaixo de 2%.
+- [x] Implementar, com as regras de animação do [DESIGN](../design/DESIGN.md).
+- [x] Pronto: testes do navegador passam, e "Configuração — filas e histórico" segue abaixo de 2%.
 
 ### Tarefa 7: a Grade semanal na tela
 
 **Arquivos:** `CartaoGrade.tsx`, `MenuDaCelula.tsx`, `frases-da-rotina.ts`; testes em `app/tests/configuracao.spec.ts`.
 
-- [ ] Testes, vistos falhar:
+- [x] Testes, vistos falhar:
   - escolher Física em terça à tarde mostra a confirmação "Terça · Tarde: Química → Física", "Vale toda semana, a partir de ter 29 dez." e o efeito; nada é gravado até **Trocar**;
   - o aviso "Em ter 5 jan continua Biologia, como você trocou no Calendário.";
   - "Quando termina": as frases da spec para antes, depois (vermelho, com ícone), não termina e sem assuntos; e "O plano termina em 19 ago, em vez de 12 ago." na confirmação;
   - o "+" do menu abre "Nova matéria" e, ao criar, volta à confirmação da célula com ela;
   - célula de dia livre não abre e diz "Dia livre"; na reta final aparece "Não há mais dias de conteúdo: a grade não muda mais.";
   - setas, Enter e Esc funcionam como no menu do Calendário; o foco volta à célula.
-- [ ] Implementar. O menu do Calendário continua como está, fora os dois botões da tarefa 8.
-- [ ] Pronto: testes do navegador passam; captura ao lado do PNG no relatório.
+- [x] Implementar. O menu do Calendário continua como está, fora os dois botões da tarefa 8.
+- [x] Pronto: testes do navegador passam; captura ao lado do PNG no relatório.
 
 ### Tarefa 8: atividade fixa e as portas do Calendário
 
 **Arquivos:** `AtividadeFixa.tsx`, `CartaoGrade.tsx`, `MenuDaCelula.tsx`, `Semana.tsx`, `navegacao.ts`.
 
-- [ ] Testes, vistos falhar:
+- [x] Testes, vistos falhar:
   - criar "Treino" em seg, qua e sex à noite grava um lote; o Histórico diz "Pôs Treino na grade em 3 dias" e um Desfazer tira os três;
   - aberta pelo menu da célula, a janela vem com o dia e o bloco marcados; só dias de estudo aparecem;
   - no Calendário (Semana), "+" abre a Configuração com "Nova matéria", e "+ atividade fixa", com "Nova atividade fixa".
-- [ ] Implementar.
-- [ ] Pronto: testes do navegador passam; "Chega com a Configuração" não aparece mais em `app/src`.
+- [x] Implementar.
+- [x] Pronto: testes do navegador passam; "Chega com a Configuração" não aparece mais em `app/src`.
 
 ### Tarefa 10: a atividade fixa no Hoje
 
@@ -291,7 +291,7 @@ A lista foi lida do PNG "Configuração — nova matéria": quem implementa conf
 
 - [ ] Revisão da branch inteira por um agente que não escreveu nada, com o foco acima.
 - [ ] No app compilado, com uma cópia do plano: criar uma matéria, dar um bloco a ela, trocar uma célula, pôr uma atividade fixa e marcá-la no Hoje, apagar uma matéria com tarefa feita, ver o feito no Calendário, e desfazer tudo pelo Histórico até o banco ficar idêntico.
-- [ ] Obsidian em dia: arquitetura, situação das regras em `docs/sistema/INDEX.md`, próximas fatias (B2 com o aviso da duração), índices.
+- [x] Obsidian em dia: arquitetura, situação das regras em `docs/sistema/INDEX.md`, próximas fatias (B2 com o aviso da duração), índices.
 - [ ] Portões em 0. Avisar o dono: o app e o `bosco-mcp` são trocados juntos.
 
 Related: [Spec](../specs/2026-12-24-configuracao-rotina-design.md) · [Plano 5](2026-12-24-configuracao-filas.md) · [Próximas fatias](../proximas-fatias.md) · [Workflow](../workflow.md)

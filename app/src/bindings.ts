@@ -1072,7 +1072,7 @@ export type Impedimento = "AssuntoMudou" |
 "BlocoComecou" | "JaDesfeita" | "CriouOPlano" | "MateriaMudou" | 
 /**  A matéria criada já tem assunto ou bloco, ou é a única que sobrou. */
 "MateriaEmUso" | 
-/**  A linha é de assunto ou tarefa de matéria apagada. */
+/**  A linha é de assunto ou tarefa de matéria apagada, ou poria a apagada de volta na grade. */
 "MateriaApagada" | 
 /**  O nome da matéria que voltaria já é de outra. */
 "NomeDeMateriaRepetido" | "PerfilMudou";
