@@ -49,6 +49,8 @@ describe('fraseDaFalha', () => {
   it('e os da rotina também', () => {
     expect(fraseDaFalha('ultima_materia')).toBe('O plano precisa de pelo menos uma matéria.');
     expect(fraseDaFalha('nome_de_atividade_invalido')).toBe('O nome da atividade precisa ter de 1 a 24 caracteres.');
+    expect(fraseDaFalha('dia_nao_trocavel')).toBe('Esse dia não é mais de estudo.');
+    expect(fraseDaFalha('bloco_inexistente')).toBe('Esse bloco não existe mais.');
   });
   it('o que não é código conhecido pede outra tentativa', () => {
     expect(fraseDaFalha('database is locked')).toBe('Não deu para gravar. Tente de novo.');

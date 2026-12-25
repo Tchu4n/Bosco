@@ -25,6 +25,8 @@ type Props = {
   saiu?: boolean;
   /** Na Configuração: mostra "Onde entra na fila" e o efeito antes de salvar. */
   naFila?: boolean;
+  /** A leitura da Configuração: se ela muda, a fila e o efeito são lidos de novo. */
+  leitura?: string;
   /** O botão de `ontem_sem_resposta`. */
   aoIrParaOHoje?: () => void;
 };
@@ -53,7 +55,7 @@ export function NovoAssunto({ aberto, ...props }: Props) {
 
 type PropsDoFormulario = Omit<Props, 'aberto'> & { gravando: boolean; setGravando: (g: boolean) => void };
 
-function Formulario({ materias, materia, aoFechar, aoSalvar, aoGravado, editar, saiu: foraDaFila, naFila = false, aoIrParaOHoje, gravando, setGravando }: PropsDoFormulario) {
+function Formulario({ materias, materia, aoFechar, aoSalvar, aoGravado, editar, saiu: foraDaFila, naFila = false, leitura, aoIrParaOHoje, gravando, setGravando }: PropsDoFormulario) {
   // editando, só os campos que a pessoa tocou ficam aqui: o resto segue a linha atual, que a IA pode
   // mudar com a janela aberta, para o Salvar não desfazer o que ela fez
   const [tocado, setTocado] = useState<Partial<AssuntoNovo>>({});
@@ -67,7 +69,7 @@ function Formulario({ materias, materia, aoFechar, aoSalvar, aoGravado, editar, 
   const [apagando, setApagando] = useState<boolean>(); // `false`: desistiu de apagar, o foco volta ao botão
   const [erro, setErro] = useState<string | null>(null);
   useEffect(() => setErro(null), [tocado, lugar]); // a recusa era do que estava nos campos
-  const { fila, erro: erroDaFila } = usarFila(v.materia, naFila);
+  const { fila, erro: erroDaFila } = usarFila(v.materia, naFila, leitura);
 
   const concluido = editar !== undefined && typeof editar.situacao !== 'string' && 'Concluido' in editar.situacao;
   const porque = solto ? null : concluido ? 'Assunto concluído: não muda de matéria nem de lugar e não pode ser apagado. Os blocos só aumentam.' : 'Já tem parte feita. Para encerrar, diminua os blocos.';
@@ -83,8 +85,8 @@ function Formulario({ materias, materia, aoFechar, aoSalvar, aoGravado, editar, 
     ? { Editar: { assunto: editar.assunto, dados, lugar: escolhido === null ? null : paraLugar(escolhido) } }
     : { Criar: { dados, lugar: paraLugar(escolhido ?? 'fim') } };
   // um pedido para cada tela da janela: a confirmação não mostra, esmaecido, o efeito do formulário
-  const efeito = usarEfeito(naFila && !apagando && pode ? mudanca : null);
-  const efeitoDeApagar = usarEfeito(naFila && apagando && editar && !saiu ? { Apagar: { assunto: editar.assunto } } : null);
+  const efeito = usarEfeito(naFila && !apagando && pode ? mudanca : null, leitura);
+  const efeitoDeApagar = usarEfeito(naFila && apagando && editar && !saiu ? { Apagar: { assunto: editar.assunto } } : null, leitura);
   const esperaOntem = (apagando ? efeitoDeApagar : efeito).atual?.erro === 'ontem_sem_resposta';
 
   const irParaOHoje =

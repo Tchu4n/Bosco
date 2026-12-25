@@ -21,6 +21,10 @@ type Props = {
   aoGravado?: () => void | Promise<void>;
   /** Na Configuração: "Importar cronograma", com "Onde entra" e o efeito antes de importar. */
   naFila?: boolean;
+  /** A matéria saiu do plano com a janela aberta: nada grava. */
+  saiu?: boolean;
+  /** A leitura da Configuração: se ela muda, a fila e o efeito são lidos de novo. */
+  leitura?: string;
   /** O botão de `ontem_sem_resposta`. */
   aoIrParaOHoje?: () => void;
 };
@@ -30,26 +34,29 @@ type Props = {
 export function ColarLista({ aberto, ...props }: Props) {
   const [gravando, setGravando] = usarGravando(aberto);
   // a pílula da matéria vem da Configuração; a fila, das opções de "Onde entra"
-  const { fila, erro: erroDaFila } = usarFila(props.materia.id, aberto && !!props.naFila);
-  const pilula = fila?.materias.find((m) => m.id === props.materia.id);
+  const { fila, erro: erroDaFila } = usarFila(props.materia.id, aberto && !!props.naFila, props.leitura);
+  const atual = fila?.materias.find((m) => m.id === props.materia.id);
+  // se a matéria sai do plano, a pílula continua a dizer de qual era a lista
+  const [pilula, setPilula] = useState(atual);
+  if (atual && atual !== pilula) setPilula(atual);
   const titulo = props.naFila ? (
     <span className={c.ontemTitulo}>
       Importar cronograma
-      {pilula && <PilulaMateria {...pilula} />}
+      {pilula?.id === props.materia.id && <PilulaMateria {...pilula} />}
     </span>
   ) : (
     'Colar lista'
   );
   return (
     <Modal {...propsDaJanela(!!props.naFila, gravando, props.aoFechar)} opened={aberto} title={titulo} size={props.naFila ? 596 : undefined}>
-      <Formulario {...props} linhasDaFila={fila?.linhas} erroDaFila={erroDaFila} gravando={gravando} setGravando={setGravando} />
+      <Formulario {...props} linhasDaFila={fila?.linhas} erroDaFila={props.saiu ? undefined : erroDaFila} gravando={gravando} setGravando={setGravando} />
     </Modal>
   );
 }
 
 type PropsDoFormulario = Omit<Props, 'aberto'> & { linhasDaFila?: LinhaDaFila[]; erroDaFila?: string; gravando: boolean; setGravando: (g: boolean) => void };
 
-function Formulario({ materia, aoFechar, aoSalvar, aoGravado, naFila = false, aoIrParaOHoje, linhasDaFila, erroDaFila, gravando, setGravando }: PropsDoFormulario) {
+function Formulario({ materia, aoFechar, aoSalvar, aoGravado, naFila = false, saiu: foraDoPlano = false, leitura, aoIrParaOHoje, linhasDaFila, erroDaFila, gravando, setGravando }: PropsDoFormulario) {
   const [texto, setTexto] = useState('');
   const [blocos, setBlocos] = useState(1);
   const [linhas, setLinhas] = useState<string[]>([]);
@@ -80,10 +87,12 @@ function Formulario({ materia, aoFechar, aoSalvar, aoGravado, naFila = false, ao
     };
   }, [texto]);
 
+  // gravando, quem mudou o plano pode ter sido a própria janela
+  const saiu = foraDoPlano && !gravando;
   const valido = linhas.length > 0 && blocosValidos(blocos) && !erroLista;
   const mudanca: MudancaNaFila_Deserialize = { Importar: { materia: materia.id, texto, blocos, lugar: paraLugar(lugar) } };
-  const efeito = usarEfeito(naFila && valido ? mudanca : null);
-  const pode = valido && !gravando && efeito.atual?.erro !== 'ontem_sem_resposta';
+  const efeito = usarEfeito(naFila && valido && !saiu ? mudanca : null, leitura);
+  const pode = valido && !gravando && !saiu && efeito.atual?.erro !== 'ontem_sem_resposta';
   const irParaOHoje =
     aoIrParaOHoje && !gravando
       ? () => {
@@ -156,8 +165,8 @@ function Formulario({ materia, aoFechar, aoSalvar, aoGravado, naFila = false, ao
           {naFila && <Select label="Onde entra" searchable allowDeselect={false} nothingFoundMessage="Nenhum assunto com esse nome" disabled={!linhasDaFila} error={erroDaFila} data={opcoesDeLugar(linhasDaFila ?? [])} value={lugar} onChange={(x) => x !== null && setLugar(x)} />}
         </div>
       )}
-      {naFila && <AvisoDoEfeito efeito={efeito} nota="Dá para desfazer a importação no Histórico." semRecusa={erro !== null} aoIrParaOHoje={irParaOHoje} />}
-      {erro !== null && <Recusa codigo={erro} aoIrParaOHoje={irParaOHoje} />}
+      {naFila && <AvisoDoEfeito efeito={efeito} nota="Dá para desfazer a importação no Histórico." semRecusa={erro !== null || saiu} aoIrParaOHoje={irParaOHoje} />}
+      {(saiu || erro !== null) && <Recusa codigo={saiu ? 'materia_inexistente' : (erro ?? '')} aoIrParaOHoje={irParaOHoje} />}
       {erroLista && (
         <Text className={c.erro} role="alert">
           Não deu para ler a lista. Tente de novo.

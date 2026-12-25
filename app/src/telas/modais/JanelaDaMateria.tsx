@@ -31,7 +31,7 @@ type Props = {
   editar?: { id: MateriaId; podeApagar: boolean };
   /** Ela saiu do plano com a janela aberta: nada grava. */
   saiu?: boolean;
-  /** A `versao_dados` lida: quando outra conexão grava, o efeito de apagar é pedido de novo. */
+  /** A leitura da Configuração: quando outra conexão grava ou o minuto vira, o efeito de apagar é pedido de novo. */
   versao?: string;
   aoIrParaOHoje?: () => void;
 };

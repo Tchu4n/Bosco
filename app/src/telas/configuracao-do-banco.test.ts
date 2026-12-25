@@ -170,6 +170,9 @@ describe('criarConfiguracao', () => {
     await recusar();
     await loja.reler(); // uma janela gravou
     expect(loja.estado().erro).toBeUndefined();
+    await recusar();
+    loja.atender(); // foi para outra seção
+    expect(loja.estado().erro).toBeUndefined();
   });
 
   it('sem fila na tela, a consulta relê mesmo com a mesma versão e o mesmo minuto (refazer no Hoje vazio)', async () => {

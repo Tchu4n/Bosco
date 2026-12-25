@@ -756,6 +756,24 @@ fn atividade_em_tres_dias() -> R {
     Ok(())
 }
 
+/// O assistente grava atividades com mais de 24 letras, e o menu da célula as oferece.
+#[test]
+fn a_atividade_comprida_que_o_plano_ja_tem_vale_em_outra_celula() -> R {
+    let mut p = plano(60, None)?;
+    let agora = SEG.at(5, 0, 0, 0);
+    let longa = Conteudo::AtividadeFixa("Provas isoladas de Matemática".into());
+    p.mudancas = vec![MudancaNaGrade::Celula {
+        desde: TER,
+        ate: Ate::Sempre,
+        bloco: 0,
+        conteudo: longa.clone(),
+    }];
+    let (ops, _) = mudar(&p, &grade(&[(Weekday::Wednesday, 1)], longa.clone()), agora)?;
+    let q = aplicar(&p, &ops)?;
+    assert_eq!(na_tabela(&q, Weekday::Wednesday, 1), Some(longa));
+    Ok(())
+}
+
 #[test]
 fn celulas_e_conteudos_recusados() -> R {
     let mut p = plano(60, Some(DOM))?;

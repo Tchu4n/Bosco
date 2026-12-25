@@ -147,7 +147,8 @@ export function Configuracao({ config, hoje, naoLidas, erro, aoNavegar, aoDesfaz
   const abrir = (s: Secao) => {
     // o grupo da seção precisa estar na tela para receber o foco
     flushSync(() => setSecao(s));
-    aoMudarDeSecao?.();
+    // na mesma seção, a recusa à vista ainda vale
+    if (s !== secao) aoMudarDeSecao?.();
     cartoes[s].current?.focus();
   };
   const semResposta = erro === ONTEM;
@@ -261,7 +262,7 @@ type PropsDoBanco = Pick<Props, 'aoNavegar' | 'refDoTitulo' | 'recusaDoPerfil' |
 /** A Configuração de verdade: lida do núcleo, relida quando os dados mudam, com Desfazer e Refazer. */
 export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo, recusaDoPerfil, aoAvisarPerfil }: PropsDoBanco) {
   const estado = usarConfiguracao(loja);
-  const { config, historico, rotina, erro, versao, leitura, pedido } = estado;
+  const { config, historico, rotina, erro, leitura, pedido } = estado;
   const { mover, avisar, aviso, fecharAviso } = usarReordenar(loja, estado);
   const [janela, setJanela] = useState<'assunto' | 'lista' | 'materia' | 'atividade'>();
   // como o assunto em edição: a matéria da janela segue a de agora, e fica a última se ela sumir
@@ -287,6 +288,8 @@ export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo, recusaDoPerf
   const refazer = useCallback(() => void loja.voltar('refazer'), [loja]);
   usarAtalhosDeHistorico(desfazer, refazer);
   const materia = config?.materias.find((m) => m.id === config.materia);
+  // fica a da abertura: se a IA a apaga, a fila à vista passa a ser a de outra
+  const [daLista, setDaLista] = useState(materia);
   const abrirAssunto = (linha?: LinhaDaFila) => {
     setEditar(linha && config ? { linha, materia: config.materia } : undefined);
     setJanela('assunto');
@@ -387,7 +390,10 @@ export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo, recusaDoPerf
         aoDesfazer={desfazer}
         aoRefazer={refazer}
         aoEscolherMateria={(id) => void loja.escolherMateria(id)}
-        aoImportar={() => setJanela('lista')}
+        aoImportar={() => {
+          setDaLista(materia);
+          setJanela('lista');
+        }}
         aoNovoAssunto={() => abrirAssunto()}
         aoEditar={abrirAssunto}
         aoMover={mover}
@@ -424,7 +430,7 @@ export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo, recusaDoPerf
           inicial={daJanela}
           editar={daJanela.id === undefined ? undefined : { id: daJanela.id, podeApagar: daJanela.pode_apagar === true }}
           saiu={daJanela.id !== undefined && !materiaAtual}
-          versao={versao}
+          versao={leitura}
           gravar={gravarMateria}
           aoFechar={fechar}
           aoIrParaOHoje={irParaOHoje}
@@ -435,8 +441,8 @@ export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo, recusaDoPerf
       )}
       {config && materia && (
         <>
-          <NovoAssunto aberto={janela === 'assunto'} materias={config.materias} materia={editar?.materia ?? materia.id} editar={editar?.linha} saiu={mesmaFila && !atual} naFila aoFechar={fechar} aoGravado={loja.reler} aoIrParaOHoje={irParaOHoje} />
-          <ColarLista aberto={janela === 'lista'} materia={materia} naFila aoFechar={fechar} aoGravado={loja.reler} aoIrParaOHoje={irParaOHoje} />
+          <NovoAssunto aberto={janela === 'assunto'} materias={config.materias} materia={editar?.materia ?? materia.id} editar={editar?.linha} saiu={mesmaFila ? !atual : editar !== undefined && !config.materias.some((m) => m.id === editar.materia)} naFila leitura={leitura} aoFechar={fechar} aoGravado={loja.reler} aoIrParaOHoje={irParaOHoje} />
+          <ColarLista aberto={janela === 'lista'} materia={daLista ?? materia} saiu={daLista !== undefined && !config.materias.some((m) => m.id === daLista.id)} naFila leitura={leitura} aoFechar={fechar} aoGravado={loja.reler} aoIrParaOHoje={irParaOHoje} />
         </>
       )}
     </>

@@ -80,12 +80,13 @@ test('a troca pelo teclado: Enter na alça, escolher quinta, Aplicar; o toast de
   await page.keyboard.press('Enter');
   const itens = page.getByRole('menuitem');
   await expect(itens).toHaveText(['Quarta, 13 de janeiro', 'Quinta, 14 de janeiro', 'Sexta, 15 de janeiro', 'Sábado, 16 de janeiro', 'Domingo, 17 de janeiro']);
+  await expect(page.locator('[role="menu"] [data-autofocus]')).toBeFocused(); // o foco entrou no menu
   // Esc fecha e devolve o foco à alça
   await page.keyboard.press('Escape');
   await expect(itens).toHaveCount(0);
   await expect(alca(page, 'terça, 12 de janeiro')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('[role="menu"] [data-autofocus]')).toBeFocused(); // o foco entrou no menu
+  await expect(page.locator('[role="menu"] [data-autofocus]')).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await expect(itens.nth(1)).toBeFocused();

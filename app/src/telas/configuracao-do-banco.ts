@@ -140,9 +140,10 @@ export function criarConfiguracao(c: Comandos, aoGravar: () => Promise<unknown> 
       mudar({ config: undefined, rotina: undefined, pedido });
       return ler();
     },
-    /** O pedido foi aberto, ou a pessoa já foi para outra seção. */
+    /** O pedido foi aberto, ou a pessoa já foi para outra seção: a recusa era da anterior. */
     atender() {
-      if (estado.pedido) mudar({ pedido: undefined });
+      recusa = undefined;
+      mudar({ pedido: undefined });
     },
     escolherMateria(id: MateriaId) {
       materia = id;

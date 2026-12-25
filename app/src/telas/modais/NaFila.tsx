@@ -37,8 +37,9 @@ export function usarGravando(aberto: boolean) {
   return [gravando, setGravando] as const;
 }
 
-/** A fila de `materia` como a Configuração a vê; sem `fila` nem `erro`, ainda está lendo. */
-export function usarFila(materia: MateriaId, ligada: boolean): { fila?: Configuracao_Serialize; erro?: string } {
+/** A fila de `materia` como a Configuração a vê; sem `fila` nem `erro`, ainda está lendo. Quando a
+ *  `leitura` da tela muda (a IA gravou, o minuto virou), é lida de novo. */
+export function usarFila(materia: MateriaId, ligada: boolean, leitura?: string): { fila?: Configuracao_Serialize; erro?: string } {
   const [lida, setLida] = useState<{ materia: MateriaId; fila?: Configuracao_Serialize }>();
   useEffect(() => {
     if (!ligada) return;
@@ -46,7 +47,7 @@ export function usarFila(materia: MateriaId, ligada: boolean): { fila?: Configur
     const guardar = (r?: Configuracao_Serialize | null) => atual && setLida({ materia, fila: r?.materia === materia ? r : undefined });
     commands.configuracao(materia, agoraLocal()).then(guardar, () => guardar());
     return () => void (atual = false);
-  }, [materia, ligada]);
+  }, [materia, ligada, leitura]);
   if (lida?.materia !== materia) return {};
   return lida.fila ? { fila: lida.fila } : { erro: 'Não deu para ler a fila. Tente de novo.' };
 }
@@ -57,8 +58,9 @@ type Resposta = { chave: string; efeitos?: EfeitoNaFila_Serialize[]; erro?: stri
  *  a nova não vem. */
 export type Efeito = { atual?: Resposta; visto?: Resposta; calculando: boolean };
 
-/** O efeito de `mudanca`, pedido 200 ms depois da última alteração; resposta de outro pedido não vale. */
-export function usarEfeito(mudanca: MudancaNaFila_Deserialize | null): Efeito {
+/** O efeito de `mudanca`, pedido 200 ms depois da última alteração; resposta de outro pedido não vale. Com
+ *  outra `leitura` ele é pedido de novo, e o de antes fica até a resposta chegar. */
+export function usarEfeito(mudanca: MudancaNaFila_Deserialize | null, leitura?: string): Efeito {
   const chave = mudanca && JSON.stringify(mudanca);
   const [lido, setLido] = useState<Resposta>();
   useEffect(() => {
@@ -74,7 +76,7 @@ export function usarEfeito(mudanca: MudancaNaFila_Deserialize | null): Efeito {
       atual = false;
       clearTimeout(espera);
     };
-  }, [chave]);
+  }, [chave, leitura]);
   const atual = lido?.chave === chave ? lido : undefined;
   return { atual, visto: chave ? lido : undefined, calculando: chave !== null && !atual };
 }

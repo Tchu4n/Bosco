@@ -16,6 +16,7 @@ use crate::modelo::{
 use crate::motor::{self, EventoRelevante, TarefaDeHoje};
 use crate::ontem::{self, Efeito};
 use crate::operacoes::Operacao;
+use crate::rotina;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -700,6 +701,9 @@ fn montar(
             alcance,
         } => {
             conferir_celula(plano, *dia, *bloco, agora)?;
+            if let Conteudo::Materia(id) = conteudo {
+                rotina::ativa(plano, *id)?;
+            }
             Ok(vec![Operacao::MudarGrade(MudancaNaGrade::Celula {
                 desde: *dia,
                 ate: ate(plano, *alcance, *dia, *dia)?,

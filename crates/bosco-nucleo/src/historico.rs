@@ -1064,6 +1064,8 @@ impl<'a> Registro<'a> {
 
     /// O bloco de hoje que já começou e tinha tarefa fica, só hoje, com a matéria que a volta da
     /// grade trocaria: `fila::proteger` segura as tarefas dele, mas não impede outra de entrar.
+    /// O que volta à matéria que estava apagada fica com ela se nada entraria: a parte feita nele
+    /// ainda o ocupa, ou ele não recebe assunto. Segurá-lo como Livre gastaria o tempo livre.
     fn segurar_hoje(&self, volta: &mut Volta) -> Result<(), Impedimento> {
         let hoje = self.agora.date();
         // de folga para normal, ou o contrário, os blocos de hoje mudam mesmo
@@ -1077,9 +1079,19 @@ impl<'a> Registro<'a> {
                 .find(|c| (c.dia_semana, c.bloco) == (hoje.weekday(), bloco))
                 .map_or(Conteudo::Livre, |c| c.conteudo.clone())
         };
+        let planejadas = motor::planejados(self.plano, hoje, &motor::presas(self.plano));
         for &bloco in self.blocos_comecados() {
             let era = conteudo(self.plano, bloco);
-            if conteudo(&volta.depois, bloco) != era {
+            let fica = conteudo(&volta.depois, bloco);
+            let nada_entra = matches!(fica, Conteudo::Materia(m)
+                if self.plano.materias.get(&m).is_some_and(|m| m.apagada.is_some())
+                    && (!motor::recebe_assunto(&volta.depois, hoje, bloco, m)
+                        || planejadas.iter().any(|((a, _), b)| *b == bloco
+                            && no_plano(self.plano, *a).is_some_and(|a| a.materia == m))));
+            // a tarefa da matéria que sai deixa o bloco, mesmo começado
+            let saiu = matches!(era, Conteudo::Materia(m)
+                if volta.depois.materias.get(&m).is_some_and(|m| m.apagada.is_some()));
+            if fica != era && !nada_entra && !saiu {
                 volta.por(Operacao::MudarGrade(MudancaNaGrade::Celula {
                     desde: hoje,
                     ate: Ate::Dia(hoje),

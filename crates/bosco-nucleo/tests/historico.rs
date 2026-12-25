@@ -52,7 +52,12 @@ const QUI: MateriaId = MateriaId(3);
 /// `semana.json` só com os quatro primeiros assuntos de cada matéria (os de Matemática são 1001 a
 /// 1004; os de Química, 3001 a 3004). O lote 1 é a importação.
 fn novo() -> Result<Teste, Box<dyn Error>> {
+    com_tempo_livre(0)
+}
+
+fn com_tempo_livre(minutos: u16) -> Result<Teste, Box<dyn Error>> {
     let mut plano: Plano = serde_json::from_str(include_str!("fixtures/semana.json"))?;
+    plano.tempo_livre_minutos_semana = minutos;
     for fila in plano.filas.values_mut() {
         fila.truncate(4);
     }
@@ -1946,6 +1951,73 @@ fn materia_volta_no_bloco_comecado() -> R {
     Ok(())
 }
 
+/// Às 12h30, com Física feita na Manhã: apagada e de volta, o bloco é dela de novo. Segurá-lo como
+/// Livre gastaria o tempo livre da semana, e o sábado receberia assuntos.
+#[test]
+fn materia_volta_sem_gastar_o_tempo_livre() -> R {
+    let agora = segunda().date().at(12, 30, 0, 0);
+    let mut t = com_tempo_livre(240)?;
+    t.na_rotina(
+        &grade(&[(Weekday::Monday, 0)], Conteudo::Materia(FIS)),
+        segunda(),
+    )?;
+    t.concluir(agora)?;
+    let antes = t.banco.estado().clone();
+    assert_eq!(antes.feitas[0].assunto, AssuntoId(2001));
+    let apagou = t.na_rotina(&APAGAR_FIS, agora)?;
+    t.outra()?;
+    t.desfazer(apagou, agora)?;
+    let depois = t.banco.estado();
+    let livres = |p| motor::livres_da_semana(p, agora.date());
+    assert_eq!(livres(depois), livres(&antes));
+    let previsao = |p| motor::encaixar(p, agora.date()).previsao;
+    assert_eq!(previsao(depois), previsao(&antes));
+    Ok(())
+}
+
+/// Física na Manhã e na Tarde. Às 14h30 a da Manhã, Atrasada, é feita na Tarde: apagada a matéria
+/// e de volta, a Tarde, que já começou, não ganha outra tarefa.
+#[test]
+fn materia_volta_e_a_atrasada_feita_conta_no_bloco_dela() -> R {
+    let agora = segunda().date().at(14, 30, 0, 0);
+    let mut t = com_tempo_livre(240)?;
+    t.na_rotina(
+        &grade(
+            &[(Weekday::Monday, 0), (Weekday::Monday, 1)],
+            Conteudo::Materia(FIS),
+        ),
+        segunda(),
+    )?;
+    let blocos = motor::hoje(t.banco.estado(), agora).blocos;
+    let mut tarefas = blocos.into_iter().flat_map(|b| b.tarefas);
+    let atrasada = tarefas.find(|t| t.origem.is_some()).ok_or("sem Atrasada")?;
+    assert_eq!(atrasada.bloco, 1);
+    let feita = Tarefa {
+        dia: agora.date(),
+        bloco: atrasada.bloco,
+        assunto: atrasada.assunto,
+        parte: atrasada.parte,
+    };
+    t.banco.aplicar_montando(Autor::Pessoa, |p| {
+        Ok(operacoes::marcar_feita(p, feita, agora))
+    })?;
+    let abertas = |p: &Plano| -> Vec<(u8, AssuntoId)> {
+        let blocos = motor::hoje(p, agora).blocos;
+        let tarefas = blocos.into_iter().flat_map(|b| b.tarefas);
+        tarefas
+            .filter(|t| !t.feita)
+            .map(|t| (t.bloco, t.assunto))
+            .collect()
+    };
+    let antes = abertas(t.banco.estado());
+    let apagou = t.na_rotina(&APAGAR_FIS, agora)?;
+    t.outra()?;
+    t.desfazer(apagou, agora)?;
+    let depois = abertas(t.banco.estado());
+    assert!(depois.iter().all(|t| antes.contains(t)));
+    Ok(())
+}
+
 /// Voltar Física traria de volta as abertas dela de ontem, que ninguém respondeu.
 #[test]
 fn materia_volta_com_ontem_sem_resposta() -> R {
@@ -3087,7 +3159,8 @@ fn desfazer_e_conferir(t: &mut Teste, lote: u64, agora: DateTime) -> R {
 }
 
 fn sortear(passos: &[Passo], hora: i8) -> R {
-    let mut t = novo()?;
+    // nas horas ímpares, com as 4 h livres por semana do modelo do ENEM
+    let mut t = com_tempo_livre(if hora % 2 == 0 { 0 } else { 240 })?;
     let mut agora = segunda().date().at(hora, 0, 0, 0);
     let passos = passos.iter().flat_map(|passo| match *passo {
         // cinco matérias com quatro assuntos: o primeiro da escolhida vai para outro dia, o
@@ -3159,6 +3232,23 @@ proptest! {
             return Err(TestCaseError::fail(e.to_string()));
         }
     }
+}
+
+/// Achado num sorteio longo: apagar de novo, pela linha do Desfazer, com o bloco de hoje já
+/// começado. Ele não fica preso à matéria que sai.
+#[test]
+fn apagar_de_novo_nao_segura_o_bloco_com_a_apagada() -> R {
+    use Passo::{ApagarMateria, Atrasar, Desfazer, Grade, Inserir, Prender, Tempo};
+    let passos = [
+        Grade(2, 10, 0),
+        Atrasar(9, 25),
+        Prender(0, 0),
+        ApagarMateria(65),
+        Inserir(0, 0),
+        Desfazer(190),
+        Tempo(173),
+    ];
+    sortear(&passos, 12)
 }
 
 /// Os passos feitos de verdade: o número de cada um, o lote e as operações.

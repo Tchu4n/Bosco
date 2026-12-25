@@ -30,10 +30,10 @@ export function EfeitoDaGrade({ efeito, hoje, naoTerminam, velho }: Props) {
             </div>
           ))}
           {plano && <div>{plano}</div>}
-          {efeito.continuam.map((t) => {
-            const frase = continuaNoCalendario(t, hoje);
-            return <div key={frase}>{frase}</div>;
-          })}
+          {/* dois dias com a mesma troca dizem a mesma coisa */}
+          {[...new Set(efeito.continuam.map((t) => continuaNoCalendario(t, hoje)))].map((frase) => (
+            <div key={frase}>{frase}</div>
+          ))}
         </Alert>
       )}
     </div>

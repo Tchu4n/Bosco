@@ -48,6 +48,8 @@ const RECUSAS: Record<string, string> = {
   ultima_materia: 'O plano precisa de pelo menos uma matéria.',
   ...NOMES_DE_MATERIA,
   nome_de_atividade_invalido: 'O nome da atividade precisa ter de 1 a 24 caracteres.',
+  dia_nao_trocavel: 'Esse dia não é mais de estudo.',
+  bloco_inexistente: 'Esse bloco não existe mais.',
 };
 
 /** A frase de uma gravação recusada; `undefined` quando não havia nada a fazer. */

@@ -393,6 +393,8 @@ div:has(> .grade) {
   }
 
   & td {
+    /* o nome comprido de uma atividade não alarga a coluna à custa das matérias */
+    max-width: 130px;
     padding: 4px 3px;
   }
 }

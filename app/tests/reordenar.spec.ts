@@ -291,6 +291,19 @@ test('assunto que sumiu: relê a fila e avisa, sem o aviso de reordenada', async
   await expect(linhas(page).nth(5)).toContainText(ESTEQ);
 });
 
+test('clicar na seção já aberta não apaga a recusa à vista; trocar de seção apaga', async ({ page }) => {
+  await abrir(page, '?recusa=ontem_sem_resposta');
+  const irPara = (nome: string) => page.getByRole('navigation', { name: 'Seções' }).getByRole('button', { name: nome }).click();
+  await pelaAlca(page, ESTEQ, 'Uma acima');
+  await expect(page.getByRole('alert')).toContainText('Primeiro responda o que ficou de ontem.');
+  await irPara('Cursos e filas');
+  await expect(fila(page)).toBeFocused();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await irPara('Perfil');
+  await irPara('Cursos e filas');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('com o que ficou de ontem sem resposta, a frase e o botão que leva ao Hoje', async ({ page }) => {
   await abrir(page, '?recusa=ontem_sem_resposta');
   await pelaAlca(page, ESTEQ, 'Uma acima');

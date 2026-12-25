@@ -374,7 +374,7 @@ fn aplicar(plano: &mut Plano, ops: &[Operacao]) -> Result<(), Erro> {
     Ok(())
 }
 
-fn ativa(plano: &Plano, id: MateriaId) -> Result<&Materia, Erro> {
+pub(crate) fn ativa(plano: &Plano, id: MateriaId) -> Result<&Materia, Erro> {
     plano
         .materias_ativas()
         .find_map(|(m, materia)| (m == id).then_some(materia))
@@ -493,7 +493,7 @@ fn grade(
     conteudo: &Conteudo,
     agora: DateTime,
 ) -> Result<Vec<Operacao>, Erro> {
-    let conteudo = conferir_conteudo(plano, conteudo)?;
+    let conteudo = conferir_conteudo(plano, conteudo, agora.date())?;
     let (rotina, segunda) = rotina(plano);
     for lugar in celulas {
         // como o `Agendar`: o banco do Plano 1 não tem blocos gravados
@@ -521,15 +521,22 @@ fn grade(
     Ok(ops)
 }
 
-/// O conteúdo como vai ser gravado: a atividade fixa sem espaços nas pontas.
-fn conferir_conteudo(plano: &Plano, conteudo: &Conteudo) -> Result<Conteudo, Erro> {
+/// O conteúdo como vai ser gravado: a atividade fixa sem espaços nas pontas. O limite de letras é
+/// do nome novo: o assistente grava mais compridos, e o menu da célula os oferece.
+fn conferir_conteudo(plano: &Plano, conteudo: &Conteudo, hoje: Date) -> Result<Conteudo, Erro> {
     match conteudo {
         Conteudo::Materia(id) => {
             ativa(plano, *id)?;
         }
         Conteudo::AtividadeFixa(nome) => {
             let nome = nome.trim();
-            if nome.is_empty() || nome.chars().count() > NOME_MATERIA {
+            let comprido = nome.chars().count() > NOME_MATERIA;
+            let do_plano = || {
+                atividades(plano, &tabela(plano), hoje)
+                    .iter()
+                    .any(|a| a == nome)
+            };
+            if nome.is_empty() || (comprido && !do_plano()) {
                 return Err(Erro::NomeDeAtividadeInvalido(nome.to_owned()));
             }
             return Ok(Conteudo::AtividadeFixa(nome.to_owned()));

@@ -970,6 +970,7 @@ const confirmarApagar = (page: Page) => janela(page).getByRole('button', { name:
 test('apagar diz o que sai e o que fica; Cancelar não grava; apagada, o foco vai para o cartão', async ({ page }) => {
   await abrirEm(page, 'Matérias e cores');
   await pilula(page, 'Química').press('Enter');
+  await expect(nomeDaMateria(page)).toBeFocused(); // a janela já pôs o foco nela
   await botaoApagar(page).press('Enter');
   await expect(janela(page)).toContainText('Apagar “Química”?');
   await expect(janela(page)).toContainText(`${SAI} ${FEITAS}`);
@@ -1347,6 +1348,18 @@ for (const [largura, altura] of [[1280, 720], [1024, 720]]) {
     });
     expect(vazam).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(largura);
+  });
+}
+
+for (const largura of [1440, 1280]) {
+  test(`em ${largura} o nome comprido de uma atividade não espreme as colunas das matérias`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await abrirGrade(page);
+    const terca = () => tabela(page).locator('thead th').nth(1).evaluate((e) => e.getBoundingClientRect().width);
+    const antes = await terca();
+    await abrirGrade(page, '?atividadelonga');
+    await expect(tabela(page)).toContainText('Provas isoladas');
+    expect(await terca()).toBeGreaterThan(antes * 0.9);
   });
 }
 
@@ -1997,4 +2010,70 @@ test('"Vale toda semana" esmaece junto com o efeito enquanto o novo não chega',
   await expect(vale).toHaveCSS('opacity', '0.55');
   await expect(criar(page)).toBeEnabled();
   await expect(vale).toHaveCSS('opacity', '1');
+});
+
+// Revisão final do Plano 6: a IA grava, ou o relógio vira, com uma janela aberta
+test('a IA apaga a matéria com "Importar cronograma" aberto: a lista não vai para outra', async ({ page }) => {
+  await abrir(page);
+  await botaoImportar(page).click();
+  await janela(page).getByRole('textbox', { name: 'Lista de assuntos' }).fill('Soluções\nGases');
+  await iaApaga(page, 3);
+  await expect(janela(page)).toContainText('Essa matéria não existe mais: feche a janela e escolha de novo.');
+  await expect(page.getByRole('dialog', { name: /^Importar cronograma/ })).toContainText('Química');
+  await expect(janela(page).getByRole('textbox', { name: 'Lista de assuntos' })).toHaveValue('Soluções\nGases');
+  await expect(janela(page).getByRole('button', { name: 'Importar 2 assuntos' })).toBeDisabled();
+  expect(await chamadas(page, 'mudar_fila')).toEqual([]);
+});
+
+test('a IA apaga a matéria com "Importar cronograma" ainda vazio: a janela diz e a pílula fica', async ({ page }) => {
+  await abrir(page);
+  await botaoImportar(page).click();
+  await expect(janela(page).getByRole('combobox', { name: 'Onde entra' })).toBeEnabled();
+  await iaApaga(page, 3);
+  await expect(janela(page)).toContainText('Essa matéria não existe mais: feche a janela e escolha de novo.');
+  await expect(janela(page)).not.toContainText('Não deu para ler a fila');
+  await expect(page.getByRole('dialog', { name: /^Importar cronograma.*Química/ })).toBeVisible();
+});
+
+test('a IA apaga a matéria com "Editar assunto" aberto: a janela diz e não salva', async ({ page }) => {
+  await abrir(page);
+  await linhaDaFila(page, 'Estequiometria').click();
+  await iaApaga(page, 3);
+  await expect(janela(page)).toContainText('Esse assunto saiu desta fila. Feche e escolha de novo.');
+  await expect(janela(page).getByRole('button', { name: 'Salvar' })).toBeDisabled();
+});
+
+test('a IA grava com "Novo assunto" aberto: o efeito e a fila são lidos de novo', async ({ page }) => {
+  await abrir(page);
+  await botaoNovo(page).click();
+  await campoNome(page).fill('Gases');
+  await expect.poll(async () => (await chamadas(page, 'efeito_na_fila')).length).toBe(1);
+  await page.evaluate(() => (window as unknown as { __ia: () => void }).__ia());
+  await expect.poll(async () => (await chamadas(page, 'efeito_na_fila')).length).toBe(2);
+  await janela(page).getByRole('combobox', { name: 'Onde entra na fila' }).click();
+  await expect(page.getByRole('option', { name: /Assunto da IA/ })).toBeVisible();
+});
+
+test('sobrou uma matéria só com "Apagar matéria" aberto: a janela diz por quê', async ({ page }) => {
+  await abrirEm(page, 'Matérias e cores', '?recusa=ultima_materia');
+  await pilula(page, 'Química').click();
+  await botaoApagar(page).click();
+  await expect(janela(page)).toContainText('O plano precisa de pelo menos uma matéria.');
+});
+
+test('o minuto vira com "Apagar matéria" aberto: o efeito é lido de novo', async ({ page }) => {
+  await abrirEm(page, 'Matérias e cores');
+  await pilula(page, 'Química').click();
+  await botaoApagar(page).click();
+  await expect.poll(async () => (await chamadas(page, 'efeito_na_rotina')).length).toBe(1);
+  await virar(page, 9, 1);
+  await expect.poll(async () => (await chamadas(page, 'efeito_na_rotina')).length).toBe(2);
+});
+
+test('a mesma troca do Calendário em dois dias da atividade fixa: a frase aparece uma vez', async ({ page }) => {
+  await abrirGrade(page, '?continua');
+  await grade(page).getByRole('button', { name: 'Atividade fixa' }).click();
+  await janela(page).getByRole('textbox', { name: 'Nome' }).fill('Treino novo');
+  for (const dia of ['Ter', 'Qua']) await janela(page).getByRole('button', { name: dia }).click();
+  await expect(janela(page).getByText('continua Biologia')).toHaveCount(1);
 });

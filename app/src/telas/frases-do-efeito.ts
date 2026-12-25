@@ -29,6 +29,7 @@ const RECUSAS: Record<string, string> = {
   assunto_com_parte_feita: 'Já tem parte feita. Para encerrar, diminua os blocos.',
   blocos_abaixo_do_feito: 'Os blocos não podem ficar abaixo da última parte feita.',
   assunto_inexistente: 'Esse assunto não existe mais: feche a janela e escolha de novo.',
+  ultima_materia: 'O plano precisa de pelo menos uma matéria.',
   materia_inexistente: 'Essa matéria não existe mais: feche a janela e escolha de novo.',
 };
 

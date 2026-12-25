@@ -702,6 +702,20 @@ fn tipo_sem_mudanca_nao_grava() -> R {
     Ok(())
 }
 
+/// O menu do Calendário aberto enquanto a IA apaga a matéria: o bloco não vira Livre calado.
+#[test]
+fn materia_apagada_recusada() -> R {
+    let mut p = plano()?;
+    let fisica = p.materias.get_mut(&FISICA).ok_or("sem Física")?;
+    fisica.apagada = Some(agora().date());
+    let m = celula(TER, 1, FIS, Alcance::SoEstaSemana);
+    assert!(matches!(
+        operacoes(&p, &m, agora()),
+        Err(Erro::MateriaInexistente(FISICA))
+    ));
+    Ok(())
+}
+
 #[test]
 fn materia_inexistente_recusada() -> R {
     let p = plano()?;

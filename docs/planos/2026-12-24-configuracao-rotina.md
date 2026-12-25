@@ -2,7 +2,7 @@
 title: "Plano 6: Configuração, parte B1 (perfil, matérias e grade)"
 date: 2026-12-24
 tags: [plano, configuracao, materias, grade, perfil]
-status: em andamento
+status: construído e testado no Linux em 2026-12-25; falta o teste no Windows
 ---
 
 # Plano 6: Configuração, parte B1 (perfil, matérias e grade)
@@ -289,9 +289,9 @@ A lista foi lida do PNG "Configuração — nova matéria": quem implementa conf
 
 ### Tarefa 9: revisão final e teste no app
 
-- [ ] Revisão da branch inteira por um agente que não escreveu nada, com o foco acima.
-- [ ] No app compilado, com uma cópia do plano: criar uma matéria, dar um bloco a ela, trocar uma célula, pôr uma atividade fixa e marcá-la no Hoje, apagar uma matéria com tarefa feita, ver o feito no Calendário, e desfazer tudo pelo Histórico até o banco ficar idêntico.
+- [x] Revisão da branch inteira por um agente que não escreveu nada, com o foco acima.
+- [x] No app compilado, com uma cópia do plano: criar uma matéria, dar um bloco a ela, trocar uma célula, pôr uma atividade fixa e marcá-la no Hoje, apagar uma matéria com tarefa feita, ver o feito no Calendário, e desfazer tudo pelo Histórico até o banco ficar idêntico.
 - [x] Obsidian em dia: arquitetura, situação das regras em `docs/sistema/INDEX.md`, próximas fatias (B2 com o aviso da duração), índices.
-- [ ] Portões em 0. Avisar o dono: o app e o `bosco-mcp` são trocados juntos.
+- [x] Portões em 0. Avisar o dono: o app e o `bosco-mcp` são trocados juntos.
 
 Related: [Spec](../specs/2026-12-24-configuracao-rotina-design.md) · [Plano 5](2026-12-24-configuracao-filas.md) · [Próximas fatias](../proximas-fatias.md) · [Workflow](../workflow.md)

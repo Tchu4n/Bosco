@@ -95,10 +95,10 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 
 > **Terça · Tarde: Química → Física**
 > Vale toda semana, a partir de ter 29 dez.
-> Química é adiada 1 semana. Física adianta 1 bloco.
+> Química termina 1 semana depois (19 ago). Física termina 3 dias antes (30 jun).
 > [Cancelar] [Trocar]
 
-- As frases do efeito são as mesmas da janela "Aplicar a troca" do Calendário, com o mesmo vermelho para quem perde e passa do evento.
+- As frases do efeito são as mesmas da [fila](2026-12-24-configuracao-filas-design.md): a data em que cada matéria termina, com o mesmo vermelho. A troca vale toda semana, então o que importa é a data do fim, e não os blocos ganhos ou perdidos (ajuste na execução, 2026-12-25; antes o desenho pedia as frases da janela "Aplicar a troca" do Calendário).
 - Se esse bloco já tem uma troca com fim daqui em diante, a confirmação avisa: "Em ter 5 jan continua Biologia, como você trocou no Calendário." ou "Até 30 jun continua Biologia, como você trocou no Calendário."
 - Numa semana em que a pessoa trocou dois dias de lugar, a matéria nova acompanha o dia dela: se terça e quinta estão trocadas, a mudança da terça aparece na quinta.
 - Escolher o que a célula já tem fecha o menu, sem gravar.
@@ -108,7 +108,7 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 ### Nova atividade fixa
 
 - Abre pelo botão **+ Atividade fixa** do cartão ou pelo menu da célula, que já traz o dia e o bloco marcados.
-- Campos: nome (até 24 letras), dias (um ou mais, só os de estudo) e bloco. O efeito aparece antes de criar.
+- Campos: nome (até 24 letras; a atividade que o plano já tem com nome maior, vinda do assistente, continua valendo no menu da célula), dias (um ou mais, só os de estudo) e bloco. O efeito aparece antes de criar.
 - **Sem duração e sem "Vale em"**, que estão no desenho. Um bloco recebe uma coisa só, então a atividade ocupa o bloco inteiro. Para um treino de 40 minutos, a pessoa vai criar um bloco de 40 minutos, na parte B2.
 - Para tirar uma atividade, a pessoa escolhe outra coisa na célula. Quando ela não está mais na tabela nem em nenhuma troca daqui em diante, some do menu.
 
