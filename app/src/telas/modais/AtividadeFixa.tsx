@@ -6,6 +6,7 @@ import { commands, type Conteudo, type EfeitoNaRotina_Serialize, type MudancaNaR
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { EfeitoDaGrade } from '../../componentes/EfeitoDaGrade';
 import { fraseDaFalha } from '../frases-da-fila';
+import { recusaDaFila } from '../frases-do-efeito';
 import { fraseDaAcao } from '../frases-do-historico';
 import { nomeDoDia, valeDesde } from '../frases-da-rotina';
 import { agoraLocal } from '../hoje-do-banco';
@@ -14,6 +15,8 @@ import c from './Modais.module.css';
 import { propsDaJanela, Recusa, usarGravando } from './NaFila';
 
 const ICONES_DOS_BLOCOS = [SunIcon, SunHorizonIcon, MoonIcon];
+// pedem outra ação, além das que `recusaDaFila` conhece; o resto (banco, trava) deixa tentar de novo
+const PEDEM_OUTRA_ACAO = ['dia_nao_trocavel', 'lote_vazio', 'nome_de_atividade_invalido'];
 
 /** O dia (1 = segunda) e o bloco já marcados, quando a janela vem de uma célula. */
 export type OndeDaAtividade = { dia?: number; bloco?: number };
@@ -24,7 +27,7 @@ type Props = {
   rotina: Rotina_Serialize;
   /** Hoje (AAAA-MM-DD): as datas levam o ano quando não é o deste. */
   hoje: string;
-  /** A `versao_dados` lida: quando outra conexão grava, o efeito é pedido de novo. */
+  /** A versão e o minuto da leitura: virando um deles, o efeito é pedido de novo. */
   versao?: string;
   /** Grava, com o aviso do Desfazer; devolve o código da recusa (ou `lote_vazio`). */
   gravar: (m: MudancaNaRotina_Deserialize, aviso: string) => Promise<string | undefined>;
@@ -75,7 +78,7 @@ function Formulario({ onde, rotina, hoje, versao, gravar, aoFechar, aoIrParaOHoj
   // o efeito e a recusa valem para o que está escrito e para os dados lidos
   const dados = JSON.stringify([versao, hoje, rotina]);
   const [lido, setLido] = useState<Pedido & { efeito?: EfeitoNaRotina_Serialize; erro?: string }>();
-  const [recusado, setRecusado] = useState<Pedido & { codigo: string }>();
+  const [recusado, setRecusado] = useState<{ codigo: string; para?: Pedido }>();
   useEffect(() => {
     // gravando, a releitura já traz a grade nova: o efeito dela não interessa
     if (!chave || gravando) return;
@@ -90,14 +93,17 @@ function Formulario({ onde, rotina, hoje, versao, gravar, aoFechar, aoIrParaOHoj
   const vale = (p?: Pedido) => p?.chave === chave && p.dados === dados;
   // só o nome mudando, o efeito de antes fica esmaecido; com outros dados, some
   const visto = gravando ? lido : chave && lido?.dados === dados ? lido : undefined;
+  const velho = !gravando && visto !== undefined && visto.chave !== chave;
   const atual = vale(lido) ? lido : undefined;
-  const recusa = vale(recusado) ? recusado?.codigo : undefined;
+  // a recusa vale para o que está à vista quando a resposta chega, não para o que foi enviado
+  if (recusado && !recusado.para) setRecusado({ ...recusado, para: { chave, dados } });
+  const recusa = recusado && (!recusado.para || vale(recusado.para)) ? recusado.codigo : undefined;
   const codigo = recusa ?? atual?.erro;
-  const pode = atual?.efeito !== undefined && recusa === undefined && !gravando;
+  const pode = atual?.efeito !== undefined && !gravando && (recusa === undefined || (recusaDaFila(recusa, '') === '' && !PEDEM_OUTRA_ACAO.includes(recusa)));
   const erroDoNome = codigo === 'nome_de_atividade_invalido' ? fraseDaFalha(codigo) : undefined;
   const falha =
     codigo === 'lote_vazio'
-      ? dias.every((d) => JSON.stringify(rotina.celulas.find((x) => x.dia === d && x.bloco === bloco)?.conteudo) === JSON.stringify(conteudo))
+      ? dias.length > 0 && dias.every((d) => JSON.stringify(rotina.celulas.find((x) => x.dia === d && x.bloco === bloco)?.conteudo) === JSON.stringify(conteudo))
         ? `A grade já tem ${nome.trim()} aí: nada muda.`
         : 'Não há mais um dia em que essa mudança valeria.'
       : codigo === 'dia_nao_trocavel'
@@ -123,6 +129,7 @@ function Formulario({ onde, rotina, hoje, versao, gravar, aoFechar, aoIrParaOHoj
     if (!pode || travado.current) return;
     travado.current = true;
     setGravando(true);
+    setRecusado(undefined);
     const mudam = dias.filter((d) => JSON.stringify(rotina.celulas.find((x) => x.dia === d && x.bloco === bloco)?.conteudo) !== JSON.stringify(conteudo));
     // a mesma frase da linha que o Histórico vai mostrar
     const aviso = fraseDaAcao(
@@ -133,7 +140,7 @@ function Formulario({ onde, rotina, hoje, versao, gravar, aoFechar, aoIrParaOHoj
     travado.current = false;
     if (falhou === undefined) return aoFechar();
     setGravando(false);
-    setRecusado({ chave, dados, codigo: falhou });
+    setRecusado({ codigo: falhou });
   }
 
   const parado = { 'aria-disabled': gravando || undefined, 'data-disabled': gravando || undefined };
@@ -174,8 +181,12 @@ function Formulario({ onde, rotina, hoje, versao, gravar, aoFechar, aoIrParaOHoj
           ))}
         </div>
       </div>
-      {visto?.efeito?.desde && <Text className={c.dica}>{valeDesde(visto.efeito.desde, hoje)}</Text>}
-      <EfeitoDaGrade efeito={visto?.efeito} hoje={hoje} naoTerminam={rotina.fim.nao_terminam.length > 0} velho={!gravando && visto !== undefined && visto.chave !== chave} />
+      {visto?.efeito?.desde && (
+        <Text className={c.dica} data-velho={velho || undefined}>
+          {valeDesde(visto.efeito.desde, hoje)}
+        </Text>
+      )}
+      <EfeitoDaGrade efeito={visto?.efeito} hoje={hoje} naoTerminam={rotina.fim.nao_terminam.length > 0} velho={velho} />
       <div className={`${c.rodape} ${c.rodapeFixo} ${j.rodape}`}>
         <div className={j.avisos}>
           {codigo !== undefined && !erroDoNome && <Recusa codigo={codigo} falha={falha} aoIrParaOHoje={() => (aoFechar(), aoIrParaOHoje())} />}

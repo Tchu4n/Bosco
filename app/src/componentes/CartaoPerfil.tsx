@@ -33,20 +33,19 @@ let montado: object | undefined;
 export function CartaoPerfil({ perfil, aoSalvar, aoAvisar, ref }: Props) {
   const [nome, setNome] = useState(perfil.nome);
   const [aniversario, setAniversario] = useState(perfil.aniversario);
-  // o que os campos têm quando ninguém mexeu: o último lido ou o que acabou de ser enviado
-  const [base, setBase] = useState(perfil);
-  const [visto, setVisto] = useState(perfil);
-  const [pendente, setPendente] = useState<Perfil_Serialize>();
-  // o último que se sabe gravado: o lido ou o de um pedido aceito
-  const confirmado = useRef(perfil);
-  // chegou uma leitura nova, sem pedido em curso: segue só o campo que ainda tem o texto de `base`
-  if (!pendente && perfil !== visto) {
-    setVisto(perfil);
-    setBase(perfil);
-    confirmado.current = perfil;
-    if (nome === base.nome) setNome(perfil.nome);
-    if (textoDiaMes(aniversario) === textoDiaMes(base.aniversario)) setAniversario(perfil.aniversario);
-  }
+  const [pendente, setPendente] = useState<string>(); // o texto do último pedido que ainda não terminou
+  const gravado = useRef(perfil); // o último que se sabe gravado: o lido ou o de um pedido aceito
+  const lido = useRef(perfil);
+  const visto = useRef(perfil); // a última leitura já passada aos campos
+  // chegou uma leitura nova e não há pedido por terminar: segue só o campo que ainda tem o texto gravado
+  useEffect(() => {
+    lido.current = perfil;
+    if (pendente !== undefined || perfil === visto.current) return;
+    const antes = gravado.current;
+    visto.current = gravado.current = perfil;
+    setNome((n) => (n === antes.nome ? perfil.nome : n));
+    setAniversario((a) => (textoDiaMes(a) === textoDiaMes(antes.aniversario) ? perfil.aniversario : a));
+  }, [perfil, pendente]);
   // o campo de data ainda não forma um dia: vale o gravado
   const [incompleto, setIncompleto] = useState(false);
   // estável: o campo refaz os efeitos dele quando `marcar` muda, e apagaria o que se digita
@@ -56,32 +55,33 @@ export function CartaoPerfil({ perfil, aoSalvar, aoAvisar, ref }: Props) {
   const [recusa, setRecusa] = useState<string>();
 
   const problema = recusa !== undefined ? `Perfil: ${frase(recusa)}` : incompleto ? SEM_DATA : undefined;
-  const semData = useRef(false);
+  useEffect(() => aoAvisar?.(problema), [problema, aoAvisar]);
+  const fila = useRef(Promise.resolve()); // os pedidos, um por vez; também diz qual cartão é este
   useEffect(() => {
-    semData.current = incompleto;
-    aoAvisar?.(problema);
-  }, [problema, incompleto, aoAvisar]);
-  const eu = useRef({});
-  useEffect(() => {
-    montado = eu.current;
+    montado = fila;
   }, []);
 
-  const ultimo = useRef<Perfil_Serialize>(undefined);
-  async function salvar() {
-    const novo = { nome, aniversario: incompleto ? base.aniversario : aniversario };
+  function salvar() {
+    const pedido = JSON.stringify([nome, incompleto || aniversario]);
     // o Enter seguido de sair do campo não grava duas vezes
-    if (chave(novo) === chave(base)) return;
-    ultimo.current = novo;
-    setBase(novo);
-    setPendente(novo);
-    const codigo = await aoSalvar(novo);
-    if (codigo === undefined) confirmado.current = novo; // vale mesmo que outro pedido já tenha saído
-    if (ultimo.current !== novo) return; // outro pedido foi depois: vale a resposta dele
-    setPendente(undefined);
-    setRecusa(codigo);
-    if (codigo !== undefined) setBase(confirmado.current); // nada gravado: o digitado fica no campo
-    // o cartão pode já ter saído da tela
-    if (montado === eu.current) aoAvisar?.(codigo !== undefined ? `Perfil: ${frase(codigo)}` : semData.current ? SEM_DATA : undefined);
+    if (pedido === pendente) return;
+    setPendente(pedido);
+    // um por vez, com a releitura: a recusa de um não chega antes da resposta do anterior
+    const meu: Promise<void> = (fila.current = fila.current.then(async () => {
+      const novo = { nome, aniversario: incompleto ? gravado.current.aniversario : aniversario };
+      const mudou = chave(novo) !== chave(gravado.current);
+      const antes = lido.current;
+      const codigo = mudou ? await aoSalvar(novo) : undefined;
+      if (mudou && codigo === undefined) {
+        gravado.current = novo;
+        visto.current = antes; // mais velha que o gravado: se a releitura falhar, não volta aos campos
+      }
+      if (fila.current !== meu) return; // há outro na espera: vale a resposta dele
+      setPendente(undefined);
+      setRecusa(codigo); // recusado, o digitado fica no campo
+      // o cartão pode já ter saído da tela
+      if (montado === fila) aoAvisar?.(codigo !== undefined ? `Perfil: ${frase(codigo)}` : incompleto ? SEM_DATA : undefined);
+    }));
   }
 
   const doNome = recusa === 'nome_longo' ? frase(recusa) : undefined;
@@ -95,8 +95,8 @@ export function CartaoPerfil({ perfil, aoSalvar, aoAvisar, ref }: Props) {
       {/* o `blur`, a tecla e a mudança sobem dos dois campos */}
       <div
         className={c.perfil}
-        onBlur={() => void salvar()}
-        onKeyDown={(e) => e.key === 'Enter' && void salvar()}
+        onBlur={salvar}
+        onKeyDown={(e) => e.key === 'Enter' && salvar()}
         // editar um campo apaga a recusa dele e a do banco, não a do outro
         onChange={(e) => {
           const doOutro = e.target instanceof HTMLInputElement && e.target.name === 'nome' ? 'aniversario_invalido' : 'nome_longo';

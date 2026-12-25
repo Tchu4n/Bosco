@@ -22,6 +22,8 @@ export type EstadoDaConfiguracao = {
   erro?: string;
   /** A `versao_dados` da última leitura: muda quando outra conexão grava. */
   versao?: string;
+  /** A versão e o minuto da última leitura: o efeito na grade muda também com o relógio. */
+  leitura?: string;
   /** A janela a abrir quando a rotina chegar. */
   pedido?: Pedido;
 };
@@ -55,7 +57,8 @@ export function criarConfiguracao(c: Comandos, aoGravar: () => Promise<unknown> 
       // a versão antes da leitura: uma gravação depois dela muda a chave, e a consulta relê
       const versao = await c.versaoDados();
       const agora = agoraLocal(relogio());
-      chave = chaveDeLeitura(versao, agora);
+      const leitura = chaveDeLeitura(versao, agora);
+      chave = leitura;
       // separadas: a falha do Histórico não esconde a fila
       const [fila, historico, rotina] = await Promise.allSettled([c.configuracao(materia, agora), c.historico(quantas, agora), c.rotina(agora)]);
       if (meu !== pedido) return;
@@ -63,7 +66,7 @@ export function criarConfiguracao(c: Comandos, aoGravar: () => Promise<unknown> 
       falha = rejeitada && mensagem(rejeitada.reason);
       if (rejeitada) chave = undefined; // a próxima consulta tenta de novo
       if (fila.status === 'fulfilled') materia = fila.value?.materia ?? null;
-      mudar({ versao, ...(fila.status === 'fulfilled' && { config: fila.value }), ...(historico.status === 'fulfilled' && { historico: historico.value }), ...(rotina.status === 'fulfilled' && { rotina: rotina.value }) });
+      mudar({ versao, leitura, ...(fila.status === 'fulfilled' && { config: fila.value }), ...(historico.status === 'fulfilled' && { historico: historico.value }), ...(rotina.status === 'fulfilled' && { rotina: rotina.value }) });
     } catch (e) {
       if (meu !== pedido) return;
       chave = undefined;

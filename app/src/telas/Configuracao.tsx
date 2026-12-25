@@ -261,7 +261,7 @@ type PropsDoBanco = Pick<Props, 'aoNavegar' | 'refDoTitulo' | 'recusaDoPerfil' |
 /** A Configuração de verdade: lida do núcleo, relida quando os dados mudam, com Desfazer e Refazer. */
 export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo, recusaDoPerfil, aoAvisarPerfil }: PropsDoBanco) {
   const estado = usarConfiguracao(loja);
-  const { config, historico, rotina, erro, versao, pedido } = estado;
+  const { config, historico, rotina, erro, versao, leitura, pedido } = estado;
   const { mover, avisar, aviso, fecharAviso } = usarReordenar(loja, estado);
   const [janela, setJanela] = useState<'assunto' | 'lista' | 'materia' | 'atividade'>();
   // como o assunto em edição: a matéria da janela segue a de agora, e fica a última se ela sumir
@@ -413,7 +413,7 @@ export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo, recusaDoPerf
         naGrade={pedido !== undefined}
         aoRelerRotina={relerRotina}
         aoFalharNaGrade={setFalhaFora}
-        versaoDosDados={versao}
+        versaoDosDados={leitura}
       />
       <Aviso aviso={aviso} aoFechar={fecharAviso} />
       {/* montada antes de abrir: é na abertura que o Mantine guarda o foco a devolver */}
@@ -431,7 +431,7 @@ export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo, recusaDoPerf
         />
       )}
       {rotina && (
-        <AtividadeFixa aberto={janela === 'atividade'} onde={onde} rotina={rotina} hoje={dataLocal()} versao={versao} gravar={trocarNaGrade} aoFechar={fechar} aoIrParaOHoje={irParaOHoje} />
+        <AtividadeFixa aberto={janela === 'atividade'} onde={onde} rotina={rotina} hoje={dataLocal()} versao={leitura} gravar={trocarNaGrade} aoFechar={fechar} aoIrParaOHoje={irParaOHoje} />
       )}
       {config && materia && (
         <>

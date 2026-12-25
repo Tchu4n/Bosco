@@ -19,10 +19,10 @@ Inclui os nomes das partes que ainda não existem no código; a [tabela do Siste
 | **Tempo livre planejado** | Horas por período que o motor deixa sem assunto novo; absorve atrasos antes de empurrar a fila. Ver **tempo livre**. |
 | **Bloco** | Faixa de horário do dia (ex.: Manhã 06:00–10:50). Quantidade e horários configuráveis. |
 | **Grade semanal** | O que cada célula (dia × bloco) recebe: matéria, atividade fixa, revisão, simulado ou livre. Pertence a uma fase. |
-| **Atividade fixa** | Célula que não vem da fila e volta toda semana no mesmo bloco (ex.: Treino). Planejado, Plano 6: [marcar como feita no Hoje](dia-e-tarefas.md#atividade-fixa-no-hoje). |
+| **Atividade fixa** | Célula que não vem da fila e volta toda semana no mesmo bloco (ex.: Treino). Dá para [marcar como feita no Hoje](dia-e-tarefas.md#atividade-fixa-no-hoje). |
 | **Célula** | Um dia × um bloco da grade. |
 | **Matéria** | Nome, ícone e cor escolhidos pela pessoa; tem uma fila. |
-| **Matéria apagada** | Planejado, Plano 6: matéria com data de exclusão; some dali em diante, e o que foi feito fica ([Motor](motor.md#matéria-apagada)). |
+| **Matéria apagada** | Matéria com data de exclusão; some dali em diante, e o que foi feito fica ([Motor](motor.md#matéria-apagada)). |
 | **Fila** | Os assuntos de uma matéria, em ordem. |
 | **Assunto** | Unidade de conteúdo da fila, de uma matéria (escolhida ao criar): tipo (Aula, Questões, Leitura, Projeto), blocos que ocupa, material, prazo opcional. |
 | **Parte** | Cada bloco que um assunto ocupa: um assunto de 3 blocos tem as partes 1, 2 e 3, feitas uma a uma. |

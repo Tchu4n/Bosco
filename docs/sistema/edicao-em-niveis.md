@@ -7,9 +7,9 @@ tags: [sistema, edicao, grade]
 # Edição em níveis
 
 > [!NOTE]
-> **Situação em 2026-12-24:** **pronto** na Semana (trocar célula, trocar dias, simulado e folga). Ainda não existe a porta "[Configuração → Grade semanal](#configuração--grade-semanal)", nem criar uma atividade fixa (planejado, Plano 6).
+> **Situação em 2026-12-24:** **pronto**, na Semana e na Configuração.
 
-Mudar o plano tem quatro portas (a primeira é planejada, Plano 6), cada uma com um alcance.
+Mudar o plano tem quatro portas, cada uma com um alcance.
 
 | Onde | O que muda | Alcance |
 |---|---|---|
@@ -20,7 +20,7 @@ Mudar o plano tem quatro portas (a primeira é planejada, Plano 6), cada uma com
 
 ## Configuração → Grade semanal
 
-Planejado, Plano 6. É uma mudança de célula **sem fim**, o mesmo registro do "Daqui pra frente"; a posição na lista e o dia em que começa estão no [Motor](motor.md#mudar-a-grade-pela-configuração).
+É uma mudança de célula **sem fim**, o mesmo registro do "Daqui pra frente"; a posição na lista e o dia em que começa estão no [Motor](motor.md#mudar-a-grade-pela-configuração).
 
 - A escolha **vence as mudanças sem fim** feitas antes naquela célula e **não toca nas que têm fim** ("Só esta semana" e "Até o fim da fase").
 - A tabela mostra só a rotina sem data de fim: a grade do plano (a da última fase de Conteúdo), já com as mudanças "Daqui pra frente". As que têm fim são exceções e não aparecem.

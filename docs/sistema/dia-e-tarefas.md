@@ -7,7 +7,7 @@ tags: [sistema, hoje, tarefas]
 # Dia e tarefas
 
 > [!NOTE]
-> **Situação em 2026-12-24:** **pronto.** Faltam as pílulas do topo, o relógio grande, a mensagem de aniversário, o aviso da semana de evento, a revisão sugerida, o "Não perguntar de novo" e a [atividade fixa](#atividade-fixa-no-hoje) (planejado, Plano 6).
+> **Situação em 2026-12-24:** **pronto.** Faltam as pílulas do topo, o relógio grande, a mensagem de aniversário, o aviso da semana de evento, a revisão sugerida e o "Não perguntar de novo".
 
 O Hoje mostra os blocos do dia (ex.: Manhã, Tarde, Noite), cada um com suas tarefas. O bloco em andamento fica em destaque ("agora").
 
@@ -57,8 +57,6 @@ Decisão D3 do Plano 3, 2026-12-21.
 - A Atrasada marcada como feita fica feita no bloco em que foi marcada.
 
 ## Atividade fixa no Hoje
-
-Planejado, Plano 6. Hoje o bloco de uma atividade fixa (ex.: Treino) aparece vazio.
 
 - A atividade fixa aparece no bloco com o nome, a duração do bloco e o círculo de marcar. Não é uma tarefa.
 - Só dá para marcar a de hoje. A marcação guarda o dia, o bloco, o nome e a duração do bloco naquele dia (o [Desempenho](desempenho.md) precisa das horas).
@@ -112,7 +110,7 @@ Decisão do dono em 2026-12-14. Tela: "Hoje — ficou de ontem".
 - "Não perguntar de novo" grava a escolha como padrão, que pode ser mudado em Configuração. Fica escondido até a Configuração ter onde mudar o padrão.
 - Uma tarefa aberta que já estava presa a um dia é solta antes de ir para o destino escolhido.
 - A resposta grava até que dia o "Ficou de ontem" foi respondido, no mesmo lote.
-- **Fila mexida antes da resposta** (decisão de 2026-12-24; só acontece se o dia virar, ou se a resposta for desfeita pela IA, com o app aberto): a mudança na fila, ou o Desfazer de uma linha do Histórico, que trocaria as tarefas que a janela vai perguntar é recusada (`ontem_sem_resposta`), e a tela diz "Primeiro responda o que ficou de ontem.", com um botão que leva ao Hoje. A mudança que não troca essas tarefas passa: um assunto novo no fim, por exemplo, desde que ele não entre num bloco que ficou vazio num dia ainda sem resposta. Planejado, Plano 6: mudar a grade pela Configuração segue a mesma regra, e não se apaga uma matéria que tem tarefa na pergunta.
+- **Fila mexida antes da resposta** (decisão de 2026-12-24; só acontece se o dia virar, ou se a resposta for desfeita pela IA, com o app aberto): a mudança na fila, ou o Desfazer de uma linha do Histórico, que trocaria as tarefas que a janela vai perguntar é recusada (`ontem_sem_resposta`), e a tela diz "Primeiro responda o que ficou de ontem.", com um botão que leva ao Hoje. A mudança que não troca essas tarefas passa: um assunto novo no fim, por exemplo, desde que ele não entre num bloco que ficou vazio num dia ainda sem resposta. Mudar a grade pela Configuração segue a mesma regra, e não se apaga uma matéria que tem tarefa na pergunta.
 - Tudo pode ser desfeito.
 
 Como a janela decide o que vem marcado e o que cada escolha faz:

@@ -26,6 +26,10 @@
   font-size: var(--mantine-font-size-xs);
   color: var(--texto-secundario);
 }
+/* como o `.ontemInfo[data-velho]` do efeito */
+.dica[data-velho] {
+  opacity: 0.55;
+}
 
 .rodape {
   display: flex;

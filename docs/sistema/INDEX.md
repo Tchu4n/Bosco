@@ -11,8 +11,8 @@ Como o Bosco funciona por dentro: as regras em vigor, as lógicas e os diagramas
 ```mermaid
 flowchart LR
     ASS[Assistente inicial<br/>perfil, blocos, grade,<br/>matérias, fases] --> PLANO[Plano]
-    CFG[Configuração<br/>filas] --> PLANO
-    ROT[Configuração<br/>rotina e eventos] --> PLANO
+    CFG[Configuração<br/>filas, grade,<br/>matérias, perfil] --> PLANO
+    ROT[Configuração<br/>datas, blocos e eventos] --> PLANO
     PLANO --> MOTOR{{Motor}}
     MOTOR --> DIA[Hoje<br/>blocos e tarefas]
     MOTOR --> CAL[Calendário<br/>semana e mês]
@@ -38,18 +38,16 @@ Situação em 2026-12-24. Cada nota começa dizendo o que falta nela.
 |---|---|
 | [Motor](motor.md) | pronto |
 | [Dia e tarefas](dia-e-tarefas.md) | pronto |
-| [Edição em níveis](edicao-em-niveis.md) | pronto na Semana |
+| [Edição em níveis](edicao-em-niveis.md) | pronto |
 | [Operações, desfazer e IA](operacoes-desfazer-ia.md) | em parte: falta quase tudo da IA |
 | [Assistente inicial](assistente-inicial.md) | em parte: faltam o "Mais detalhes", ligar a IA e importar arquivo |
-| [Plano, fases e eventos](plano-fases-eventos.md) | em parte: o plano ainda não muda depois do Começar |
+| [Plano, fases e eventos](plano-fases-eventos.md) | em parte: as datas, os blocos e as fases ainda não mudam depois do Começar |
 | [Diagnóstico](diagnostico.md) | em parte: falta a tela |
 | [Revisão](revisao.md) | planejado |
 | [Metas](metas.md) | planejado |
 | [Pendências e notificações](pendencias-notificacoes.md) | planejado |
 | [Simulados](simulados-e-provas.md) | planejado |
 | [Desempenho](desempenho.md) | planejado |
-
-O Plano 6 (Configuração: perfil, matérias e grade) está em andamento: o que ele acrescenta aparece nas notas como "planejado, Plano 6".
 
 A ordem do que falta está em [Próximas fatias](../proximas-fatias.md).
 

@@ -7,7 +7,7 @@ tags: [design, v2, configuracao, metas, fases]
 # Mapa da configuração e do planejamento
 
 > [!NOTE]
-> **Situação em 2026-12-24:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês) e, na Configuração, "Cursos e filas" e "Histórico de alterações". O resto é o que vai ser construído (perfil, matérias e grade estão no Plano 6, em andamento): ver [Próximas fatias](../proximas-fatias.md).
+> **Situação em 2026-12-24:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês) e, na Configuração, Perfil, "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
 
 Regras que cada tela fixou. Este mapa é vivo: cada tarefa do plano acrescenta a sua parte. A origem das regras está na spec.
 
@@ -93,7 +93,7 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 - **Blocos e dias:** os blocos com nome, início e fim, mais os dias ativos (de Seg a Dom) e os dias livres por semana.
 - **Grade:**
   - a célula Treino é uma **atividade fixa**: não vem da fila e volta toda semana no mesmo bloco;
-  - o botão "+ Atividade fixa" fica no card. Ver [Perfil, grade e matérias](#perfil-grade-e-matérias-planejado-plano-6).
+  - o botão "+ Atividade fixa" fica no card. Ver [Perfil, grade e matérias](#perfil-grade-e-matérias).
 - **Revisão:**
   - intervalos editáveis (Rev 1 = 1 dia, Rev 2 = 7, Rev 3 = 15, Rev 4 = 30), com um botão para acrescentar uma revisão;
   - as sugestões seguem a ordem mais erros → pendentes → semana anterior, e a ordem se muda arrastando.
@@ -104,10 +104,10 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
   - a prévia mostra a pílula com o nome, o ícone e a cor escolhidos;
   - curso ou fila: (≠) a matéria nasce com a fila vazia e sem bloco; o cronograma é importado depois, em Cursos e filas (2026-12-24).
 
-### Perfil, grade e matérias (planejado, Plano 6)
+### Perfil, grade e matérias
 Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "… grade, escolher célula", "… nova matéria" e "… nova atividade fixa". Textos e regras na [spec](../specs/2026-12-24-configuracao-rotina-design.md). Diferenças do desenho estão marcadas com (≠).
 
-- Nas **Seções** passam a abrir também **Perfil**, **Grade semanal** e **Matérias e cores**; Plano, Blocos e dias, Revisão, IA e Temas continuam com "Em breve".
+- Nas **Seções** abrem **Perfil**, **Grade semanal** e **Matérias e cores**, além de Cursos e filas e Histórico; Plano, Blocos e dias, Revisão, IA e Temas continuam com "Em breve".
 - (≠) Ao lado das Seções, **um grupo de cartões por vez**: Perfil; Grade semanal em cima e Matérias e cores embaixo; ou Cursos e filas ao lado do Histórico (o grupo que abre). Clicar numa seção mostra o grupo e leva o foco ao cartão.
 - **Perfil:** grava ao sair do campo ou com Enter, sem botão Salvar, com o aviso "Perfil salvo" e Desfazer. Valor inválido não grava, e o erro aparece embaixo do campo. (≠) O texto de apoio é só "O nome aparece nas saudações."
 - **Matérias e cores:** uma pílula por matéria (clicar edita) e "+ Matéria". A que não está em nenhuma célula diz "sem bloco na grade". O assistente inicial usa a mesma janela. **Apagar matéria** fica na janela de editar e confirma ali mesmo, dizendo o que sai e o que fica.
@@ -115,13 +115,12 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 - (≠) **Quando termina**, embaixo da tabela (não está no desenho): até quando o plano recebe assunto, quando termina no ritmo atual e uma data por matéria. Se passa, vermelho com ícone e texto, dizendo quem passa ([Motor](../sistema/motor.md#quando-termina)).
 - (≠) **Confirmação no menu:** clicar na célula abre o menu do Calendário; escolher um item não grava, e o mesmo menu mostra a troca, a data em que passa a valer, o efeito e **Cancelar | Trocar**.
 - (≠) **Nova atividade fixa:** nome, dias (só os de estudo) e bloco, com o efeito antes de criar. **Sem duração e sem "Vale em"**: a atividade ocupa o bloco inteiro.
-- No menu da célula da Semana, "+" e "+ atividade fixa", hoje apagados, passam a abrir a Configuração com a janela correspondente.
+- No menu da célula da Semana, "+" e "+ atividade fixa" abrem a Configuração com a janela correspondente.
 
 ### Filas e histórico (decisões de 2026-12-24)
 Tela: "Configuração — filas e histórico". Regras na [spec](../specs/2026-12-24-configuracao-filas-design.md). Diferenças do desenho estão marcadas com (≠).
 
 - O item **Configuração** do menu abre a tela, com as pílulas do topo (plano, início, reta final, data limite). Sem plano, o mesmo convite do Hoje vazio.
-- (≠) Na coluna **Seções**, só **Cursos e filas** e **Histórico** abrem; as outras ficam apagadas, com a nota **"Em breve"**.
 - Os dois cartões ficam lado a lado, cada um rolando por dentro, também em 1280 × 720. Clicar em Histórico leva o foco ao cartão dele.
 - (≠) O título "Cursos e filas · Química" é um **botão com seta** que abre a lista de matérias. Abre na matéria da tarefa atual do Hoje; sem ela, na primeira. Matéria sem assunto: "Química ainda não tem assuntos."
 - **Linha da fila:** posição, nome, tipo e, à direita, "concluído 5 jan", "marcado para sáb 26" (quando todas as partes que faltam estão presas a um dia; mostra o da primeira), "atual · 1 bloco" ou "próximo · 1 bloco" (em amarelo), "1 de 3 blocos feitos" ou "2 blocos"; a data que não é deste ano leva o ano. (≠) No lugar do curso ("Ferretto") vai o **tipo** (Aula, Questões…), porque curso não existe nos dados.
@@ -157,7 +156,7 @@ Telas: "Configuração — novo assunto", "… importar cronograma" e "… grade
 - **Célula da grade:**
   - um clique abre um menu logo abaixo da célula, que fica com um anel em volta;
   - no menu: as matérias como pílulas (a atual tem o anel), "+" para criar uma matéria, atividade fixa, revisão, simulado e livre;
-  - a escolha vale para toda semana (planejado, Plano 6: depois de [confirmar no próprio menu](#perfil-grade-e-matérias-planejado-plano-6)). Para mudar uma semana só, a pessoa usa a tela Semana, com a edição em níveis.
+  - a escolha vale para toda semana (depois de [confirmar no próprio menu](#perfil-grade-e-matérias)). Para mudar uma semana só, a pessoa usa a tela Semana, com a edição em níveis.
 
 ## Plano genérico (2026-12-12)
 Spec: plano genérico. Telas: "Configuração — novo evento", "Simulados — ENCCEJA · Fatec · UERJ" e "Hoje — semana de evento". Também mudaram: Configuração — perfil e plano, Planejamento — fases, Mês e ano e Simulados — nova categoria.

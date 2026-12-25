@@ -7,7 +7,7 @@ tags: [sistema, motor]
 # Motor de reorganização
 
 > [!NOTE]
-> **Situação em 2026-12-24:** **pronto.** Faltam só as ligações com partes que ainda não existem: metas, eventos de matéria, notificações, sugestões de revisão, a contagem de adiamentos e o ajuste do tempo livre depois do Começar. Regras decididas e ainda não programadas (planejado, Plano 6): [matéria apagada](#matéria-apagada), [mudar a grade pela Configuração](#mudar-a-grade-pela-configuração) e [Quando termina](#quando-termina).
+> **Situação em 2026-12-24:** **pronto.** Faltam só as ligações com partes que ainda não existem: metas, eventos de matéria, notificações, sugestões de revisão, a contagem de adiamentos e o ajuste do tempo livre depois do Começar.
 
 ## Ideia
 
@@ -103,11 +103,11 @@ Decisão de 2026-12-24. Vale para reordenar, criar, editar, apagar, importar e p
 - Os dias passados sem pendência são marcados como respondidos no mesmo lote, para a nova ordem não inventar tarefa aberta em ontem. Com o "Ficou de ontem" por responder, ver [Dia e tarefas](dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta).
 - O que não muda nada não é gravado.
 
-Planejado, Plano 6: mudar a grade pela Configuração e apagar matéria usam a mesma proteção. A única tarefa que sai de um bloco já começado é a da matéria apagada, porque foi a pessoa que pediu.
+Mudar a grade pela Configuração e apagar matéria usam a mesma proteção. A única tarefa que sai de um bloco já começado é a da matéria apagada, porque foi a pessoa que pediu.
 
 ## Matéria apagada
 
-Planejado, Plano 6. Apagar não remove nada: a matéria ganha a data em que foi apagada. O Desfazer devolve tudo igual.
+Apagar não remove nada: a matéria ganha a data em que foi apagada. O Desfazer devolve tudo igual.
 
 - Dessa data em diante, as células dela valem como **Livre**, aplicado depois das mudanças na grade e das trocas, e não contam como tempo livre gasto nem como próximo tempo livre (só vale o bloco que a pessoa trocou por Livre). A fila dela não é encaixada, e as tarefas presas abertas dela são soltas no mesmo lote.
 - Antes da data nada muda: o planejado e o feito ficam como eram, com nome e cor, no Calendário, no Histórico e no [Desempenho](desempenho.md).
@@ -116,7 +116,7 @@ Planejado, Plano 6. Apagar não remove nada: a matéria ganha a data em que foi 
 
 ## Mudar a grade pela Configuração
 
-Planejado, Plano 6. O que a tabela mostra está em [Edição em níveis](edicao-em-niveis.md#configuração--grade-semanal). A mudança é uma mudança de célula sem fim na mesma lista da Semana.
+O que a tabela mostra está em [Edição em níveis](edicao-em-niveis.md#configuração--grade-semanal). A mudança é uma mudança de célula sem fim na mesma lista da Semana.
 
 - **Posição na lista:** logo depois da última mudança sem fim que mexe naquela célula (a de célula no mesmo dia da semana e bloco, ou a troca que envolve o dia); sem nenhuma, no começo. Assim as mudanças com fim continuam por cima.
 - **Início:** um dia da semana da célula, de hoje (ou do início do plano, se vier depois) em diante, em fase de Conteúdo e até a data limite. Vale o primeiro em que o conteúdo de nenhum bloco de hoje já começado muda, e nenhum desses blocos que tinha tarefa ganha outra. Se a semana não serve, tenta a seguinte. Mudar quinta de manhã numa quinta às 10h vale da quinta seguinte.
@@ -125,7 +125,7 @@ Planejado, Plano 6. O que a tabela mostra está em [Edição em níveis](edicao-
 
 ## Quando termina
 
-Planejado, Plano 6. A mesma previsão das outras telas, matéria por matéria.
+A mesma previsão das outras telas, matéria por matéria.
 
 - **Último dia que recebe assunto:** a véspera da reta final; sem reta final, a data limite.
 - **O plano termina** na maior data de término entre as matérias com assunto aberto. Se passa do último dia, a tela diz quem passa.

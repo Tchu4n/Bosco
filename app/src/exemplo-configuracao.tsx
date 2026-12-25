@@ -128,7 +128,7 @@ function efeitosNaGrade({ celulas: [{ dia, bloco }], conteudo }: NonNullable<Mud
   return [...(sai ? [naFila(sai.id, sai.nome, '2027-08-12', '2027-08-19')] : []), ...(entra ? [naFila(entra.id, entra.nome, '2027-07-03', '2027-06-26')] : [])];
 }
 const efeitoNaGrade = (m: NonNullable<MudancaNaRotina_Serialize['Grade']>): EfeitoNaRotina_Serialize => (mudaAGrade(m), {
-  desde: `2027-01-${10 + m.celulas[0].dia}`,
+  desde: `2027-01-${10 + m.celulas[0].dia + (m.celulas[0].dia === 1 && m.celulas[0].bloco === 2 && new Date().getHours() >= 18 ? 7 : 0)}`,
   efeitos: efeitosNaGrade(m),
   continuam: consulta.has('continua') ? [{ conteudo: materia(4), materia: 'Biologia', ate: { Dia: '2027-01-19' }, desde: '2027-01-19' }] : [],
   termina_antes: '2027-08-12',

@@ -25,6 +25,7 @@ erDiagram
     ASSUNTO ||--o{ FEITA : "partes concluídas"
     ASSUNTO ||--o{ TAREFA_PRESA : "partes presas num dia e bloco"
     PLANO ||--o{ DIA_COMPLETO : "dias dourados"
+    PLANO ||--o{ ATIVIDADE_FEITA : "atividade fixa marcada"
     OPERACAO }o--|| PLANO : altera
 ```
 
@@ -44,7 +45,6 @@ erDiagram
     PLANO ||--o{ PENDENCIA : tem
     PENDENCIA }o--|| CATEGORIA_PENDENCIA : "agrupada em"
     PENDENCIA }o--o| MATERIA : "pode ligar"
-    PLANO ||--o{ ATIVIDADE_FEITA : "atividade fixa marcada"
     CATEGORIA_SIMULADO ||--o{ PARTE : "a prova tem"
     CATEGORIA_SIMULADO ||--o{ SIMULADO : registra
     SIMULADO ||--o{ RESULTADO_PARTE : "por parte"
@@ -59,10 +59,11 @@ erDiagram
 | **Fase** | nome, início, fim, tipo (Conteúdo, Só simulados, Folga) e a grade própria, se tiver |
 | **Bloco** | nome, início e fim (ex.: Manhã 06:00–10:50) |
 | **Grade semanal** | o que cada célula (dia × bloco) recebe: uma matéria, atividade fixa, revisão, simulado ou livre |
-| **Matéria** | nome (até 24 caracteres), ícone, cor. A cor sugerida fica guardada como nome do token do tema (`materia/mat`), e a tela a lê como variável do tema (D3, 2026-12-18) |
+| **Matéria** | nome (até 24 caracteres), ícone, cor e, se foi [apagada](motor.md#matéria-apagada), a data: nada é removido. O nome é gravado sem espaços nas pontas e não se repete entre as não apagadas, ignorando maiúsculas. A cor sugerida fica guardada como nome do token do tema (`materia/mat`), e a tela a lê como variável do tema (D3, 2026-12-18) |
 | **Fila** | os assuntos de uma matéria, na ordem que a pessoa escolhe (coluna `assunto.ordem`); vem de um curso importado ou é montada à mão. O número do assunto não diz a posição |
 | **Assunto** | nome, tipo (Aula, Questões, Leitura, Projeto), quantos blocos ocupa e quantas vezes foi adiado (ainda sem uso). Material, link e prazo são planejados |
 | **Feita** | uma parte concluída, com o dia e o bloco |
+| **Atividade feita** | uma atividade fixa marcada no Hoje: dia, bloco, nome e duração em minutos; uma por dia e bloco ([Dia e tarefas](dia-e-tarefas.md#atividade-fixa-no-hoje)) |
 | **Dia ativo** | os dias da semana em que a pessoa estuda; pelo menos um |
 | **Dia especial** | data e tipo (simulado ou folga), só daquela data, por cima de tudo. O dia normal não é gravado |
 | **Mudança na grade** | uma lista, em ordem de gravação, com dois tipos: **mudança de célula** (início, fim, bloco, conteúdo: "neste bloco, nos dias da semana iguais ao do início, vale este conteúdo") e **dias trocados** (início, fim, dois dias da semana: guardada como regra, não como cópia das células). Os três alcances da [edição em níveis](edicao-em-niveis.md) são o mesmo registro com fins diferentes: "só esta semana" termina num dia; "até o fim da fase" termina no fim da fase e guarda qual fase segue (pela data de início dela, já que as fases não se sobrepõem) e a data de fim que ela tinha; se nenhuma fase começar mais naquela data, vale a data guardada; "daqui pra frente" não tem fim |
@@ -75,9 +76,6 @@ Planejadas:
 
 | Peça | O que vai guardar |
 |---|---|
-| **Matéria apagada** (Plano 6) | um campo da Matéria, `apagada`: a data em que foi apagada, ou vazio. Nada é removido ([Motor](motor.md#matéria-apagada)) |
-| **Nome de matéria** (Plano 6) | gravado sem espaços nas pontas e sem repetir entre as não apagadas, ignorando maiúsculas, ao criar e ao editar |
-| **Atividade feita** (Plano 6) | dia, bloco, nome e duração em minutos; uma por dia e bloco ([Dia e tarefas](dia-e-tarefas.md#atividade-fixa-no-hoje)) |
 | **Evento** | nome, data, ícone, escopo (plano todo ou uma matéria). A **data limite** é o evento obrigatório que fecha o plano |
 | **Meta** | tipo, nome (até 40 caracteres), alvo, período, matéria ou evento |
 | **Pendência** | lembrete com categoria, data limite, recorrência, link ou anexo, matéria opcional |
@@ -85,12 +83,12 @@ Planejadas:
 
 ## No banco
 
-Quem renumera blocos reescreve as mudanças e os dias especiais no mesmo lote. Um banco de versão anterior abre e migra sem perder nada. O banco está na **versão 6**.
+Quem renumera blocos reescreve as mudanças e os dias especiais no mesmo lote. Um banco de versão anterior abre e migra sem perder nada. O banco está na **versão 7**.
 
-- **Tabelas do plano:** `plano`, `perfil`, `bloco`, `dia_ativo`, `fase`, `celula`, `materia`, `fila`, `assunto`, `feita`, `agendada` (a tarefa presa), `dia_completo`, `mudanca_na_grade` e `dia_especial`. São regravadas por inteiro na transação de cada lote.
+- **Tabelas do plano:** `plano`, `perfil`, `bloco`, `dia_ativo`, `fase`, `celula`, `materia`, `fila`, `assunto`, `feita`, `agendada` (a tarefa presa), `dia_completo`, `atividade_feita`, `mudanca_na_grade` e `dia_especial`. São regravadas por inteiro na transação de cada lote.
 - **Histórico:** `operacao`, com a operação e a inversa de cada uma.
 - **Por que a versão 6** (2026-12-24), se ela não cria tabela nem coluna: para um `bosco-mcp` antigo recusar o banco em vez de desfazer errado as operações com posição. Por isso o app e o conector são trocados juntos. O histórico gravado antes continua sendo lido, desfeito e refeito igual.
-- **Versão 7** (planejado, Plano 6): a coluna `materia.apagada` e a tabela `atividade_feita` (chave: dia e bloco). O `bosco-mcp` antigo recusa o banco; o app e o conector são trocados juntos.
+- **Versão 7** (2026-12-24): a coluna `materia.apagada` e a tabela `atividade_feita` (chave: dia e bloco). O `bosco-mcp` antigo recusa o banco; o app e o conector são trocados juntos.
 
 O rascunho do assistente não entra no banco: fica em `rascunho.json`, ao lado dele, e some no Começar (D4, 2026-12-18).
 

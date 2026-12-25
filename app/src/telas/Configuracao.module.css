@@ -409,8 +409,8 @@ div:has(> .grade) {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
   /* a altura de uma linha, para o corte não depender do motor do navegador */
-  line-height: 1.3;
-  max-height: 1.3em;
+  line-height: 1.4;
+  max-height: 1.4em;
   overflow: hidden;
   white-space: normal;
   word-break: break-all;

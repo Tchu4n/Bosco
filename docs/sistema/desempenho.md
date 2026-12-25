@@ -9,7 +9,7 @@ tags: [sistema, desempenho, dados]
 > [!NOTE]
 > **Situação em 2026-12-24:** **planejado.** Não há tela nem código. Esta nota diz que dados ela e outras telas vão precisar, para nada se perder antes (conferido contra os desenhos, a pedido do dono).
 
-Telas: "Desempenho" e "Desempenho — gerar relatório". "Guardado" é o que o banco já guarda; a [matéria apagada](motor.md#matéria-apagada) é planejada (Plano 6).
+Telas: "Desempenho" e "Desempenho — gerar relatório". "Guardado" é o que o banco já guarda.
 
 | O que a tela mostra | De onde vem | Situação |
 |---|---|---|
@@ -22,7 +22,7 @@ Telas: "Desempenho" e "Desempenho — gerar relatório". "Guardado" é o que o b
 | Horas estudadas (não está no desenho) | a duração do bloco no dia em que foi feito | a feita não guarda a duração |
 
 > [!WARNING]
-> **A Configuração B2, que muda os horários dos blocos, precisa passar a guardar a duração da feita.** Sem isso, as horas do passado mudam junto. A atividade fixa feita já nasce com a duração (planejado, Plano 6).
+> **A Configuração B2, que muda os horários dos blocos, precisa passar a guardar a duração da feita.** Sem isso, as horas do passado mudam junto. A atividade fixa feita já guarda a duração.
 
 ## As outras telas que usam dados
 
@@ -36,6 +36,6 @@ Telas: "Desempenho" e "Desempenho — gerar relatório". "Guardado" é o que o b
 | Planejamento → Fases | uma grade por fase | a troca sem fim da Grade semanal [passa por cima das fases seguintes](edicao-em-niveis.md#configuração--grade-semanal). Hoje só há uma grade; a fatia das fases tem de decidir isso |
 | Simulados e cronômetro | acertos, tempo e erros por assunto | não existe; chega com Simulados, em tabelas próprias |
 | Pendências → "Assunto adiado" | quantas vezes seguidas o assunto foi adiado | **ninguém conta hoje**: a resposta "A fila anda" grava só que o dia foi respondido. A contagem começa quando a fatia [Revisão](revisao.md#assunto-adiado) existir |
-| Hoje → atividade fixa (Treino) | em que dias foi feita | hoje não aparece nem pode ser marcada; [entra no Plano 6](dia-e-tarefas.md#atividade-fixa-no-hoje) |
+| Hoje → atividade fixa (Treino) | em que dias foi feita | [guardado](dia-e-tarefas.md#atividade-fixa-no-hoje), com a duração do bloco |
 
 Related: [Sistema](INDEX.md) · [Modelo de dados](modelo-de-dados.md) · [Spec da Configuração B1](../specs/2026-12-24-configuracao-rotina-design.md#o-que-o-desempenho-vai-precisar) · [Próximas fatias](../proximas-fatias.md)

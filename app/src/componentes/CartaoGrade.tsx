@@ -35,7 +35,7 @@ type Props = {
   rotina: Rotina_Serialize;
   /** Hoje (AAAA-MM-DD): as datas levam o ano quando não é o deste. */
   hoje: string;
-  /** A `versao_dados` lida: muda quando outra conexão grava, mesmo que a rotina fique igual. */
+  /** A versão e o minuto da leitura: o efeito é pedido de novo mesmo que a rotina fique igual. */
   versao: string | undefined;
   /** Grava a célula, com o aviso do Desfazer; devolve o código da recusa (ou `lote_vazio`). */
   aoTrocar: (mudanca: MudancaNaRotina_Deserialize, aviso: string) => Promise<string | undefined>;
@@ -146,6 +146,7 @@ export function CartaoGrade({ rotina, hoje, versao, aoTrocar, aoNovaMateria, aoN
     if (gravando) return;
     aberturas.current++;
     setRecado(undefined);
+    aoFalharFora(undefined); // o aviso do alto era da troca anterior
     setRecusa(undefined);
     setEscolha(undefined);
     setAberta(chave);

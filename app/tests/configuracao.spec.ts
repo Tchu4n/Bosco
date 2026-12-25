@@ -815,7 +815,7 @@ test('a recusa que chega a um cartão já substituído não fica presa no aviso'
   await expect(avisoDaPagina(page)).toHaveCount(0);
 });
 
-// Correções, rodada 3: dois pedidos em curso; a base volta ao último confirmado, não ao pedido anterior.
+// Correções, rodada 3: dois pedidos seguidos; recusado, vale o último gravado, não o pedido anterior.
 const pedidos = (page: Page) => expect.poll(async () => (await daRotina(page)).length);
 
 test('dois pedidos recusados: a data apagada não manda a data recusada de novo', async ({ page }) => {
@@ -836,20 +836,22 @@ test('dois pedidos recusados: a data apagada não manda a data recusada de novo'
   expect((await daRotina(page)).at(-1)).toEqual({ Perfil: { nome: 'Ana', aniversario: null } });
 });
 
-test('duas falhas do banco: dá para tentar de novo o primeiro nome', async ({ page }) => {
+test('duas falhas do banco: dá para tentar de novo cada nome', async ({ page }) => {
   await abrirEm(page, 'Perfil', '?lento-gravar&recusa=io');
   await campoDoPerfil(page, 'Nome').fill('Ana');
   await page.keyboard.press('Enter');
-  await campoDoPerfil(page, 'Nome').fill('Fulana');
+  await campoDoPerfil(page, 'Nome').fill('Bia');
   await page.keyboard.press('Enter');
   await pedidos(page).toBe(2);
   await expect(cartao(page, 'Perfil').getByRole('alert')).toHaveText('Não deu para gravar. Tente de novo.');
-  await campoDoPerfil(page, 'Nome').fill('Ana');
   await page.keyboard.press('Enter');
   await pedidos(page).toBe(3);
+  await campoDoPerfil(page, 'Nome').fill('Ana');
+  await page.keyboard.press('Enter');
+  await pedidos(page).toBe(4);
 });
 
-test('o primeiro pedido aceito e o segundo recusado: a base é o primeiro, mesmo sem a releitura', async ({ page }) => {
+test('o primeiro pedido aceito e o segundo recusado: o gravado é o primeiro, mesmo sem a releitura', async ({ page }) => {
   await abrirEm(page, 'Perfil', '?lento-gravar');
   await campoDoPerfil(page, 'Nome').fill('Ana');
   await falhar(page, 'rotina');
@@ -868,6 +870,46 @@ test('o primeiro pedido aceito e o segundo recusado: a base é o primeiro, mesmo
     { Perfil: { nome: 'Ana', aniversario: { dia: 31, mes: 2 } } },
     { Perfil: { nome: 'Fulana', aniversario: null } },
   ]);
+});
+
+// Correções, rodada 4: um pedido por vez; a recusa não passa na frente da releitura do pedido anterior.
+for (const [caso, consulta] of [['funciona', '?lenta-releitura'], ['falha', '?lenta-releitura&releitura-falha']] as const)
+  test(`recusa enquanto o nome gravado ainda é relido (a releitura ${caso}): voltar ao nome de antes grava`, async ({ page }) => {
+    await abrirEm(page, 'Perfil', consulta);
+    await campoDoPerfil(page, 'Nome').fill('Ana');
+    await page.keyboard.press('Tab');
+    await campoDoPerfil(page, 'Aniversário').pressSequentially('3102');
+    await page.keyboard.press('Tab');
+    await campoDoPerfil(page, 'Nome').fill('Fulana');
+    await campoDoPerfil(page, 'Aniversário').fill('');
+    await page.keyboard.press('Enter'); // tudo antes de a releitura de "Ana" terminar (1,5 s)
+    await expect.poll(async () => (await daRotina(page)).at(-1)).toEqual({ Perfil: { nome: 'Fulana', aniversario: null } });
+    await page.waitForTimeout(3500); // nenhuma releitura atrasada troca o campo
+    await expect(campoDoPerfil(page, 'Nome')).toHaveValue('Fulana');
+    await expect(campoDoPerfil(page, 'Aniversário')).toHaveValue('');
+  });
+
+test('dois pedidos aceitos, só a segunda releitura falha: a primeira não apaga a data gravada', async ({ page }) => {
+  await abrirEm(page, 'Perfil', '?lento-gravar');
+  await campoDoPerfil(page, 'Nome').fill('Ana');
+  await page.keyboard.press('Tab');
+  await campoDoPerfil(page, 'Aniversário').pressSequentially('1101');
+  await page.keyboard.press('Tab');
+  await expect(avisoCom(page, 'Perfil salvo')).toBeVisible(); // a releitura de "Ana" chegou
+  await pedidos(page).toBe(2);
+  await falhar(page, 'rotina');
+  await expect(avisoDaPagina(page)).toContainText('falha em rotina');
+  await expect(campoDoPerfil(page, 'Aniversário')).toHaveValue('11 / 01');
+});
+
+test('o pedido na espera sai mesmo com a pessoa em outra página, e a recusa dele vai para o aviso', async ({ page }) => {
+  await abrirEm(page, 'Perfil', '?lento-gravar');
+  await campoDoPerfil(page, 'Nome').fill('Ana');
+  await page.keyboard.press('Tab');
+  await campoDoPerfil(page, 'Aniversário').pressSequentially('3102');
+  await page.getByRole('link', { name: 'Hoje' }).click();
+  await pedidos(page).toBe(2);
+  await expect(avisoDaPagina(page)).toContainText('Esse dia não existe. Confira o dia e o mês.');
 });
 
 test('criar "Redação": o aviso, a pílula com "sem bloco na grade" e o foco no botão', async ({ page }) => {
@@ -1587,6 +1629,8 @@ test('a célula deixa de abrir durante a gravação que falha: a frase vai para 
   await iaFecha(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('Não deu para gravar. Tente de novo.')).toBeVisible();
+  await celula(page, 'Quarta, Manhã').click();
+  await expect(page.getByText('Não deu para gravar. Tente de novo.')).toHaveCount(0);
 });
 
 test('o erro novo do efeito não fica atrás de uma recusa antiga', async ({ page }) => {
@@ -1604,7 +1648,8 @@ test('os nomes cortados da grade têm a altura de uma linha fixada', async ({ pa
   await abrirGrade(page);
   const soltos = await tabela(page)
     .locator('tbody th > span, .mantine-Badge-label, [data-tipo] > span')
-    .evaluateAll((es) => es.map((e) => getComputedStyle(e)).filter((e) => e.lineHeight === 'normal' || e.maxHeight !== e.lineHeight).length);
+    // a Nunito pede uns 1,36em: menos que isso raspa os acentos e as descidas
+    .evaluateAll((es) => es.map((e) => getComputedStyle(e)).filter((e) => e.maxHeight !== e.lineHeight || !(parseFloat(e.lineHeight) >= 1.37 * parseFloat(e.fontSize))).length);
   expect(soltos).toBe(0);
   expect(await tabela(page).locator('[data-tipo]').first().evaluate((e) => getComputedStyle(e).overflow)).toBe('hidden');
 });
@@ -1771,7 +1816,8 @@ for (const [codigo, consulta, frase] of [
     await expect(alerta).toHaveText(frase);
     await aVista(alerta);
     await aVista(criar(page));
-    await expect(criar(page)).toBeDisabled();
+    // só a falha do banco deixa tentar de novo
+    await (codigo === 'io' ? expect(criar(page)).toBeEnabled() : expect(criar(page)).toBeDisabled());
     await expect(nomeDaFixa(page)).toHaveValue('Natação');
     // mudou o que se ia gravar: a recusa sai
     if (codigo !== 'ontem_sem_resposta') {
@@ -1850,4 +1896,82 @@ test('no Calendário, "+ atividade fixa" abre a Configuração com a janela e o 
   await page.getByRole('link', { name: 'Calendário' }).click();
   await expect(page.getByRole('region', { name: 'Terça, 12 de janeiro' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+// Tarefa 8, correções da rodada 1.
+const gancho = (page: Page, nome: '__iaFecha' | '__iaCelula', ...args: unknown[]) => page.evaluate(([n, a]) => (window as unknown as Record<string, (...x: unknown[]) => void>)[n as string](...(a as unknown[])), [nome, args] as const);
+
+for (const jeito of ['clique', 'Enter']) {
+  test(`depois de uma falha do banco, "Criar atividade" funciona de novo pelo ${jeito}`, async ({ page }) => {
+    await preencher(page);
+    await falhar(page, 'mudar_rotina');
+    await criar(page).click();
+    await expect(fixa(page).getByRole('alert')).toHaveText('Não deu para gravar. Tente de novo.');
+    await falhar(page, 'mudar_rotina', false);
+    await (jeito === 'clique' ? criar(page).click() : nomeDaFixa(page).press('Enter'));
+    await expect(fixa(page)).toBeHidden();
+    expect(await daRotina(page)).toHaveLength(2);
+  });
+}
+
+test('os dados mudam durante a gravação: a recusa aparece mesmo assim', async ({ page }) => {
+  await preencher(page, '?lento-gravar&falha-gravar=io');
+  await criar(page).click();
+  await gancho(page, '__iaCelula', 1, 0, { Materia: 2 });
+  await expect(page.locator('[data-celula="1:0"]')).toHaveText('Física'); // relido atrás da janela
+  await expect(fixa(page).getByRole('alert')).toHaveText('Não deu para gravar. Tente de novo.');
+});
+
+test('todos os dias deixam de abrir durante a gravação: a recusa diz que não há mais dia', async ({ page }) => {
+  await preencher(page, '?lento-gravar&falha-gravar=lote_vazio', 'Natação', ['Segunda']);
+  await criar(page).click();
+  await gancho(page, '__iaFecha', 1, 2);
+  await expect(page.locator('[data-celula="1:2"]')).toHaveAttribute('aria-disabled', 'true');
+  await expect(fixa(page).getByRole('alert')).toHaveText('Não há mais um dia em que essa mudança valeria.');
+});
+
+const virar = async (page: Page, hora: number, minuto: number, segundo = 0) => page.clock.setFixedTime(new Date(2027, 0, 11, hora, minuto, segundo));
+
+test('virado o minuto, a janela pede o efeito de novo e diz a data nova', async ({ page }) => {
+  await virar(page, 17, 59);
+  await preencher(page, '', 'Natação', ['Segunda']);
+  await expect(fixa(page)).toContainText('a partir de seg 11 jan.');
+  await virar(page, 18, 0);
+  await expect(fixa(page)).toContainText('a partir de seg 18 jan.');
+});
+
+test('virado o minuto, a confirmação da célula pede o efeito de novo', async ({ page }) => {
+  await virar(page, 17, 59);
+  await abrirGrade(page);
+  await celula(page, 'Segunda, Noite').click();
+  await menu(page, 'Segunda, Noite').getByRole('button', { name: 'Física' }).click();
+  await expect(menu(page, 'Segunda, Noite')).toContainText('a partir de seg 11 jan.');
+  await virar(page, 18, 0);
+  await expect(menu(page, 'Segunda, Noite')).toContainText('a partir de seg 18 jan.');
+});
+
+test('no mesmo minuto, as releituras não fazem o efeito da janela piscar', async ({ page }) => {
+  await preencher(page, '?sem-fila'); // sem fila, a tela relê a cada meio segundo
+  await expect(criar(page)).toBeEnabled();
+  const vigia = criar(page).evaluate(
+    (b) =>
+      new Promise<boolean>((responder) => {
+        let desligou = false;
+        new MutationObserver(() => (desligou ||= b.hasAttribute('data-disabled'))).observe(b, { attributes: true });
+        setTimeout(() => responder(desligou), 1600);
+      }),
+  );
+  await virar(page, 9, 0, 40);
+  expect(await vigia).toBe(false);
+});
+
+test('"Vale toda semana" esmaece junto com o efeito enquanto o novo não chega', async ({ page }) => {
+  await preencher(page, '?lento-efeito', 'Natação', ['Segunda']);
+  const vale = fixa(page).getByText(/^Vale toda semana/);
+  await expect(criar(page)).toBeEnabled();
+  await expect(vale).toHaveCSS('opacity', '1');
+  await diaDaFixa(page, 'Terça').click();
+  await expect(vale).toHaveCSS('opacity', '0.55');
+  await expect(criar(page)).toBeEnabled();
+  await expect(vale).toHaveCSS('opacity', '1');
 });
