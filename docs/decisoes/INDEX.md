@@ -22,3 +22,4 @@ Uma nota por decisão, nomeada `AAAA-MM-DD-assunto.md`. Uma decisão nunca é ed
 - [Fatia 3, a Semana](2026-12-23-fatia-3-a-semana.md): a tarefa em andamento fica no bloco; "nada a fazer" não grava; o que cuidar no Histórico, na Configuração e no Planejamento
 - [Configuração, parte A](2026-12-24-configuracao-filas.md): o bloco começado não muda; o Histórico tira só uma mudança e diz quando não dá; banco na versão 6
 - [Orquestração com o Antigravity](2026-12-24-orquestracao-multiagente-antigravity.md): leitura e revisão vão primeiro para o Antigravity, chamado só pelo Claude Code, numa caixa só de leitura
+- [Configuração, parte B1](2026-12-25-configuracao-rotina.md): apagar matéria guarda o que foi feito; a troca da grade diz a data do fim; a janela aberta fica com a matéria dela; banco na versão 7
