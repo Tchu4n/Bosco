@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
 import type { Perfil_Serialize } from '../bindings';
 import { CampoDiaMes } from '../telas/assistente/Campos';
 import { textoDiaMes } from '../telas/assistente/formato-data';
+import { gravarAoFechar } from '../telas/assistente/gravador';
 import { mensagemDoErro } from '../telas/assistente/textos';
 import c from '../telas/Configuracao.module.css';
 import { fraseDaFalha } from '../telas/frases-da-fila';
@@ -29,7 +30,7 @@ const SEM_DATA = 'Perfil: o aniversário não foi gravado. Confira o dia e o mê
 // o último cartão montado: a resposta que chega a um já substituído não avisa mais nada
 let montado: object | undefined;
 
-/** O cartão Perfil: nome e aniversário, gravados ao sair do campo ou com Enter. */
+/** O cartão Perfil: nome e aniversário, gravados ao sair do campo, com Enter ou ao fechar a janela. */
 export function CartaoPerfil({ perfil, aoSalvar, aoAvisar, ref }: Props) {
   const [nome, setNome] = useState(perfil.nome);
   const [aniversario, setAniversario] = useState(perfil.aniversario);
@@ -83,6 +84,19 @@ export function CartaoPerfil({ perfil, aoSalvar, aoAvisar, ref }: Props) {
       if (montado === fila) aoAvisar?.(codigo !== undefined ? `Perfil: ${frase(codigo)}` : incompleto ? SEM_DATA : undefined);
     }));
   }
+  // o sistema fecha a janela (Alt+F4) sem tirar o foco do campo
+  const salvarAtual = useRef(salvar);
+  useEffect(() => {
+    salvarAtual.current = salvar;
+  });
+  useEffect(
+    () =>
+      gravarAoFechar(() => {
+        salvarAtual.current();
+        return fila.current;
+      }),
+    [],
+  );
 
   const doNome = recusa === 'nome_longo' ? frase(recusa) : undefined;
   const doDia = recusa === 'aniversario_invalido' ? frase(recusa) : undefined;

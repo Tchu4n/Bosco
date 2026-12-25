@@ -22,14 +22,16 @@
 // tela relê tudo a cada 500 ms.
 // Com o menu aberto: `window.__iaCelula(dia, bloco, conteudo, quieta)` a IA muda a célula; `window.__iaFecha(dia,
 // bloco)` a célula deixa de abrir (ou volta); `window.__iaApaga(id)` a IA apaga a matéria.
-import { mockIPC } from '@tauri-apps/api/mocks';
+// `?janela`: há uma janela do Tauri, e `window.__fechar()` é o sistema pedindo para fechá-la (Alt+F4).
+import { emit } from '@tauri-apps/api/event';
+import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 
 import type { Acao_Serialize, Configuracao_Serialize, Conteudo, EfeitoNaRotina_Serialize, Hoje_Serialize, LinhaDaFila, LinhaDoHistorico_Serialize, Lugar, MateriaDaRotina_Serialize, MateriaId, MudancaNaFila_Serialize, MudancaNaRotina_Serialize, Rotina_Serialize } from './bindings';
 import { configuracaoExemplo } from './telas/configuracao-exemplo';
 import { semanaExemplo } from './telas/semana-exemplo';
 
 type Chamada = { cmd: string; args: Record<string, unknown> };
-const janela = window as unknown as { __iaCelula: (dia: number, bloco: number, conteudo: Conteudo, quieta?: boolean) => void; __iaFecha: (dia: number, bloco: number) => void; __iaApaga: (id: number) => void; __chamadas: Chamada[]; __ia: (quieta?: boolean) => void; __iaEdita: () => void; __iaTira: () => void; __iaParte: () => void; __iaMateria: () => void; __iaRenomeia: () => void; __iaPerfil: (nome: string) => void; __falhar: (cmd: string, sim: boolean) => void };
+const janela = window as unknown as { __iaCelula: (dia: number, bloco: number, conteudo: Conteudo, quieta?: boolean) => void; __iaFecha: (dia: number, bloco: number) => void; __iaApaga: (id: number) => void; __chamadas: Chamada[]; __ia: (quieta?: boolean) => void; __iaEdita: () => void; __iaTira: () => void; __iaParte: () => void; __iaMateria: () => void; __iaRenomeia: () => void; __iaPerfil: (nome: string) => void; __falhar: (cmd: string, sim: boolean) => void; __fechar: () => Promise<void> };
 janela.__chamadas = [];
 const falhando = new Set<string>();
 janela.__falhar = (cmd, sim) => void (sim ? falhando.add(cmd) : falhando.delete(cmd));
@@ -310,6 +312,9 @@ function mudarFila(m: MudancaNaFila_Serialize) {
 
 const hoje: Hoje_Serialize = { situacao: 'DiaDeEstudo', blocos: [], inicio_do_plano: '2027-01-04', arrastadas: [], dia_completo: false, nome: '', saudacao: 'Bom dia', mensagem: '' };
 
+if (consulta.has('janela')) mockWindows('main');
+janela.__fechar = () => emit('tauri://close-requested');
+
 mockIPC(async (cmd, args) => {
   const a = (args ?? {}) as Record<string, unknown>;
   janela.__chamadas.push({ cmd, args: a });
@@ -371,6 +376,6 @@ mockIPC(async (cmd, args) => {
     default:
       return null;
   }
-});
+}, { shouldMockEvents: consulta.has('janela') });
 
 void import('./main');

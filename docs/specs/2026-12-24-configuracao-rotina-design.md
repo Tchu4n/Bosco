@@ -55,7 +55,7 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 ### Cartão Perfil
 
 - Campos **Nome** (até 40 letras; pode ficar vazio) e **Aniversário** (dia e mês; pode ficar vazio).
-- Grava ao sair do campo ou com Enter, com o aviso "Perfil salvo" e Desfazer. Valor inválido não grava, e o erro aparece embaixo do campo.
+- Grava ao sair do campo, com Enter ou ao fechar a janela, com o aviso "Perfil salvo" e Desfazer. Valor inválido não grava, e o erro aparece embaixo do campo.
 - O texto de apoio é só "O nome aparece nas saudações." A frase sobre a mensagem de aniversário entra quando ela existir.
 
 ### Cartão Matérias e cores

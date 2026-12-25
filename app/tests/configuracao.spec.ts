@@ -638,6 +638,27 @@ test('o Perfil grava com Enter, e sair depois não grava de novo', async ({ page
   expect(await daRotina(page)).toEqual([{ Perfil: { nome: 'Fulana', aniversario: { dia: 11, mes: 1 } } }]);
 });
 
+// Alt+F4: o sistema fecha a janela sem tirar o foco do campo
+const fecharAJanela = (page: Page) => page.evaluate(() => (window as unknown as { __fechar: () => Promise<void> }).__fechar());
+const janelasFechadas = async (page: Page) => (await chamadas(page, 'plugin:window|destroy')).length;
+
+test('fechar a janela com o cursor no nome grava antes de fechar', async ({ page }) => {
+  await abrirEm(page, 'Perfil', '?janela&lento-gravar');
+  await campoDoPerfil(page, 'Nome').fill('Ana');
+  await fecharAJanela(page);
+  await expect.poll(() => daRotina(page)).toEqual([{ Perfil: { nome: 'Ana', aniversario: null } }]);
+  expect(await janelasFechadas(page)).toBe(0); // a gravação ainda não terminou
+  await expect.poll(() => janelasFechadas(page)).toBe(1);
+});
+
+test('fechar a janela no Perfil sem mudar nada fecha sem gravar', async ({ page }) => {
+  await abrirEm(page, 'Perfil', '?janela');
+  await campoDoPerfil(page, 'Nome').focus();
+  await fecharAJanela(page);
+  await expect.poll(() => janelasFechadas(page)).toBe(1);
+  expect(await daRotina(page)).toEqual([]);
+});
+
 test('o aniversário digitado enquanto o nome ainda grava não se perde', async ({ page }) => {
   await abrirEm(page, 'Perfil', '?lento-gravar');
   await campoDoPerfil(page, 'Nome').fill('Ana');

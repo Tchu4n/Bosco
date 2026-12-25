@@ -1,3 +1,5 @@
+import { getCurrentWindow } from '@tauri-apps/api/window';
+
 import type { Conferencia_Serialize } from '../../bindings';
 
 /**
@@ -62,4 +64,27 @@ export class Gravador<R> {
 /** Ao fechar a janela: espera a gravação terminar, mas no máximo `limiteMs`, para não prender o app. */
 export function esperarAntesDeFechar(descarregar: () => Promise<unknown>, limiteMs: number): Promise<void> {
   return Promise.race([descarregar().then(() => undefined, () => undefined), new Promise<void>((r) => setTimeout(r, limiteMs))]);
+}
+
+/** Fechar a janela espera `descarregar` terminar (no máximo 1,5 s); fora do Tauri não há janela para vigiar. Devolve como parar. */
+export function gravarAoFechar(descarregar: () => Promise<unknown>): () => void {
+  let soltar: (() => void) | undefined;
+  let vivo = true;
+  try {
+    const janela = getCurrentWindow();
+    void janela
+      .onCloseRequested(async (e) => {
+        e.preventDefault();
+        await esperarAntesDeFechar(descarregar, 1500);
+        await janela.destroy();
+      })
+      .then((f) => (vivo ? (soltar = f) : f()))
+      .catch(() => undefined);
+  } catch {
+    /* sem janela do Tauri */
+  }
+  return () => {
+    vivo = false;
+    soltar?.();
+  };
 }

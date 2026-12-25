@@ -109,7 +109,7 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 
 - Nas **Seções** abrem **Perfil**, **Grade semanal** e **Matérias e cores**, além de Cursos e filas e Histórico; Plano, Blocos e dias, Revisão, IA e Temas continuam com "Em breve".
 - (≠) Ao lado das Seções, **um grupo de cartões por vez**: Perfil; Grade semanal em cima e Matérias e cores embaixo; ou Cursos e filas ao lado do Histórico (o grupo que abre). Clicar numa seção mostra o grupo e leva o foco ao cartão.
-- **Perfil:** grava ao sair do campo ou com Enter, sem botão Salvar, com o aviso "Perfil salvo" e Desfazer. Valor inválido não grava, e o erro aparece embaixo do campo. (≠) O texto de apoio é só "O nome aparece nas saudações."
+- **Perfil:** grava ao sair do campo, com Enter ou ao fechar a janela, sem botão Salvar, com o aviso "Perfil salvo" e Desfazer. Valor inválido não grava, e o erro aparece embaixo do campo. (≠) O texto de apoio é só "O nome aparece nas saudações."
 - **Matérias e cores:** uma pílula por matéria (clicar edita) e "+ Matéria". A que não está em nenhuma célula diz "sem bloco na grade". O assistente inicial usa a mesma janela. **Apagar matéria** fica na janela de editar e confirma ali mesmo, dizendo o que sai e o que fica.
 - **Grade semanal:** blocos nas linhas, segunda a domingo nas colunas, com uma nota dizendo que as trocas com fim não aparecem ([Edição em níveis](../sistema/edicao-em-niveis.md#configuração--grade-semanal)).
 - (≠) **Quando termina**, embaixo da tabela (não está no desenho): até quando o plano recebe assunto, quando termina no ritmo atual e uma data por matéria. Se passa, vermelho com ícone e texto, dizendo quem passa ([Motor](../sistema/motor.md#quando-termina)).
