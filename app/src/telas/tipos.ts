@@ -8,7 +8,8 @@ export type EstadoTarefa = 'pendente' | 'atual' | 'feita' | 'atrasada';
 export type DadosTarefa = {
   titulo: string;
   detalhe: string;
-  materia: Materia;
+  /** Sem ela a linha é uma atividade fixa: o cronômetro no lugar da pílula. */
+  materia?: Materia;
   duracao: string;
   estado: EstadoTarefa;
   /** Só na Atual: "0:32 de 1h10". */

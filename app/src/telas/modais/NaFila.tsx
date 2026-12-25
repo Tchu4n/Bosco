@@ -4,7 +4,7 @@ import { Alert, ScrollArea } from '@mantine/core';
 import { InfoIcon, WarningIcon } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 
-import { commands, type Configuracao_Serialize, type EfeitoNaFila_Serialize, type MateriaId, type MudancaNaFila_Deserialize } from '../../bindings';
+import { commands, type Configuracao_Serialize, type EfeitoNaFila_Serialize, type MateriaId, type MudancaNaFila_Deserialize, type MudancaNaRotina_Deserialize } from '../../bindings';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { frasesDaFila, recusaDaFila } from '../frases-do-efeito';
 import { agoraLocal, dataLocal } from '../hoje-do-banco';
@@ -80,9 +80,9 @@ export function usarEfeito(mudanca: MudancaNaFila_Deserialize | null): Efeito {
 }
 
 /** Grava e relê; "nada a fazer" não é erro. Devolve o código da recusa. */
-export async function gravarNaFila(mudanca: MudancaNaFila_Deserialize, aoGravado?: () => void | Promise<void>): Promise<string | undefined> {
+async function gravar(comando: () => Promise<unknown>, aoGravado?: () => void | Promise<void>): Promise<string | undefined> {
   try {
-    await commands.mudarFila(mudanca, agoraLocal());
+    await comando();
   } catch (e) {
     if (e !== 'lote_vazio') return String(e);
   }
@@ -92,6 +92,13 @@ export async function gravarNaFila(mudanca: MudancaNaFila_Deserialize, aoGravado
     // já está gravado: a falha ao reler não segura a janela nem vira recusa
   }
 }
+
+export const gravarNaFila = (mudanca: MudancaNaFila_Deserialize, aoGravado?: () => void | Promise<void>) => gravar(() => commands.mudarFila(mudanca, agoraLocal()), aoGravado);
+
+/** O perfil e as matérias (e, na grade, as células). `ouvir` vê a resposta do núcleo: o id da matéria
+ *  criada, ou o `lote_vazio` que aqui não é recusa. */
+export const gravarNaRotina = (mudanca: MudancaNaRotina_Deserialize, aoGravado?: () => void | Promise<void>, ouvir: (resposta: Promise<MateriaId | null>) => Promise<unknown> = (r) => r) =>
+  gravar(() => ouvir(commands.mudarRotina(mudanca, agoraLocal())), aoGravado);
 
 export function Recusa({ codigo, falha, aoIrParaOHoje }: { codigo: string; falha?: string; aoIrParaOHoje?: () => void }) {
   return (

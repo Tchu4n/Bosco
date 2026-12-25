@@ -143,7 +143,8 @@ fn conferir_materias() {
     r.materias[0].marcada = false;
     r.materias.push(materia("Latim".into(), true));
     assert!(r.conferir(3).erros.is_empty());
-    r.materias.push(materia("Latim".into(), true));
+    // como o núcleo confere ao criar: sem olhar maiúsculas nem espaços nas pontas
+    r.materias.push(materia(" LATIM".into(), true));
     assert!(matches!(
         r.conferir(3).erros[..],
         [Erro::NomeDeMateriaRepetido(_)]

@@ -237,7 +237,7 @@ impl Rascunho {
             let nome = m.nome.trim();
             let erro = if nome.is_empty() || nome.chars().count() > NOME_MATERIA {
                 Erro::NomeDeMateriaInvalido(m.nome.clone())
-            } else if !vistos.insert(nome) {
+            } else if !vistos.insert(nome.to_lowercase()) {
                 Erro::NomeDeMateriaRepetido(nome.to_owned())
             } else {
                 continue;
@@ -403,6 +403,7 @@ impl Rascunho {
                     nome: m.nome.trim().to_owned(),
                     icone: m.icone.clone(),
                     cor: m.cor.clone(),
+                    apagada: None,
                 },
             ));
             for nome in nomes(&m.assuntos) {

@@ -96,6 +96,9 @@ export type AcoesDaSemana = {
   aoAbrir: (dia: string, bloco: number) => void;
   aoFechar: () => void;
   aoEscolher: (conteudo: Conteudo) => void;
+  /** As portas do menu para a Configuração: "+" (matéria) e "+ atividade fixa". */
+  aoNovaMateria: () => void;
+  aoNovaAtividade: (dia: string, bloco: number) => void;
   /** Clicar no nome do dia (o tipo dele) ou na alça (trocar com outro dia). */
   aoAbrirDoDia: (dia: string, doDia: 'tipo' | 'troca') => void;
   aoEscolherTipo: (tipo: TipoDia) => void;
@@ -231,6 +234,8 @@ export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], troca
             aoAbrir={() => edicao.aoAbrir(dia.dia, x.bloco)}
             aoFechar={edicao.aoFechar}
             aoEscolher={edicao.aoEscolher}
+            aoNovaMateria={edicao.aoNovaMateria}
+            aoNovaAtividade={() => edicao.aoNovaAtividade(dia.dia, x.bloco)}
           >
             {cartoes.length > 0 ? cartoes : null}
           </MenuDaCelula>

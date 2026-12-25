@@ -6,8 +6,8 @@ use crate::banco::Erro;
 use jiff::civil::{Date, DateTime, Weekday};
 
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, Bloco, Conteudo, DiaEspecial, Estado, Fase, Materia, MateriaId,
-    MudancaNaGrade, Perfil, Plano, Tarefa, TipoAssunto, TipoDia,
+    Agendada, Assunto, AssuntoId, AtividadeFeita, Bloco, Conteudo, DiaEspecial, Estado, Fase,
+    Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa, TipoAssunto, TipoDia,
 };
 use crate::modelos;
 use crate::motor;
@@ -36,7 +36,11 @@ pub enum Operacao {
     /// A inversa de `MarcarFeita`.
     DesmarcarFeita(Tarefa),
     CriarMateria(MateriaId, Materia),
-    /// Os assuntos da matéria ficam; o que fazer com eles é decisão da tela que remover.
+    /// Troca o nome, o ícone, a cor e a data em que foi apagada; a inversa é a matéria de antes.
+    /// Serve para editar e para apagar.
+    DefinirMateria(MateriaId, Materia),
+    /// Só a inversa de `CriarMateria` e a troca de plano: apagar é `DefinirMateria`. Os assuntos
+    /// da matéria ficam.
     RemoverMateria(MateriaId),
     /// Nome, datas, blocos, dias de estudo, fases (com a grade) e tempo livre do plano; a
     /// inversa é o valor de antes. Os campos que o Plano 1 não tinha leem com o padrão.
@@ -81,11 +85,14 @@ pub enum Operacao {
         dia: Date,
         tipo: TipoDia,
     },
+    MarcarAtividade(AtividadeFeita),
+    /// A inversa de `MarcarAtividade`.
+    DesmarcarAtividade(AtividadeFeita),
     /// Marca que este lote desfez, pelo Histórico, o lote desse número. Não muda o plano.
     DesfezLote(u64),
 }
 
-/// Limite do nome da matéria, em caracteres (`docs/sistema/modelo-de-dados.md`).
+/// Limite do nome da matéria e da atividade fixa, em caracteres (`docs/sistema/modelo-de-dados.md`).
 pub(crate) const NOME_MATERIA: usize = 24;
 
 /// Limite do nome da pessoa, em caracteres.
@@ -137,6 +144,10 @@ impl Operacao {
             Operacao::MarcarFeita(t) => Operacao::DesmarcarFeita(*t),
             Operacao::DesmarcarFeita(t) => Operacao::MarcarFeita(*t),
             Operacao::CriarMateria(id, _) => Operacao::RemoverMateria(*id),
+            Operacao::DefinirMateria(id, _) => antes.materias.get(id).map_or_else(
+                || self.clone(),
+                |m| Operacao::DefinirMateria(*id, m.clone()),
+            ),
             Operacao::RemoverMateria(id) => antes
                 .materias
                 .get(id)
@@ -176,16 +187,28 @@ impl Operacao {
                     .find(|e| e.dia == *dia)
                     .map_or(TipoDia::Normal, |e| e.tipo),
             },
+            Operacao::MarcarAtividade(a) => Operacao::DesmarcarAtividade(a.clone()),
+            Operacao::DesmarcarAtividade(a) => Operacao::MarcarAtividade(a.clone()),
             Operacao::DesfezLote(_) => self.clone(),
         }
+    }
+
+    /// A operação como vai ser gravada: o nome da matéria sem os espaços das pontas. Fica fora de
+    /// `aplicar`, para o histórico antigo refazer igual.
+    #[must_use]
+    pub(crate) fn arrumada(mut self) -> Operacao {
+        if let Operacao::CriarMateria(_, m) | Operacao::DefinirMateria(_, m) = &mut self {
+            m.nome = m.nome.trim().to_owned();
+        }
+        self
     }
 
     /// As regras de entrada, só para operações novas (`Banco` chama antes de gravar um lote).
     /// Desfazer e refazer não validam: dado gravado antes de uma regra existir tem que voltar.
     ///
     /// # Errors
-    /// Assunto sem nome ou com 0 blocos; nome de matéria vazio, longo ou repetido; nome da
-    /// pessoa com mais de 40 caracteres; plano sem bloco, sem dia de estudo ou com blocos que
+    /// Assunto sem nome ou com 0 blocos; nome de matéria vazio, longo ou repetido entre as ativas;
+    /// nome da pessoa com mais de 40 caracteres; plano sem bloco, sem dia de estudo ou com blocos que
     /// se sobrepõem, ou com fases fora de ordem.
     pub fn validar(&self, estado: &Estado) -> Result<(), Erro> {
         match self {
@@ -199,11 +222,21 @@ impl Operacao {
                     return Err(Erro::AssuntoSemBlocos(a.nome.clone()));
                 }
             }
-            Operacao::CriarMateria(_, m) => {
-                if m.nome.trim().is_empty() || m.nome.chars().count() > NOME_MATERIA {
+            Operacao::CriarMateria(id, m) | Operacao::DefinirMateria(id, m) => {
+                let nome = m.nome.trim();
+                if nome.is_empty() || nome.chars().count() > NOME_MATERIA {
                     return Err(Erro::NomeDeMateriaInvalido(m.nome.clone()));
                 }
-                if estado.materias.values().any(|outra| outra.nome == m.nome) {
+                let nome = nome.to_lowercase();
+                let repete = estado
+                    .materias_ativas()
+                    .any(|(x, outra)| x != *id && outra.nome.trim().to_lowercase() == nome);
+                // o nome da apagada fica livre; e o que não mudou não se confere de novo, porque um
+                // plano antigo pode ter dois que só diferem em maiúsculas
+                let igual = estado.materias.get(id).is_some_and(|antes| {
+                    antes.apagada.is_none() && antes.nome.trim().to_lowercase() == nome
+                });
+                if repete && m.apagada.is_none() && !igual {
                     return Err(Erro::NomeDeMateriaRepetido(m.nome.clone()));
                 }
             }
@@ -258,7 +291,8 @@ impl Operacao {
         Ok(())
     }
 
-    /// As operações do dia a dia do plano 3: agendadas, dias completos e dia resolvido.
+    /// As operações do dia a dia: agendadas, dias completos, dia resolvido, mudanças na grade,
+    /// dias especiais e atividades feitas.
     fn aplicar_agenda(&self, estado: &mut Estado) -> Result<(), Erro> {
         match self {
             Operacao::Agendar(a) => {
@@ -331,6 +365,17 @@ impl Operacao {
                         .dias_especiais
                         .insert(i, DiaEspecial { dia: *dia, tipo }),
                 }
+            }
+            Operacao::MarcarAtividade(a) => {
+                let mut feitas = estado.atividades_feitas.iter();
+                if feitas.any(|x| (x.dia, x.bloco) == (a.dia, a.bloco)) {
+                    return Err(Erro::AtividadeJaFeita);
+                }
+                estado.atividades_feitas.insert(a.clone());
+            }
+            Operacao::DesmarcarAtividade(a) => {
+                let tirou = estado.atividades_feitas.remove(a);
+                tirou.then_some(()).ok_or(Erro::AtividadeNaoFeita)?;
             }
             _ => {}
         }
@@ -412,7 +457,7 @@ impl Operacao {
     /// # Errors
     /// Assunto repetido ou inexistente (também o vizinho de `antes_de` que não está na fila da
     /// matéria, e `DefinirAssunto` com outra matéria); tarefa já feita ou não feita;
-    /// matéria repetida ou inexistente.
+    /// matéria repetida ou inexistente; atividade já feita naquele bloco, ou não feita.
     pub fn aplicar(&self, estado: &mut Estado) -> Result<(), Erro> {
         match self {
             Operacao::CriarAssunto(_)
@@ -440,6 +485,10 @@ impl Operacao {
                     return Err(Erro::MateriaJaExiste(*id));
                 }
                 estado.materias.insert(*id, m.clone());
+            }
+            Operacao::DefinirMateria(id, m) => {
+                let atual = estado.materias.get_mut(id);
+                atual.ok_or(Erro::MateriaInexistente(*id))?.clone_from(m);
             }
             Operacao::RemoverMateria(id) => {
                 estado
@@ -473,7 +522,9 @@ impl Operacao {
             | Operacao::MudarGrade(_)
             | Operacao::DesfazerMudancaNaGrade(_)
             | Operacao::InserirMudancaNaGrade { .. }
-            | Operacao::DefinirTipoDia { .. } => self.aplicar_agenda(estado)?,
+            | Operacao::DefinirTipoDia { .. }
+            | Operacao::MarcarAtividade(_)
+            | Operacao::DesmarcarAtividade(_) => self.aplicar_agenda(estado)?,
             Operacao::DesfezLote(_) => {}
         }
         Ok(())
@@ -639,14 +690,71 @@ pub fn desmarcar_feita(plano: &Plano, tarefa: Tarefa, agora: DateTime) -> Vec<Op
     ops
 }
 
-/// As operações que trocam `estado` por `plano`: tiram as feitas, os assuntos e as matérias
-/// de agora e põem as do plano. Num lote só, um desfazer volta ao estado de antes.
-#[must_use]
-pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
-    let tirar = estado
+/// O lote de marcar a atividade fixa do `bloco` como feita. Só a de hoje (D11 do plano 6), e sem
+/// dourar o dia: ela não é tarefa.
+///
+/// # Errors
+/// `DiaPassado` se `dia` não é o de `agora`; `AtividadeInexistente` se o bloco não a tem.
+pub fn marcar_atividade(
+    plano: &Plano,
+    dia: Date,
+    bloco: u8,
+    agora: DateTime,
+) -> Result<Vec<Operacao>, Erro> {
+    let a = atividade_de_hoje(plano, dia, bloco, agora)?;
+    Ok(vec![Operacao::MarcarAtividade(a)])
+}
+
+/// O lote de desmarcar a atividade fixa do `bloco`, também só a de hoje.
+///
+/// # Errors
+/// Os de `marcar_atividade`.
+pub fn desmarcar_atividade(
+    plano: &Plano,
+    dia: Date,
+    bloco: u8,
+    agora: DateTime,
+) -> Result<Vec<Operacao>, Erro> {
+    let a = atividade_de_hoje(plano, dia, bloco, agora)?;
+    Ok(vec![Operacao::DesmarcarAtividade(a)])
+}
+
+/// A que o Hoje mostra no `bloco`: a marcada, se há, com o que ela guardou.
+fn atividade_de_hoje(
+    plano: &Plano,
+    dia: Date,
+    bloco: u8,
+    agora: DateTime,
+) -> Result<AtividadeFeita, Erro> {
+    if dia != agora.date() {
+        return Err(Erro::DiaPassado(dia));
+    }
+    motor::hoje(plano, agora)
+        .blocos
+        .into_iter()
+        .filter_map(|b| b.atividade)
+        .find(|a| a.bloco == bloco)
+        .map(|a| AtividadeFeita {
+            dia,
+            bloco,
+            nome: a.nome,
+            minutos: a.minutos,
+        })
+        .ok_or(Erro::AtividadeInexistente)
+}
+
+/// A primeira metade de `importar`: esvazia `estado`.
+fn tirar(estado: &Estado) -> impl Iterator<Item = Operacao> + '_ {
+    estado
         .feitas
         .iter()
         .map(|t| Operacao::DesmarcarFeita(*t))
+        .chain(
+            estado
+                .atividades_feitas
+                .iter()
+                .map(|a| Operacao::DesmarcarAtividade(a.clone())),
+        )
         .chain(estado.agendadas.iter().map(|a| Operacao::Desagendar(*a)))
         .chain(
             estado
@@ -685,7 +793,14 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
                 .materias
                 .keys()
                 .map(|id| Operacao::RemoverMateria(*id)),
-        );
+        )
+}
+
+/// As operações que trocam `estado` por `plano`: tiram as feitas (também as atividades), os
+/// assuntos e as matérias de agora e põem as do plano. Num lote só, um desfazer volta ao estado
+/// de antes.
+#[must_use]
+pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
     // um JSON do Plano 1 não tem blocos nem dias: entram os padrões
     let blocos = if plano.blocos.is_empty() {
         modelos::blocos_padrao()
@@ -724,6 +839,12 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
                 }),
         )
         .chain(plano.feitas.into_iter().map(Operacao::MarcarFeita))
+        .chain(
+            plano
+                .atividades_feitas
+                .into_iter()
+                .map(Operacao::MarcarAtividade),
+        )
         .chain(plano.agendadas.into_iter().map(Operacao::Agendar))
         .chain(
             plano
@@ -746,7 +867,11 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
                     tipo: e.tipo,
                 }),
         );
-    tirar.chain([definir]).chain(perfil).chain(por).collect()
+    tirar(estado)
+        .chain([definir])
+        .chain(perfil)
+        .chain(por)
+        .collect()
 }
 
 /// O próximo id de assunto livre: um depois do maior das filas, das feitas e das agendadas. As
@@ -762,11 +887,11 @@ pub fn proximo_assunto(estado: &Estado) -> AssuntoId {
     AssuntoId(maior.map_or(1, |m| m.saturating_add(1)))
 }
 
+/// Só entre as ativas: o nome da apagada pode ser de outra.
 fn id_da_materia(estado: &Estado, nome: &str) -> Result<MateriaId, Erro> {
     estado
-        .materias
-        .iter()
-        .find_map(|(id, m)| (m.nome == nome).then_some(*id))
+        .materias_ativas()
+        .find_map(|(id, m)| (m.nome == nome).then_some(id))
         .ok_or_else(|| Erro::MateriaNaoEncontrada(nome.to_owned()))
 }
 
@@ -870,7 +995,7 @@ fn sem_numero(texto: &str) -> Option<&str> {
 /// num lote só (mesma regra de transação de `criar_assuntos`).
 ///
 /// # Errors
-/// Matéria que não existe, ou lista sem nenhuma linha com texto (`Erro::LoteVazio`).
+/// Matéria que não existe ou foi apagada, ou lista sem nenhuma linha com texto (`Erro::LoteVazio`).
 pub fn assuntos_colados(
     estado: &Estado,
     materia: MateriaId,
@@ -879,9 +1004,10 @@ pub fn assuntos_colados(
     blocos: u8,
 ) -> Result<Vec<Operacao>, Erro> {
     let nome_da_materia = &estado
-        .materias
-        .get(&materia)
+        .materias_ativas()
+        .find(|(id, _)| *id == materia)
         .ok_or(Erro::MateriaInexistente(materia))?
+        .1
         .nome;
     let nomes = linhas_da_lista(texto);
     if nomes.is_empty() {

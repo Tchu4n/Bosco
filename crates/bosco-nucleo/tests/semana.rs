@@ -283,6 +283,7 @@ fn materias_do_plano() -> R {
             nome: "Redação".into(),
             icone: "pen".into(),
             cor: "materia/lin".into(),
+            apagada: None,
         },
     );
     let s = semana(&p, date(2027, 1, 11), agora());
@@ -769,6 +770,19 @@ fn adiada_uma_semana() -> R {
     assert_eq!(de(&e, FISICA)?.blocos, 1);
     // só quem mudou: Matemática, Biologia e Humanas ficam de fora
     assert_eq!(e.len(), 2);
+    Ok(())
+}
+
+/// A apagada fica fora do efeito, também se o relógio voltou para antes do dia em que ela saiu: ali
+/// a fila dela ainda anda.
+#[test]
+fn apagada_fora_do_efeito() -> R {
+    let mut p = plano()?;
+    let quimica = p.materias.get_mut(&QUIMICA).ok_or("sem Química")?;
+    quimica.apagada = Some(date(2027, 2, 2));
+    let e = efeito(&p, &na_celula(Alcance::SoEstaSemana), agora())?;
+    let materias: Vec<_> = e.iter().map(|e| e.materia).collect();
+    assert_eq!(materias, [FISICA]);
     Ok(())
 }
 

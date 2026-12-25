@@ -46,6 +46,10 @@ describe('fraseDaFalha', () => {
     expect(fraseDaFalha('blocos_abaixo_do_feito')).toBe('Não dá para ter menos blocos do que os já feitos.');
     expect(fraseDaFalha('nao_desfaz')).toBe('Essa mudança não pode mais ser desfeita sozinha: confira o Histórico.');
   });
+  it('e os da rotina também', () => {
+    expect(fraseDaFalha('ultima_materia')).toBe('O plano precisa de pelo menos uma matéria.');
+    expect(fraseDaFalha('nome_de_atividade_invalido')).toBe('O nome da atividade precisa ter de 1 a 24 caracteres.');
+  });
   it('o que não é código conhecido pede outra tentativa', () => {
     expect(fraseDaFalha('database is locked')).toBe('Não deu para gravar. Tente de novo.');
     expect(fraseDaFalha('toString')).toBe('Não deu para gravar. Tente de novo.'); // nome que todo objeto herda

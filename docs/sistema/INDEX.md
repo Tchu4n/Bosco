@@ -47,6 +47,9 @@ Situação em 2026-12-24. Cada nota começa dizendo o que falta nela.
 | [Metas](metas.md) | planejado |
 | [Pendências e notificações](pendencias-notificacoes.md) | planejado |
 | [Simulados](simulados-e-provas.md) | planejado |
+| [Desempenho](desempenho.md) | planejado |
+
+O Plano 6 (Configuração: perfil, matérias e grade) está em andamento: o que ele acrescenta aparece nas notas como "planejado, Plano 6".
 
 A ordem do que falta está em [Próximas fatias](../proximas-fatias.md).
 
@@ -65,6 +68,7 @@ A ordem do que falta está em [Próximas fatias](../proximas-fatias.md).
 - [Simulados](simulados-e-provas.md): categorias, partes da prova, nota, nível, diagnóstico
 - [Operações, desfazer e IA](operacoes-desfazer-ia.md): a camada única de mudanças
 - [Diagnóstico](diagnostico.md): registro de erros que a pessoa manda ao suporte
+- [Desempenho](desempenho.md): que dados a tela e as outras vão precisar
 
 ## Princípios
 

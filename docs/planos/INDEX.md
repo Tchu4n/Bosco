@@ -14,6 +14,6 @@ Um plano por fatia de trabalho, na ordem em que foram feitos. Cada um tem tarefa
 - [Plano 3: fatia 2, o dia se reorganiza](2026-12-20-fatia-2-o-dia-se-reorganiza.md): concluído em 2026-12-23 (PR #3), testado na máquina da cliente
 - [Plano 4: fatia 3, a semana](2026-12-22-fatia-3-a-semana.md): concluído em 2026-12-24 (PR #4), testado no Linux; o teste no Windows e a máquina da cliente ficaram para depois do Natal
 - [Plano 5: Configuração, parte A](2026-12-24-configuracao-filas.md): filas e histórico; construído e testado no Linux em 2026-12-24; falta o teste no Windows
-- [Plano 6: Configuração, parte B1](2026-12-24-configuracao-rotina.md): perfil, matérias e grade semanal; à espera do dono
+- [Plano 6: Configuração, parte B1](2026-12-24-configuracao-rotina.md): perfil, matérias e grade semanal; em andamento
 
 Related: [Índice](../INDEX.md) · [Workflow](../workflow.md)

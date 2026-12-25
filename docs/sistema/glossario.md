@@ -19,9 +19,10 @@ Inclui os nomes das partes que ainda não existem no código; a [tabela do Siste
 | **Tempo livre planejado** | Horas por período que o motor deixa sem assunto novo; absorve atrasos antes de empurrar a fila. Ver **tempo livre**. |
 | **Bloco** | Faixa de horário do dia (ex.: Manhã 06:00–10:50). Quantidade e horários configuráveis. |
 | **Grade semanal** | O que cada célula (dia × bloco) recebe: matéria, atividade fixa, revisão, simulado ou livre. Pertence a uma fase. |
-| **Atividade fixa** | Célula que não vem da fila e volta toda semana no mesmo bloco (ex.: Treino). |
+| **Atividade fixa** | Célula que não vem da fila e volta toda semana no mesmo bloco (ex.: Treino). Planejado, Plano 6: [marcar como feita no Hoje](dia-e-tarefas.md#atividade-fixa-no-hoje). |
 | **Célula** | Um dia × um bloco da grade. |
 | **Matéria** | Nome, ícone e cor escolhidos pela pessoa; tem uma fila. |
+| **Matéria apagada** | Planejado, Plano 6: matéria com data de exclusão; some dali em diante, e o que foi feito fica ([Motor](motor.md#matéria-apagada)). |
 | **Fila** | Os assuntos de uma matéria, em ordem. |
 | **Assunto** | Unidade de conteúdo da fila, de uma matéria (escolhida ao criar): tipo (Aula, Questões, Leitura, Projeto), blocos que ocupa, material, prazo opcional. |
 | **Parte** | Cada bloco que um assunto ocupa: um assunto de 3 blocos tem as partes 1, 2 e 3, feitas uma a uma. |
@@ -31,7 +32,7 @@ Inclui os nomes das partes que ainda não existem no código; a [tabela do Siste
 | **Tarefa presa** | No código, `Agendada`. Parte de um assunto presa a um dia e bloco, fora do fluxo da fila. Não é arrastada. |
 | **Assunto adiado** | Assunto que a pessoa deixou para depois 3 vezes seguidas (planejado: nada conta isso ainda); ganha um card com saídas. Chamado de "assunto emperrado" até 2026-12-14. |
 | **Revisão sugerida** | Sugestão do que revisar num bloco de revisão (mais erros, revisões pendentes, semana anterior). |
-| **Dia completo** | Dia em que tudo o que foi proposto foi feito no mesmo dia; fica dourado. |
+| **Dia completo** | Dia em que todas as tarefas propostas foram feitas no mesmo dia; fica dourado. |
 | **Meta** | Prazo de matéria, quantidade por período, nota-alvo ou hábito; cabe, apertada ou estoura. |
 | **Pendência / lembrete** | Algo a fazer, com categoria criada pela pessoa, data limite e recorrência opcional; insiste depois do prazo. |
 | **Categoria de simulado** | Agrupamento de provas comparáveis, com nível, partes da prova e forma de nota. |

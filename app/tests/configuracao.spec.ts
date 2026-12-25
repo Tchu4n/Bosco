@@ -53,17 +53,18 @@ test('a matéria muda pelo teclado; a que não tem assuntos diz isso, com os mes
 
 test('seção apagada não abre; a de Histórico e a de Cursos e filas levam o foco ao cartão', async ({ page }) => {
   await abrir(page);
-  const perfil = secoes(page).getByRole('button', { name: 'Perfil' });
-  await expect(perfil).toHaveAttribute('aria-disabled', 'true');
+  const plano = secoes(page).getByRole('button', { name: 'Plano' });
+  await expect(plano).toHaveAttribute('aria-disabled', 'true');
   // o motivo vale também com a dica fechada
-  await expect(perfil).toHaveAccessibleDescription('Em breve');
+  await expect(plano).toHaveAccessibleDescription('Em breve');
   await expect(secoes(page).getByRole('button', { name: 'Histórico' })).toHaveAccessibleDescription('');
-  await page.keyboard.press('Tab'); // do título para a primeira seção: a dica abre no foco do teclado
-  await expect(perfil).toBeFocused();
+  await page.keyboard.press('Tab'); // do título para a primeira seção
+  await page.keyboard.press('Tab'); // a dica abre no foco do teclado
+  await expect(plano).toBeFocused();
   await expect(page.getByRole('tooltip')).toHaveText('Em breve');
-  await expect(perfil).toHaveAccessibleDescription('Em breve');
+  await expect(plano).toHaveAccessibleDescription('Em breve');
   await page.keyboard.press('Enter');
-  await expect(perfil).toBeFocused();
+  await expect(plano).toBeFocused();
   await expect(secoes(page).getByRole('button', { name: 'Cursos e filas' })).toHaveAttribute('aria-current', 'true');
 
   await secoes(page).getByRole('button', { name: 'Histórico' }).press('Enter');
@@ -579,4 +580,1274 @@ test('com movimento reduzido, a marca das Seções troca de lugar na hora', asyn
   await escolherEParar(page, 'Histórico');
   expect(await secoes(page).locator('[data-marca]').boundingBox()).toEqual(await secoes(page).getByRole('button', { name: 'Histórico' }).boundingBox());
   await expect(secoes(page).getByRole('button', { name: 'Histórico' })).toHaveAttribute('aria-current', 'true');
+});
+
+// Plano 6, tarefa 6: os cartões Perfil e Matérias e cores.
+const cartao = (page: Page, nome: string) => page.getByRole('region', { name: nome, exact: true });
+const irPara = (page: Page, nome: string) => secoes(page).getByRole('button', { name: nome }).click();
+const daRotina = async (page: Page) => (await chamadas(page, 'mudar_rotina')).map((a) => a.mudanca);
+const campoDoPerfil = (page: Page, nome: string) => cartao(page, 'Perfil').getByRole('textbox', { name: nome });
+const avisoCom = (page: Page, texto: string) => page.getByRole('status').filter({ hasText: texto });
+const pilula = (page: Page, nome: string) => cartao(page, 'Matérias e cores').getByRole('button', { name: `Editar ${nome}` });
+const maisMateria = (page: Page) => cartao(page, 'Matérias e cores').getByRole('button', { name: 'Matéria', exact: true });
+const nomeDaMateria = (page: Page) => janela(page).getByRole('textbox', { name: 'Nome', exact: true });
+async function abrirEm(page: Page, secao: string, consulta = '') {
+  await abrir(page, consulta);
+  await irPara(page, secao);
+}
+
+test('as seções mostram o grupo delas e levam o foco ao cartão; a página abre em Cursos e filas', async ({ page }) => {
+  await abrir(page);
+  await expect(fila(page)).toBeVisible();
+  await expect(cartao(page, 'Perfil')).toHaveCount(0);
+  await irPara(page, 'Perfil');
+  await expect(cartao(page, 'Perfil')).toBeFocused();
+  await expect(secoes(page).getByRole('button', { name: 'Perfil' })).toHaveAttribute('aria-current', 'true');
+  await expect(fila(page)).toHaveCount(0);
+  await expect(historico(page)).toHaveCount(0);
+  await irPara(page, 'Grade semanal');
+  await expect(cartao(page, 'Grade semanal')).toBeFocused();
+  await expect(cartao(page, 'Matérias e cores')).toBeVisible();
+  await expect(cartao(page, 'Perfil')).toHaveCount(0);
+  await secoes(page).getByRole('button', { name: 'Matérias e cores' }).press('Enter');
+  await expect(cartao(page, 'Matérias e cores')).toBeFocused();
+  await secoes(page).getByRole('button', { name: 'Histórico' }).press('Enter');
+  await expect(historico(page).getByRole('heading', { name: 'Histórico de alterações' })).toBeFocused();
+  await expect(fila(page)).toBeVisible();
+});
+
+test('o Perfil grava uma vez ao sair do campo, com "Perfil salvo" e Desfazer', async ({ page }) => {
+  await abrirEm(page, 'Perfil');
+  await expect(campoDoPerfil(page, 'Nome')).toHaveValue('Fulana');
+  await campoDoPerfil(page, 'Nome').fill('Ana');
+  await page.keyboard.press('Tab');
+  await expect(avisoCom(page, 'Perfil salvo')).toBeVisible();
+  await page.keyboard.press('Tab'); // o aniversário, sem mudar
+  expect(await daRotina(page)).toEqual([{ Perfil: { nome: 'Ana', aniversario: null } }]);
+  await avisoCom(page, 'Perfil salvo').getByRole('button', { name: 'Desfazer' }).click();
+  await expect(campoDoPerfil(page, 'Nome')).toHaveValue('Fulana');
+  expect(await chamadas(page, 'desfazer_lote')).toHaveLength(1);
+});
+
+test('o Perfil grava com Enter, e sair depois não grava de novo', async ({ page }) => {
+  await abrirEm(page, 'Perfil');
+  await campoDoPerfil(page, 'Aniversário').pressSequentially('1101');
+  await page.keyboard.press('Enter');
+  await expect(avisoCom(page, 'Perfil salvo')).toBeVisible();
+  await page.keyboard.press('Shift+Tab');
+  expect(await daRotina(page)).toEqual([{ Perfil: { nome: 'Fulana', aniversario: { dia: 11, mes: 1 } } }]);
+});
+
+test('o aniversário digitado enquanto o nome ainda grava não se perde', async ({ page }) => {
+  await abrirEm(page, 'Perfil', '?lento-gravar');
+  await campoDoPerfil(page, 'Nome').fill('Ana');
+  await page.keyboard.press('Tab');
+  await campoDoPerfil(page, 'Aniversário').pressSequentially('1101');
+  await expect(avisoCom(page, 'Perfil salvo')).toBeVisible(); // a releitura do nome chegou
+  await page.keyboard.press('Tab');
+  await expect.poll(async () => (await daRotina(page)).at(-1)).toEqual({ Perfil: { nome: 'Ana', aniversario: { dia: 11, mes: 1 } } });
+});
+
+test('31/2 mostra o erro e não grava; sair sem mudar não chama o núcleo', async ({ page }) => {
+  await abrirEm(page, 'Perfil');
+  await campoDoPerfil(page, 'Nome').focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  expect(await daRotina(page)).toEqual([]);
+  await campoDoPerfil(page, 'Aniversário').pressSequentially('3102');
+  await page.keyboard.press('Tab');
+  await expect(cartao(page, 'Perfil')).toContainText('Esse dia não existe. Confira o dia e o mês.');
+  await expect(campoDoPerfil(page, 'Aniversário')).toHaveAttribute('aria-invalid', 'true');
+  await expect(avisoCom(page, 'Perfil salvo')).toHaveCount(0);
+  await irPara(page, 'Histórico');
+  await expect(historico(page)).toContainText('Tudo pode ser desfeito.');
+  await expect(linhasDoHistorico(page)).toHaveCount(0);
+});
+
+test('nome com mais de 40 letras: o erro fica embaixo do campo', async ({ page }) => {
+  await abrirEm(page, 'Perfil');
+  await campoDoPerfil(page, 'Nome').fill('a'.repeat(41));
+  await page.keyboard.press('Enter');
+  await expect(campoDoPerfil(page, 'Nome')).toHaveAccessibleDescription('O nome pode ter até 40 caracteres.');
+  await expect(avisoCom(page, 'Perfil salvo')).toHaveCount(0);
+});
+
+const avisoDaPagina = (page: Page) => page.getByRole('alert').filter({ hasText: 'Algo deu errado' });
+const RECUSAS_DO_PERFIL = [
+  { caso: '31/2', consulta: '', campo: 'Aniversário', texto: '3102', fica: '31 / 02', frase: 'Esse dia não existe. Confira o dia e o mês.', noCampo: 'Esse dia não existe. Confira o dia e o mês.' },
+  { caso: '"11" incompleto', consulta: '', campo: 'Aniversário', texto: '11', fica: '11', frase: 'o aniversário não foi gravado. Confira o dia e o mês.', noCampo: 'Complete o dia e o mês.' },
+  { caso: 'falha do banco', consulta: '?recusa=io', campo: 'Nome', texto: 'Ana', fica: 'Ana', frase: 'Não deu para gravar. Tente de novo.', noCampo: '' },
+];
+for (const r of RECUSAS_DO_PERFIL)
+  test(`recusa do Perfil (${r.caso}) ao clicar em outra seção: aparece na página, e o digitado fica`, async ({ page }) => {
+    await abrirEm(page, 'Perfil', r.consulta);
+    await campoDoPerfil(page, r.campo).fill('');
+    await campoDoPerfil(page, r.campo).pressSequentially(r.texto);
+    await irPara(page, 'Histórico');
+    await expect(avisoDaPagina(page)).toContainText(r.frase);
+    await irPara(page, 'Perfil');
+    await expect(avisoDaPagina(page)).toHaveCount(0);
+    await expect(campoDoPerfil(page, r.campo)).toHaveValue(r.fica);
+    if (r.noCampo) await expect(campoDoPerfil(page, r.campo)).toHaveAccessibleDescription(r.noCampo);
+    else await expect(cartao(page, 'Perfil').getByRole('alert')).toHaveText(r.frase);
+  });
+
+for (const pagina of ['Hoje', 'Calendário'])
+  test(`31/2 ao sair para ${pagina}: o aviso aparece lá`, async ({ page }) => {
+    await abrirEm(page, 'Perfil');
+    await campoDoPerfil(page, 'Aniversário').pressSequentially('3102');
+    await page.getByRole('link', { name: pagina }).click();
+    await expect(avisoDaPagina(page)).toContainText('Esse dia não existe. Confira o dia e o mês.');
+  });
+
+test('gravando devagar, o que se continua a digitar no nome não é trocado pela releitura', async ({ page }) => {
+  await abrirEm(page, 'Perfil', '?lento-gravar');
+  await campoDoPerfil(page, 'Nome').fill('Ana');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(' Maria');
+  await expect(avisoCom(page, 'Perfil salvo')).toBeVisible(); // a releitura de "Ana" chegou
+  await expect(campoDoPerfil(page, 'Nome')).toHaveValue('Ana Maria');
+  await page.keyboard.press('Tab');
+  await expect.poll(async () => (await daRotina(page)).at(-1)).toEqual({ Perfil: { nome: 'Ana Maria', aniversario: null } });
+  await expect(campoDoPerfil(page, 'Nome')).toHaveValue('Ana Maria');
+});
+
+test('gravando devagar, voltar ao nome de antes e sair grava o de antes', async ({ page }) => {
+  await abrirEm(page, 'Perfil', '?lento-gravar');
+  await campoDoPerfil(page, 'Nome').fill('Ana');
+  await page.keyboard.press('Enter');
+  await campoDoPerfil(page, 'Nome').fill('Fulana');
+  await page.keyboard.press('Tab');
+  await expect.poll(async () => (await daRotina(page)).map((m) => (m as { Perfil: { nome: string } }).Perfil.nome)).toEqual(['Ana', 'Fulana']);
+  await page.waitForTimeout(2500); // as duas gravações e releituras
+  await expect(campoDoPerfil(page, 'Nome')).toHaveValue('Fulana');
+});
+
+test('Desfazer antes da releitura: o campo mostra o gravado e dá para gravar de novo', async ({ page }) => {
+  await abrirEm(page, 'Perfil', '?lenta-releitura');
+  await campoDoPerfil(page, 'Nome').fill('Ana');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await expect(campoDoPerfil(page, 'Nome')).toHaveValue('Fulana', { timeout: 6000 });
+  await campoDoPerfil(page, 'Nome').fill('Ana');
+  await page.keyboard.press('Tab');
+  await expect.poll(async () => (await daRotina(page)).length).toBe(2);
+});
+
+// Correções, rodada 2: o estado do cartão Perfil.
+const falhar = (page: Page, cmd: string, sim = true) => page.evaluate(([c, s]) => (window as unknown as { __falhar: (c: string, s: boolean) => void }).__falhar(c as string, s as boolean), [cmd, sim] as const);
+
+test('a releitura que falha depois de gravar não devolve o campo ao valor velho', async ({ page }) => {
+  await abrirEm(page, 'Perfil');
+  await campoDoPerfil(page, 'Nome').fill('Ana');
+  await falhar(page, 'rotina');
+  await page.keyboard.press('Enter');
+  await expect(avisoDaPagina(page)).toContainText('falha em rotina');
+  await expect(campoDoPerfil(page, 'Nome')).toHaveValue('Ana');
+  await falhar(page, 'rotina', false);
+  await expect(avisoDaPagina(page)).toHaveCount(0);
+  await expect(campoDoPerfil(page, 'Nome')).toHaveValue('Ana');
+});
+
+test('a mesma recusa de novo, com o nome mudado por fora: o campo segue', async ({ page }) => {
+  await abrirEm(page, 'Perfil', '?lento-gravar');
+  await campoDoPerfil(page, 'Aniversário').pressSequentially('3102');
+  await page.keyboard.press('Enter');
+  await expect(campoDoPerfil(page, 'Aniversário')).toHaveAccessibleDescription('Esse dia não existe. Confira o dia e o mês.');
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => (window as unknown as { __iaPerfil: (n: string) => void }).__iaPerfil('Bia'));
+  await expect.poll(async () => (await daRotina(page)).length).toBe(2);
+  await expect(campoDoPerfil(page, 'Nome')).toHaveValue('Bia', { timeout: 6000 });
+  await expect(campoDoPerfil(page, 'Aniversário')).toHaveValue('31 / 02');
+});
+
+test('data incompleta com a gravação em curso não devolve a data antiga', async ({ page }) => {
+  await abrirEm(page, 'Perfil', '?lento-gravar');
+  await campoDoPerfil(page, 'Aniversário').pressSequentially('1101');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Tab');
+  await expect(avisoCom(page, 'Perfil salvo')).toBeVisible();
+  expect(await daRotina(page)).toEqual([{ Perfil: { nome: 'Fulana', aniversario: { dia: 11, mes: 1 } } }]);
+});
+
+test('apagar parte da data recusada troca a recusa pelo aviso de data incompleta', async ({ page }) => {
+  await abrirEm(page, 'Perfil');
+  await campoDoPerfil(page, 'Aniversário').pressSequentially('3102');
+  await page.keyboard.press('Enter');
+  await expect(campoDoPerfil(page, 'Aniversário')).toHaveAccessibleDescription('Esse dia não existe. Confira o dia e o mês.');
+  await page.keyboard.press('Backspace');
+  await irPara(page, 'Histórico');
+  await expect(avisoDaPagina(page)).toContainText('o aniversário não foi gravado');
+});
+
+test('editar o nome não apaga a recusa da data', async ({ page }) => {
+  await abrirEm(page, 'Perfil');
+  await campoDoPerfil(page, 'Aniversário').pressSequentially('3102');
+  await page.keyboard.press('Enter');
+  await expect(campoDoPerfil(page, 'Aniversário')).toHaveAccessibleDescription('Esse dia não existe. Confira o dia e o mês.');
+  await campoDoPerfil(page, 'Nome').fill('Ana');
+  await expect(campoDoPerfil(page, 'Aniversário')).toHaveAccessibleDescription('Esse dia não existe. Confira o dia e o mês.');
+});
+
+for (const [pagina, cmd] of [['Hoje', 'hoje'], ['Calendário', 'semana']] as const)
+  test(`no ${pagina}, o erro da própria página vem antes do aviso do Perfil`, async ({ page }) => {
+    await abrirEm(page, 'Perfil');
+    await campoDoPerfil(page, 'Aniversário').pressSequentially('3102');
+    await falhar(page, cmd);
+    await page.getByRole('link', { name: pagina }).click();
+    await expect.poll(async () => (await daRotina(page)).length).toBe(1);
+    await expect(avisoDaPagina(page)).toContainText(`falha em ${cmd}`);
+    await page.waitForTimeout(500);
+    await expect(avisoDaPagina(page)).not.toContainText('Perfil:');
+  });
+
+test('a recusa que chega a um cartão já substituído não fica presa no aviso', async ({ page }) => {
+  await abrirEm(page, 'Perfil', '?lento-gravar');
+  await campoDoPerfil(page, 'Aniversário').pressSequentially('3102');
+  await page.keyboard.press('Tab');
+  await page.getByRole('link', { name: 'Hoje' }).click();
+  await page.getByRole('link', { name: 'Configuração' }).click();
+  await irPara(page, 'Perfil');
+  await page.waitForTimeout(2500); // a recusa do cartão de antes chega
+  await irPara(page, 'Histórico');
+  await expect(historico(page)).toBeVisible();
+  await expect(avisoDaPagina(page)).toHaveCount(0);
+});
+
+// Correções, rodada 3: dois pedidos em curso; a base volta ao último confirmado, não ao pedido anterior.
+const pedidos = (page: Page) => expect.poll(async () => (await daRotina(page)).length);
+
+test('dois pedidos recusados: a data apagada não manda a data recusada de novo', async ({ page }) => {
+  await abrirEm(page, 'Perfil', '?lento-gravar');
+  await campoDoPerfil(page, 'Aniversário').pressSequentially('3102');
+  await campoDoPerfil(page, 'Nome').fill('Ana');
+  await page.keyboard.press('Enter');
+  await pedidos(page).toBe(2);
+  await expect(campoDoPerfil(page, 'Aniversário')).toHaveAccessibleDescription('Esse dia não existe. Confira o dia e o mês.');
+  // focar a data tira o foco do Nome, e o `blur` manda o nome ainda com a data recusada (pedido 3)
+  await campoDoPerfil(page, 'Aniversário').press('End');
+  await pedidos(page).toBe(3);
+  // a recusa dele é igual à de antes e não muda a tela: espera o atraso do falso (1,5 s)
+  await page.waitForTimeout(2000);
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Enter');
+  await pedidos(page).toBe(4);
+  expect((await daRotina(page)).at(-1)).toEqual({ Perfil: { nome: 'Ana', aniversario: null } });
+});
+
+test('duas falhas do banco: dá para tentar de novo o primeiro nome', async ({ page }) => {
+  await abrirEm(page, 'Perfil', '?lento-gravar&recusa=io');
+  await campoDoPerfil(page, 'Nome').fill('Ana');
+  await page.keyboard.press('Enter');
+  await campoDoPerfil(page, 'Nome').fill('Fulana');
+  await page.keyboard.press('Enter');
+  await pedidos(page).toBe(2);
+  await expect(cartao(page, 'Perfil').getByRole('alert')).toHaveText('Não deu para gravar. Tente de novo.');
+  await campoDoPerfil(page, 'Nome').fill('Ana');
+  await page.keyboard.press('Enter');
+  await pedidos(page).toBe(3);
+});
+
+test('o primeiro pedido aceito e o segundo recusado: a base é o primeiro, mesmo sem a releitura', async ({ page }) => {
+  await abrirEm(page, 'Perfil', '?lento-gravar');
+  await campoDoPerfil(page, 'Nome').fill('Ana');
+  await falhar(page, 'rotina');
+  await page.keyboard.press('Enter');
+  await campoDoPerfil(page, 'Aniversário').pressSequentially('3102');
+  await page.keyboard.press('Tab');
+  await pedidos(page).toBe(2);
+  await expect(campoDoPerfil(page, 'Aniversário')).toHaveAccessibleDescription('Esse dia não existe. Confira o dia e o mês.');
+  await campoDoPerfil(page, 'Aniversário').press('End');
+  await page.keyboard.press('Backspace');
+  await campoDoPerfil(page, 'Nome').fill('Fulana');
+  await page.keyboard.press('Enter');
+  // a lista inteira: um pedido a mais (o `blur` com a base errada) também reprova
+  await expect.poll(() => daRotina(page)).toEqual([
+    { Perfil: { nome: 'Ana', aniversario: null } },
+    { Perfil: { nome: 'Ana', aniversario: { dia: 31, mes: 2 } } },
+    { Perfil: { nome: 'Fulana', aniversario: null } },
+  ]);
+});
+
+test('criar "Redação": o aviso, a pílula com "sem bloco na grade" e o foco no botão', async ({ page }) => {
+  await abrirEm(page, 'Matérias e cores');
+  await expect(pilula(page, 'Física')).toHaveAccessibleDescription('');
+  await maisMateria(page).press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Nova matéria' })).toBeVisible();
+  await expect(nomeDaMateria(page)).toBeFocused();
+  await page.keyboard.type('física');
+  await page.keyboard.press('Enter');
+  await expect(janela(page).getByRole('alert')).toHaveText('Já existe uma matéria com esse nome.');
+  await nomeDaMateria(page).fill('Redação');
+  await page.keyboard.press('Enter');
+  await expect(janela(page)).toBeHidden();
+  await expect(avisoCom(page, 'Redação criada. Escolha um bloco para ela na Grade semanal.')).toBeVisible();
+  await expect(pilula(page, 'Redação')).toHaveAccessibleDescription('sem bloco na grade');
+  await expect(maisMateria(page)).toBeFocused();
+  expect((await daRotina(page)).at(-1)).toEqual({ CriarMateria: { nome: 'Redação', icone: 'globe', cor: 'materia/hum' } });
+  await avisoCom(page, 'Redação criada.').getByRole('button', { name: 'Desfazer' }).click();
+  await expect(pilula(page, 'Redação')).toHaveCount(0);
+});
+
+test('editar pelo teclado: cor e ícone; o foco volta à pílula', async ({ page }) => {
+  await abrirEm(page, 'Matérias e cores');
+  await pilula(page, 'Física').press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Editar matéria' })).toBeVisible();
+  await expect(nomeDaMateria(page)).toHaveValue('Física');
+  await page.keyboard.press('Escape');
+  await expect(janela(page)).toBeHidden();
+  await expect(pilula(page, 'Física')).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await janela(page).getByRole('button', { name: 'Rosa pastel' }).press('Space');
+  await janela(page).getByRole('button', { name: 'Planeta' }).press('Space');
+  await expect(janela(page).getByRole('button', { name: 'Planeta' })).toHaveAttribute('aria-pressed', 'true');
+  await janela(page).getByRole('button', { name: 'Salvar' }).press('Enter');
+  await expect(janela(page)).toBeHidden();
+  await expect(pilula(page, 'Física')).toBeFocused();
+  expect(await daRotina(page)).toEqual([{ EditarMateria: { id: 2, nome: 'Física', icone: 'planet', cor: 'paleta/rosa' } }]);
+});
+
+test('a IA troca o nome com a janela aberta: salvar só a cor não desfaz o que ela fez', async ({ page }) => {
+  await abrirEm(page, 'Matérias e cores');
+  await pilula(page, 'Física').click();
+  await janela(page).getByRole('button', { name: 'Rosa pastel' }).click();
+  await page.evaluate(() => (window as unknown as { __iaRenomeia: () => void }).__iaRenomeia());
+  await expect(nomeDaMateria(page)).toHaveValue('Física da IA');
+  await janela(page).getByRole('button', { name: 'Salvar' }).click();
+  await expect(janela(page)).toBeHidden();
+  expect(await daRotina(page)).toEqual([{ EditarMateria: { id: 2, nome: 'Física da IA', icone: 'atom', cor: 'paleta/rosa' } }]);
+});
+
+const SAI = '12 assuntos saem da fila e 3 blocos por semana ficam livres.';
+const FEITAS = 'As 5 tarefas que você já fez continuam guardadas.';
+const botaoApagar = (page: Page) => janela(page).getByRole('button', { name: 'Apagar matéria' });
+const confirmarApagar = (page: Page) => janela(page).getByRole('button', { name: 'Apagar', exact: true });
+
+test('apagar diz o que sai e o que fica; Cancelar não grava; apagada, o foco vai para o cartão', async ({ page }) => {
+  await abrirEm(page, 'Matérias e cores');
+  await pilula(page, 'Química').press('Enter');
+  await botaoApagar(page).press('Enter');
+  await expect(janela(page)).toContainText('Apagar “Química”?');
+  await expect(janela(page)).toContainText(`${SAI} ${FEITAS}`);
+  await expect(janela(page)).toContainText('Matemática termina 1 semana antes (5 ago)');
+  await expect(janela(page).getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  // a IA cria um assunto na matéria: a janela relê
+  await page.evaluate(() => (window as unknown as { __iaMateria: () => void }).__iaMateria());
+  await expect(janela(page)).toContainText('13 assuntos saem da fila');
+  await page.keyboard.press('Enter');
+  await expect(botaoApagar(page)).toBeFocused();
+  expect(await daRotina(page)).toEqual([]);
+  await page.keyboard.press('Enter');
+  await confirmarApagar(page).press('Enter');
+  await expect(janela(page)).toBeHidden();
+  await expect(pilula(page, 'Química')).toHaveCount(0);
+  await expect(cartao(page, 'Matérias e cores')).toBeFocused();
+  expect(await daRotina(page)).toEqual([{ ApagarMateria: { id: 3 } }]);
+});
+
+test('sem nada feito, a frase das tarefas não aparece', async ({ page }) => {
+  await abrirEm(page, 'Matérias e cores', '?sem-feitas');
+  await pilula(page, 'Química').click();
+  await botaoApagar(page).click();
+  await expect(janela(page)).toContainText(SAI);
+  await expect(janela(page)).not.toContainText('continua');
+});
+
+test('a única matéria não se apaga, e a janela diz por quê', async ({ page }) => {
+  await abrirEm(page, 'Matérias e cores', '?unica');
+  await pilula(page, 'Química').click();
+  await expect(botaoApagar(page)).toBeDisabled();
+  await expect(botaoApagar(page)).toHaveAccessibleDescription('O plano precisa de pelo menos uma matéria.');
+});
+
+test('com o "Ficou de ontem" pendente, apagar espera e leva ao Hoje', async ({ page }) => {
+  await abrirEm(page, 'Matérias e cores', '?recusa=ontem_sem_resposta');
+  await pilula(page, 'Química').click();
+  await botaoApagar(page).click();
+  await expect(janela(page).getByRole('alert')).toHaveText('Primeiro responda o que ficou de ontem.');
+  await expect(confirmarApagar(page)).toBeDisabled();
+  await janela(page).getByRole('button', { name: 'Ir para o Hoje' }).click();
+  await expect(janela(page)).toBeHidden();
+  await expect(page.getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('pedir de novo o efeito de apagar limpa o de antes: "Apagar" só liga com a resposta nova', async ({ page }) => {
+  await abrirEm(page, 'Matérias e cores', '?lento-efeito');
+  await pilula(page, 'Química').click();
+  await botaoApagar(page).click();
+  await expect(confirmarApagar(page)).toBeEnabled();
+  await janela(page).getByRole('button', { name: 'Cancelar' }).click();
+  await botaoApagar(page).click();
+  await expect(confirmarApagar(page)).toBeDisabled({ timeout: 500 });
+  await expect(confirmarApagar(page)).toBeEnabled();
+  // a IA grava: outra `versao`, outro pedido
+  await page.evaluate(() => (window as unknown as { __iaMateria: () => void }).__iaMateria());
+  await expect(confirmarApagar(page)).toBeDisabled({ timeout: 1200 });
+  await expect(janela(page)).toContainText('13 assuntos saem da fila');
+  await expect(confirmarApagar(page)).toBeEnabled();
+});
+
+test('"Apagar matéria" de novo depois de Cancelar: "Apagar" não pisca ligado', async ({ page }) => {
+  await abrirEm(page, 'Matérias e cores', '?lento-efeito');
+  await pilula(page, 'Química').click();
+  await botaoApagar(page).click();
+  await expect(confirmarApagar(page)).toBeEnabled();
+  await janela(page).getByRole('button', { name: 'Cancelar' }).click();
+  await page.evaluate(() => {
+    const w = window as unknown as { __piscou: boolean };
+    w.__piscou = false;
+    // ganhou `disabled` sem ter antes: entrou na tela ligado
+    new MutationObserver((ms) => ms.forEach((m) => (w.__piscou ||= m.oldValue === null && m.target.textContent === 'Apagar'))).observe(document.body, { subtree: true, attributeFilter: ['disabled'], attributeOldValue: true });
+  });
+  await botaoApagar(page).click();
+  await expect(confirmarApagar(page)).toBeDisabled();
+  expect(await page.evaluate(() => (window as unknown as { __piscou: boolean }).__piscou)).toBe(false);
+});
+
+/** À vista de verdade: no centro dele, o que está por cima é ele (e não o rodapé fixo). */
+const aVista = (alvo: Locator) =>
+  expect
+    .poll(() =>
+      alvo.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }),
+    )
+    .toBe(true);
+for (const altura of [720, 768])
+  test(`em 1280 × ${altura} a recusa da janela de matéria fica à vista`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: altura });
+    await abrirEm(page, 'Matérias e cores');
+    await maisMateria(page).click();
+    await nomeDaMateria(page).fill('física');
+    await janela(page).getByRole('group', { name: 'Cor' }).getByRole('button').last().click(); // rola a janela
+    await janela(page).getByRole('button', { name: 'Criar matéria' }).click();
+    await expect(nomeDaMateria(page)).toBeFocused();
+    await expect(nomeDaMateria(page)).toBeInViewport();
+    await expect(nomeDaMateria(page)).toHaveAttribute('aria-invalid', 'true');
+    await aVista(janela(page).getByRole('alert'));
+
+    await abrirEm(page, 'Matérias e cores', '?recusa=io');
+    await pilula(page, 'Física').click();
+    await janela(page).getByRole('button', { name: 'Salvar' }).click();
+    await aVista(janela(page).getByRole('alert'));
+
+    await abrirEm(page, 'Matérias e cores', '?unica');
+    await pilula(page, 'Química').click();
+    await expect(botaoApagar(page)).toBeDisabled();
+    await aVista(janela(page).getByText('O plano precisa de pelo menos uma matéria.'));
+  });
+
+test('a falha da sugestão de ícone e cor some ao trocar de seção', async ({ page }) => {
+  await abrirEm(page, 'Matérias e cores', '?sem-sugestao');
+  await maisMateria(page).click();
+  await expect(avisoDaPagina(page)).toContainText('Não deu para sugerir ícone e cor');
+  await irPara(page, 'Histórico');
+  await expect(avisoDaPagina(page)).toHaveCount(0);
+});
+
+test('salvar a matéria sem mudar nada só fecha: sem erro e sem linha no Histórico', async ({ page }) => {
+  await abrirEm(page, 'Matérias e cores');
+  await pilula(page, 'Física').click();
+  await janela(page).getByRole('button', { name: 'Salvar' }).click();
+  await expect(janela(page)).toBeHidden();
+  await irPara(page, 'Histórico');
+  await expect(historico(page)).toContainText('Tudo pode ser desfeito.');
+  await expect(linhasDoHistorico(page)).toHaveCount(0);
+});
+
+test('a busca "música" deixa só o ícone de notas', async ({ page }) => {
+  await abrirEm(page, 'Matérias e cores');
+  await maisMateria(page).click();
+  const icones = janela(page).getByRole('group', { name: 'Ícone' }).getByRole('button');
+  await expect(icones).toHaveCount(48);
+  const busca = janela(page).getByRole('textbox', { name: 'Buscar ícone' });
+  await busca.fill('música');
+  await expect(icones).toHaveCount(1);
+  await expect(icones).toHaveAccessibleName('Música');
+  await busca.fill('MUSICA');
+  await expect(icones).toHaveCount(1);
+  await busca.press('Enter'); // a busca não cria a matéria
+  await expect(janela(page)).toBeVisible();
+  await busca.fill('xyz');
+  await expect(janela(page)).toContainText('Nenhum ícone com esse nome.');
+});
+
+test('o texto sobre as 19 cores passa no contraste AA', async ({ page }) => {
+  await abrirEm(page, 'Matérias e cores');
+  await maisMateria(page).click();
+  await nomeDaMateria(page).fill('Redação');
+  const amostras = janela(page).getByRole('group', { name: 'Cor' }).getByRole('button');
+  await expect(amostras).toHaveCount(19);
+  const previa = janela(page).getByTestId('previa').locator('.mantine-Badge-root');
+  const fundos = new Set<string>();
+  for (const amostra of await amostras.all()) {
+    await amostra.click();
+    const { razao, fundo } = await previa.evaluate((el) => {
+      const s = getComputedStyle(el);
+      const luz = (cor: string) => {
+        const [r, g, b] = (cor.match(/\d+/g) ?? []).slice(0, 3).map((v) => {
+          const c = Number(v) / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const [a, b] = [luz(s.color), luz(s.backgroundColor)].sort((x, y) => y - x);
+      return { razao: (a + 0.05) / (b + 0.05), fundo: s.backgroundColor };
+    });
+    fundos.add(fundo);
+    expect(razao, await amostra.getAttribute('aria-label') ?? '').toBeGreaterThanOrEqual(4.5);
+  }
+  expect(fundos.size).toBeGreaterThanOrEqual(18); // o roxo de matéria e o violeta pastel são parecidos, não iguais
+});
+
+// Plano 6, tarefa 7: a Grade semanal. O falso: segunda a sexta com matéria, sábado de simulado, domingo livre.
+const grade = (page: Page) => cartao(page, 'Grade semanal');
+const tabela = (page: Page) => grade(page).getByRole('table', { name: 'Grade semanal' });
+const celula = (page: Page, nome: string) => tabela(page).getByRole('button', { name: new RegExp(`^${nome}:`) });
+// o nome do menu é o da célula que o abriu (`aria-labelledby` do Popover), como na Semana
+const menu = (page: Page, nome = 'Terça, Tarde') => page.getByRole('dialog', { name: new RegExp(`^${nome}:`) });
+const escolher = (page: Page, nome: string) => menu(page).getByRole('button', { name: nome }).click();
+const trocar = (page: Page) => menu(page).getByRole('button', { name: 'Trocar' });
+const abrirGrade = (page: Page, consulta = '') => abrirEm(page, 'Grade semanal', consulta);
+
+test('a grade é uma tabela com os dias nas colunas e os blocos nas linhas', async ({ page }) => {
+  await abrirGrade(page);
+  await expect(tabela(page).getByRole('columnheader')).toHaveText(['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']);
+  await expect(tabela(page).getByRole('columnheader', { name: 'Terça' })).toBeVisible();
+  await expect(tabela(page).getByRole('rowheader')).toHaveText(['Manhã', 'Tarde', 'Noite']);
+  await expect(celula(page, 'Terça, Tarde')).toHaveAccessibleName('Terça, Tarde: Química');
+  await expect(celula(page, 'Segunda, Noite')).toHaveText('Treino');
+  await expect(celula(page, 'Quarta, Tarde')).toHaveText('Revisão');
+  await expect(celula(page, 'Sábado, Manhã')).toHaveText('Simulado');
+  await expect(celula(page, 'Sexta, Noite')).toHaveText('—');
+  await expect(celula(page, 'Sexta, Noite')).toHaveAccessibleName('Sexta, Noite: Livre');
+  await expect(grade(page)).toContainText('As trocas que têm fim (“Só esta semana” e “Até o fim da fase”) não aparecem aqui.');
+});
+
+test('na grade, Física na terça à tarde pede confirmação; só "Trocar" grava, com aviso e Desfazer', async ({ page }) => {
+  await abrirGrade(page);
+  await celula(page, 'Terça, Tarde').click();
+  await expect(menu(page)).toContainText('Vale toda semana. Para mudar só uma semana, use a tela Semana.');
+  await expect(menu(page).getByRole('button', { name: 'Química', pressed: true })).toBeVisible();
+  await expect(menu(page).getByRole('button', { name: /atividade fixa$/i })).toHaveCount(2); // o Treino e o "+ atividade fixa"
+  await escolher(page, 'Física');
+  await expect(menu(page)).toContainText('Terça · Tarde: Química → Física');
+  await expect(menu(page)).toContainText('Vale toda semana, a partir de ter 12 jan.');
+  await expect(menu(page)).toContainText('Química termina 1 semana depois (19 ago)');
+  await expect(menu(page)).toContainText('Física termina 1 semana antes (26 jun)');
+  await expect(menu(page)).toContainText('O plano termina em 19 ago, em vez de 12 ago.');
+  await expect(menu(page)).not.toContainText('como você trocou');
+  await expect(menu(page).getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  expect(await daRotina(page)).toEqual([]);
+  await trocar(page).click();
+  await expect(menu(page)).toBeHidden();
+  await expect(celula(page, 'Terça, Tarde')).toHaveAccessibleName('Terça, Tarde: Física');
+  await expect(celula(page, 'Terça, Tarde')).toBeFocused();
+  expect(await daRotina(page)).toEqual([{ Grade: { celulas: [{ dia: 2, bloco: 1 }], conteudo: { Materia: 2 } } }]);
+  await avisoCom(page, 'Terça à tarde virou Física, toda semana').getByRole('button', { name: 'Desfazer' }).click();
+  await expect(celula(page, 'Terça, Tarde')).toHaveAccessibleName('Terça, Tarde: Química');
+});
+
+test('a confirmação da grade avisa a troca do Calendário que continua', async ({ page }) => {
+  await abrirGrade(page, '?continua');
+  await celula(page, 'Terça, Tarde').click();
+  await escolher(page, 'Física');
+  await expect(menu(page)).toContainText('Em ter 19 jan continua Biologia, como você trocou no Calendário.');
+});
+
+test('o menu da grade pelo teclado: Enter abre, Esc fecha, o foco volta à célula; Cancelar não grava', async ({ page }) => {
+  await abrirGrade(page);
+  const alvo = celula(page, 'Terça, Tarde');
+  await alvo.press('Enter');
+  await expect(menu(page).locator(':focus')).toBeVisible(); // o Esc só vale com o foco no menu
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toBeHidden();
+  await expect(alvo).toBeFocused();
+  await page.keyboard.press('Space');
+  await menu(page).getByRole('button', { name: 'Revisão' }).press('Enter');
+  await expect(menu(page)).toContainText('Terça · Tarde: Química → Revisão');
+  await expect(menu(page).getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu(page)).toBeHidden();
+  await expect(alvo).toBeFocused();
+  await page.keyboard.press('Enter');
+  await menu(page).getByRole('button', { name: /^Treino/ }).press('Enter');
+  await expect(menu(page)).toContainText('Terça · Tarde: Química → Treino');
+  await expect(menu(page).getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toBeHidden();
+  await expect(alvo).toBeFocused();
+  expect(await daRotina(page)).toEqual([]);
+});
+
+test('na grade, escolher o que a célula já tem só fecha o menu', async ({ page }) => {
+  await abrirGrade(page);
+  await celula(page, 'Terça, Tarde').click();
+  await escolher(page, 'Química');
+  await expect(menu(page)).toBeHidden();
+  await expect(celula(page, 'Terça, Tarde')).toBeFocused();
+  expect(await chamadas(page, 'efeito_na_rotina')).toEqual([]);
+  expect(await daRotina(page)).toEqual([]);
+  await expect(grade(page)).not.toContainText('Não há mais um dia');
+});
+
+test('a mudança da grade que não valeria em dia nenhum fecha o menu e diz', async ({ page }) => {
+  await abrirGrade(page, '?recusa=lote_vazio');
+  await celula(page, 'Terça, Tarde').click();
+  await escolher(page, 'Física');
+  await expect(menu(page)).toBeHidden();
+  await expect(grade(page)).toContainText('Não há mais um dia em que essa mudança valeria.');
+  await expect(celula(page, 'Terça, Tarde')).toBeFocused();
+});
+
+test('com o "Ficou de ontem" pendente, a grade espera e leva ao Hoje', async ({ page }) => {
+  await abrirGrade(page, '?recusa=ontem_sem_resposta');
+  await celula(page, 'Terça, Tarde').click();
+  await escolher(page, 'Física');
+  await expect(menu(page).getByRole('alert')).toHaveText('Primeiro responda o que ficou de ontem.');
+  await expect(trocar(page)).toBeDisabled();
+  await menu(page).getByRole('button', { name: 'Ir para o Hoje' }).click();
+  await expect(page.getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('o "+" do menu da grade cria a matéria e volta à confirmação da célula com ela', async ({ page }) => {
+  await abrirGrade(page);
+  const alvo = celula(page, 'Terça, Tarde');
+  await alvo.click();
+  await menu(page).getByRole('button', { name: '+ matéria' }).click();
+  const nova = page.getByRole('dialog', { name: 'Nova matéria' });
+  await expect(nomeDaMateria(page)).toBeFocused();
+  await page.keyboard.press('Escape'); // desistir devolve o foco à célula
+  await expect(nova).toBeHidden();
+  await expect(alvo).toBeFocused();
+  await expect(menu(page)).toBeHidden();
+
+  await alvo.press('Enter');
+  await menu(page).getByRole('button', { name: '+ matéria' }).press('Enter');
+  await nomeDaMateria(page).fill('Redação');
+  await page.keyboard.press('Enter');
+  await expect(nova).toBeHidden();
+  await expect(menu(page)).toContainText('Terça · Tarde: Química → Redação');
+  await expect(menu(page).getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  await trocar(page).click();
+  await expect(alvo).toHaveAccessibleName('Terça, Tarde: Redação');
+  await expect(alvo).toBeFocused();
+  expect((await daRotina(page)).map((m) => Object.keys(m as object)[0])).toEqual(['CriarMateria', 'Grade']);
+});
+
+test('dia livre e célula sem data não abrem, e a grade diz por quê', async ({ page }) => {
+  await abrirGrade(page, '?sem-data');
+  for (const [antes, nome, motivo] of [['Sábado, Manhã', 'Domingo, Manhã', 'Dia livre'], ['Sexta, Noite', 'Sábado, Noite', 'Não há mais dias de conteúdo para este bloco.']]) {
+    const alvo = celula(page, nome);
+    await expect(alvo).toHaveAttribute('aria-disabled', 'true');
+    await expect(alvo).toHaveAccessibleDescription(motivo);
+    // a dica só abre com o foco de teclado
+    await celula(page, antes).focus();
+    await page.keyboard.press('Tab');
+    await expect(alvo).toBeFocused();
+    await expect(page.getByRole('tooltip').filter({ hasText: motivo })).toBeVisible(); // a dica anterior ainda pode estar saindo
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  await expect(grade(page)).not.toContainText('a grade não muda mais');
+});
+
+test('na reta final, nenhuma célula abre e a grade diz que não muda mais', async ({ page }) => {
+  await abrirGrade(page, '?reta');
+  await expect(grade(page)).toContainText('Não há mais dias de conteúdo: a grade não muda mais.');
+  await expect(grade(page)).not.toContainText('Clique numa célula');
+  await expect(tabela(page).getByRole('button', { disabled: false })).toHaveCount(0);
+});
+
+const quando = (page: Page) => grade(page).getByRole('group', { name: 'Quando termina' });
+
+test('"Quando termina" antes da reta final', async ({ page }) => {
+  await abrirGrade(page);
+  await expect(quando(page)).toContainText('Assuntos até 31 ago (véspera da reta final) · No ritmo atual, termina em 12 ago, 19 dias antes');
+  await expect(quando(page)).toContainText('Matemática 12 ago · Física 3 jul · Química 20 jul');
+  await expect(quando(page).locator('[data-vermelha]')).toHaveCount(0);
+});
+
+test('"Quando termina" depois: a data em vermelho, com ícone, e quem passa', async ({ page }) => {
+  await abrirGrade(page, '?fim=passa');
+  await expect(quando(page)).toContainText('No ritmo atual, termina em 8 set, 8 dias depois. Passa: Química.');
+  const vermelhas = quando(page).locator('[data-vermelha]');
+  await expect(vermelhas).toHaveText(['8 set', '8 set']);
+  await expect(vermelhas.first().locator('svg')).toHaveCount(1);
+});
+
+test('"Quando termina" sem terminar, sem assuntos e sem reta final', async ({ page }) => {
+  await abrirGrade(page, '?fim=nao');
+  await expect(quando(page)).toContainText('Química não termina: faltam blocos na grade.');
+  await expect(quando(page)).toContainText('Matemática 12 ago · Física 3 jul');
+  await expect(quando(page)).not.toContainText('No ritmo atual');
+  await abrirGrade(page, '?fim=vazio');
+  await expect(quando(page)).toContainText('Matemática sem assuntos · Física sem assuntos · Química sem assuntos');
+  await expect(quando(page)).not.toContainText('No ritmo atual');
+  await abrirGrade(page, '?fim=limite');
+  await expect(quando(page)).toContainText('Assuntos até 7 nov (data limite) · No ritmo atual, termina em 12 ago, 87 dias antes');
+});
+
+for (const [largura, altura] of [[1280, 720], [1024, 720]]) {
+  test(`em ${largura} × ${altura} a grade não vaza do cartão`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: altura });
+    await abrirGrade(page, '?nomelongo');
+    await expect(tabela(page)).toBeVisible();
+    const vazam = await grade(page).evaluate((cartao) => {
+      const limite = cartao.getBoundingClientRect();
+      return [...cartao.querySelectorAll('table, table *, p, [role="group"]')].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && (r.left < limite.left - 1 || r.right > limite.right + 1);
+      }).length;
+    });
+    expect(vazam).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(largura);
+  });
+}
+
+// Correções da tarefa 7, rodada 1
+type Gancho = { __iaCelula: (dia: number, bloco: number, conteudo: unknown, quieta?: boolean) => void; __iaFecha: (dia: number, bloco: number) => void; __iaApaga: (id: number) => void };
+const iaCelula = (page: Page, conteudo: unknown, quieta = false, dia = 2, bloco = 1) =>
+  page.evaluate(([d, b, c, q]) => (window as unknown as Gancho).__iaCelula(d as number, b as number, c, q as boolean), [dia, bloco, conteudo, quieta] as const);
+const iaFecha = (page: Page) => page.evaluate(() => (window as unknown as Gancho).__iaFecha(2, 1));
+const iaApaga = (page: Page, id: number) => page.evaluate((i) => (window as unknown as Gancho).__iaApaga(i), id);
+const recado = (page: Page, frase: string) => grade(page).getByRole('status').filter({ hasText: frase });
+async function pedirFisica(page: Page, consulta = '') {
+  await abrirGrade(page, consulta);
+  await celula(page, 'Terça, Tarde').click();
+  await escolher(page, 'Física');
+}
+
+test('a rotina muda com a confirmação da grade aberta: o efeito é outro, e "Trocar" espera por ele', async ({ page }) => {
+  await pedirFisica(page, '?lento-efeito');
+  await expect(menu(page)).toContainText('Química termina');
+  await iaCelula(page, { Materia: 1 });
+  await expect(menu(page)).toContainText('Terça · Tarde: Matemática → Física');
+  // o efeito velho some, e o botão não liga até o novo
+  await expect(menu(page)).not.toContainText('Química termina');
+  await expect(trocar(page)).toBeDisabled();
+  await expect(menu(page)).toContainText('Matemática termina');
+  await expect(trocar(page)).toBeEnabled();
+});
+
+test('a matéria escolhida na grade some: a confirmação fecha e o cartão diz', async ({ page }) => {
+  await pedirFisica(page);
+  await expect(trocar(page)).toBeEnabled();
+  await iaApaga(page, 2);
+  await expect(menu(page)).toBeHidden();
+  await expect(recado(page, 'Essa matéria não existe mais.')).toBeVisible();
+  expect(await daRotina(page)).toEqual([]);
+});
+
+test('criada pelo "+" sem a releitura, a matéria não vira "Química → " vazio', async ({ page }) => {
+  await abrirGrade(page, '?releitura-falha');
+  await celula(page, 'Terça, Tarde').click();
+  await menu(page).getByRole('button', { name: '+ matéria' }).click();
+  await nomeDaMateria(page).fill('Redação');
+  await page.keyboard.press('Enter');
+  await expect(recado(page, 'Essa matéria não existe mais.')).toBeVisible();
+  await expect(menu(page)).toBeHidden();
+  await expect(celula(page, 'Terça, Tarde')).toBeFocused();
+});
+
+test('a célula deixa de abrir com o menu aberto: fecha, o foco fica nela e o menu não volta', async ({ page }) => {
+  await pedirFisica(page);
+  await expect(trocar(page)).toBeEnabled();
+  await iaFecha(page);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(celula(page, 'Terça, Tarde')).toHaveAttribute('aria-disabled', 'true');
+  await expect(celula(page, 'Terça, Tarde')).toBeFocused();
+  await iaFecha(page); // volta a abrir
+  await expect(celula(page, 'Terça, Tarde')).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('a célula deixa de abrir com "Nova matéria" aberta: a matéria fica, sem confirmação, mesmo se a célula voltar', async ({ page }) => {
+  await abrirGrade(page);
+  await celula(page, 'Terça, Tarde').click();
+  await menu(page).getByRole('button', { name: '+ matéria' }).click();
+  await expect(nomeDaMateria(page)).toBeFocused();
+  await iaFecha(page);
+  await expect(page.locator('[data-celula="2:1"]')).toHaveAttribute('aria-disabled', 'true'); // atrás da janela
+  await nomeDaMateria(page).fill('Redação');
+  await page.keyboard.press('Enter');
+  await expect(pilula(page, 'Redação')).toBeVisible();
+  await expect(celula(page, 'Terça, Tarde')).toBeFocused();
+  await iaFecha(page);
+  await expect(celula(page, 'Terça, Tarde')).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+for (const [quando, consulta] of [['no efeito', ''], ['ao trocar', '?falha-gravar=lote_vazio']]) {
+  test(`lote_vazio ${quando} com a célula já trocada por outro: relê e só fecha`, async ({ page }) => {
+    await abrirGrade(page, consulta);
+    await celula(page, 'Terça, Tarde').click();
+    if (consulta) {
+      await escolher(page, 'Física');
+      await expect(trocar(page)).toBeEnabled();
+      await iaCelula(page, { Materia: 2 }, true);
+      await trocar(page).click();
+    } else {
+      await iaCelula(page, { Materia: 2 }, true);
+      await escolher(page, 'Física');
+    }
+    await expect(menu(page)).toBeHidden();
+    await expect(celula(page, 'Terça, Tarde')).toHaveAccessibleName('Terça, Tarde: Física');
+    await page.waitForTimeout(300);
+    await expect(grade(page)).not.toContainText('Não há mais um dia');
+  });
+}
+
+test('a recusa que pede ação fora dali desliga "Trocar" até chegar um efeito novo', async ({ page }) => {
+  await pedirFisica(page, '?falha-gravar=ontem_sem_resposta');
+  await trocar(page).click();
+  await expect(menu(page).getByRole('alert')).toHaveText('Primeiro responda o que ficou de ontem.');
+  await expect(trocar(page)).toBeDisabled();
+  await page.waitForTimeout(700); // nada mudou: a recusa continua
+  await expect(menu(page).getByRole('alert')).toBeVisible();
+  await iaCelula(page, { Materia: 1 }, false, 1, 1);
+  await expect(menu(page).getByRole('alert')).toHaveCount(0);
+  await expect(trocar(page)).toBeEnabled();
+});
+
+test('depois de uma falha do banco, "Trocar" tenta de novo', async ({ page }) => {
+  await pedirFisica(page);
+  await expect(trocar(page)).toBeEnabled();
+  await falhar(page, 'mudar_rotina');
+  await trocar(page).click();
+  await expect(menu(page).getByRole('alert')).toHaveText('Não deu para gravar. Tente de novo.');
+  await expect(trocar(page)).toBeEnabled();
+  await falhar(page, 'mudar_rotina', false);
+  await trocar(page).click();
+  await expect(menu(page)).toBeHidden();
+  expect(await daRotina(page)).toHaveLength(2);
+});
+
+test('dois "Trocar" seguidos gravam uma vez; gravando, "Cancelar" fica desligado', async ({ page }) => {
+  await pedirFisica(page, '?lento-gravar');
+  await expect(trocar(page)).toBeEnabled();
+  await trocar(page).evaluate((b: HTMLButtonElement) => (b.click(), b.click()));
+  const cancelar = menu(page).getByRole('button', { name: 'Cancelar' });
+  await expect(cancelar).toHaveAttribute('data-disabled', 'true');
+  await expect(cancelar).toBeDisabled();
+  await expect(menu(page)).toBeHidden();
+  expect(await daRotina(page)).toHaveLength(1);
+});
+
+test('trocada a seção durante a gravação da grade, a falha aparece no aviso da página', async ({ page }) => {
+  await pedirFisica(page, '?lento-gravar&falha-gravar=io');
+  await trocar(page).click();
+  await irPara(page, 'Cursos e filas');
+  await expect(page.getByText('Não deu para gravar. Tente de novo.')).toBeVisible();
+  await irPara(page, 'Perfil');
+  await expect(page.getByText('Não deu para gravar. Tente de novo.')).toHaveCount(0);
+});
+
+for (const nome of ['Livre', 'Simulado', 'Revisão']) {
+  test(`o clique duplo em "${nome}" deixa a confirmação da grade aberta`, async ({ page }) => {
+    await abrirGrade(page);
+    await celula(page, 'Terça, Tarde').click();
+    await menu(page).getByRole('button', { name: new RegExp(`^${nome}`) }).dblclick();
+    await page.waitForTimeout(300);
+    await expect(menu(page)).toContainText(`Terça · Tarde: Química → ${nome}`);
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    expect(await daRotina(page)).toEqual([]);
+  });
+}
+
+test('com matéria que não termina, a confirmação não diz quando o plano termina', async ({ page }) => {
+  await pedirFisica(page, '?fim=nao');
+  await expect(menu(page)).toContainText('Química termina');
+  await expect(menu(page)).not.toContainText('O plano termina');
+});
+
+test('"Quando termina" com quem passa e quem não termina, com dois que passam e no último dia', async ({ page }) => {
+  await abrirGrade(page, '?fim=nao-passa');
+  await expect(quando(page)).toContainText('(véspera da reta final) · Passa: Física.');
+  await expect(quando(page)).not.toContainText('No ritmo atual');
+  await abrirGrade(page, '?fim=passam');
+  await expect(quando(page)).toContainText('termina em 8 set, 8 dias depois. Passam: Química e Física.');
+  await abrirGrade(page, '?fim=ultimo');
+  await expect(quando(page)).toContainText('No ritmo atual, termina em 31 ago, no último dia');
+});
+
+test('em outro ano, as datas da grade levam o ano', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 24, 9));
+  await pedirFisica(page);
+  await expect(menu(page)).toContainText('Vale toda semana, a partir de ter 12 jan 2027.');
+  await expect(menu(page)).toContainText('O plano termina em 19 ago 2027, em vez de 12 ago 2027.');
+  await expect(quando(page)).toContainText('Assuntos até 31 ago 2027');
+});
+
+test('"Cancelar" e "Trocar" da grade são descritos pela troca e por quando vale', async ({ page }) => {
+  await pedirFisica(page);
+  for (const botao of [menu(page).getByRole('button', { name: 'Cancelar' }), trocar(page)]) {
+    await expect(botao).toHaveAccessibleDescription('Terça · Tarde: Química → Física Vale toda semana, a partir de ter 12 jan.');
+  }
+});
+
+const cortados = (page: Page) =>
+  tabela(page)
+    .locator('tbody td, tbody th')
+    .evaluateAll((celulas) => celulas.flatMap((td) => [...td.querySelectorAll('*')].filter((e) => e instanceof HTMLElement && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)).map((e) => e.textContent)));
+const colunas = (page: Page) => tabela(page).getByRole('columnheader').evaluateAll((ths) => ths.map((th) => Math.round(th.getBoundingClientRect().x)));
+
+test('em 1440 × 900 nenhum nome da grade é cortado, e abrir o menu não mexe nas colunas', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await abrirGrade(page);
+  await page.evaluate(() => document.fonts.ready);
+  expect(await cortados(page)).toEqual([]);
+  const antes = await colunas(page);
+  await celula(page, 'Terça, Tarde').click();
+  await expect(menu(page)).toBeVisible();
+  expect(await colunas(page)).toEqual(antes);
+  await escolher(page, 'Física');
+  await expect(trocar(page)).toBeEnabled();
+  expect(await colunas(page)).toEqual(antes);
+});
+
+for (const [largura, altura] of [[1280, 720], [1024, 720]]) {
+  test(`em ${largura} × ${altura} o menu da grade cabe inteiro na janela`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: altura });
+    await abrirGrade(page, '?continua');
+    const dentro = async () => {
+      const caixa = await page.getByRole('dialog').boundingBox();
+      return !!caixa && caixa.x >= 0 && caixa.y >= 0 && caixa.x + caixa.width <= largura && caixa.y + caixa.height <= altura;
+    };
+    for (const nome of ['Terça, Manhã', 'Sábado, Noite']) {
+      await celula(page, nome).click();
+      await expect.poll(dentro).toBe(true);
+      await page.getByRole('dialog').getByRole('button', { name: 'Física' }).click();
+      await expect(page.getByRole('dialog').getByRole('button', { name: 'Trocar' })).toBeEnabled();
+      await expect.poll(dentro).toBe(true);
+      await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+  });
+}
+
+test('sem fila, a tela relê a cada meio segundo e a confirmação da grade não pisca', async ({ page }) => {
+  await pedirFisica(page, '?sem-fila&falha-gravar=io');
+  await expect(trocar(page)).toBeEnabled();
+  const piscou = await trocar(page).evaluate(
+    (b) =>
+      new Promise<boolean>((responder) => {
+        let desligou = false;
+        new MutationObserver(() => (desligou ||= b.hasAttribute('data-disabled'))).observe(b, { attributes: true });
+        setTimeout(() => responder(desligou), 1600);
+      }),
+  );
+  expect(piscou).toBe(false);
+  await trocar(page).click();
+  await page.waitForTimeout(1200);
+  await expect(menu(page).getByRole('alert')).toBeVisible(); // a recusa não some sozinha
+});
+
+// Correções da tarefa 7, rodada 2
+/** Um clique só, contado pelo navegador como o segundo de um duplo. */
+async function segundoClique(page: Page, alvo: ReturnType<typeof trocar>) {
+  const caixa = await alvo.boundingBox();
+  if (!caixa) throw new Error('o alvo não está à vista');
+  await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+}
+
+test('passada a troca das opções pela confirmação, um clique contado como segundo vale', async ({ page }) => {
+  await pedirFisica(page);
+  await expect(trocar(page)).toBeEnabled();
+  await page.waitForTimeout(700);
+  await segundoClique(page, trocar(page));
+  await expect(menu(page)).toBeHidden();
+  expect(await daRotina(page)).toHaveLength(1);
+});
+
+test('um clique novo na confirmação não faz o seguinte ser engolido', async ({ page }) => {
+  await pedirFisica(page);
+  await expect(trocar(page)).toBeEnabled();
+  await menu(page).getByText(/^Vale toda semana/).click(); // logo em seguida à escolha
+  await segundoClique(page, trocar(page));
+  await expect(menu(page)).toBeHidden();
+  expect(await daRotina(page)).toHaveLength(1);
+});
+
+test('o duplo clique seleciona o texto da confirmação', async ({ page }) => {
+  await pedirFisica(page);
+  await expect(trocar(page)).toBeEnabled();
+  await menu(page).getByText(/^Vale toda semana/).dblclick();
+  expect(await page.evaluate(() => window.getSelection()?.toString().trim())).not.toBe('');
+});
+
+test('a célula deixa de abrir durante a gravação que falha: a frase vai para o aviso da página', async ({ page }) => {
+  await pedirFisica(page, '?lento-gravar&falha-gravar=io');
+  await trocar(page).click();
+  await iaFecha(page);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('Não deu para gravar. Tente de novo.')).toBeVisible();
+});
+
+test('o erro novo do efeito não fica atrás de uma recusa antiga', async ({ page }) => {
+  await pedirFisica(page);
+  await expect(trocar(page)).toBeEnabled();
+  await falhar(page, 'mudar_rotina');
+  await trocar(page).click();
+  await expect(menu(page).getByRole('alert')).toHaveText('Não deu para gravar. Tente de novo.');
+  await falhar(page, 'efeito_na_rotina');
+  await iaCelula(page, { Materia: 1 }, false, 1, 1);
+  await expect(menu(page).getByRole('alert')).toHaveText('Não deu para calcular o efeito.');
+});
+
+test('os nomes cortados da grade têm a altura de uma linha fixada', async ({ page }) => {
+  await abrirGrade(page);
+  const soltos = await tabela(page)
+    .locator('tbody th > span, .mantine-Badge-label, [data-tipo] > span')
+    .evaluateAll((es) => es.map((e) => getComputedStyle(e)).filter((e) => e.lineHeight === 'normal' || e.maxHeight !== e.lineHeight).length);
+  expect(soltos).toBe(0);
+  expect(await tabela(page).locator('[data-tipo]').first().evaluate((e) => getComputedStyle(e).overflow)).toBe('hidden');
+});
+
+test('aberta outra célula durante a releitura, o recado da anterior não aparece', async ({ page }) => {
+  await abrirGrade(page, '?recusa=lote_vazio&lenta-releitura');
+  await page.evaluate(() => (window as unknown as { __iaMateria: () => void }).__iaMateria()); // com um lote, a releitura demora
+  await page.waitForTimeout(2500);
+  await celula(page, 'Terça, Tarde').click();
+  await escolher(page, 'Física');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await celula(page, 'Quarta, Manhã').click();
+  await expect(menu(page, 'Quarta, Manhã')).toBeVisible();
+  await page.waitForTimeout(2500);
+  await expect(grade(page)).not.toContainText('Não há mais um dia');
+});
+
+// Plano 6, tarefa 8: "Nova atividade fixa" e as portas do Calendário.
+const botaoFixa = (page: Page) => grade(page).getByRole('button', { name: 'Atividade fixa', exact: true });
+const fixa = (page: Page) => page.getByRole('dialog', { name: 'Nova atividade fixa' });
+const nomeDaFixa = (page: Page) => fixa(page).getByRole('textbox', { name: 'Nome' });
+const diasDaFixa = (page: Page) => fixa(page).getByRole('group', { name: 'Dias' }).getByRole('button');
+const diaDaFixa = (page: Page, nome: string) => fixa(page).getByRole('group', { name: 'Dias' }).getByRole('button', { name: nome });
+const blocoDaFixa = (page: Page, nome: string) => fixa(page).getByRole('group', { name: 'Bloco' }).getByRole('button', { name: nome });
+const criar = (page: Page) => fixa(page).getByRole('button', { name: 'Criar atividade' });
+const marcados = (page: Page) => fixa(page).getByRole('group', { name: 'Dias' }).locator('[aria-pressed="true"]');
+const pelaCelula = async (page: Page, nome: string) => {
+  await celula(page, nome).click();
+  await menu(page, nome).getByRole('button', { name: '+ atividade fixa' }).click();
+  await expect(nomeDaFixa(page)).toBeFocused();
+};
+async function preencher(page: Page, consulta = '', nome = 'Natação', dias = ['Segunda', 'Quarta', 'Sexta']) {
+  await abrirGrade(page, consulta);
+  await botaoFixa(page).click();
+  await expect(nomeDaFixa(page)).toBeFocused();
+  await nomeDaFixa(page).fill(nome);
+  await blocoDaFixa(page, 'Noite').click();
+  for (const dia of dias) await diaDaFixa(page, dia).click();
+}
+
+test('"+ Atividade fixa" põe "Treino" em seg, qua e sex à noite num lote só, e um Desfazer tira os três', async ({ page }) => {
+  await abrirGrade(page);
+  await iaCelula(page, 'Livre', false, 1, 2); // no falso, a segunda à noite já é Treino
+  await expect(celula(page, 'Segunda, Noite')).toHaveText('—');
+  await botaoFixa(page).click();
+  await expect(nomeDaFixa(page)).toBeFocused();
+  await expect(criar(page)).toBeDisabled();
+  await expect(diasDaFixa(page)).toHaveText(['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']); // domingo não é de estudo
+  await expect(marcados(page)).toHaveCount(0);
+  await nomeDaFixa(page).fill('  Treino ');
+  await blocoDaFixa(page, 'Noite').click();
+  for (const dia of ['Sexta', 'Segunda', 'Quarta']) await diaDaFixa(page, dia).click();
+  // o efeito antes de criar, com as frases da confirmação da célula
+  await expect(fixa(page)).toContainText('Vale toda semana, a partir de seg 11 jan.'); // a noite de hoje não começou
+  await expect(fixa(page)).toContainText('O plano termina em 19 ago, em vez de 12 ago.');
+  await expect(criar(page)).toBeEnabled();
+  expect(await daRotina(page)).toEqual([]);
+  await nomeDaFixa(page).press('Enter');
+  await expect(fixa(page)).toBeHidden();
+  await expect(botaoFixa(page)).toBeFocused();
+  expect(await daRotina(page)).toEqual([{ Grade: { celulas: [{ dia: 1, bloco: 2 }, { dia: 3, bloco: 2 }, { dia: 5, bloco: 2 }], conteudo: { AtividadeFixa: 'Treino' } } }]);
+  for (const dia of ['Segunda', 'Quarta', 'Sexta']) await expect(celula(page, `${dia}, Noite`)).toHaveText('Treino');
+  await expect(avisoCom(page, 'Pôs Treino na grade em 3 dias')).toBeVisible();
+  await irPara(page, 'Histórico');
+  await desfazer(page, 'Pôs Treino na grade em 3 dias').click();
+  await irPara(page, 'Grade semanal');
+  await expect(celula(page, 'Segunda, Noite')).toHaveText('—');
+  await expect(celula(page, 'Quarta, Noite')).not.toHaveText('Treino');
+  await expect(celula(page, 'Sexta, Noite')).toHaveText('—');
+});
+
+test('pelo menu da célula, a atividade fixa vem com o dia e o bloco; fechada, o foco volta à célula', async ({ page }) => {
+  await abrirGrade(page);
+  await pelaCelula(page, 'Terça, Tarde');
+  await expect(marcados(page)).toHaveText(['Ter']);
+  await expect(blocoDaFixa(page, 'Tarde')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(fixa(page)).toBeHidden();
+  await expect(celula(page, 'Terça, Tarde')).toBeFocused();
+  await expect(menu(page)).toBeHidden();
+
+  // pelo teclado, e gravando um dia só: o aviso é o da célula
+  await celula(page, 'Terça, Tarde').press('Enter');
+  await menu(page).getByRole('button', { name: '+ atividade fixa' }).press('Enter');
+  await nomeDaFixa(page).fill('Inglês');
+  await expect(criar(page)).toBeEnabled();
+  await page.keyboard.press('Enter');
+  await expect(fixa(page)).toBeHidden();
+  await expect(celula(page, 'Terça, Tarde')).toHaveText('Inglês');
+  await expect(celula(page, 'Terça, Tarde')).toBeFocused();
+  await expect(avisoCom(page, 'Terça à tarde virou Inglês, toda semana')).toBeVisible();
+});
+
+test('mudando o bloco, o dia que não abre nele sai da escolha e não volta', async ({ page }) => {
+  await abrirGrade(page, '?sem-data'); // o sábado à noite não abre
+  await pelaCelula(page, 'Sábado, Manhã');
+  await diaDaFixa(page, 'Segunda').click();
+  await blocoDaFixa(page, 'Noite').click();
+  await expect(diasDaFixa(page)).toHaveText(['Seg', 'Ter', 'Qua', 'Qui', 'Sex']);
+  await expect(marcados(page)).toHaveText(['Seg']);
+  await blocoDaFixa(page, 'Manhã').click();
+  await expect(marcados(page)).toHaveText(['Seg']);
+});
+
+test('o dia deixa de abrir com a janela aberta: sai da escolha, não volta marcado e o foco não se perde', async ({ page }) => {
+  await preencher(page, '', 'Natação', ['Segunda', 'Terça']);
+  const fecha = () => page.evaluate(() => (window as unknown as Gancho).__iaFecha(2, 2));
+  await diaDaFixa(page, 'Terça').focus();
+  await fecha();
+  await expect(marcados(page)).toHaveText(['Seg']);
+  await expect(diaDaFixa(page, 'Terça')).toHaveCount(0);
+  await expect(nomeDaFixa(page)).toBeFocused();
+  await fecha();
+  await expect(diaDaFixa(page, 'Terça')).toHaveAttribute('aria-pressed', 'false');
+  await expect(criar(page)).toBeEnabled();
+  await criar(page).click();
+  await expect(fixa(page)).toBeHidden();
+  expect(await daRotina(page)).toEqual([{ Grade: { celulas: [{ dia: 1, bloco: 2 }], conteudo: { AtividadeFixa: 'Natação' } } }]);
+});
+
+test('a rotina muda com a janela aberta: o efeito velho some e "Criar" espera o novo', async ({ page }) => {
+  await preencher(page, '?lento-efeito', 'Natação', ['Terça']);
+  await expect(criar(page)).toBeEnabled();
+  await expect(fixa(page)).toContainText('Física termina');
+  await iaCelula(page, { Materia: 1 }, false, 2, 2);
+  await expect(fixa(page)).not.toContainText('Física termina');
+  await expect(criar(page)).toBeDisabled();
+  await nomeDaFixa(page).press('Enter');
+  await expect(fixa(page)).toContainText('Matemática termina');
+  await expect(criar(page)).toBeEnabled();
+  expect(await daRotina(page)).toEqual([]);
+});
+
+test('dois Enters e o clique duplo gravam uma vez; gravando, nada muda na janela', async ({ page }) => {
+  await preencher(page, '?lento-gravar');
+  await expect(criar(page)).toBeEnabled();
+  await criar(page).focus();
+  await criar(page).evaluate((b: HTMLButtonElement) => (b.click(), b.click()));
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(fixa(page).getByRole('button', { name: 'Cancelar' })).toBeDisabled();
+  await expect(criar(page)).toBeDisabled();
+  await expect(criar(page)).toBeFocused();
+  await expect(nomeDaFixa(page)).not.toBeEditable();
+  await diaDaFixa(page, 'Terça').click({ force: true });
+  await expect(marcados(page)).toHaveText(['Seg', 'Qua', 'Sex']);
+  await page.keyboard.press('Escape');
+  await expect(fixa(page)).toBeVisible();
+  await expect(fixa(page)).toBeHidden();
+  expect(await daRotina(page)).toHaveLength(1);
+});
+
+for (const [codigo, consulta, frase] of [
+  ['ontem_sem_resposta', '?recusa=ontem_sem_resposta', 'Primeiro responda o que ficou de ontem.'],
+  ['dia_nao_trocavel', '?falha-gravar=dia_nao_trocavel', 'Um dos dias deixou de ser de estudo: escolha de novo.'],
+  ['lote_vazio', '?falha-gravar=lote_vazio', 'Não há mais um dia em que essa mudança valeria.'],
+  ['io', '?falha-gravar=io', 'Não deu para gravar. Tente de novo.'],
+]) {
+  test(`em 1280 × 720 a recusa ${codigo} da atividade fixa fica à vista, e a janela fica`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await preencher(page, consulta);
+    if (codigo !== 'ontem_sem_resposta') await criar(page).click();
+    const alerta = fixa(page).getByRole('alert');
+    await expect(alerta).toHaveText(frase);
+    await aVista(alerta);
+    await aVista(criar(page));
+    await expect(criar(page)).toBeDisabled();
+    await expect(nomeDaFixa(page)).toHaveValue('Natação');
+    // mudou o que se ia gravar: a recusa sai
+    if (codigo !== 'ontem_sem_resposta') {
+      await diaDaFixa(page, 'Sexta').click();
+      await expect(alerta).toHaveCount(0);
+      await expect(criar(page)).toBeEnabled();
+    } else {
+      await fixa(page).getByRole('button', { name: 'Ir para o Hoje' }).click();
+      await expect(page.getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page');
+    }
+  });
+}
+
+test('o nome recusado diz no campo', async ({ page }) => {
+  await preencher(page, '?falha-gravar=nome_de_atividade_invalido');
+  await criar(page).click();
+  await expect(nomeDaFixa(page)).toHaveAccessibleDescription(/O nome da atividade precisa ter de 1 a 24 caracteres\./);
+  await expect(nomeDaFixa(page)).toHaveAttribute('aria-invalid', 'true');
+  await expect(nomeDaFixa(page)).toBeFocused();
+  await nomeDaFixa(page).fill('Treino');
+  await expect(nomeDaFixa(page)).not.toHaveAttribute('aria-invalid', 'true');
+});
+
+test('a atividade que os dias já têm não grava, e a janela diz; outro dia libera', async ({ page }) => {
+  await preencher(page, '', 'Treino', ['Segunda']);
+  await expect(fixa(page).getByRole('alert')).toHaveText('A grade já tem Treino aí: nada muda.');
+  await expect(criar(page)).toBeDisabled();
+  await diaDaFixa(page, 'Terça').click();
+  await expect(fixa(page).getByRole('alert')).toHaveCount(0);
+  await criar(page).click();
+  await expect(fixa(page)).toBeHidden();
+  await expect(avisoCom(page, 'Terça à noite virou Treino, toda semana')).toBeVisible();
+});
+
+test('na reta final, "+ Atividade fixa" não abre', async ({ page }) => {
+  await abrirGrade(page, '?reta');
+  await expect(botaoFixa(page)).toBeDisabled();
+  await botaoFixa(page).click({ force: true });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+const noCalendario = async (page: Page, consulta = '') => {
+  await page.goto(`/exemplo-configuracao.html${consulta}`);
+  await page.getByRole('link', { name: 'Calendário' }).click();
+  const terca = page.getByRole('region', { name: 'Terça, 12 de janeiro' });
+  await terca.getByRole('button', { name: /^Tarde:/ }).click();
+  return page.getByRole('dialog');
+};
+
+test('no Calendário, "+" abre a Configuração com "Nova matéria"; fechada, o foco fica na página', async ({ page }) => {
+  await (await noCalendario(page)).getByRole('button', { name: '+ matéria' }).click();
+  const nova = page.getByRole('dialog', { name: 'Nova matéria' });
+  await expect(nova).toBeVisible();
+  await expect(nomeDaMateria(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(nova).toBeHidden();
+  await expect(titulo(page)).toBeFocused();
+  await expect(secoes(page).getByRole('button', { name: 'Grade semanal' })).toHaveAttribute('aria-current', 'true');
+  // voltar à Configuração pelo menu não reabre a janela
+  await page.getByRole('link', { name: 'Hoje' }).click();
+  await page.getByRole('link', { name: 'Configuração' }).click();
+  await expect(historico(page)).toContainText('Tudo pode ser desfeito.');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('no Calendário, "+ atividade fixa" abre a Configuração com a janela e o dia e o bloco da célula', async ({ page }) => {
+  await (await noCalendario(page)).getByRole('button', { name: '+ atividade fixa' }).click();
+  await expect(fixa(page)).toBeVisible();
+  await expect(marcados(page)).toHaveText(['Ter']);
+  await expect(blocoDaFixa(page, 'Tarde')).toHaveAttribute('aria-pressed', 'true');
+  await expect(nomeDaFixa(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(fixa(page)).toBeHidden();
+  await expect(titulo(page)).toBeFocused();
+  // a Semana não fica com o menu aberto
+  await page.getByRole('link', { name: 'Calendário' }).click();
+  await expect(page.getByRole('region', { name: 'Terça, 12 de janeiro' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

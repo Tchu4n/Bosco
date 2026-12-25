@@ -85,8 +85,8 @@ test('matéria com nome repetido: o erro aparece na linha repetida e Continuar e
   await abrir(page, 'modelo=DoZero&passo=3');
   for (const nome of ['Física', 'Física']) {
     await page.getByRole('button', { name: 'Matéria', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Nome da matéria' }).fill(nome);
-    await page.getByRole('button', { name: 'Salvar' }).click();
+    await page.getByRole('textbox', { name: 'Nome', exact: true }).fill(nome);
+    await page.getByRole('button', { name: 'Criar matéria' }).click();
   }
   const linhas = page.getByRole('group', { name: 'Física' });
   await expect(linhas).toHaveCount(2);

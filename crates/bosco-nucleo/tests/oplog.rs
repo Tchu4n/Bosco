@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::modelo::{
-    Agendada, Aniversario, Assunto, AssuntoId, Ate, Celula, Conteudo, Estado, Fase, Materia,
-    MateriaId, MudancaNaGrade, Perfil, Tarefa, TipoAssunto, TipoDia, TipoFase,
+    Agendada, Aniversario, Assunto, AssuntoId, Ate, AtividadeFeita, Celula, Conteudo, Estado, Fase,
+    Materia, MateriaId, MudancaNaGrade, Perfil, Tarefa, TipoAssunto, TipoDia, TipoFase,
 };
 use bosco_nucleo::modelos;
 use bosco_nucleo::motor::encaixar;
@@ -229,6 +229,159 @@ fn materia_com_nome_repetido_ou_invalido_da_erro() -> R {
     assert_eq!(banco.estado(), &antes);
     // 24 letras com acento são 48 bytes, e cabem: o limite conta caracteres
     banco.aplicar(lote(vec![materia(3, &"ç".repeat(24))]))?;
+    Ok(())
+}
+
+/// D7 do plano 6: sem espaços nas pontas e sem repetir entre as ativas, sem olhar maiúsculas.
+#[test]
+fn nome_repetido() -> R {
+    let pasta = Pasta::nova("nome-repetido");
+    let mut banco = abrir(&pasta.banco())?;
+    banco.aplicar(lote(vec![materia(1, "Física"), materia(2, "Química")]))?;
+    let definir = |id: u32, nome: &str, apagada| {
+        Operacao::DefinirMateria(
+            MateriaId(id),
+            Materia {
+                nome: nome.into(),
+                apagada,
+                ..Materia::default()
+            },
+        )
+    };
+    let nome = |banco: &Banco, id| banco.estado().materias[&MateriaId(id)].nome.clone();
+    let antes = banco.estado().clone();
+    for op in [materia(3, "  física "), definir(2, " FÍSICA", None)] {
+        assert!(matches!(
+            banco.aplicar(lote(vec![op])),
+            Err(Erro::NomeDeMateriaRepetido(_))
+        ));
+    }
+    for invalido in ["  ".to_owned(), "ç".repeat(25)] {
+        assert!(matches!(
+            banco.aplicar(lote(vec![definir(1, &invalido, None)])),
+            Err(Erro::NomeDeMateriaInvalido(_))
+        ));
+    }
+    assert!(matches!(
+        banco.aplicar(lote(vec![definir(9, "Latim", None)])),
+        Err(Erro::MateriaInexistente(MateriaId(9)))
+    ));
+    assert_eq!(banco.estado(), &antes);
+
+    // a própria matéria não conta, e o limite de 24 é sem os espaços das pontas
+    banco.aplicar(lote(vec![definir(1, "FÍSICA", None)]))?;
+    assert_eq!(nome(&banco, 1), "FÍSICA");
+    banco.desfazer()?;
+    assert_eq!(banco.estado(), &antes);
+    banco.aplicar(lote(vec![definir(
+        1,
+        &format!(" {} ", "ç".repeat(24)),
+        None,
+    )]))?;
+    assert_eq!(nome(&banco, 1), "ç".repeat(24));
+    banco.desfazer()?;
+
+    // apagada, o nome fica livre; e ela não volta enquanto ele é de outra
+    banco.aplicar(lote(vec![definir(1, "Física", Some(d(2027, 2, 1)))]))?;
+    banco.aplicar(lote(vec![materia(3, "  física ")]))?;
+    assert_eq!(nome(&banco, 3), "física");
+    assert!(matches!(
+        banco.aplicar(lote(vec![definir(1, "Física", None)])),
+        Err(Erro::NomeDeMateriaRepetido(_))
+    ));
+    assert_eq!(Banco::abrir(&pasta.banco())?.estado(), banco.estado());
+    banco.desfazer()?;
+    banco.desfazer()?;
+    assert_eq!(banco.estado(), &antes);
+    Ok(())
+}
+
+/// Um plano antigo pode ter dois nomes que só diferem em maiúsculas: editar o resto da matéria não
+/// esbarra neles.
+#[test]
+fn nome_que_nao_mudou_nao_e_conferido() {
+    let com_nome = |nome: &str, apagada| Materia {
+        nome: nome.into(),
+        apagada,
+        ..Materia::default()
+    };
+    let mut p = Estado::default();
+    for (id, nome) in [(1, "Física"), (2, "física"), (3, "Química")] {
+        p.materias.insert(MateriaId(id), com_nome(nome, None));
+    }
+    p.materias
+        .insert(MateriaId(4), com_nome("Química", Some(d(2027, 1, 4))));
+    let confere = |id, m| Operacao::DefinirMateria(MateriaId(id), m).validar(&p);
+    let cor = Materia {
+        cor: "materia/bio".into(),
+        ..com_nome("física", None)
+    };
+    assert!(confere(2, cor).is_ok());
+    assert!(confere(2, com_nome(" FÍSICA ", None)).is_ok());
+    for (id, nome) in [(3, "FÍSICA"), (4, "Química")] {
+        assert!(matches!(
+            confere(id, com_nome(nome, None)),
+            Err(Erro::NomeDeMateriaRepetido(_))
+        ));
+    }
+}
+
+#[test]
+fn atividade_feita_vai_e_volta() -> R {
+    let pasta = Pasta::nova("atividade");
+    let mut banco = banco_com_plano(&pasta)?;
+    let treino = AtividadeFeita {
+        dia: d(2026, 12, 14),
+        bloco: 2,
+        nome: "Treino".into(),
+        minutos: 120,
+    };
+    let marcar = |a: &AtividadeFeita| lote(vec![Operacao::MarcarAtividade(a.clone())]);
+    let desmarcar = |a: &AtividadeFeita| lote(vec![Operacao::DesmarcarAtividade(a.clone())]);
+    let antes = banco.estado().clone();
+    assert!(matches!(
+        banco.aplicar(desmarcar(&treino)),
+        Err(Erro::AtividadeNaoFeita)
+    ));
+    banco.aplicar(marcar(&treino))?;
+    let marcada = banco.estado().clone();
+    assert_eq!(marcada.atividades_feitas, [treino.clone()].into());
+    drop(banco);
+    let mut banco = Banco::abrir(&pasta.banco())?;
+    assert_eq!(banco.estado(), &marcada);
+    banco.desfazer()?;
+    assert_eq!(banco.estado(), &antes);
+    banco.refazer()?;
+    assert_eq!(banco.estado(), &marcada);
+
+    // um bloco de um dia só se marca uma vez, mesmo com outro nome; desmarcar pede a mesma
+    let outra = AtividadeFeita {
+        nome: "Inglês".into(),
+        ..treino.clone()
+    };
+    for a in [&treino, &outra] {
+        assert!(matches!(
+            banco.aplicar(marcar(a)),
+            Err(Erro::AtividadeJaFeita)
+        ));
+    }
+    assert!(matches!(
+        banco.aplicar(desmarcar(&outra)),
+        Err(Erro::AtividadeNaoFeita)
+    ));
+    assert_eq!(banco.estado(), &marcada);
+    banco.aplicar(desmarcar(&treino))?;
+    assert_eq!(banco.estado(), &antes);
+    banco.desfazer()?;
+    assert_eq!(banco.estado(), &marcada);
+
+    // trocar o plano leva e traz as marcadas, como as feitas
+    let mut importado = antes;
+    importado.atividades_feitas = [outra].into();
+    banco.importar(Autor::Pessoa, importado.clone())?;
+    assert_eq!(banco.estado(), &importado);
+    banco.desfazer()?;
+    assert_eq!(banco.estado(), &marcada);
     Ok(())
 }
 
@@ -479,7 +632,7 @@ fn migracao_v1_para_v2() -> R {
 
     let v2 = rusqlite::Connection::open(pasta.banco())?;
     let versao: i64 = v2.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 6);
+    assert_eq!(versao, 7);
     Ok(())
 }
 
@@ -1089,6 +1242,15 @@ fn mudanca() -> impl Strategy<Value = MudancaNaGrade> {
     })
 }
 
+fn atividade() -> impl Strategy<Value = AtividadeFeita> {
+    (1..3i8, 0..2u8, prop::bool::ANY).prop_map(|(dia, bloco, treino)| AtividadeFeita {
+        dia: d(2027, 1, dia),
+        bloco,
+        nome: if treino { "Treino" } else { "Inglês" }.into(),
+        minutos: 60,
+    })
+}
+
 fn operacao() -> impl Strategy<Value = Operacao> {
     // ids pequenos para gerar repetidos e remoções de assuntos que existem (ou não)
     prop_oneof![
@@ -1110,6 +1272,15 @@ fn operacao() -> impl Strategy<Value = Operacao> {
         1 => (1..4u32, prop::bool::ANY)
             .prop_map(|(id, fisica)| materia(id, if fisica { "Física" } else { "Química" })),
         1 => (1..4u32).prop_map(|id| Operacao::RemoverMateria(MateriaId(id))),
+        1 => (1..4u32, prop::bool::ANY, prop::option::of(1..3i8)).prop_map(|(id, fisica, dia)| {
+            Operacao::DefinirMateria(MateriaId(id), Materia {
+                nome: if fisica { "física " } else { "Latim" }.into(),
+                apagada: dia.map(|n| d(2027, 1, n)),
+                ..Materia::default()
+            })
+        }),
+        1 => atividade().prop_map(Operacao::MarcarAtividade),
+        1 => atividade().prop_map(Operacao::DesmarcarAtividade),
         // início em 3 de janeiro passa do limite e é recusado: o lote inteiro sai
         1 => (0..3i8, 0..3u16, 0..3usize, 1..7usize).prop_map(|(dia, livre, blocos, dias)| {
             Operacao::DefinirPlano {

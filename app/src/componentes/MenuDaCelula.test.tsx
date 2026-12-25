@@ -1,4 +1,4 @@
-import { Popover, Tooltip } from '@mantine/core';
+import { Popover } from '@mantine/core';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -39,6 +39,8 @@ const props = () => ({
   aoAbrir: vi.fn(),
   aoFechar: vi.fn(),
   aoEscolher: vi.fn(),
+  aoNovaMateria: vi.fn(),
+  aoNovaAtividade: vi.fn(),
   children: <span>cartão</span>,
 });
 const alvo = (arvore: ReactNode) => achar(arvore, (e) => e.props['data-celula'] !== undefined)[0];
@@ -118,17 +120,14 @@ describe('MenuDaCelula: as opções (D6)', () => {
     expect(p.aoEscolher).toHaveBeenLastCalledWith({ AtividadeFixa: 'Treinamento ENEM 3' });
   });
 
-  it('"+ matéria" e "+ atividade fixa" vêm desabilitados, com "Chega com a Configuração"', () => {
+  it('"+ matéria" e "+ atividade fixa" chamam quem leva à Configuração, sem escolher nada', () => {
     const p = props();
     const d = dropdown(MenuDaCelula(p));
-    const dicas = achar(d, (e) => e.type === Tooltip);
-    expect(dicas.map((e) => e.props.label)).toEqual(['Chega com a Configuração', 'Chega com a Configuração']);
-    const botoes = dicas.map((e) => e.props.children as El);
-    expect(botoes.map((b) => b.props['aria-label'] ?? texto(b))).toEqual(['+ matéria', '+ atividade fixa']);
-    for (const b of botoes) {
-      expect(b.props['aria-disabled']).toBe(true);
-      (b.props.onClick as () => void)();
-    }
+    const botao = (nome: string) => achar(d, (e) => e.type === 'button' && (e.props['aria-label'] ?? texto(e)) === nome)[0];
+    (botao('+ matéria').props.onClick as () => void)();
+    expect(p.aoNovaMateria).toHaveBeenCalledTimes(1);
+    (botao('+ atividade fixa').props.onClick as () => void)();
+    expect(p.aoNovaAtividade).toHaveBeenCalledTimes(1);
     expect(p.aoEscolher).not.toHaveBeenCalled();
   });
 });

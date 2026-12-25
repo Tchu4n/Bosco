@@ -12,8 +12,9 @@ use bosco_nucleo::modelo::{Bloco, MateriaId, Tarefa};
 use bosco_nucleo::modelos::{self, Modelo, SugestaoDeMateria};
 use bosco_nucleo::motor::Hoje;
 use bosco_nucleo::ontem::{self, Destino, Efeito, Efeitos, FicouDeOntem};
-use bosco_nucleo::operacoes::{self, Autor};
+use bosco_nucleo::operacoes::{self, Autor, Operacao};
 use bosco_nucleo::rascunho::{self, Conferencia, Leitura, Previa, Rascunho};
+use bosco_nucleo::rotina::{self, EfeitoNaRotina, MudancaNaRotina, Rotina};
 use bosco_nucleo::semana::{self, MudancaNaSemana, OpcaoDeAlcance, Semana, Troca};
 use jiff::civil::{Date, DateTime};
 use tauri::{Manager, Runtime, State};
@@ -64,7 +65,7 @@ fn registrar(comando: &str, o_que: &str, e: &Erro) -> String {
 
 /// Como `registrar`, mas devolve o código fixo (`Erro::tipo`) que a tela do assistente traduz em
 /// frase (`mensagemDoErro`), e não o texto do `Display`. As recusas do dia a dia (`LoteVazio`,
-/// "nada mudaria", e as da fila e do Histórico) não são falha: ficam no nível debug.
+/// "nada mudaria", e as da fila, da rotina e do Histórico) não são falha: ficam no nível debug.
 fn registrar_codigo(comando: &str, o_que: &str, e: &Erro) -> String {
     if matches!(
         e,
@@ -73,6 +74,12 @@ fn registrar_codigo(comando: &str, o_que: &str, e: &Erro) -> String {
             | Erro::BlocosAbaixoDoFeito(_)
             | Erro::OntemSemResposta
             | Erro::NaoDesfaz(_)
+            | Erro::UltimaMateria
+            | Erro::NomeDeMateriaInvalido(_)
+            | Erro::NomeDeMateriaRepetido(_)
+            | Erro::NomeDeAtividadeInvalido(_)
+            | Erro::NomeLongo
+            | Erro::AniversarioInvalido
     ) {
         tracing::debug!(comando, tipo = e.tipo(), "{o_que}");
     } else {
@@ -212,6 +219,46 @@ fn desmarcar_feita(t: Tarefa, agora: DateTime, dados: State<'_, Dados>) -> Resul
         })
         .map(|_| ())
         .map_err(|e| registrar("desmarcar_feita", "desmarcar a tarefa", &e))
+}
+
+/// Marca a atividade fixa de hoje como feita, num lote da pessoa.
+///
+/// # Errors
+/// Não é a de hoje, o bloco não tem atividade, já está feita ou o banco não gravou; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn marcar_atividade(
+    dia: Date,
+    bloco: u8,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<(), String> {
+    travar("marcar_atividade", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            operacoes::marcar_atividade(p, dia, bloco, agora)
+        })
+        .map(|_| ())
+        .map_err(|e| registrar("marcar_atividade", "marcar a atividade como feita", &e))
+}
+
+/// Desmarca a atividade fixa de hoje, num lote da pessoa.
+///
+/// # Errors
+/// Não é a de hoje, ela não estava feita ou o banco não gravou; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn desmarcar_atividade(
+    dia: Date,
+    bloco: u8,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<(), String> {
+    travar("desmarcar_atividade", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            operacoes::desmarcar_atividade(p, dia, bloco, agora)
+        })
+        .map(|_| ())
+        .map_err(|e| registrar("desmarcar_atividade", "desmarcar a atividade", &e))
 }
 
 /// O Desfazer do toast do arrasto: prende a tarefa no bloco de onde ela saiu (`t` é a célula de
@@ -455,6 +502,70 @@ fn mudar_fila(
     Ok(efeitos)
 }
 
+/// Os cartões de perfil, matérias e grade da Configuração; `None` sem plano.
+///
+/// # Errors
+/// O banco não pôde ser lido.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn rotina(agora: DateTime, dados: State<'_, Dados>) -> Result<Option<Rotina>, String> {
+    let mut banco = travar("rotina", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("rotina", "ler o plano", &e))?;
+    Ok(rotina::ler(plano, agora))
+}
+
+/// O efeito que a mudança no perfil, nas matérias ou na grade teria; não grava.
+///
+/// # Errors
+/// O código (`Erro::tipo`) que a tela traduz: `lote_vazio` quando nada mudaria ou a célula não
+/// valeria em nenhum dia até a data limite (não é falha), `ultima_materia`,
+/// `ontem_sem_resposta`, `nome_de_atividade_invalido`, os de nome de matéria e os demais de
+/// `rotina::mudar`.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn efeito_na_rotina(
+    mudanca: MudancaNaRotina,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<EfeitoNaRotina, String> {
+    let mut banco = travar("efeito_na_rotina", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("efeito_na_rotina", "ler o plano", &e))?;
+    // a recusa é da escolha em curso, não uma falha: não vai para o registro
+    rotina::mudar(plano, &mudanca, agora)
+        .map(|(_, efeito)| efeito)
+        .map_err(|e| e.tipo().to_owned())
+}
+
+/// Grava a mudança num lote da pessoa, montado com o plano relido na mesma transação, e devolve
+/// o número da matéria criada, se criou uma.
+///
+/// # Errors
+/// Os códigos de `efeito_na_rotina`, ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn mudar_rotina(
+    mudanca: MudancaNaRotina,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<Option<MateriaId>, String> {
+    let mut criada = None;
+    travar("mudar_rotina", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            let (ops, _) = rotina::mudar(p, &mudanca, agora)?;
+            criada = ops.iter().find_map(|op| match op {
+                Operacao::CriarMateria(id, _) => Some(*id),
+                _ => None,
+            });
+            Ok(ops)
+        })
+        .map_err(|e| registrar_codigo("mudar_rotina", "mudar a rotina", &e))?;
+    Ok(criada)
+}
+
 /// As `quantas` linhas mais novas do Histórico.
 ///
 /// # Errors
@@ -531,11 +642,16 @@ pub fn construtor<R: Runtime>() -> tauri_specta::Builder<R> {
         prender_no_bloco,
         marcar_feita,
         desmarcar_feita,
+        marcar_atividade,
+        desmarcar_atividade,
         linhas_da_lista,
         versao_dados,
         configuracao,
         efeito_na_fila,
         mudar_fila,
+        rotina,
+        efeito_na_rotina,
+        mudar_rotina,
         historico,
         desfazer_lote,
         desfazer,

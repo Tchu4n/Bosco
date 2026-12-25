@@ -1,4 +1,5 @@
-import { PersonSimpleRunIcon } from '@phosphor-icons/react';
+import { Badge, Checkbox } from '@mantine/core';
+import { PersonSimpleRunIcon, TimerIcon } from '@phosphor-icons/react';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
@@ -29,8 +30,16 @@ describe('Tarefa', () => {
   });
 
   it('a pendente não tem o selo do bonequinho', () => {
-    const arvore = Tarefa({ ...base, estado: 'pendente', materia: { ...base.materia, Icone: base.materia.Icone } });
+    const arvore = Tarefa({ ...base, estado: 'pendente' });
     expect(achar(arvore, (e) => e.props.cor === 'var(--atrasada-selo)')).toHaveLength(0);
+  });
+
+  it('a atividade fixa (sem matéria) tem o cronômetro no lugar da pílula, e a caixa se chama "Treino, atividade fixa"', () => {
+    const arvore = Tarefa({ titulo: 'Treino', detalhe: 'Atividade fixa', duracao: '2h00', estado: 'pendente' });
+    expect(achar(arvore, (e) => e.type === Checkbox)[0].props['aria-label']).toBe('Treino, atividade fixa');
+    expect(achar(arvore, (e) => e.props.Icone === TimerIcon)).toHaveLength(1);
+    expect(achar(arvore, (e) => e.type === Badge)).toHaveLength(0);
+    expect(texto(arvore)).toContain('2h00');
   });
 
   it('a Atual mostra "ATUAL · 0:05 de 2h30"', () => {

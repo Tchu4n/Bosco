@@ -69,6 +69,7 @@ fn plano(n: u8, por_materia: u32, livre: u16) -> Plano {
                     nome: nomes[m as usize - 1].into(),
                     icone: String::new(),
                     cor: format!("materia/{m}"),
+                    apagada: None,
                 },
             )
         })
@@ -1045,9 +1046,9 @@ fn tarefa_presa_no_livre_escolhido_aparece_no_hoje_e_na_semana() -> R {
 mod semana {
     use std::error::Error;
 
-    use bosco_nucleo::modelo::{DiaEspecial, Plano, TipoDia};
+    use bosco_nucleo::modelo::{Ate, DiaEspecial, MateriaId, MudancaNaGrade, Plano, TipoDia};
     use bosco_nucleo::ontem;
-    use jiff::civil::date;
+    use jiff::civil::{Weekday, date};
 
     #[test]
     fn especial_nao_e_tempo_livre() -> Result<(), Box<dyn Error>> {
@@ -1076,6 +1077,29 @@ mod semana {
         }];
         let janela = ontem::ficou_de_ontem(&com_livre, agora).ok_or("sem janela")?;
         assert_eq!(janela.tempo_livre, Some((date(2027, 1, 14), 1)));
+        Ok(())
+    }
+
+    /// Na semana da troca, o sábado encaixa na vez da quarta e leva a única parte de Física. Sem o
+    /// sábado, refazer a quarta a poria nela: a pergunta ganharia uma tarefa que ninguém viu.
+    #[test]
+    fn apagada_nao_entra_na_pergunta() -> Result<(), Box<dyn Error>> {
+        let fisica = MateriaId(2);
+        let quinta = date(2027, 1, 14);
+        let mut plano: Plano = serde_json::from_str(include_str!("fixtures/semana.json"))?;
+        plano.filas.get_mut(&fisica).ok_or("sem fila")?.truncate(1);
+        plano.mudancas = vec![MudancaNaGrade::Troca {
+            desde: date(2027, 1, 13),
+            ate: Ate::Dia(date(2027, 1, 17)),
+            a: Weekday::Wednesday,
+            b: Weekday::Saturday,
+        }];
+        let pergunta = |p: &Plano| ontem::ficou_de_ontem(p, quinta.at(8, 0, 0, 0));
+        let antes = pergunta(&plano).ok_or("sem pergunta")?;
+        let materias: Vec<_> = antes.tarefas.iter().map(|t| t.materia.as_str()).collect();
+        assert_eq!(materias, ["Matemática"]);
+        plano.materias.get_mut(&fisica).ok_or("sem Física")?.apagada = Some(quinta);
+        assert_eq!(pergunta(&plano), Some(antes));
         Ok(())
     }
 }

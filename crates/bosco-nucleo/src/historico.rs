@@ -3,18 +3,19 @@
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-use jiff::civil::{Date, DateTime};
+use jiff::civil::{Date, DateTime, Weekday};
 use serde::Serialize;
 
 use crate::banco::Erro;
 use crate::fila;
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, Bloco, Conteudo, MateriaId, MudancaNaGrade, Plano, Tarefa,
-    TipoDia,
+    Agendada, Assunto, AssuntoId, Ate, Bloco, Conteudo, Materia, MateriaId, MudancaNaGrade, Plano,
+    Tarefa, TipoDia,
 };
 use crate::motor;
 use crate::ontem;
 use crate::operacoes::{self, Autor, Operacao};
+use crate::rotina::{self, LugarNaGrade};
 
 /// O que um lote fez, com os nomes da época.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -49,6 +50,13 @@ pub enum Acao {
     Desmarcou {
         nome: String,
     },
+    /// A atividade fixa marcada no Hoje; `nome` é o dela.
+    FezAtividade {
+        nome: String,
+    },
+    DesmarcouAtividade {
+        nome: String,
+    },
     /// `materia` e `bloco` são os nomes, quando a mudança é de célula; `fase`, o da fase em
     /// "até o fim da fase".
     MudouGrade {
@@ -66,6 +74,33 @@ pub enum Acao {
         nome: String,
         dia: Date,
     },
+    CriouMateria {
+        nome: String,
+    },
+    EditouMateria {
+        nome: String,
+    },
+    ApagouMateria {
+        nome: String,
+    },
+    /// Uma célula da Grade semanal, sem fim (a do Calendário é `MudouGrade`). `materia` é o nome,
+    /// quando o conteúdo é uma.
+    MudouRotina {
+        /// O dia da semana como número ISO 8601 (1 = segunda), como em `Celula`.
+        #[serde(with = "crate::modelo::dia_iso")]
+        #[cfg_attr(feature = "specta", specta(type = u8))]
+        dia: Weekday,
+        bloco: String,
+        conteudo: Conteudo,
+        materia: Option<String>,
+    },
+    /// O mesmo conteúdo em mais de uma célula da Grade semanal, em `dias` dias da semana.
+    PosNaGrade {
+        conteudo: Conteudo,
+        materia: Option<String>,
+        dias: u32,
+    },
+    MudouPerfil,
     /// O Desfazer, pelo Histórico, de um lote que não era o último.
     Desfez(Box<Acao>),
     Outra,
@@ -91,6 +126,14 @@ pub enum Impedimento {
     BlocoComecou,
     JaDesfeita,
     CriouOPlano,
+    MateriaMudou,
+    /// A matéria criada já tem assunto ou bloco, ou é a única que sobrou.
+    MateriaEmUso,
+    /// A linha é de assunto ou tarefa de matéria apagada.
+    MateriaApagada,
+    /// O nome da matéria que voltaria já é de outra.
+    NomeDeMateriaRepetido,
+    PerfilMudou,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -192,6 +235,39 @@ fn mudanca_da(op: &Operacao) -> Option<&MudancaNaGrade> {
     }
 }
 
+/// `rotina::inicio_na_celula` de `outra` na célula que `celula` muda.
+fn inicio_na_mesma(celula: &MudancaNaGrade, outra: &MudancaNaGrade) -> Option<Date> {
+    let MudancaNaGrade::Celula { desde, bloco, .. } = celula else {
+        return None;
+    };
+    let lugar = LugarNaGrade {
+        dia: desde.weekday(),
+        bloco: *bloco,
+    };
+    rotina::inicio_na_celula(outra, lugar)
+}
+
+/// A matéria tem assunto ou bloco, também o que outra mudança cobre, ou é a única do plano.
+fn em_uso(plano: &Plano, id: MateriaId) -> bool {
+    let dela = Conteudo::Materia(id);
+    let mut celulas = plano
+        .fases
+        .iter()
+        .filter_map(|f| f.grade.as_ref())
+        .flatten();
+    plano.filas.get(&id).is_some_and(|fila| !fila.is_empty())
+        || celulas.any(|c| c.conteudo == dela)
+        || plano
+            .mudancas
+            .iter()
+            .any(|m| matches!(m, MudancaNaGrade::Celula { conteudo, .. } if *conteudo == dela))
+        || unica(plano, id)
+}
+
+fn unica(plano: &Plano, id: MateriaId) -> bool {
+    plano.materias_ativas().all(|(m, _)| m == id)
+}
+
 fn no_plano(plano: &Plano, id: AssuntoId) -> Option<&Assunto> {
     plano.filas.values().flatten().find(|a| a.id == id)
 }
@@ -233,7 +309,14 @@ impl Volta {
     fn por(&mut self, op: Operacao) -> Result<(), Impedimento> {
         op.validar(&self.depois)
             .and_then(|()| op.aplicar(&mut self.depois))
-            .map_err(|_| match op {
+            .map_err(|e| match op {
+                _ if matches!(e, Erro::NomeDeMateriaRepetido(_)) => {
+                    Impedimento::NomeDeMateriaRepetido
+                }
+                Operacao::CriarMateria(..)
+                | Operacao::DefinirMateria(..)
+                | Operacao::RemoverMateria(_) => Impedimento::MateriaMudou,
+                Operacao::DefinirPerfil(_) => Impedimento::PerfilMudou,
                 Operacao::DefinirTipoDia { .. } => Impedimento::DiaMudou,
                 Operacao::MudarGrade(_)
                 | Operacao::DesfazerMudancaNaGrade(_)
@@ -491,6 +574,22 @@ impl<'a> Registro<'a> {
         self.criados.get(&id).is_some_and(|j| *j > i)
     }
 
+    /// As operações das linhas em vigor depois da linha do lote `i`, sem as que desfazem outra: o
+    /// que a pessoa fez depois.
+    fn feitas_depois(&self, i: usize) -> impl Iterator<Item = &'a Operacao> {
+        self.lotes
+            .iter()
+            .skip(self.raiz(i) + 1)
+            .filter(|l| l.desfez().is_none() && !self.desfeitos.contains(&l.lote))
+            .flat_map(Gravado::ops)
+    }
+
+    /// Depois do lote `i`, a matéria saiu do plano: a que voltou com o número dela pode ser outra.
+    fn materia_saiu(&self, id: MateriaId, i: usize) -> bool {
+        self.ops_depois_de(i)
+            .any(|op| matches!(op, Operacao::RemoverMateria(m) if *m == id))
+    }
+
     /// As operações dos lotes depois do `i` que não foram desfeitos por outra linha.
     fn ops_depois_de(&self, i: usize) -> impl Iterator<Item = &'a Operacao> {
         self.lotes
@@ -507,6 +606,9 @@ impl<'a> Registro<'a> {
         }
         if l.troca_o_plano() {
             return Err(Impedimento::CriouOPlano);
+        }
+        if self.de_materia_apagada(i, l) {
+            return Err(Impedimento::MateriaApagada);
         }
         self.conferir_assuntos(i, l)?;
         let mut volta = Volta {
@@ -546,10 +648,27 @@ impl<'a> Registro<'a> {
                         volta.por(inversa.clone())?;
                     }
                 }
-                Operacao::DefinirPlano { .. }
-                | Operacao::DefinirPerfil(_)
-                | Operacao::CriarMateria(..)
-                | Operacao::RemoverMateria(_) => return Err(Impedimento::CriouOPlano),
+                Operacao::DefinirPerfil(_) => {
+                    // mudado de novo para o mesmo, a escolha que vale é a de depois
+                    let mudou = |op: &Operacao| matches!(op, Operacao::DefinirPerfil(_));
+                    if *op != Operacao::DefinirPerfil(self.plano.perfil.clone())
+                        || self.feitas_depois(i).any(mudou)
+                    {
+                        return Err(Impedimento::PerfilMudou);
+                    }
+                    volta.por(inversa.clone())?;
+                }
+                Operacao::CriarMateria(id, _)
+                | Operacao::DefinirMateria(id, _)
+                | Operacao::RemoverMateria(id) => {
+                    self.voltar_materia(&mut volta, i, *id, op, inversa)?;
+                }
+                // recusada se não está como a linha a deixou; marcada, desmarcada e marcada de novo,
+                // a primeira linha vale, como na tarefa feita
+                Operacao::MarcarAtividade(_) | Operacao::DesmarcarAtividade(_) => {
+                    volta.por(inversa.clone())?;
+                }
+                Operacao::DefinirPlano { .. } => return Err(Impedimento::CriouOPlano),
                 // a grade e as presas voltam no fim; o dia dourado, com a conclusão; o respondido,
                 // não
                 Operacao::MudarGrade(_)
@@ -575,6 +694,89 @@ impl<'a> Registro<'a> {
             });
         }
         Ok(volta)
+    }
+
+    /// A linha é de assunto ou de tarefa de uma matéria apagada: a de antes ou a de agora, se o
+    /// assunto trocou. As presas só contam na linha que é só delas; nas outras são apoio.
+    fn de_materia_apagada(&self, i: usize, l: &Gravado) -> bool {
+        let apagada = |id: MateriaId| {
+            let materia = self.plano.materias.get(&id);
+            materia.is_some_and(|m| m.apagada.is_some())
+        };
+        let dela = |id: AssuntoId| self.assunto(id, i).is_some_and(|a| apagada(a.materia));
+        let mut ops = l.passos.iter().flat_map(|(op, inversa)| [op, inversa]);
+        ops.any(|op| match op {
+            Operacao::MarcarFeita(t) | Operacao::DesmarcarFeita(t) => dela(t.assunto),
+            Operacao::RemoverAssunto(id) | Operacao::MoverAssunto { assunto: id, .. } => dela(*id),
+            op => assunto_da(op).is_some_and(|a| apagada(a.materia) || dela(a.id)),
+        }) || self.presas_da_linha(i, l).iter().any(|parte| dela(parte.0))
+    }
+
+    /// Desfaz a criação, a edição ou a exclusão da matéria `id`, se ela continua como `op` a
+    /// deixou e ninguém mexeu nela depois.
+    fn voltar_materia(
+        &self,
+        volta: &mut Volta,
+        i: usize,
+        id: MateriaId,
+        op: &Operacao,
+        inversa: &Operacao,
+    ) -> Result<(), Impedimento> {
+        let deixou = match op {
+            Operacao::CriarMateria(_, m) | Operacao::DefinirMateria(_, m) => Some(m),
+            _ => None,
+        };
+        // a data não conta: apagada de novo pelo Histórico, ela tem a desse dia
+        let resumo = |m: &Materia| {
+            let Materia {
+                nome,
+                icone,
+                cor,
+                apagada,
+            } = m.clone();
+            (nome, icone, cor, apagada.is_some())
+        };
+        let atual = self.plano.materias.get(&id);
+        // editada de novo para o mesmo, a escolha que vale é a de depois
+        let mexe = |op: &Operacao| matches!(op, Operacao::CriarMateria(x, _) | Operacao::DefinirMateria(x, _) if *x == id);
+        if atual.map(resumo) != deixou.map(resumo)
+            || self.materia_saiu(id, i)
+            || self.feitas_depois(i).any(mexe)
+        {
+            return Err(Impedimento::MateriaMudou);
+        }
+        match inversa {
+            Operacao::RemoverMateria(_) if em_uso(&volta.depois, id) => {
+                Err(Impedimento::MateriaEmUso)
+            }
+            // apaga de novo, como na Configuração: vale de hoje em diante, e as presas abertas saem
+            Operacao::DefinirMateria(_, m) if m.apagada.is_some() => {
+                if unica(&volta.depois, id) {
+                    return Err(Impedimento::MateriaEmUso);
+                }
+                let apagada = Some(self.agora.date());
+                volta.por(Operacao::DefinirMateria(
+                    id,
+                    Materia {
+                        apagada,
+                        ..m.clone()
+                    },
+                ))?;
+                let feitas = motor::feitas(&volta.depois);
+                let fila = volta.depois.filas.get(&id).cloned().unwrap_or_default();
+                fila.iter().try_for_each(|a| {
+                    volta.soltar(a.id, |x| !feitas.contains(&(x.assunto, x.parte)))
+                })
+            }
+            _ => {
+                volta.por(inversa.clone())?;
+                // os blocos dela voltam, também o de hoje que já começou com outra coisa
+                if atual.is_some_and(|m| m.apagada.is_some()) {
+                    self.segurar_hoje(volta)?;
+                }
+                Ok(())
+            }
+        }
     }
 
     /// Os assuntos que o lote pôs, moveu ou editou continuam como ele os deixou, e voltar atrás
@@ -639,10 +841,7 @@ impl<'a> Registro<'a> {
         antes_de: Option<AssuntoId>,
     ) -> Result<(), Impedimento> {
         // a matéria que saiu e voltou (outro plano importado) não é a mesma
-        if self
-            .ops_depois_de(i)
-            .any(|op| matches!(op, Operacao::RemoverMateria(m) if *m == assunto.materia))
-        {
+        if self.materia_saiu(assunto.materia, i) {
             return Err(Impedimento::AssuntoMudou);
         }
         // a troca de matéria tira e põe o mesmo assunto
@@ -809,11 +1008,16 @@ impl<'a> Registro<'a> {
             }
             None => true,
         });
-        if mudou && saldos.is_empty() {
+        // na volta de uma matéria apagada, a grade é só o que segurou os blocos daquele dia
+        let de_materia = |op: &Operacao| matches!(op, Operacao::DefinirMateria(..));
+        if mudou && saldos.is_empty() && !l.ops().any(de_materia) {
             return Err(motivo);
         }
         for (m, saldo, posicao) in saldos {
-            self.voltar_mudanca(volta, i, m, (saldo < 0).then_some(posicao))?;
+            // a mesma célula pode entrar duas vezes igual no lote, por cima de duas mais antigas
+            for _ in 0..saldo.unsigned_abs() {
+                self.voltar_mudanca(volta, i, m, (saldo < 0).then_some(posicao))?;
+            }
         }
         if mudou {
             self.segurar_hoje(volta)?;
@@ -887,9 +1091,78 @@ impl<'a> Registro<'a> {
         Ok(())
     }
 
-    /// Tira da grade a mudança `m` da linha ou, com `posicao`, a põe de volta ali. As iguais que
-    /// linhas posteriores gravaram ficam no lugar delas: as operações só alcançam a última igual,
-    /// então elas saem e voltam.
+    /// O lugar da mudança `m`, da linha `raiz`, que volta para a lista: o que teria se nunca
+    /// tivesse saído, porque a posição gravada anda quando outras entram ou saem. A da Grade
+    /// semanal (`da_rotina`) entra como em `rotina::trocar_celula`, só que sem contar as mais
+    /// novas; a do Calendário, no fim, mas antes das mais novas que ficam por cima dela.
+    fn lugar(
+        &self,
+        lista: &[MudancaNaGrade],
+        raiz: usize,
+        m: &MudancaNaGrade,
+        da_rotina: bool,
+    ) -> usize {
+        // as mudanças em vigor na ordem em que foram feitas: a linha e se é da Grade semanal. Num
+        // lote que desfez outro, a inserida é a que voltou, e conta na linha dela
+        let vivas: Vec<(&MudancaNaGrade, usize, bool)> = self
+            .lotes
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| !self.desfeitos.contains(&l.lote))
+            .flat_map(|(j, l)| l.ops().map(move |op| (j, l, op)))
+            .filter_map(|(j, l, op)| match op {
+                Operacao::MudarGrade(x) => Some((x, j, false)),
+                Operacao::InserirMudancaNaGrade { mudanca: x, .. } if l.desfez().is_none() => {
+                    Some((x, j, true))
+                }
+                _ => None,
+            })
+            .collect();
+        // as iguais estão na lista na ordem das linhas delas
+        let mais_nova = |k: usize, x: &MudancaNaGrade| {
+            let iguais = lista.iter().take(k).filter(|y| *y == x).count();
+            let mut dela = vivas.iter().filter(|v| v.0 == x);
+            dela.nth(iguais).filter(|v| v.1 > raiz)
+        };
+        if let (true, MudancaNaGrade::Celula { desde, .. }) = (da_rotina, m) {
+            // o que começa mais tarde fica por cima: a linha pôs outra igual logo depois dele
+            let por_baixo = lista.iter().enumerate().rev().find(|(k, x)| {
+                inicio_na_mesma(m, x).is_some_and(|inicio| inicio <= *desde)
+                    && mais_nova(*k, x).is_none()
+            });
+            return por_baixo.map_or(0, |(k, _)| k + 1);
+        }
+        // as mais novas que mexem com `m` ficam por cima. De uma linha da Grade semanal que pôs a
+        // célula em mais de um ponto, basta o último que já vale quando ela e `m` começam; a troca
+        // de dias fica abaixo de todos, porque leva o que está debaixo dela para o outro dia
+        let mut lugar = lista.len();
+        let mut entradas: BTreeMap<usize, Vec<(usize, Date)>> = BTreeMap::new();
+        for (k, x) in lista.iter().enumerate() {
+            match (mais_nova(k, x), m, x) {
+                (Some((_, _, true)), _, _) if inicio_na_mesma(x, m).is_none() => {}
+                (
+                    Some((_, linha, true)),
+                    MudancaNaGrade::Celula { .. },
+                    MudancaNaGrade::Celula { desde, .. },
+                ) => entradas.entry(*linha).or_default().push((k, *desde)),
+                (Some(_), _, _) => lugar = lugar.min(k),
+                (None, _, _) => {}
+            }
+        }
+        if let MudancaNaGrade::Celula { desde, .. } = m {
+            for da_linha in entradas.values() {
+                let comeca = da_linha.iter().map(|e| e.1.max(*desde)).min();
+                let ultima = da_linha.iter().rfind(|e| Some(e.1) <= comeca);
+                lugar = lugar.min(ultima.map_or(lugar, |e| e.0));
+            }
+        }
+        lugar
+    }
+
+    /// Tira da grade a mudança `m` da linha ou, com `posicao`, a põe de volta (`lugar`; ali, se a
+    /// linha não é a que a gravou). As iguais que linhas posteriores gravaram ficam no lugar delas:
+    /// as operações só alcançam a última igual, então elas saem e voltam. Na Grade semanal elas
+    /// impedem: a escolha foi feita de novo, e tirar a primeira não mudaria nada.
     fn voltar_mudanca(
         &self,
         volta: &mut Volta,
@@ -897,14 +1170,52 @@ impl<'a> Registro<'a> {
         m: &MudancaNaGrade,
         posicao: Option<u32>,
     ) -> Result<(), Impedimento> {
-        let posteriores = self
+        if let MudancaNaGrade::Celula {
+            conteudo: Conteudo::Materia(id),
+            ..
+        } = m
+            && posicao.is_some()
+        {
+            // a matéria saiu do plano, e o número dela pode ser de outra
+            if self.materia_saiu(*id, i) {
+                return Err(Impedimento::MateriaMudou);
+            }
+            // como `rotina::mudar`, que não põe a apagada na grade
+            let materia = volta.depois.materias.get(id);
+            if materia.is_some_and(|m| m.apagada.is_some()) {
+                return Err(Impedimento::MateriaApagada);
+            }
+        }
+        let raiz = self.raiz(i);
+        let gravou = self
             .lotes
-            .iter()
-            .skip(self.raiz(i) + 1)
-            .filter(|l| l.desfez().is_none() && !self.desfeitos.contains(&l.lote))
-            .flat_map(Gravado::ops)
+            .get(raiz)
+            .and_then(|l| l.ops().find(|op| mudanca_da(op) == Some(m)));
+        let da_rotina = matches!(gravou, Some(Operacao::InserirMudancaNaGrade { .. }));
+        let posteriores = self
+            .feitas_depois(i)
             .filter(|op| mudanca_da(op) == Some(m))
             .count();
+        // na Grade semanal vale a célula: a escolha feita de novo pode começar em outro dia
+        let de_novo = |op: &Operacao| {
+            mudanca_da(op).is_some_and(|x| {
+                let conteudo = |m: &MudancaNaGrade| match m {
+                    MudancaNaGrade::Celula { conteudo, .. } => Some(conteudo.clone()),
+                    MudancaNaGrade::Troca { .. } => None,
+                };
+                inicio_na_mesma(m, x).is_some() && conteudo(m) == conteudo(x)
+            })
+        };
+        if da_rotina && self.feitas_depois(i).any(de_novo) {
+            return Err(Impedimento::GradeMudou);
+        }
+        let posicao = posicao.map(|p| {
+            if gravou.is_none() {
+                return p;
+            }
+            let lugar = self.lugar(&volta.depois.mudancas, raiz, m, da_rotina);
+            u32::try_from(lugar).unwrap_or(u32::MAX)
+        });
         let mut iguais: Vec<u32> = (0..)
             .zip(&volta.depois.mudancas)
             .filter_map(|(p, x)| (x == m).then_some(p))
@@ -934,19 +1245,23 @@ impl<'a> Registro<'a> {
         Ok(())
     }
 
+    /// As partes que a pessoa prendeu ou soltou, se a linha é só isso: sem as que a proteção
+    /// prendeu ao desfazer outra linha.
+    fn presas_da_linha(&self, i: usize, l: &Gravado) -> BTreeSet<Parte> {
+        if !l.so_presas() {
+            return BTreeSet::new();
+        }
+        let raiz = self.lotes.get(self.raiz(i)).unwrap_or(l);
+        raiz.presas().into_keys().collect()
+    }
+
     /// Prende e solta de volta. Se a linha é só isso, o que mudou depois impede; nas outras, a
     /// presa que mudou depois fica como está. A que voltaria a um dia que passou, ou que virou
     /// simulado ou folga, volta para a fila.
     fn voltar_presas(&self, volta: &mut Volta, i: usize, l: &Gravado) -> Result<(), Impedimento> {
         let hoje = self.agora.date();
         let presas = l.presas();
-        // as que a pessoa prendeu ou soltou, sem as que a proteção prendeu ao desfazer outra linha
-        let da_linha: BTreeSet<Parte> = if l.so_presas() {
-            let raiz = self.lotes.get(self.raiz(i)).unwrap_or(l);
-            raiz.presas().into_keys().collect()
-        } else {
-            BTreeSet::new()
-        };
+        let da_linha = self.presas_da_linha(i, l);
         let mut dias = presas
             .iter()
             .filter(|(parte, _)| da_linha.contains(parte))
@@ -961,7 +1276,12 @@ impl<'a> Registro<'a> {
                 Some(novo) => (*novo, false),
                 None => (parte.0, self.reusado(parte.0, i)),
             };
-            let aberta = no_plano(&volta.depois, id).is_some_and(|a| parte.1 <= a.blocos)
+            let ativa = |id| {
+                let materia = volta.depois.materias.get(&id);
+                materia.is_none_or(|m| m.apagada.is_none())
+            };
+            let aberta = no_plano(&volta.depois, id)
+                .is_some_and(|a| parte.1 <= a.blocos && ativa(a.materia))
                 && !motor::feitas(&volta.depois).contains(&(id, parte.1));
             if reusado || !aberta || presa(&volta.depois, (id, parte.1)) != deixou {
                 if propria {
@@ -1016,18 +1336,38 @@ impl<'a> Registro<'a> {
             .try_for_each(|a| volta.por(Operacao::Desagendar(a)))
     }
 
-    fn materia(&self, id: MateriaId) -> String {
+    /// O nome de agora da matéria de uma linha; se ela saiu, o gravado até o lote `i`.
+    fn materia(&self, id: MateriaId, i: usize) -> String {
         let gravada = || {
-            let passos = self.lotes.iter().rev().flat_map(|l| &l.passos);
+            let passos = self.lotes.iter().take(i + 1).rev();
             passos
+                .flat_map(|l| l.passos.iter().rev())
                 .flat_map(|(op, inversa)| [op, inversa])
                 .find_map(|op| match op {
-                    Operacao::CriarMateria(x, m) if *x == id => Some(m),
+                    Operacao::CriarMateria(x, m) | Operacao::DefinirMateria(x, m) if *x == id => {
+                        Some(m)
+                    }
                     _ => None,
                 })
         };
-        let materia = self.plano.materias.get(&id).or_else(gravada);
-        materia.map_or_else(String::new, |m| m.nome.clone())
+        let atual = self.plano.materias.get(&id);
+        atual
+            .filter(|_| !self.materia_saiu(id, i))
+            .or_else(gravada)
+            .map_or_else(String::new, |m| m.nome.clone())
+    }
+
+    /// O nome da matéria, se o conteúdo é uma.
+    fn materia_do(&self, conteudo: &Conteudo, i: usize) -> Option<String> {
+        match conteudo {
+            Conteudo::Materia(id) => Some(self.materia(*id, i)),
+            _ => None,
+        }
+    }
+
+    fn nome_do_bloco(&self, bloco: u8) -> Option<String> {
+        let blocos = motor::blocos_do_plano(self.plano);
+        blocos.get(usize::from(bloco)).map(|b| b.nome.clone())
     }
 
     /// O assunto como as operações até o lote `i` o deixaram.
@@ -1042,12 +1382,16 @@ impl<'a> Registro<'a> {
             .find(|a| a.id == id)
     }
 
-    /// O nome de agora do assunto de uma tarefa; se ele saiu, ou se o número já é de outro, o
+    /// O assunto de uma linha como está agora; se ele saiu, ou se o número já é de outro, o
     /// gravado.
-    fn nome(&self, id: AssuntoId, i: usize) -> String {
+    fn assunto(&self, id: AssuntoId, i: usize) -> Option<&Assunto> {
         no_plano(self.plano, id)
             .filter(|_| !self.reusado(id, i))
             .or_else(|| self.gravado(id, i))
+    }
+
+    fn nome(&self, id: AssuntoId, i: usize) -> String {
+        self.assunto(id, i)
             .map_or_else(String::new, |a| a.nome.clone())
     }
 
@@ -1063,6 +1407,7 @@ impl<'a> Registro<'a> {
             return Acao::CriouPlano;
         }
         self.acao_na_fila(i, l)
+            .or_else(|| self.acao_na_rotina(i, l))
             .or_else(|| self.acao_no_dia(i, l))
             .unwrap_or(Acao::Outra)
     }
@@ -1088,13 +1433,13 @@ impl<'a> Registro<'a> {
             [a] => {
                 return Some(Acao::CriouAssunto {
                     nome: a.nome.clone(),
-                    materia: self.materia(a.materia),
+                    materia: self.materia(a.materia, i),
                 });
             }
             [a, ..] => {
                 return Some(Acao::ImportouAssuntos {
                     quantos: u32::try_from(criados.len()).unwrap_or(u32::MAX),
-                    materia: self.materia(a.materia),
+                    materia: self.materia(a.materia, i),
                 });
             }
         }
@@ -1106,7 +1451,7 @@ impl<'a> Registro<'a> {
             // a matéria da época: o assunto pode ter trocado depois
             let assunto = self.gravado(id, i).or_else(|| no_plano(self.plano, id));
             return Some(Acao::ReordenouFila {
-                materia: assunto.map_or_else(String::new, |a| self.materia(a.materia)),
+                materia: assunto.map_or_else(String::new, |a| self.materia(a.materia, i)),
             });
         }
         let editado = l.ops().find_map(|op| match op {
@@ -1121,14 +1466,71 @@ impl<'a> Registro<'a> {
         if let Some(a) = trocados.first() {
             return Some(Acao::MudouDeMateria {
                 nome: a.nome.clone(),
-                materia: self.materia(a.materia),
+                materia: self.materia(a.materia, i),
             });
         }
         l.passos.iter().find_map(|(op, inversa)| match op {
             Operacao::RemoverAssunto(_) => assunto_da(inversa).map(|a| Acao::ApagouAssunto {
                 nome: a.nome.clone(),
-                materia: self.materia(a.materia),
+                materia: self.materia(a.materia, i),
             }),
+            _ => None,
+        })
+    }
+
+    /// O que veio da Configuração. A Grade semanal grava a mudança com a posição, e o Calendário,
+    /// no fim da lista (`MudarGrade`).
+    fn acao_na_rotina(&self, i: usize, l: &Gravado) -> Option<Acao> {
+        let celulas: Vec<(Weekday, u8, &Conteudo)> = l
+            .ops()
+            .filter_map(|op| match op {
+                Operacao::InserirMudancaNaGrade {
+                    mudanca:
+                        MudancaNaGrade::Celula {
+                            desde,
+                            ate: Ate::Sempre,
+                            bloco,
+                            conteudo,
+                        },
+                    ..
+                } => Some((desde.weekday(), *bloco, conteudo)),
+                _ => None,
+            })
+            .collect();
+        match celulas.as_slice() {
+            [] => {}
+            // uma célula só, também quando ela entrou em mais de um ponto da lista
+            [(dia, bloco, conteudo), outras @ ..]
+                if outras.iter().all(|c| (c.0, c.1) == (*dia, *bloco)) =>
+            {
+                return Some(Acao::MudouRotina {
+                    dia: *dia,
+                    bloco: self.nome_do_bloco(*bloco).unwrap_or_default(),
+                    conteudo: (*conteudo).clone(),
+                    materia: self.materia_do(conteudo, i),
+                });
+            }
+            [(_, _, conteudo), ..] => {
+                let dias = celulas.iter().map(|c| c.0.to_monday_zero_offset());
+                let dias = dias.collect::<BTreeSet<_>>().len();
+                return Some(Acao::PosNaGrade {
+                    conteudo: (*conteudo).clone(),
+                    materia: self.materia_do(conteudo, i),
+                    dias: u32::try_from(dias).unwrap_or(u32::MAX),
+                });
+            }
+        }
+        l.ops().find_map(|op| match op {
+            Operacao::CriarMateria(_, m) => Some(Acao::CriouMateria {
+                nome: m.nome.clone(),
+            }),
+            Operacao::DefinirMateria(_, m) if m.apagada.is_some() => Some(Acao::ApagouMateria {
+                nome: m.nome.clone(),
+            }),
+            Operacao::DefinirMateria(_, m) => Some(Acao::EditouMateria {
+                nome: m.nome.clone(),
+            }),
+            Operacao::DefinirPerfil(_) => Some(Acao::MudouPerfil),
             _ => None,
         })
     }
@@ -1147,8 +1549,16 @@ impl<'a> Registro<'a> {
                     let nome = self.nome(t.assunto, i);
                     return Some(Acao::Desmarcou { nome });
                 }
+                Operacao::MarcarAtividade(a) => {
+                    let nome = a.nome.clone();
+                    return Some(Acao::FezAtividade { nome });
+                }
+                Operacao::DesmarcarAtividade(a) => {
+                    let nome = a.nome.clone();
+                    return Some(Acao::DesmarcouAtividade { nome });
+                }
                 // a grade abre o lote da troca de dias, antes das presas e dos tipos
-                Operacao::MudarGrade(m) => return Some(self.mudou_grade(m)),
+                Operacao::MudarGrade(m) => return Some(self.mudou_grade(m, i)),
                 Operacao::DefinirTipoDia { dia: d, tipo } if dia.is_none() => {
                     dia = Some(Acao::MudouDia {
                         dia: *d,
@@ -1168,19 +1578,11 @@ impl<'a> Registro<'a> {
         })
     }
 
-    fn mudou_grade(&self, m: &MudancaNaGrade) -> Acao {
+    fn mudou_grade(&self, m: &MudancaNaGrade, i: usize) -> Acao {
         let (materia, bloco) = match m {
             MudancaNaGrade::Celula {
                 bloco, conteudo, ..
-            } => {
-                let blocos = motor::blocos_do_plano(self.plano);
-                let materia = match conteudo {
-                    Conteudo::Materia(id) => Some(self.materia(*id)),
-                    _ => None,
-                };
-                let bloco = blocos.get(usize::from(*bloco)).map(|b| b.nome.clone());
-                (materia, bloco)
-            }
+            } => (self.materia_do(conteudo, i), self.nome_do_bloco(*bloco)),
             MudancaNaGrade::Troca { .. } => (None, None),
         };
         let (MudancaNaGrade::Celula { ate, .. } | MudancaNaGrade::Troca { ate, .. }) = m;

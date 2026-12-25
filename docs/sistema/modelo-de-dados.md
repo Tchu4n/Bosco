@@ -44,6 +44,7 @@ erDiagram
     PLANO ||--o{ PENDENCIA : tem
     PENDENCIA }o--|| CATEGORIA_PENDENCIA : "agrupada em"
     PENDENCIA }o--o| MATERIA : "pode ligar"
+    PLANO ||--o{ ATIVIDADE_FEITA : "atividade fixa marcada"
     CATEGORIA_SIMULADO ||--o{ PARTE : "a prova tem"
     CATEGORIA_SIMULADO ||--o{ SIMULADO : registra
     SIMULADO ||--o{ RESULTADO_PARTE : "por parte"
@@ -74,6 +75,9 @@ Planejadas:
 
 | Peça | O que vai guardar |
 |---|---|
+| **Matéria apagada** (Plano 6) | um campo da Matéria, `apagada`: a data em que foi apagada, ou vazio. Nada é removido ([Motor](motor.md#matéria-apagada)) |
+| **Nome de matéria** (Plano 6) | gravado sem espaços nas pontas e sem repetir entre as não apagadas, ignorando maiúsculas, ao criar e ao editar |
+| **Atividade feita** (Plano 6) | dia, bloco, nome e duração em minutos; uma por dia e bloco ([Dia e tarefas](dia-e-tarefas.md#atividade-fixa-no-hoje)) |
 | **Evento** | nome, data, ícone, escopo (plano todo ou uma matéria). A **data limite** é o evento obrigatório que fecha o plano |
 | **Meta** | tipo, nome (até 40 caracteres), alvo, período, matéria ou evento |
 | **Pendência** | lembrete com categoria, data limite, recorrência, link ou anexo, matéria opcional |
@@ -81,11 +85,12 @@ Planejadas:
 
 ## No banco
 
-Quem renumera blocos ou remove matéria reescreve as mudanças e os dias especiais no mesmo lote. Um banco de versão anterior abre e migra sem perder nada. O banco está na **versão 6**.
+Quem renumera blocos reescreve as mudanças e os dias especiais no mesmo lote. Um banco de versão anterior abre e migra sem perder nada. O banco está na **versão 6**.
 
 - **Tabelas do plano:** `plano`, `perfil`, `bloco`, `dia_ativo`, `fase`, `celula`, `materia`, `fila`, `assunto`, `feita`, `agendada` (a tarefa presa), `dia_completo`, `mudanca_na_grade` e `dia_especial`. São regravadas por inteiro na transação de cada lote.
 - **Histórico:** `operacao`, com a operação e a inversa de cada uma.
 - **Por que a versão 6** (2026-12-24), se ela não cria tabela nem coluna: para um `bosco-mcp` antigo recusar o banco em vez de desfazer errado as operações com posição. Por isso o app e o conector são trocados juntos. O histórico gravado antes continua sendo lido, desfeito e refeito igual.
+- **Versão 7** (planejado, Plano 6): a coluna `materia.apagada` e a tabela `atividade_feita` (chave: dia e bloco). O `bosco-mcp` antigo recusa o banco; o app e o conector são trocados juntos.
 
 O rascunho do assistente não entra no banco: fica em `rascunho.json`, ao lado dele, e some no Começar (D4, 2026-12-18).
 

@@ -72,8 +72,8 @@ pub struct LinhaDaFila {
     pub solto: bool,
 }
 
-/// A tela com a fila de `materia`; sem ela (ou se não existe), a da tarefa atual do Hoje e, sem
-/// tarefa, a primeira. `None` sem plano.
+/// A tela com a fila de `materia`; sem ela (ou se não existe ou foi apagada), a da tarefa atual do
+/// Hoje e, sem tarefa, a primeira ativa. `None` sem plano.
 #[must_use]
 pub fn configuracao(
     plano: &Plano,
@@ -84,18 +84,18 @@ pub fn configuracao(
         return None;
     }
     let atual = assunto_atual(plano, agora);
+    let ativa = |m: &MateriaId| plano.materias_ativas().any(|(id, _)| id == *m);
     let materia = materia
-        .filter(|m| plano.materias.contains_key(m))
+        .filter(ativa)
         .or_else(|| {
             let m = motor::assuntos(plano).get(&atual?)?.materia;
-            plano.materias.contains_key(&m).then_some(m)
+            ativa(&m).then_some(m)
         })
-        .or_else(|| plano.materias.keys().next().copied())?;
+        .or_else(|| plano.materias_ativas().next().map(|(id, _)| id))?;
     let materias = plano
-        .materias
-        .iter()
+        .materias_ativas()
         .map(|(id, m)| MateriaDaFila {
-            id: *id,
+            id,
             nome: m.nome.clone(),
             icone: m.icone.clone(),
             cor: m.cor.clone(),

@@ -17,14 +17,18 @@ import {
   TimerIcon,
   type Icon,
 } from '@phosphor-icons/react';
-import { useCallback, useRef, useState, type Ref, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type Ref, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 
 import { usarAtalhosDeHistorico } from '../atalhos';
-import type { Acao, AssuntoId, Configuracao_Serialize, Historico, LinhaDaFila, Lugar, MateriaId } from '../bindings';
+import { commands, type Acao, type AssuntoId, type Configuracao_Serialize, type Historico, type LinhaDaFila, type Lugar, type MateriaDaRotina_Serialize, type MateriaId, type MudancaNaRotina_Deserialize, type Perfil_Serialize, type Rotina_Serialize } from '../bindings';
 import a from '../componentes/adesivo.module.css';
 import { Aviso } from '../componentes/Aviso';
 import blocoCss from '../componentes/Bloco.module.css';
 import { BotaoAdesivo } from '../componentes/BotaoAdesivo';
+import { CartaoGrade } from '../componentes/CartaoGrade';
+import { CartaoMaterias } from '../componentes/CartaoMaterias';
+import { CartaoPerfil } from '../componentes/CartaoPerfil';
 import { FilaDaMateria } from '../componentes/FilaDaMateria';
 import { HistoricoDeAlteracoes } from '../componentes/HistoricoDeAlteracoes';
 import { MarcaDoItem } from '../componentes/MarcaDoItem';
@@ -35,20 +39,24 @@ import { Casca, type ItemDoMenu } from './Casca';
 import c from './Configuracao.module.css';
 import { usarConfiguracao, type LojaDaConfiguracao } from './configuracao-do-banco';
 import { dataCurta, ONTEM } from './frases-da-fila';
+import { materiaCriada } from './frases-da-rotina';
 import { dataLocal } from './hoje-do-banco';
 import v from './HojeVazio.module.css';
+import { AtividadeFixa, type OndeDaAtividade } from './modais/AtividadeFixa';
 import { ColarLista } from './modais/ColarLista';
+import { JanelaDaMateria, type DadosDaMateria } from './modais/JanelaDaMateria';
+import { gravarNaRotina } from './modais/NaFila';
 import { NovoAssunto } from './modais/NovoAssunto';
 
-type Secao = 'Cursos e filas' | 'Histórico';
+type Secao = 'Perfil' | 'Grade semanal' | 'Matérias e cores' | 'Cursos e filas' | 'Histórico';
 
-// na ordem do mapa das telas; só as duas com `abre` existem, as outras chegam nas partes B e C
+// na ordem do mapa das telas; só as com `abre` existem, as outras chegam nas partes B2 e C
 const SECOES: [string, Icon, Secao?][] = [
-  ['Perfil', StarIcon],
+  ['Perfil', StarIcon, 'Perfil'],
   ['Plano', FlagBannerIcon],
   ['Blocos e dias', SunIcon],
-  ['Grade semanal', CalendarBlankIcon],
-  ['Matérias e cores', PaletteIcon],
+  ['Grade semanal', CalendarBlankIcon, 'Grade semanal'],
+  ['Matérias e cores', PaletteIcon, 'Matérias e cores'],
   ['Cursos e filas', ListIcon, 'Cursos e filas'],
   ['Revisão', ArrowsClockwiseIcon],
   ['Histórico', ClockCounterClockwiseIcon, 'Histórico'],
@@ -96,16 +104,50 @@ type Props = {
   refDoTitulo?: Ref<HTMLHeadingElement>;
   /** O cartão da fila, para quem precisa devolver o foco a ele ou achar uma linha. */
   refDaFila?: RefObject<HTMLElement | null>;
+  /** Antes da primeira leitura, os grupos Perfil e Grade e matérias não têm o que mostrar. */
+  rotina?: Rotina_Serialize | null;
+  /** Grava o perfil e devolve o código da recusa. */
+  aoSalvarPerfil?: (p: Perfil_Serialize) => Promise<string | undefined>;
+  /** O que o Perfil não gravou: vai ao `erro` da página quando o cartão não está à vista. */
+  recusaDoPerfil?: string;
+  aoAvisarPerfil?: (frase: string | undefined) => void;
+  aoMudarDeSecao?: () => void;
+  aoNovaMateria?: () => void;
+  aoEditarMateria?: (m: MateriaDaRotina_Serialize) => void;
+  /** O cartão "Matérias e cores", que recebe o foco quando a matéria dele é apagada. */
+  refDasMaterias?: RefObject<HTMLElement | null>;
+  /** Grava uma célula da grade e devolve o código da recusa. */
+  aoTrocarNaGrade?: (m: MudancaNaRotina_Deserialize, aviso: string) => Promise<string | undefined>;
+  /** "Nova matéria" pelo menu da célula: o id da criada. */
+  aoNovaNaGrade?: () => Promise<MateriaId | undefined>;
+  /** "Nova atividade fixa", pelo botão do cartão ou pela célula. */
+  aoNovaAtividade?: (onde?: OndeDaAtividade) => Promise<void>;
+  /** O Calendário pediu uma janela: a página abre na Grade semanal. */
+  naGrade?: boolean;
+  aoRelerRotina?: () => Promise<Rotina_Serialize | undefined>;
+  aoFalharNaGrade?: (frase: string | undefined) => void;
+  versaoDosDados?: string;
 };
 
 /** Tela Configuração (docs/design/telas/Configuração — filas e histórico.png). Só mostra o que recebe. */
-export function Configuracao({ config, hoje, naoLidas, erro, aoNavegar, aoDesfazer, aoRefazer, aoEscolherMateria, aoImportar, aoNovoAssunto, aoEditar, aoMover, historico, aoDesfazerLote, aoMostrarMais, fraseComo, tipoComo, refDoTitulo, refDaFila }: Props) {
-  const [secao, setSecao] = useState<Secao>('Cursos e filas');
+export function Configuracao({ config, hoje, naoLidas, erro, aoNavegar, aoDesfazer, aoRefazer, aoEscolherMateria, aoImportar, aoNovoAssunto, aoEditar, aoMover, historico, aoDesfazerLote, aoMostrarMais, fraseComo, tipoComo, refDoTitulo, refDaFila, rotina, aoSalvarPerfil, aoNovaMateria, aoEditarMateria, refDasMaterias, recusaDoPerfil, aoAvisarPerfil, aoMudarDeSecao, aoTrocarNaGrade, aoNovaNaGrade, aoRelerRotina, aoFalharNaGrade, versaoDosDados, aoNovaAtividade, naGrade }: Props) {
+  const [secao, setSecao] = useState<Secao>(naGrade ? 'Grade semanal' : 'Cursos e filas');
   const ondeEstaAMarca = useRef<number | undefined>(undefined);
   const daFila = useRef<HTMLElement>(null);
-  const cartoes = { 'Cursos e filas': refDaFila ?? daFila, Histórico: useRef<HTMLHeadingElement>(null) };
+  const daGrade = useRef<HTMLElement>(null);
+  const dasMaterias = useRef<HTMLElement>(null);
+  const doHistorico = useRef<HTMLHeadingElement>(null);
+  const cartoes: Record<Secao, RefObject<HTMLElement | null>> = {
+    Perfil: useRef<HTMLElement>(null),
+    'Grade semanal': daGrade,
+    'Matérias e cores': refDasMaterias ?? dasMaterias,
+    'Cursos e filas': refDaFila ?? daFila,
+    Histórico: doHistorico,
+  };
   const abrir = (s: Secao) => {
-    setSecao(s);
+    // o grupo da seção precisa estar na tela para receber o foco
+    flushSync(() => setSecao(s));
+    aoMudarDeSecao?.();
     cartoes[s].current?.focus();
   };
   const semResposta = erro === ONTEM;
@@ -119,7 +161,7 @@ export function Configuracao({ config, hoje, naoLidas, erro, aoNavegar, aoDesfaz
       aoNavegar={aoNavegar}
       aoDesfazer={aoDesfazer}
       aoRefazer={aoRefazer}
-      aviso={semResposta ? undefined : erro}
+      aviso={semResposta ? undefined : (erro ?? (secao === 'Perfil' ? undefined : recusaDoPerfil))}
     >
       <Title order={1} className={`${v.titulo} foco`} ref={refDoTitulo} tabIndex={-1}>
         Configuração
@@ -171,44 +213,68 @@ export function Configuracao({ config, hoje, naoLidas, erro, aoNavegar, aoDesfaz
             <Text className={c.nota}>Temas: em breve — crie e edite temas e cores.</Text>
           </div>
         </section>
-        {config ? (
-          <FilaDaMateria
-            config={config}
-            hoje={hoje}
-            tipoComo={tipoComo}
-            aoEscolherMateria={aoEscolherMateria}
-            aoImportar={aoImportar}
-            aoNovoAssunto={aoNovoAssunto}
-            aoEditar={aoEditar}
-            aoMover={aoMover}
-            ref={cartoes['Cursos e filas']}
-          />
-        ) : (
-          <div />
-        )}
-        <div className={c.historico}>
-          <HistoricoDeAlteracoes
-            historico={historico}
-            hoje={hoje}
-            aoDesfazer={aoDesfazerLote}
-            aoMostrarMais={aoMostrarMais}
-            refDoTitulo={cartoes['Histórico']}
-            frase={fraseComo}
-          />
+        {/* sempre montado: o que foi digitado e recusado fica ao voltar */}
+        <div className={c.grupo} hidden={secao !== 'Perfil'}>
+          {rotina && aoSalvarPerfil && <CartaoPerfil perfil={rotina.perfil} aoSalvar={aoSalvarPerfil} aoAvisar={aoAvisarPerfil} ref={cartoes.Perfil} />}
         </div>
+        {secao === 'Perfil' ? null : secao === 'Grade semanal' || secao === 'Matérias e cores' ? (
+          <div className={c.grupo}>
+            {rotina && aoTrocarNaGrade && aoNovaNaGrade && aoNovaAtividade && aoRelerRotina && aoFalharNaGrade && <CartaoGrade rotina={rotina} hoje={hoje} versao={versaoDosDados} aoTrocar={aoTrocarNaGrade} aoNovaMateria={aoNovaNaGrade} aoNovaAtividade={aoNovaAtividade} aoReler={aoRelerRotina} aoFalharFora={aoFalharNaGrade} aoIrParaOHoje={() => aoNavegar('Hoje')} ref={cartoes['Grade semanal']} />}
+            {rotina && aoNovaMateria && aoEditarMateria && <CartaoMaterias materias={rotina.materias} aoNova={aoNovaMateria} aoEditar={aoEditarMateria} ref={cartoes['Matérias e cores']} />}
+          </div>
+        ) : (
+          <>
+          {config ? (
+            <FilaDaMateria
+              config={config}
+              hoje={hoje}
+              tipoComo={tipoComo}
+              aoEscolherMateria={aoEscolherMateria}
+              aoImportar={aoImportar}
+              aoNovoAssunto={aoNovoAssunto}
+              aoEditar={aoEditar}
+              aoMover={aoMover}
+              ref={cartoes['Cursos e filas']}
+            />
+          ) : (
+            <div />
+          )}
+          <div className={c.historico}>
+            <HistoricoDeAlteracoes
+              historico={historico}
+              hoje={hoje}
+              aoDesfazer={aoDesfazerLote}
+              aoMostrarMais={aoMostrarMais}
+              refDoTitulo={doHistorico}
+              frase={fraseComo}
+            />
+          </div>
+          </>
+        )}
       </div>
     </Casca>
   );
 }
 
-type PropsDoBanco = Pick<Props, 'aoNavegar' | 'refDoTitulo'> & { loja: LojaDaConfiguracao };
+type PropsDoBanco = Pick<Props, 'aoNavegar' | 'refDoTitulo' | 'recusaDoPerfil' | 'aoAvisarPerfil'> & { loja: LojaDaConfiguracao };
 
 /** A Configuração de verdade: lida do núcleo, relida quando os dados mudam, com Desfazer e Refazer. */
-export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo }: PropsDoBanco) {
+export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo, recusaDoPerfil, aoAvisarPerfil }: PropsDoBanco) {
   const estado = usarConfiguracao(loja);
-  const { config, historico, erro } = estado;
-  const { mover, aviso, fecharAviso } = usarReordenar(loja, estado);
-  const [janela, setJanela] = useState<'assunto' | 'lista'>();
+  const { config, historico, rotina, erro, versao, pedido } = estado;
+  const { mover, avisar, aviso, fecharAviso } = usarReordenar(loja, estado);
+  const [janela, setJanela] = useState<'assunto' | 'lista' | 'materia' | 'atividade'>();
+  // como o assunto em edição: a matéria da janela segue a de agora, e fica a última se ela sumir
+  const [daJanela, setDaJanela] = useState<DadosDaMateria & { id?: MateriaId; pode_apagar?: boolean }>({ nome: '', icone: '', cor: '' });
+  const materiaAtual = rotina?.materias.find((m) => m.id === daJanela.id);
+  if (materiaAtual && materiaAtual !== daJanela) setDaJanela(materiaAtual);
+  const dasMaterias = useRef<HTMLElement>(null);
+  // o que falhou fora de um cartão à vista (a sugestão de ícone e cor, a grade); some ao trocar de seção
+  const [falhaFora, setFalhaFora] = useState<string>();
+  const relerRotina = useCallback(async () => {
+    await loja.reler();
+    return loja.estado().rotina ?? undefined;
+  }, [loja]);
   // não é limpo ao fechar: a janela não troca de título na saída e o Esc devolve o foco à linha.
   // A matéria vai junto: a linha é a da fila lida no clique, que pode não ser mais a escolhida
   const [editar, setEditar] = useState<{ linha: LinhaDaFila; materia: MateriaId }>();
@@ -225,8 +291,81 @@ export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo }: PropsDoBan
     setEditar(linha && config ? { linha, materia: config.materia } : undefined);
     setJanela('assunto');
   };
+  const abrirMateria = (m: MateriaDaRotina_Serialize) => {
+    setDaJanela(m);
+    setJanela('materia');
+  };
+  // "Nova matéria" aberta pelo menu de uma célula: quem espera o id é o cartão da Grade
+  const daCelula = useRef<(id?: MateriaId) => void>(undefined);
+  const criada = useRef<MateriaId>(undefined);
+  const novaNaGrade = () =>
+    new Promise<MateriaId | undefined>((responder) => {
+      daCelula.current = responder;
+      criada.current = undefined;
+      novaMateria();
+    });
+  const novaMateria = () => {
+    if (!rotina) return;
+    // a sugestão de cor e ícone vem do núcleo
+    commands.sugestaoDeMateria(rotina.materias.length).then(
+      (s) => {
+        setFalhaFora(undefined);
+        setDaJanela({ ...s, nome: '' });
+        setJanela('materia');
+      },
+      () => {
+        daCelula.current?.();
+        daCelula.current = undefined;
+        setFalhaFora('Não deu para sugerir ícone e cor para a matéria nova. Tente de novo.');
+      },
+    );
+  };
+  const salvarPerfil = (perfil: Perfil_Serialize) => avisar('Perfil salvo', () => gravarNaRotina({ Perfil: perfil }, loja.reler));
+  const gravarMateria = (m: MudancaNaRotina_Deserialize) => {
+    const gravar = () => gravarNaRotina(m, loja.reler, (p) => p.then((id) => (criada.current = id ?? undefined)));
+    return m.CriarMateria ? avisar(materiaCriada(m.CriarMateria.nome), gravar) : gravar();
+  };
+  const trocarNaGrade = async (m: MudancaNaRotina_Deserialize, texto: string) => {
+    let nada: string | undefined;
+    const gravar = () =>
+      gravarNaRotina(m, loja.reler, (p) =>
+        p.catch((e: unknown) => {
+          if (e === 'lote_vazio') nada = e;
+          throw e;
+        }),
+      );
+    return (await avisar(texto, gravar)) ?? nada;
+  };
+  // como a "Nova matéria" da célula: quem abriu espera fechar, para pôr o foco de volta
+  const [onde, setOnde] = useState<OndeDaAtividade>({});
+  const fechouAtividade = useRef<() => void>(undefined);
+  const novaAtividade = (o: OndeDaAtividade = {}) =>
+    new Promise<void>((responder) => {
+      fechouAtividade.current = responder;
+      setOnde(o);
+      setJanela('atividade');
+    });
+  // o que o Calendário pediu abre quando a rotina chega
+  useEffect(() => {
+    const p = loja.estado().pedido;
+    if (!rotina || !p) return;
+    loja.atender();
+    if (p.nova === 'materia') novaMateria();
+    else void novaAtividade(p);
+  }, [rotina, loja]);
   const fechar = () => {
     setJanela(undefined);
+    fechouAtividade.current?.();
+    fechouAtividade.current = undefined;
+    daCelula.current?.(criada.current);
+    daCelula.current = undefined;
+    if (janela === 'materia' && daJanela.id !== undefined) {
+      const { id } = daJanela;
+      // apagada, a pílula que receberia o foco não existe mais: ele vai para o cartão
+      requestAnimationFrame(() => {
+        if (!dasMaterias.current?.querySelector(`[data-materia="${id}"]`)) dasMaterias.current?.focus();
+      });
+    }
     if (janela !== 'assunto' || !editar) return;
     // no quadro seguinte, com a fila já redesenhada: o Mantine devolve o foco à linha sem rolar até ela;
     // se ela saiu (apagada ou em outra matéria), o foco vai para o cartão
@@ -243,7 +382,7 @@ export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo }: PropsDoBan
         config={config}
         hoje={dataLocal()}
         naoLidas={0}
-        erro={erro}
+        erro={erro ?? falhaFora}
         aoNavegar={aoNavegar}
         aoDesfazer={desfazer}
         aoRefazer={refazer}
@@ -257,8 +396,43 @@ export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo }: PropsDoBan
         aoMostrarMais={loja.mostrarMais}
         refDoTitulo={refDoTitulo}
         refDaFila={refDaFila}
+        rotina={rotina}
+        aoSalvarPerfil={salvarPerfil}
+        recusaDoPerfil={recusaDoPerfil}
+        aoAvisarPerfil={aoAvisarPerfil}
+        aoMudarDeSecao={() => {
+          setFalhaFora(undefined);
+          loja.atender();
+        }}
+        aoNovaMateria={novaMateria}
+        aoEditarMateria={abrirMateria}
+        refDasMaterias={dasMaterias}
+        aoTrocarNaGrade={trocarNaGrade}
+        aoNovaNaGrade={novaNaGrade}
+        aoNovaAtividade={novaAtividade}
+        naGrade={pedido !== undefined}
+        aoRelerRotina={relerRotina}
+        aoFalharNaGrade={setFalhaFora}
+        versaoDosDados={versao}
       />
       <Aviso aviso={aviso} aoFechar={fecharAviso} />
+      {/* montada antes de abrir: é na abertura que o Mantine guarda o foco a devolver */}
+      {rotina && (
+        <JanelaDaMateria
+          aberto={janela === 'materia'}
+          nova={daJanela.id === undefined}
+          inicial={daJanela}
+          editar={daJanela.id === undefined ? undefined : { id: daJanela.id, podeApagar: daJanela.pode_apagar === true }}
+          saiu={daJanela.id !== undefined && !materiaAtual}
+          versao={versao}
+          gravar={gravarMateria}
+          aoFechar={fechar}
+          aoIrParaOHoje={irParaOHoje}
+        />
+      )}
+      {rotina && (
+        <AtividadeFixa aberto={janela === 'atividade'} onde={onde} rotina={rotina} hoje={dataLocal()} versao={versao} gravar={trocarNaGrade} aoFechar={fechar} aoIrParaOHoje={irParaOHoje} />
+      )}
       {config && materia && (
         <>
           <NovoAssunto aberto={janela === 'assunto'} materias={config.materias} materia={editar?.materia ?? materia.id} editar={editar?.linha} saiu={mesmaFila && !atual} naFila aoFechar={fechar} aoGravado={loja.reler} aoIrParaOHoje={irParaOHoje} />

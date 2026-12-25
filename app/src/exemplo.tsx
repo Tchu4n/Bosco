@@ -167,6 +167,8 @@ const telaDaSemana = cenaSemana && (
         aoAbrir: nada,
         aoFechar: nada,
         aoEscolher: nada,
+        aoNovaMateria: nada,
+        aoNovaAtividade: nada,
         aoAbrirDoDia: nada,
         aoEscolherTipo: nada,
         aoTrocar: nada,

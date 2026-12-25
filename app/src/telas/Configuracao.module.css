@@ -272,3 +272,296 @@ div:has(> .grade) {
   font-weight: 600;
   color: var(--texto-secundario);
 }
+
+/* Perfil, ou Grade semanal com Matérias e cores: um grupo por vez, nas colunas da fila e do Histórico.
+   A folga de 20 em cima é a das etiquetas, que saem da borda dos cartões. */
+.grupo {
+  display: flex;
+  grid-column: 2 / -1;
+  flex-direction: column;
+  gap: 30px;
+  box-sizing: border-box;
+  min-height: 0;
+  max-height: calc(100% + 26px);
+  margin: -20px -6px -6px;
+  padding: 20px 6px 6px;
+  overflow-y: auto;
+
+  &[hidden] {
+    display: none;
+  }
+
+  & > .cartao {
+    flex: none;
+    max-height: none;
+  }
+}
+
+.perfil {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+
+  & :global(.mantine-Input-input) {
+    height: 43px;
+    border: 0;
+    border-radius: 99px;
+    box-shadow: inset 0 0 0 1.5px var(--contorno);
+    font-size: 15px;
+  }
+
+  & :global(.mantine-InputWrapper-label) {
+    margin-bottom: 4px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+}
+
+.nomeDoPerfil,
+.aniversario {
+  flex: 1;
+}
+
+.apoio {
+  margin-top: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
+
+.erro {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--alerta-cor);
+}
+
+.materias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.materia {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.abrirMateria {
+  display: flex;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  cursor: pointer;
+}
+
+.pilulaDaMateria {
+  display: flex;
+  min-width: 0;
+}
+
+.semBloco {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
+
+/* A Grade semanal: as colunas seguem o conteúdo; o nome que não cabe vira "…" (inteiro no hover). */
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6px;
+
+  & th {
+    padding: 4px 3px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--texto-secundario);
+    text-align: left;
+  }
+
+  & tbody th {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--texto-primario);
+  }
+
+  & td {
+    padding: 4px 3px;
+  }
+}
+
+.colunaDosBlocos {
+  width: 64px;
+}
+
+/* corta em "…" mas pode encolher até uma letra: com `nowrap`, a coluna não ficaria menor que o nome */
+.corte,
+.pilulaDaGrade :global(.mantine-Badge-label),
+.marca > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  /* a altura de uma linha, para o corte não depender do motor do navegador */
+  line-height: 1.3;
+  max-height: 1.3em;
+  overflow: hidden;
+  white-space: normal;
+  word-break: break-all;
+}
+
+/* o cartão mede a si mesmo: estreito (janela de 1024), sai o ícone e ficam a cor e o começo do nome */
+.cartaoDaGrade {
+  container-type: inline-size;
+}
+
+.topoDaGrade {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* a célula que abre (o alvo do menu) e a que não abre: o anel, na pílula, é o do cartão da Semana */
+.celulaDaGrade {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--texto-primario);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &[aria-disabled] {
+    cursor: default;
+  }
+
+  &:hover:not([aria-disabled]) > *,
+  &[data-aberta] > * {
+    box-shadow:
+      0 0 0 2px var(--fundo-superficie),
+      0 0 0 3.5px var(--contorno);
+  }
+}
+
+.pilulaDaGrade {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 99px;
+
+  & :global(.mantine-Badge-root) {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 26px;
+  padding: 0 12px;
+  overflow: hidden;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+  font-size: 14px;
+  font-weight: 800;
+
+  & > svg {
+    flex: none;
+  }
+
+  &[data-tipo='Revisao'] {
+    border: 1.5px dashed var(--contorno);
+    background: var(--ligado-claro);
+    box-shadow: none;
+  }
+
+  &[data-tipo='Simulado'] {
+    background: var(--ligado);
+  }
+
+  &[data-tipo='fixa'] {
+    background: var(--contorno);
+    color: var(--texto-invertido);
+  }
+}
+
+.blocoLivre {
+  padding: 0 4px;
+  border-radius: 99px;
+  font-size: 14px;
+  color: var(--texto-secundario);
+}
+
+.confirmacao {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.troca {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 20px;
+}
+
+.quando {
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+
+  & p {
+    margin: 0;
+  }
+
+  & [data-vermelha] {
+    color: var(--alerta-cor);
+
+    & svg {
+      margin-right: 3px;
+      vertical-align: -2px;
+    }
+  }
+}
+
+@container (max-width: 560px) {
+  .pilulaDaGrade :global(.mantine-Badge-root) {
+    padding-inline: 6px;
+    font-size: 12px;
+
+    & :global(.mantine-Badge-section) {
+      display: none;
+    }
+  }
+
+  .marca {
+    gap: 3px;
+    padding: 0 6px;
+    font-size: 12px;
+
+    & > svg {
+      display: none;
+    }
+  }
+
+  .colunaDosBlocos {
+    width: 52px;
+  }
+}

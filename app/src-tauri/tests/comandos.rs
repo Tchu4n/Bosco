@@ -4,10 +4,10 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 
 use bosco_nucleo::banco::Banco;
-use bosco_nucleo::modelo::MateriaId;
-use bosco_nucleo::motor;
-use bosco_nucleo::operacoes::Autor;
-use jiff::civil::datetime;
+use bosco_nucleo::modelo::{Ate, Conteudo, MateriaId, MudancaNaGrade};
+use bosco_nucleo::operacoes::{Autor, Operacao};
+use bosco_nucleo::{motor, rotina};
+use jiff::civil::{date, datetime};
 use serde_json::{Value, json};
 use tauri::http::HeaderMap;
 use tauri::ipc::{CallbackFn, InvokeBody};
@@ -149,6 +149,32 @@ fn marcar_e_desmarcar() -> R {
         Value::Null
     );
     assert_eq!(ver(&janela)?, "Pendente");
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn marcar_e_desmarcar_a_atividade() -> R {
+    let (caminho, banco) = banco("atividade")?;
+    let pasta = caminho.parent().ok_or("sem pasta")?.to_path_buf();
+    let (_app, janela) = app(banco, &pasta)?;
+    let agora = "2027-01-11T05:00:00"; // segunda
+    let mudanca = json!({ "Grade": { "celulas": [{ "dia": 1, "bloco": 2 }], "conteudo": { "AtividadeFixa": "Treino" } } });
+    invocar(
+        &janela,
+        "mudar_rotina",
+        json!({ "mudanca": mudanca, "agora": agora }),
+    )?;
+    let feita = || -> R<Value> {
+        let hoje = invocar(&janela, "hoje", json!({ "agora": agora }))?;
+        Ok(hoje["blocos"][2]["atividade"]["feita"].clone())
+    };
+    assert_eq!(feita()?, json!(false));
+    let args = json!({ "dia": "2027-01-11", "bloco": 2, "agora": agora });
+    for (cmd, depois) in [("marcar_atividade", true), ("desmarcar_atividade", false)] {
+        assert_eq!(invocar(&janela, cmd, args.clone())?, Value::Null);
+        assert_eq!(feita()?, json!(depois), "{cmd}");
+    }
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }
@@ -1146,6 +1172,102 @@ fn configuracao_sem_plano_ou_com_materia_que_nao_existe() -> R {
     // matéria que não existe é como nenhuma: a da tarefa atual e, sem tarefa, a primeira
     assert_eq!(ler(json!(99), tarde)?, ler(Value::Null, tarde)?);
     assert_eq!(ler(json!(99), INICIO)?["materia"], 1);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn rotina_le_mostra_o_efeito_e_so_grava_no_mudar() -> R {
+    let (pasta, _app, janela) = app_da_semana("rotina-efeito")?;
+    let mut fora = Banco::abrir(&pasta.join("bosco.db"))?;
+    let agora = datetime(2027, 1, 4, 5, 0, 0, 0);
+    let lida = invocar(&janela, "rotina", json!({ "agora": INICIO }))?;
+    let esperada = serde_json::to_value(rotina::ler(fora.recarregar()?, agora))?;
+    assert_eq!(lida, esperada);
+
+    let criar =
+        json!({ "CriarMateria": { "nome": "Redação", "icone": "pen", "cor": "materia/mat" } });
+    let grade =
+        json!({ "Grade": { "celulas": [{ "dia": 4, "bloco": 1 }], "conteudo": { "Materia": 3 } } });
+    for (mudanca, criada) in [(criar, json!(6)), (grade, Value::Null)] {
+        let args = json!({ "mudanca": mudanca, "agora": INICIO });
+        let (_, efeito) = rotina::mudar(
+            fora.recarregar()?,
+            &serde_json::from_value(mudanca.clone())?,
+            agora,
+        )?;
+        let versao = fora.versao_dados()?;
+        assert_eq!(
+            invocar(&janela, "efeito_na_rotina", args.clone())?,
+            serde_json::to_value(efeito)?,
+            "{mudanca}"
+        );
+        assert_eq!(fora.versao_dados()?, versao, "{mudanca}");
+        assert_eq!(invocar(&janela, "mudar_rotina", args)?, criada, "{mudanca}");
+        assert_ne!(fora.versao_dados()?, versao, "{mudanca}");
+    }
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn apagar_e_trocar_celula_desfazem_identico_tambem_reabrindo() -> R {
+    let (pasta, mut banco) = banco_vazio("rotina-desfazer")?;
+    let caminho = pasta.join("bosco.db");
+    banco.importar(Autor::Pessoa, serde_json::from_str(SEMANA_JSON)?)?;
+    // uma mudança sem fim que só começa em fevereiro: a de agora entra com duas inserções
+    let futura = Operacao::InserirMudancaNaGrade {
+        mudanca: MudancaNaGrade::Celula {
+            desde: date(2027, 2, 4),
+            ate: Ate::Sempre,
+            bloco: 1,
+            conteudo: Conteudo::Materia(MateriaId(1)),
+        },
+        posicao: 0,
+    };
+    banco.aplicar_montando(Autor::Pessoa, |_| Ok(vec![futura]))?;
+    let antes = banco.estado().clone();
+    let (_app, janela) = app(banco, &pasta)?;
+
+    let apagar = json!({ "ApagarMateria": { "id": 3 } });
+    let trocar =
+        json!({ "Grade": { "celulas": [{ "dia": 4, "bloco": 1 }], "conteudo": { "Materia": 2 } } });
+    for mudanca in [apagar, trocar] {
+        let args = json!({ "mudanca": mudanca, "agora": INICIO });
+        assert_eq!(invocar(&janela, "mudar_rotina", args)?, Value::Null);
+    }
+    let gravado = Banco::abrir(&caminho)?.estado().clone();
+    assert_eq!(gravado.mudancas.len(), antes.mudancas.len() + 2);
+    assert_eq!(gravado.materias_ativas().count(), 4);
+
+    for _ in 0..2 {
+        assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
+    }
+    assert_eq!(Banco::abrir(&caminho)?.estado(), &antes);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn recusa_da_rotina_volta_como_codigo_sem_gravar() -> R {
+    let (pasta, _app, janela) = app_da_semana("rotina-recusa")?;
+    for id in 1..5 {
+        let args = json!({ "mudanca": { "ApagarMateria": { "id": id } }, "agora": INICIO });
+        invocar(&janela, "mudar_rotina", args)?;
+    }
+    let fora = Banco::abrir(&pasta.join("bosco.db"))?;
+    let versao = fora.versao_dados()?;
+    let atividade = json!({ "Grade": { "celulas": [{ "dia": 1, "bloco": 2 }], "conteudo": { "AtividadeFixa": " " } } });
+    for (mudanca, codigo) in [
+        (json!({ "ApagarMateria": { "id": 5 } }), "ultima_materia"),
+        (atividade, "nome_de_atividade_invalido"),
+    ] {
+        for cmd in ["efeito_na_rotina", "mudar_rotina"] {
+            let args = json!({ "mudanca": mudanca, "agora": INICIO });
+            assert_eq!(recusa(&janela, cmd, args)?, json!(codigo), "{cmd}");
+        }
+    }
+    assert_eq!(fora.versao_dados()?, versao);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }

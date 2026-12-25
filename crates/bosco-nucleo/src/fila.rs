@@ -218,7 +218,7 @@ fn com_dados(
     dados: &DadosDoAssunto,
 ) -> Result<Assunto, Erro> {
     // as operações não conferem a matéria
-    if !plano.materias.contains_key(&dados.materia) {
+    if !plano.materias_ativas().any(|(id, _)| id == dados.materia) {
         return Err(Erro::MateriaInexistente(dados.materia));
     }
     Ok(Assunto {
@@ -242,7 +242,7 @@ fn soltar(plano: &Plano, id: AssuntoId, blocos: u8) -> Vec<Operacao> {
 }
 
 /// Os assuntos da matéria que ainda têm parte a fazer, na ordem da fila.
-fn abertos(plano: &Plano, materia: MateriaId) -> Vec<AssuntoId> {
+pub(crate) fn abertos(plano: &Plano, materia: MateriaId) -> Vec<AssuntoId> {
     plano
         .filas
         .get(&materia)
@@ -297,22 +297,36 @@ fn mexidas(plano: &Plano, mudanca: &MudancaNaFila) -> Vec<MateriaId> {
         .collect()
 }
 
-fn efeitos(antes: &Plano, depois: &Plano, mexidas: &[MateriaId], hoje: Date) -> Vec<EfeitoNaFila> {
+/// Quando termina cada matéria ativa com assunto aberto; fora a que não termina.
+pub(crate) fn quando_terminam(plano: &Plano, hoje: Date) -> BTreeMap<MateriaId, Date> {
+    let mut previsao = motor::encaixar(plano, hoje).previsao;
+    // sem nada aberto, a previsão é o dia da última feita: não é quando termina
+    previsao.retain(|id, _| {
+        plano.materias_ativas().any(|(m, _)| m == *id) && !abertos(plano, *id).is_empty()
+    });
+    previsao
+}
+
+/// As matérias de `depois` cuja data mudou, a que ficou vazia e a de `mexidas` que não termina. A
+/// que a mudança apagou não entra.
+pub(crate) fn efeitos(
+    antes: &Plano,
+    depois: &Plano,
+    mexidas: &[MateriaId],
+    hoje: Date,
+) -> Vec<EfeitoNaFila> {
     let (evento, _) = motor::proximo_evento(antes, hoje);
     let ultimo = motor::ultimo_dia_com_assunto(antes, hoje);
-    let previsoes = [antes, depois].map(|p| motor::encaixar(p, hoje).previsao);
-    antes
-        .materias
-        .iter()
+    let previsoes = [antes, depois].map(|p| quando_terminam(p, hoje));
+    depois
+        .materias_ativas()
         .filter_map(|(id, materia)| {
-            let [estava_vazia, vazia] = [antes, depois].map(|p| abertos(p, *id).is_empty());
-            // sem nada aberto, a previsão é o dia da última feita: não é quando termina
-            let era = previsoes[0].get(id).copied().filter(|_| !estava_vazia);
-            let termina = previsoes[1].get(id).copied().filter(|_| !vazia);
+            let [estava_vazia, vazia] = [antes, depois].map(|p| abertos(p, id).is_empty());
+            let [era, termina] = previsoes.each_ref().map(|p| p.get(&id).copied());
             let esvaziou = vazia && !estava_vazia;
-            let nao_termina = !vazia && termina.is_none() && mexidas.contains(id);
+            let nao_termina = !vazia && termina.is_none() && mexidas.contains(&id);
             (era != termina || esvaziou || nao_termina).then(|| EfeitoNaFila {
-                materia: *id,
+                materia: id,
                 nome: materia.nome.clone(),
                 antes: era,
                 termina,

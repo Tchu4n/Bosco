@@ -6,8 +6,8 @@ import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { PilulaMateria } from '../../componentes/PilulaMateria';
 import c from './Assistente.module.css';
 import { commands } from '../../bindings';
+import { JanelaDaMateria } from '../modais/JanelaDaMateria';
 import { acrescentarMateria, trocarMateria } from './edicao';
-import { EditarMateria } from './EditarMateria';
 import type { PropsPasso } from './passo';
 import { mensagemDoErro } from './textos';
 
@@ -73,9 +73,9 @@ export function Materias({ r, mudar, erros, materiasComErro, avisar }: PropsPass
       </div>
       {erros.includes('sem_materia') && <Text className={c.erro}>{mensagemDoErro('sem_materia')}</Text>}
       {aberta && (
-        <EditarMateria
+        <JanelaDaMateria
           aberto
-          titulo={editando === -1 ? 'Nova matéria' : 'Editar matéria'}
+          nova={editando === -1}
           inicial={{ nome: aberta.nome, icone: aberta.icone, cor: aberta.cor }}
           aoFechar={() => setEditando(undefined)}
           aoSalvar={(d) => mudar((x) => (editando === -1 ? acrescentarMateria(x, d) : trocarMateria(x, editando ?? 0, d)))}

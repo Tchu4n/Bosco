@@ -137,7 +137,7 @@ O Desfazer da linha segue a regra da parte A: tira só aquela mudança, e fica a
 4. **O que a pessoa vê na tabela depois de trocar é o que ela escolheu.** A escolha vence as trocas "Daqui pra frente" feitas antes naquela célula e não toca nas que têm fim.
 5. **Apagar uma matéria guarda o passado e limpa o futuro.** A matéria ganha a data em que foi apagada; nada é removido. Daquele dia em diante os blocos dela valem como livres e a fila não anda. Antes dele, o feito e o planejado ficam como eram. O Desfazer devolve tudo igual.
 6. **Mudança que mexeria no "Ficou de ontem" ainda sem resposta espera a resposta,** com o botão "Ir para o Hoje", como na fila.
-7. **O que não muda nada não é gravado.** Uma célula só abre se ainda há, até a data limite, um dia de conteúdo em que ela valeria. Quando nenhuma abre, porque a reta final chegou, o cartão diz "O plano está na reta final: a grade não vale mais."
+7. **O que não muda nada não é gravado.** Uma célula só abre se ainda há, até a data limite, um dia de conteúdo em que ela valeria. Quando nenhuma abre, porque a reta final ou a data limite chegou, o cartão diz "Não há mais dias de conteúdo: a grade não muda mais."
 8. Cada ação é um passo só do Desfazer, e desfazer devolve o estado idêntico.
 9. O efeito mostrado é o mesmo que será gravado: sai do núcleo, com as mesmas operações numa cópia.
 
@@ -159,7 +159,7 @@ O Desfazer da linha segue a regra da parte A: tira só aquela mudança, e fica a
 
 ## Limites para quem constrói
 
-- **A troca duradoura já existe:** `MudancaNaGrade::Celula` com `Ate::Sempre`, e `InserirMudancaNaGrade` com posição (`operacoes.rs`). A posição certa é logo depois da última troca sem fim que mexe naquela célula (inclusive uma troca de dias); sem nenhuma, no começo da lista. Assim as trocas com fim continuam por cima.
+- **A troca duradoura já existe:** `MudancaNaGrade::Celula` com `Ate::Sempre`, e `InserirMudancaNaGrade` com posição (`operacoes.rs`). A posição certa é logo depois da última troca sem fim que mexe naquela célula (inclusive uma troca de dias); sem nenhuma, no começo da lista. Assim as trocas com fim continuam por cima. Se outra troca sem fim da mesma célula só começa mais adiante, a mudança entra também logo depois dela, a partir daquela data.
 - **O `desde` é uma data do dia da semana da célula,** nunca o início do plano direto: a mudança vale nos dias da semana iguais ao do `desde`. Ele não passa da data limite nem cai fora de fase de Conteúdo.
 - **Caso raro aceito:** se a pessoa trocou um bloco só numa semana, depois trocou aqueles dias "Daqui pra frente" e depois mudou a mesma célula na grade, a troca daquela semana se perde. A confirmação não mostra o aviso de que ela continua.
 - **As duas proteções não são iguais:** usar a da fila (`fila::proteger`), que também segura as feitas de hoje e recusa com o "Ficou de ontem" sem resposta. A da Semana (`manter_no_bloco`) sozinha não basta.
@@ -169,7 +169,7 @@ O Desfazer da linha segue a regra da parte A: tira só aquela mudança, e fica a
 - **Quem trata a matéria apagada é o motor,** num lugar só (`montar_semana` e o começo de `encaixar`), pela data. Provado em 2026-12-24 numa cópia do núcleo, com 4.500 planos sorteados: nenhuma feita some ou muda, a grade dos dias passados fica igual, nada da matéria aparece dali em diante e o desfazer volta ao idêntico.
 - **Livre e o tempo livre planejado:** vale a regra de hoje. Bloco de matéria trocado por Livre gasta o tempo livre da semana; célula que é Livre na grade da fase não gasta ([Motor](../sistema/motor.md#tempo-livre-planejado)). O bloco de matéria apagada também não gasta.
 - **O Histórico hoje recusa desfazer sozinhos** o perfil e a criação de matéria (`Impedimento::CriouOPlano`). Isso muda aqui.
-- **A versão do banco sobe para 7,** com uma coluna nova, `materia.apagada` (a data, ou vazio). O `bosco-mcp` antigo recusa o banco. O app e o conector são trocados juntos.
+- **A versão do banco sobe para 7,** com uma coluna nova, `materia.apagada` (a data, ou vazio), e uma tabela nova, `atividade_feita`. O `bosco-mcp` antigo recusa o banco. O app e o conector são trocados juntos.
 - **A cor continua guardada como nome** (`materia/mat`, `paleta/rosa`), nunca como código ([decisão D3](../decisoes/2026-12-18-fatia-1-dados-e-assistente.md)). O texto sobre o pastel precisa passar no contraste AA.
 - O nome da matéria é gravado sem espaços nas pontas e comparado sem diferença de maiúsculas, no núcleo. Hoje `CriarMateria` compara o texto exato. O conector acha a matéria pelo nome exato.
 - Toda regra no núcleo; a tela só mostra o que ele devolve, inclusive quais células abrem e se a matéria pode ser apagada.
@@ -203,11 +203,11 @@ Conferidas em 2026-12-24, a pedido do dono, contra os desenhos e o que o banco g
 | Planejamento → Fases | uma grade por fase | a troca sem fim da Grade semanal passa por cima das fases seguintes. Hoje só há uma grade; a fatia das fases tem de decidir isso |
 | Simulados e cronômetro | acertos, tempo e erros por assunto | não existe; chega com Simulados, em tabelas próprias |
 | Pendências → "Assunto adiado" | quantas vezes seguidas o assunto foi adiado | **ninguém conta hoje**: a resposta "A fila anda" grava só que o dia foi respondido. A contagem começa quando a fatia Revisão existir |
-| Hoje → atividade fixa (Treino) | em que dias foi feita | **não aparece no Hoje nem pode ser marcada** (ver abaixo) |
+| Hoje → atividade fixa (Treino) | em que dias foi feita | não aparecia no Hoje nem podia ser marcada; **entra nesta etapa** (ver abaixo) |
 
-**Em aberto, à espera do dono: a atividade fixa no Hoje.** Esta etapa é a primeira que deixa criar uma atividade fixa, e o Hoje mostraria o bloco dela vazio, sem nome. Sem marcar, "Blocos por dia da semana" e os hábitos não têm de onde tirar esses dias, e eles não se recuperam depois. Proposta: ela aparece no bloco com o nome e o círculo de marcar, e o dia fica guardado; sem marcar, não vira Atrasada, não entra no "Ficou de ontem" e não impede o dia dourado.
+**A atividade fixa no Hoje** (aprovada pelo dono em 2026-12-24). Esta etapa é a primeira que deixa criar uma atividade fixa, e o Hoje mostraria o bloco dela vazio, sem nome. Ela passa a aparecer no bloco com o nome e o círculo de marcar, e o banco guarda o dia, o bloco, o nome e a duração. Sem marcar, não vira Atrasada, não entra no "Ficou de ontem" e não impede o dia dourado. Só dá para marcar a de hoje; depois de marcada, ela continua lá mesmo se a grade mudar.
 
-Um limite que já existe: o tempo livre da semana é contado do fim para o começo, então uma mudança na quinta pode deslocar o tempo livre de um dia que já passou **na mesma semana**. As semanas anteriores não mudam.
+Um limite que já existe: o tempo livre da semana é contado do fim para o começo, então uma mudança na quinta, ou apagar uma matéria, pode deslocar o tempo livre de um dia que já passou **na mesma semana**. As semanas anteriores não mudam.
 
 ## Como saber que está pronto
 
@@ -224,6 +224,7 @@ Um limite que já existe: o tempo livre da semana é contado do fim para o come�
 
 - Dá para apagar uma matéria com algo já feito, guardando o registro para as métricas e o relatório final.
 - A Grade semanal mostra o dia em que o plano acaba e o dia projetado, com alerta se passar.
+- A atividade fixa pode ser marcada no Hoje, e o dia fica guardado.
 
 ## Decisões minhas, para o dono conferir
 

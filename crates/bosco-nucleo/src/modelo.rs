@@ -1,6 +1,6 @@
 //! O plano em memória, com os nomes do glossário (`docs/sistema/glossario.md`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::civil::{Date, Time, Weekday};
 use serde::{Deserialize, Serialize};
@@ -54,7 +54,8 @@ impl Bloco {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Materia {
-    /// De 1 a 24 caracteres, sem repetir entre matérias (`Operacao::CriarMateria`).
+    /// De 1 a 24 caracteres, sem espaços nas pontas e sem repetir entre as ativas, sem olhar
+    /// maiúsculas (`Operacao::CriarMateria`).
     pub nome: String,
     /// Nome do ícone Phosphor; vazio nas matérias gravadas antes de o ícone existir.
     #[serde(default)]
@@ -62,6 +63,10 @@ pub struct Materia {
     /// Nome do token de cor do tema, como `materia/mat` (decisão D3 do plano 2).
     #[serde(default)]
     pub cor: String,
+    /// O dia em que foi apagada: dali em diante os blocos dela valem como livres e a fila não anda
+    /// (`motor`). Nada é removido, e o que veio antes fica como era.
+    #[serde(default)]
+    pub apagada: Option<Date>,
 }
 
 /// O que o assunto pede da pessoa; Aula é o padrão.
@@ -142,6 +147,17 @@ pub struct Tarefa {
     pub assunto: AssuntoId,
     /// Parte do assunto, de 1 a `blocos`.
     pub parte: u8,
+}
+
+/// Uma atividade fixa feita, com o nome e a duração que o bloco tinha naquele dia: a grade e os
+/// horários podem mudar depois (D11 do plano 6).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct AtividadeFeita {
+    pub dia: Date,
+    pub bloco: u8,
+    pub nome: String,
+    pub minutos: u16,
 }
 
 /// Uma parte de assunto presa a um dia e bloco: sai do fluxo da fila e o motor a põe ali
@@ -251,7 +267,8 @@ pub struct Plano {
     pub limite: Date,
     /// Em ordem de data, sem sobreposição.
     pub fases: Vec<Fase>,
-    /// Vazio nos estados gravados antes de a matéria ter nome.
+    /// Todas, também as apagadas (`materias_ativas`). Vazio nos estados gravados antes de a
+    /// matéria ter nome.
     #[serde(default)]
     pub materias: BTreeMap<MateriaId, Materia>,
     pub filas: BTreeMap<MateriaId, Vec<Assunto>>,
@@ -277,6 +294,19 @@ pub struct Plano {
     /// Os dias de simulado ou folga, em ordem de dia; o dia normal não entra.
     #[serde(default)]
     pub dias_especiais: Vec<DiaEspecial>,
+    /// No máximo uma por (dia, bloco).
+    #[serde(default)]
+    pub atividades_feitas: BTreeSet<AtividadeFeita>,
+}
+
+impl Plano {
+    /// As matérias que não foram apagadas, na ordem do id: as que a pessoa e a IA podem escolher.
+    pub fn materias_ativas(&self) -> impl Iterator<Item = (MateriaId, &Materia)> {
+        self.materias
+            .iter()
+            .filter(|(_, m)| m.apagada.is_none())
+            .map(|(id, m)| (*id, m))
+    }
 }
 
 /// O estado que o motor recebe e as operações alteram. As `feitas` já vivem no `Plano`,
@@ -293,7 +323,7 @@ impl std::str::FromStr for Plano {
 }
 
 /// O `Weekday` do jiff não tem serde: no JSON o dia vai como número ISO 8601 (1 = segunda).
-mod dia_iso {
+pub(crate) mod dia_iso {
     use jiff::civil::Weekday;
     use serde::{Deserialize, Deserializer, Serializer, de::Error};
 

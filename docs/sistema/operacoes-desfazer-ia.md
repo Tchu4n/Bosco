@@ -7,7 +7,7 @@ tags: [sistema, desfazer, ia, mcp]
 # Operações, desfazer e IA
 
 > [!NOTE]
-> **Situação em 2026-12-24:** **em parte.** Operações, Desfazer e Histórico estão prontos. A IA já lista matérias e assuntos, cria assuntos e desfaz o último passo. Ainda não existem as outras ferramentas dela, o assistente que a liga, a seção IA da Configuração e o relatório.
+> **Situação em 2026-12-24:** **em parte.** Operações, Desfazer e Histórico estão prontos. A IA já lista matérias e assuntos, cria assuntos e desfaz o último passo. Ainda não existem as outras ferramentas dela, o assistente que a liga, a seção IA da Configuração e o relatório. As linhas e os motivos de perfil, matérias e grade da Configuração são planejados (Plano 6).
 
 Toda mudança no plano, venha da tela ou da IA, passa por uma **camada única de operações**. Cada operação vai para o **Histórico** e pode ser desfeita.
 
@@ -70,10 +70,22 @@ O que não dá para desfazer sozinho deixa o botão apagado, com a frase:
 | o vizinho de antes do assunto reordenado, ou que mudou de matéria, saiu do lugar | "A fila mudou depois" |
 | a tarefa foi marcada, desmarcada ou presa em outro lugar depois | "Esta tarefa mudou depois" |
 | o tipo do dia mudou depois | "Este dia mudou depois" |
-| a mudança na grade já não está lá | "A grade mudou depois" |
+| a mudança na grade já não está lá (planejado, Plano 6: ou a mesma mudança foi feita de novo depois) | "A grade mudou depois" |
 | o dia, ou o período inteiro da mudança, já passou | "Este dia já passou" |
 | a mudança era só em um bloco de hoje, que já começou com tarefa (o vazio ainda a recebe de volta) | "Este bloco já começou" |
 | já desfeita por outra linha | "Já foi desfeita" |
 | criou o plano e não é a mais nova | "Esta mudança criou o plano" |
+
+### Perfil, matérias e grade
+
+Planejado, Plano 6. A mudança de grade feita na Configuração aparece no Histórico separada da feita no Calendário (ela grava `InserirMudancaNaGrade`; a da Semana, `MudarGrade`). Perfil e criação de matéria passam a se desfazer sozinhos. O texto de cada linha está na [spec](../specs/2026-12-24-configuracao-rotina-design.md#no-histórico).
+
+| Caso | Frase |
+|---|---|
+| a matéria foi editada ou apagada depois | "Esta matéria mudou depois" |
+| criou uma matéria que já tem assunto ou bloco | "Esta matéria já está em uso" |
+| a linha é de assunto ou tarefa de matéria apagada | "A matéria foi apagada" |
+| trazer de volta uma matéria cujo nome já é de outra | "Já existe outra matéria com este nome" |
+| o perfil mudou depois | "O perfil mudou depois" |
 
 Related: [Sistema](INDEX.md) · [Motor](motor.md) · [Decisão: IA via MCP](../decisoes/2026-12-08-ia-via-mcp.md)

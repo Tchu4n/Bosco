@@ -428,8 +428,7 @@
   border-radius: 99px;
   background: var(--fundo-superficie);
   color: var(--texto-primario);
-  opacity: 0.45;
-  cursor: not-allowed;
+  cursor: pointer;
 }
 
 .menuLista {
@@ -451,14 +450,9 @@
   text-align: left;
   cursor: pointer;
 
-  &:hover:not([data-disabled]),
+  &:hover,
   &[aria-pressed='true'] {
     background: var(--ligado-claro);
-  }
-
-  &[data-disabled] {
-    opacity: 0.45;
-    cursor: not-allowed;
   }
 }
 

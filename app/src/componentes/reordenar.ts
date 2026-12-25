@@ -125,7 +125,8 @@ export function usarArrastoDaFila(aoMover: (assunto: AssuntoId, lugar: Lugar) =>
 type AvisoDaFila = { texto: string; lote: number; versao?: string; desfeito?: boolean };
 const ultimoLote = (lido: EstadoDaConfiguracao) => lido.historico?.linhas[0];
 
-/** Move um assunto e mostra "Fila de Química reordenada", com o Desfazer daquele lote e de nenhum outro. */
+/** Move um assunto e mostra "Fila de Química reordenada", com o Desfazer daquele lote e de nenhum outro.
+ *  `avisar` dá o mesmo aviso a outra gravação da tela. */
 export function usarReordenar(loja: LojaDaConfiguracao, lido: EstadoDaConfiguracao) {
   const [aviso, setAviso] = useState<AvisoDaFila>();
   const { versao, historico } = lido;
@@ -135,18 +136,28 @@ export function usarReordenar(loja: LojaDaConfiguracao, lido: EstadoDaConfigurac
     setAviso((a) => (a && !a.desfeito && (a.versao !== versao || a.lote !== historico?.linhas[0]?.lote) ? undefined : a));
   }, [versao, historico]);
 
-  const mover = useCallback(
-    async (assunto: AssuntoId, lugar: Lugar) => {
-      const { config, historico: antes } = loja.estado();
-      const nome = config?.materias.find((m) => m.id === config.materia)?.nome ?? '';
-      if (!(await loja.mudar({ Mover: { assunto, lugar } }))) return; // nada gravado: o motivo está no `erro`
+  /** `gravar` devolve o código da recusa; sem ele e com um lote novo, o aviso mostra `texto`. */
+  const avisar = useCallback(
+    async (texto: string, gravar: () => Promise<string | undefined>) => {
+      const antes = ultimoLote(loja.estado())?.lote;
+      const recusa = await gravar();
       const depois = loja.estado();
       const linha = ultimoLote(depois);
+      if (recusa !== undefined) return recusa; // nada gravado
       // a IA gravou no meio, ou o Histórico não foi relido: não há o que o botão desfaça com certeza
-      const nosso = linha?.autor === 'Pessoa' && linha.lote !== antes?.linhas[0]?.lote;
-      setAviso(nosso ? { texto: filaReordenada(nome), lote: linha.lote, versao: depois.versao } : undefined);
+      const nosso = linha?.autor === 'Pessoa' && linha.lote !== antes;
+      setAviso(nosso ? { texto, lote: linha.lote, versao: depois.versao } : undefined);
     },
     [loja],
+  );
+  const mover = useCallback(
+    async (assunto: AssuntoId, lugar: Lugar) => {
+      const { config } = loja.estado();
+      const nome = config?.materias.find((m) => m.id === config.materia)?.nome ?? '';
+      // o motivo da recusa fica no `erro` da loja
+      await avisar(filaReordenada(nome), async () => ((await loja.mudar({ Mover: { assunto, lugar } })) ? undefined : ''));
+    },
+    [loja, avisar],
   );
   // estável entre renders: um objeto novo reiniciaria o prazo do aviso
   const dados = useMemo<DadosAviso | undefined>(
@@ -164,5 +175,5 @@ export function usarReordenar(loja: LojaDaConfiguracao, lido: EstadoDaConfigurac
     [aviso, loja],
   );
   const fecharAviso = useCallback(() => setAviso(undefined), []);
-  return { mover, aviso: dados, fecharAviso };
+  return { mover, avisar, aviso: dados, fecharAviso };
 }

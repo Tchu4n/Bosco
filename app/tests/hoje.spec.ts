@@ -38,6 +38,35 @@ test('desmarcar chama desmarcar_feita', async ({ page }) => {
   await expect(page.getByRole('status')).toContainText('Desmarcada: Razão e proporção');
 });
 
+test('a atividade fixa marca pelo teclado, avisa com Desfazer e desmarca', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html');
+  const noite = page.getByRole('region', { name: 'Noite' });
+  const treino = noite.getByRole('checkbox', { name: 'Treino, atividade fixa', exact: true });
+  await expect(noite.locator('[data-estado]')).toHaveText('TreinoAtividade fixa2h00');
+  await treino.focus();
+  await page.keyboard.press('Space');
+  await expect(treino).toBeChecked();
+  await expect(treino).toBeFocused();
+  const aviso = page.getByRole('status');
+  await expect(aviso).toContainText('Feita: Treino');
+  expect(await argumentos(page, 'marcar_atividade')).toMatchObject({ bloco: 2, dia: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+  await aviso.getByRole('button', { name: 'Desfazer' }).click();
+  await expect(treino).not.toBeChecked();
+  await treino.check();
+  await treino.uncheck();
+  await expect(aviso).toContainText('Desmarcada: Treino');
+  expect(await chamadas(page)).toContain('desmarcar_atividade');
+});
+
+test('clique duplo rápido na atividade marca uma vez só, sem erro', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?lento');
+  await caixa(page, 'Treino').dblclick();
+  await expect(page.getByRole('status')).toContainText('Feita: Treino');
+  await page.waitForTimeout(800);
+  expect((await chamadas(page)).filter((c) => c === 'marcar_atividade')).toHaveLength(1);
+  await expect(page.getByText('Algo deu errado')).toHaveCount(0);
+});
+
 test('Ctrl+Z desfaz e Ctrl+Shift+Z refaz', async ({ page }) => {
   await page.goto('/exemplo-hoje.html');
   await caixa(page, 'Porcentagem').check();

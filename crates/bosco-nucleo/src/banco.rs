@@ -19,7 +19,7 @@ use crate::rascunho::Rascunho;
 use crate::tabelas;
 
 /// Versão do esquema que este código usa (`PRAGMA user_version`).
-const VERSAO: u32 = 6;
+const VERSAO: u32 = 7;
 
 /// Índice, em `MIGRACOES`, da migração que leva o plano do JSON de `estado` para as tabelas:
 /// depois de todo o SQL, `tabelas::copiar_estado_antigo` converte o que o banco já tinha (só
@@ -139,6 +139,16 @@ const MIGRACOES: [&str; VERSAO as usize] = [
     // 6: nenhuma tabela nova. A versão sobe para um `bosco-mcp` antigo recusar o banco, em vez de
     // não entender as operações com posição na fila e desfazer errado.
     "",
+    // 7: o que o plano 6 guarda de novo: o dia em que a matéria foi apagada e as atividades fixas
+    // feitas.
+    "ALTER TABLE materia ADD COLUMN apagada TEXT;
+     CREATE TABLE atividade_feita (
+         dia TEXT NOT NULL,
+         bloco INTEGER NOT NULL,
+         nome TEXT NOT NULL,
+         minutos INTEGER NOT NULL,
+         PRIMARY KEY (dia, bloco)
+     );",
 ];
 
 #[derive(Debug)]
@@ -152,6 +162,11 @@ pub enum Erro {
     AssuntoInexistente(AssuntoId),
     TarefaJaFeita(Tarefa),
     TarefaNaoFeita(Tarefa),
+    /// O bloco daquele dia já tem uma atividade feita.
+    AtividadeJaFeita,
+    AtividadeNaoFeita,
+    /// O bloco de hoje não tem atividade fixa.
+    AtividadeInexistente,
     /// A parte do assunto já está agendada.
     AgendadaJaExiste(Agendada),
     AgendadaInexistente(Agendada),
@@ -188,6 +203,10 @@ pub enum Erro {
     /// Vazio ou com mais de 24 caracteres.
     NomeDeMateriaInvalido(String),
     NomeDeMateriaRepetido(String),
+    /// Nome de atividade fixa vazio ou com mais de 24 caracteres.
+    NomeDeAtividadeInvalido(String),
+    /// Apagar a única matéria do plano.
+    UltimaMateria,
     MateriaJaExiste(MateriaId),
     MateriaInexistente(MateriaId),
     /// Nenhuma matéria com esse nome exato.
@@ -229,6 +248,9 @@ impl fmt::Display for Erro {
             Erro::AssuntoInexistente(id) => write!(f, "o assunto {} não existe", id.0),
             Erro::TarefaJaFeita(t) => write!(f, "a tarefa {t:?} já está feita"),
             Erro::TarefaNaoFeita(t) => write!(f, "a tarefa {t:?} não está feita"),
+            Erro::AtividadeJaFeita => write!(f, "a atividade desse bloco já está feita"),
+            Erro::AtividadeNaoFeita => write!(f, "a atividade desse bloco não está feita"),
+            Erro::AtividadeInexistente => write!(f, "esse bloco não tem atividade fixa"),
             Erro::AgendadaJaExiste(a) => write!(f, "a parte {a:?} já está agendada"),
             Erro::AgendadaInexistente(a) => write!(f, "a parte {a:?} não está agendada"),
             Erro::ParteInexistente(a) => write!(f, "o assunto não tem a parte {}", a.parte),
@@ -260,6 +282,11 @@ impl fmt::Display for Erro {
                 )
             }
             Erro::NomeDeMateriaRepetido(n) => write!(f, "já existe uma matéria \"{n}\""),
+            Erro::NomeDeAtividadeInvalido(n) => write!(
+                f,
+                "o nome de atividade \"{n}\" precisa ter de 1 a 24 caracteres"
+            ),
+            Erro::UltimaMateria => write!(f, "a única matéria do plano não pode ser apagada"),
             Erro::MateriaJaExiste(id) => write!(f, "a matéria {} já existe", id.0),
             Erro::MateriaInexistente(id) => write!(f, "a matéria {} não existe", id.0),
             Erro::MateriaNaoEncontrada(n) => write!(f, "nenhuma matéria se chama \"{n}\""),
@@ -297,6 +324,9 @@ impl Erro {
             Erro::AssuntoInexistente(_) => "assunto_inexistente",
             Erro::TarefaJaFeita(_) => "tarefa_ja_feita",
             Erro::TarefaNaoFeita(_) => "tarefa_nao_feita",
+            Erro::AtividadeJaFeita => "atividade_ja_feita",
+            Erro::AtividadeNaoFeita => "atividade_nao_feita",
+            Erro::AtividadeInexistente => "atividade_inexistente",
             Erro::AgendadaJaExiste(_) => "agendada_ja_existe",
             Erro::AgendadaInexistente(_) => "agendada_inexistente",
             Erro::ParteInexistente(_) => "parte_inexistente",
@@ -317,6 +347,8 @@ impl Erro {
             Erro::AssuntoSemBlocos(_) => "assunto_sem_blocos",
             Erro::NomeDeMateriaInvalido(_) => "nome_de_materia_invalido",
             Erro::NomeDeMateriaRepetido(_) => "nome_de_materia_repetido",
+            Erro::NomeDeAtividadeInvalido(_) => "nome_de_atividade_invalido",
+            Erro::UltimaMateria => "ultima_materia",
             Erro::MateriaJaExiste(_) => "materia_ja_existe",
             Erro::MateriaInexistente(_) => "materia_inexistente",
             Erro::MateriaNaoEncontrada(_) => "materia_nao_encontrada",
@@ -345,6 +377,7 @@ impl Erro {
             | Erro::AssuntoSemBlocos(_)
             | Erro::NomeDeMateriaInvalido(_)
             | Erro::NomeDeMateriaRepetido(_)
+            | Erro::NomeDeAtividadeInvalido(_)
             | Erro::MateriaNaoEncontrada(_) => self.tipo().to_owned(),
             // o texto do SQLite cita o caminho do banco (com o nome do usuário): só o código
             Erro::Sqlite(e) => match e.sqlite_error() {
@@ -358,6 +391,9 @@ impl Erro {
             | Erro::AssuntoInexistente(_)
             | Erro::TarefaJaFeita(_)
             | Erro::TarefaNaoFeita(_)
+            | Erro::AtividadeJaFeita
+            | Erro::AtividadeNaoFeita
+            | Erro::AtividadeInexistente
             | Erro::AgendadaJaExiste(_)
             | Erro::AgendadaInexistente(_)
             | Erro::ParteInexistente(_)
@@ -375,6 +411,7 @@ impl Erro {
             | Erro::OntemSemResposta
             | Erro::NaoDesfaz(_)
             | Erro::AssuntoSemNome
+            | Erro::UltimaMateria
             | Erro::MateriaJaExiste(_)
             | Erro::MateriaInexistente(_)
             | Erro::FasesInvalidas
@@ -767,7 +804,7 @@ fn gravar_lote(
         Autor::IaMcp => "IaMcp",
     };
     let quando = jiff::Timestamp::now().to_string();
-    for op in operacoes {
+    for op in operacoes.into_iter().map(Operacao::arrumada) {
         // só aqui: desfazer e refazer reaplicam sem validar (`Operacao::validar`)
         op.validar(estado)?;
         let inversa = op.inversa(estado);

@@ -1,6 +1,7 @@
 // As ações do App que atravessam as telas: o menu, o dia escolhido no Mês e o histórico.
 // Fora do React, para o teste dirigir sem montar nada; o App só as liga.
 import type { ItemDoMenu } from './Casca';
+import type { Pedido } from './configuracao-do-banco';
 import type { LojaDaSemana } from './semana-do-banco';
 
 type Dependencias = {
@@ -12,8 +13,8 @@ type Dependencias = {
   setAberta: (item: ItemDoMenu) => void;
   /** Pede o foco no título da tela (Hoje, Hoje vazio ou Configuração), depois de ela aparecer. */
   focarHoje: () => void;
-  /** Lê a Configuração do zero: a matéria da tarefa atual. */
-  abrirConfiguracao: () => unknown;
+  /** Lê a Configuração do zero: a matéria da tarefa atual. Com `pedido`, ela abre a janela pedida. */
+  abrirConfiguracao: (pedido?: Pedido) => unknown;
   /** Fecha o aviso da marcação no Hoje. */
   fecharAviso: () => void;
   /** Faz a próxima releitura consultar o "Ficou de ontem" de novo. */
@@ -33,14 +34,14 @@ export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, foca
   return {
     /** O menu. A gravação desta conexão não muda `versao_dados`: a tela que abre relê na hora.
      *  O Calendário abre na semana de hoje (D9); o foco vai para o título da tela nova. */
-    navegar(item: ItemDoMenu) {
+    navegar(item: ItemDoMenu, pedido?: Pedido) {
       if (item === 'Calendário') {
         mostrarSemana();
         void loja.estaSemana(true);
       } else if (item === 'Configuração') {
         fecharAviso();
         setAberta(item);
-        void abrirConfiguracao();
+        void abrirConfiguracao(pedido);
         focarHoje();
       } else {
         abrirHoje();

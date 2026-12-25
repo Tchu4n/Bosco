@@ -3,9 +3,12 @@
 
 use std::error::Error;
 
+use bosco_nucleo::banco::Erro;
 use bosco_nucleo::configuracao::{LinhaDaFila, SituacaoNaFila, configuracao};
-use bosco_nucleo::modelo::{Agendada, AssuntoId, MateriaId, Plano, Tarefa};
-use bosco_nucleo::operacoes::linhas_da_lista;
+use bosco_nucleo::fila::{self, DadosDoAssunto, Lugar, MudancaNaFila};
+use bosco_nucleo::modelo::{Agendada, AssuntoId, MateriaId, Plano, Tarefa, TipoAssunto};
+use bosco_nucleo::operacoes::{self, linhas_da_lista};
+use bosco_nucleo::semana::semana;
 use jiff::civil::{Date, DateTime, date};
 
 type R = Result<(), Box<dyn Error>>;
@@ -276,5 +279,59 @@ fn situacao_com_varias_partes() -> R {
             dia: date(2027, 1, 8)
         }
     );
+    Ok(())
+}
+
+/// Física apagada some do que oferece matérias, e o que já foi feito nela continua com nome e cor.
+#[test]
+fn materia_apagada_some_das_listas() -> R {
+    let fisica = MateriaId(2);
+    let mut p = plano()?;
+    let tarde = date(2027, 1, 11).at(15, 0, 0, 0);
+    p.feitas = vec![feita(2001, 1, date(2027, 1, 11))];
+    p.materias.get_mut(&fisica).ok_or("sem Física")?.apagada = Some(date(2027, 1, 11));
+
+    // nem pedida, nem pela tarefa atual: a primeira ativa
+    for pedida in [None, Some(fisica)] {
+        let c = configuracao(&p, pedida, tarde).ok_or("sem tela")?;
+        let ids: Vec<u32> = c.materias.iter().map(|m| m.id.0).collect();
+        assert_eq!((c.materia.0, ids), (1, vec![1, 3, 4, 5]));
+    }
+    let s = semana(&p, date(2027, 1, 11), tarde);
+    assert!(s.materias.iter().all(|m| m.id != fisica));
+    let feitas: Vec<_> = s.dias.iter().flat_map(|d| &d.celulas).collect();
+    let feitas = feitas.iter().flat_map(|c| &c.tarefas).filter(|t| t.feita);
+    let cores: Vec<_> = feitas
+        .map(|t| (t.materia.as_str(), t.materia_cor.as_str()))
+        .collect();
+    assert_eq!(cores, [("Física", "materia/fis")]);
+
+    // não recebe assunto, por nome nem por número, mesmo com outra ativa de nome igual
+    let recusa = |p: &Plano, m| fila::mudar(p, &m, tarde).err().map(|e| e.tipo());
+    let criar = MudancaNaFila::Criar {
+        dados: DadosDoAssunto {
+            nome: "Óptica".into(),
+            materia: fisica,
+            tipo: TipoAssunto::Aula,
+            blocos: 1,
+        },
+        lugar: Lugar::Fim,
+    };
+    let importar = MudancaNaFila::Importar {
+        materia: fisica,
+        texto: "Óptica".into(),
+        blocos: 1,
+        lugar: Lugar::Fim,
+    };
+    assert_eq!(recusa(&p, criar), Some("materia_inexistente"));
+    assert!(matches!(
+        operacoes::assuntos_da_materia(&p, "Física"),
+        Err(Erro::MateriaNaoEncontrada(_))
+    ));
+    let mut nova = p.materias[&fisica].clone();
+    nova.apagada = None;
+    p.materias.insert(MateriaId(6), nova);
+    assert_eq!(recusa(&p, importar), Some("materia_inexistente"));
+    assert_eq!(operacoes::assuntos_da_materia(&p, "Física")?, []);
     Ok(())
 }

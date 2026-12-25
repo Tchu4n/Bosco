@@ -67,6 +67,7 @@ pub fn operacoes() -> Vec<Operacao> {
                 nome: nome.into(),
                 icone: icone.into(),
                 cor: cor.into(),
+                apagada: None,
             },
         ));
     }

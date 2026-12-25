@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Configuracao_Serialize, EfeitoNaFila_Serialize, Historico_Serialize, MateriaId } from '../bindings';
+import type { Configuracao_Serialize, EfeitoNaFila_Serialize, Historico_Serialize, MateriaId, Rotina_Serialize } from '../bindings';
 import { criarConfiguracao } from './configuracao-do-banco';
 import { configuracaoExemplo } from './configuracao-exemplo';
 import { ONTEM } from './frases-da-fila';
@@ -12,6 +12,7 @@ function falso() {
     configuracao: vi.fn(async (materia: MateriaId | null): Promise<Configuracao_Serialize | null> => ({ ...configuracaoExemplo, materia: materia ?? 3 })),
     historico: vi.fn(async (): Promise<Historico_Serialize> => ({ linhas: [], tem_mais: false })),
     versaoDados: vi.fn(async () => versao),
+    rotina: vi.fn(async (): Promise<Rotina_Serialize | null> => null),
     mudarFila: vi.fn(async (): Promise<EfeitoNaFila_Serialize[]> => []),
     desfazerLote: vi.fn(async () => null),
     desfazer: vi.fn(async () => true),
@@ -41,6 +42,17 @@ describe('criarConfiguracao', () => {
     gravarFora();
     await loja.consultar();
     expect(c.configuracao).toHaveBeenLastCalledWith(3, expect.any(String));
+  });
+
+  it('lê a rotina junto; a falha dela aparece sem esconder a fila', async () => {
+    const { c, loja, gravarFora } = await aberta();
+    expect(c.rotina).toHaveBeenCalledWith('2027-01-11T09:30:00');
+    expect(loja.estado().rotina).toBeNull();
+    c.rotina.mockRejectedValueOnce('Não deu para ler a rotina.');
+    gravarFora();
+    await loja.consultar();
+    expect(loja.estado().erro).toBe('Não deu para ler a rotina.');
+    expect(loja.estado().config?.materia).toBe(3);
   });
 
   it('só relê quando a versão ou o minuto muda', async () => {

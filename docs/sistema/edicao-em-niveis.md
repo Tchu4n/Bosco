@@ -7,16 +7,29 @@ tags: [sistema, edicao, grade]
 # Edição em níveis
 
 > [!NOTE]
-> **Situação em 2026-12-24:** **pronto** na Semana (trocar célula, trocar dias, simulado e folga). Ainda não existe a porta "Configuração → Grade semanal", nem criar uma atividade fixa.
+> **Situação em 2026-12-24:** **pronto** na Semana (trocar célula, trocar dias, simulado e folga). Ainda não existe a porta "[Configuração → Grade semanal](#configuração--grade-semanal)", nem criar uma atividade fixa (planejado, Plano 6).
 
-Mudar o plano tem quatro portas (a primeira ainda não existe), cada uma com um alcance.
+Mudar o plano tem quatro portas (a primeira é planejada, Plano 6), cada uma com um alcance.
 
 | Onde | O que muda | Alcance |
 |---|---|---|
-| Configuração → Grade semanal | o que uma célula recebe (matéria, atividade fixa, revisão, simulado, livre) | toda semana |
+| Configuração → Grade semanal | o que uma célula recebe (matéria, atividade fixa, revisão, simulado, livre) | toda semana (sem fim), respeitando as mudanças que têm fim |
 | Calendário → Semana, trocar uma célula | a matéria de um bloco (uma **mudança de célula**) | a pessoa escolhe (abaixo) |
 | Calendário → Semana, arrastar um dia sobre outro | os dois dias trocam de lugar, com as matérias e os assuntos (**dias trocados**) | a pessoa escolhe (abaixo) |
 | Calendário → Semana, clique num dia | dia normal, simulado ou folga | só aquele dia |
+
+## Configuração → Grade semanal
+
+Planejado, Plano 6. É uma mudança de célula **sem fim**, o mesmo registro do "Daqui pra frente"; a posição na lista e o dia em que começa estão no [Motor](motor.md#mudar-a-grade-pela-configuração).
+
+- A escolha **vence as mudanças sem fim** feitas antes naquela célula e **não toca nas que têm fim** ("Só esta semana" e "Até o fim da fase").
+- A tabela mostra só a rotina sem data de fim: a grade do plano (a da última fase de Conteúdo), já com as mudanças "Daqui pra frente". As que têm fim são exceções e não aparecem.
+- Dia que não é de estudo, depois das trocas sem fim, não abre ("Dia livre"). Numa semana com dois dias trocados, a matéria nova acompanha o dia dela.
+- Se o bloco tem uma mudança com fim daqui em diante, a confirmação avisa o que continua ali ("Em ter 5 jan continua Biologia, como você trocou no Calendário.").
+- Uma célula só abre se ainda há, até a data limite, um dia de conteúdo em que a mudança valeria. Na reta final nenhuma abre: "Não há mais dias de conteúdo: a grade não muda mais."
+- **Atividade fixa:** ocupa o bloco inteiro, com nome de até 24 caracteres. Para tirar, a pessoa escolhe outra coisa na célula; fora da tabela e de toda mudança daqui em diante, ela some do menu.
+- Uma troca sem fim passa por cima da grade de todas as fases seguintes. Hoje nenhuma tela cria fase com grade própria; a fatia das fases terá de decidir isso.
+- Caso raro aceito: depois de trocar um bloco só numa semana, depois trocar aqueles dias "Daqui pra frente" e depois mudar a mesma célula na grade, a troca daquela semana se perde, sem aviso.
 
 ## Os três alcances
 

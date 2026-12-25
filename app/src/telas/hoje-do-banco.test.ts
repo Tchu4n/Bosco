@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Arrasto, BlocoDoDia, Hoje, TarefaDeHoje } from '../bindings';
-import { agoraLocal, alternar, arrastosVigentes, chaveDeLeitura, dadosDoDia, fechouODia, ficouAoMudarODia, novosArrastos, prenderArrasto, marcarDesfeito } from './hoje-do-banco';
+import type { Materia } from './tipos';
+import { agoraLocal, alternar, alternarFixa, arrastosVigentes, chaveDeLeitura, dadosDoDia, fechouODia, ficouAoMudarODia, novosArrastos, prenderArrasto, marcarDesfeito } from './hoje-do-banco';
 
 const tarefa: TarefaDeHoje = {
   bloco: 0,
@@ -18,7 +19,7 @@ const tarefa: TarefaDeHoje = {
   origem: null,
   minutos: 0,
 };
-const bloco = (nome: string, inicio: string, fim: string, extra: Partial<BlocoDoDia> = {}): BlocoDoDia => ({ nome, inicio, fim, agora: false, tarefas: [], sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0, ...extra });
+const bloco = (nome: string, inicio: string, fim: string, extra: Partial<BlocoDoDia> = {}): BlocoDoDia => ({ nome, inicio, fim, agora: false, tarefas: [], atividade: null, sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0, ...extra });
 
 describe('dadosDoDia', () => {
   it('monta os blocos do núcleo na ordem, com o nome, o horário e o período vindos dele', () => {
@@ -62,7 +63,7 @@ describe('dadosDoDia', () => {
       inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '',
       blocos: [bloco('Manhã', '06:00:00', '10:50:00', { tarefas: [tarefa, { ...tarefa, assunto: 2, materia_cor: '', materia_icone: '' }] })],
     };
-    const [com, sem] = dadosDoDia(hoje, '2027-01-11').blocos[0].tarefas.map((t) => t.materia);
+    const [com, sem] = dadosDoDia(hoje, '2027-01-11').blocos[0].tarefas.map((t) => t.materia as Materia);
     expect([com.cor, com.corTexto]).toEqual(['var(--materia-mat)', 'var(--materia-mat-texto)']);
     expect(sem.cor).not.toContain('materia-)');
     expect(sem.corTexto).not.toContain('materia-');
@@ -72,7 +73,7 @@ describe('dadosDoDia', () => {
     const alternarTarefa = vi.fn();
     const adicionar = vi.fn();
     const hoje: Hoje = { situacao: 'DiaDeEstudo', inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '', blocos: [bloco('Manhã', '06:00:00', '10:50:00', { tarefas: [tarefa], sem_assuntos: [{ id: 7, nome: 'Física' }] })] };
-    const b = dadosDoDia(hoje, '2027-01-11', { alternar: alternarTarefa, adicionar }).blocos[0];
+    const b = dadosDoDia(hoje, '2027-01-11', { alternar: alternarTarefa, alternarAtividade: vi.fn(), adicionar }).blocos[0];
     b.tarefas[0].aoAlternar?.();
     b.aoAdicionarAssuntos?.({ id: 7, nome: 'Física' });
     expect(alternarTarefa).toHaveBeenCalledWith(tarefa);
@@ -128,6 +129,35 @@ describe('alternar', () => {
     await alternar(c, '2027-01-11', tarefa, AGORA);
     expect(c.desmarcarFeita).toHaveBeenCalledWith(id, AGORA);
     expect(c.marcarFeita).not.toHaveBeenCalled();
+  });
+});
+
+describe('atividade fixa', () => {
+  const treino = { bloco: 2, nome: 'Treino', minutos: 120, feita: false };
+  // num dia só com a marcada, o núcleo pula os blocos vazios: o número vem da atividade
+  const hoje = () => dia([bloco('Noite', '19:00:00', '21:00:00', { atividade: treino })]);
+
+  it('é a linha depois das tarefas, com "Atividade fixa", a duração do bloco e sem matéria', () => {
+    const marcar = vi.fn();
+    const [linha] = dadosDoDia(hoje(), '2027-01-11', { alternar: vi.fn(), alternarAtividade: marcar }).blocos[0].tarefas;
+    expect(linha).toMatchObject({ titulo: 'Treino', detalhe: 'Atividade fixa', duracao: '2h00', estado: 'pendente', chave: 'atividade-2' });
+    expect(linha.materia).toBeUndefined();
+    linha.aoAlternar?.();
+    expect(marcar).toHaveBeenCalledWith(treino);
+  });
+
+  it('feita, a linha fica feita', () => {
+    const feita = bloco('Noite', '19:00:00', '21:00:00', { atividade: { ...treino, feita: true } });
+    expect(dadosDoDia(dia([feita]), '2027-01-11').blocos[0].tarefas[0].estado).toBe('feita');
+  });
+
+  it('marcar e desmarcar chamam o comando com o dia e o bloco dela, e dizem o que fizeram', async () => {
+    const c = { marcarAtividade: vi.fn().mockResolvedValue(null), desmarcarAtividade: vi.fn().mockResolvedValue(null) };
+    expect(await alternarFixa(c, '2027-01-11', treino, AGORA)).toBe('Feita: Treino');
+    expect(c.marcarAtividade).toHaveBeenCalledWith('2027-01-11', 2, AGORA);
+    expect(c.desmarcarAtividade).not.toHaveBeenCalled();
+    expect(await alternarFixa(c, '2027-01-11', { ...treino, feita: true }, AGORA)).toBe('Desmarcada: Treino');
+    expect(c.desmarcarAtividade).toHaveBeenCalledWith('2027-01-11', 2, AGORA);
   });
 });
 

@@ -222,7 +222,8 @@ pub fn ficou_de_ontem(plano: &Plano, agora: DateTime) -> Option<FicouDeOntem> {
 /// Cada dia é refeito como o Hoje o mostrava: o encaixe daquele dia com as feitas até ele (as
 /// de depois, de hoje inclusive, não mudam o passado) e com as abertas dos dias anteriores da
 /// conta presas onde estavam, para a fila não voltar a pôr a mesma parte no dia seguinte.
-/// Aberta é a tarefa do dia, agendadas incluídas, cuja parte não foi feita em data nenhuma.
+/// Aberta é a tarefa do dia, agendadas incluídas, cuja parte não foi feita em data nenhuma; a de
+/// matéria apagada não conta.
 pub(crate) fn abertas(plano: &Plano, hoje: Date) -> Vec<Tarefa> {
     let Ok(ontem) = hoje.yesterday() else {
         return Vec::new();
@@ -274,6 +275,14 @@ pub(crate) fn abertas(plano: &Plano, hoje: Date) -> Vec<Tarefa> {
                 .filter(|t| t.dia == dia && !feitas.contains(&(t.assunto, t.parte))),
         );
     }
+    // só no fim: durante a conta, ela segura os dias em que estava
+    let assuntos = motor::assuntos(plano);
+    abertas.retain(|t| {
+        let materia = assuntos.get(&t.assunto).map(|a| a.materia);
+        materia
+            .and_then(|m| plano.materias.get(&m))
+            .is_none_or(|m| m.apagada.is_none())
+    });
     abertas
 }
 

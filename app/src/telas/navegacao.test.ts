@@ -41,6 +41,15 @@ describe('criarNavegacao', () => {
     expect(fecharAviso).toHaveBeenCalledTimes(1);
   });
 
+  it('as portas do Calendário: a Configuração abre com o que a pessoa pediu', () => {
+    const { nav, abrirConfiguracao } = montar();
+    nav.navegar('Configuração', { nova: 'atividade', dia: 2, bloco: 1 });
+    expect(abrirConfiguracao).toHaveBeenLastCalledWith({ nova: 'atividade', dia: 2, bloco: 1 });
+    // pelo menu, nada pedido
+    nav.navegar('Configuração');
+    expect(abrirConfiguracao).toHaveBeenLastCalledWith(undefined);
+  });
+
   it('um dia escolhido no Mês (do Hoje ou da Semana) abre a Semana desse dia', () => {
     const { nav, ordem } = montar();
     nav.abrirSemana('2027-01-27');

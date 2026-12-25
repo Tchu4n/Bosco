@@ -189,7 +189,7 @@ describe('Semana: os dias', () => {
   });
 });
 
-const edicao = (extra = {}) => ({ aoAbrir: vi.fn(), aoFechar: vi.fn(), aoEscolher: vi.fn(), aoAbrirDoDia: vi.fn(), aoEscolherTipo: vi.fn(), aoTrocar: vi.fn(), ...extra });
+const edicao = (extra = {}) => ({ aoAbrir: vi.fn(), aoFechar: vi.fn(), aoEscolher: vi.fn(), aoNovaMateria: vi.fn(), aoNovaAtividade: vi.fn(), aoAbrirDoDia: vi.fn(), aoEscolherTipo: vi.fn(), aoTrocar: vi.fn(), ...extra });
 
 describe('Semana: trocar a matéria de uma célula (D6, D7)', () => {
   it('clicar num cartão editável (ou no alvo do bloco vazio) abre o menu dessa célula', () => {
