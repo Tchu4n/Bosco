@@ -5,8 +5,8 @@ use std::error::Error;
 
 use bosco_nucleo::banco::Erro;
 use bosco_nucleo::modelo::{
-    Agendada, AssuntoId, Ate, Conteudo, DiaEspecial, MateriaId, MudancaNaGrade, Plano, Tarefa,
-    TipoDia,
+    Agendada, AssuntoId, Ate, Conteudo, DiaEspecial, Linha, MateriaId, MudancaNaGrade, Plano,
+    Tarefa, TipoDia,
 };
 use bosco_nucleo::motor;
 use bosco_nucleo::operacoes::Operacao;
@@ -144,7 +144,7 @@ impl Sorteio {
                 Ok(MudancaNaGrade::Celula {
                     desde: SEG.checked_add(dia.days())?,
                     ate: Ate::Sempre,
-                    bloco,
+                    bloco: Linha(bloco),
                     conteudo: Conteudo::Materia(MateriaId(materia)),
                 })
             })

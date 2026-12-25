@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use bosco_nucleo::modelo::{Ate, Conteudo, MateriaId, MudancaNaGrade, Plano};
+use bosco_nucleo::modelo::{Ate, Conteudo, Linha, MateriaId, MudancaNaGrade, Plano};
 use bosco_nucleo::motor::encaixar;
 use jiff::ToSpan;
 
@@ -41,7 +41,7 @@ fn com_mudancas(plano: &Plano) -> Result<Plano, Box<dyn std::error::Error>> {
             MudancaNaGrade::Celula {
                 desde,
                 ate,
-                bloco: u8::try_from(k % 3)?,
+                bloco: Linha(u8::try_from(k % 3)?),
                 conteudo: Conteudo::Materia(MateriaId(u32::try_from(k % 8 + 1)?)),
             }
         } else {

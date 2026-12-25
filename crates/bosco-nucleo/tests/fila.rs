@@ -10,7 +10,8 @@ use std::error::Error;
 use bosco_nucleo::banco::Erro;
 use bosco_nucleo::fila::{DadosDoAssunto, EfeitoNaFila, Lugar, MudancaNaFila, mudar};
 use bosco_nucleo::modelo::{
-    Agendada, AssuntoId, Ate, Conteudo, MateriaId, MudancaNaGrade, Plano, Tarefa, TipoAssunto,
+    Agendada, AssuntoId, Ate, Conteudo, Linha, MateriaId, MudancaNaGrade, Plano, Tarefa,
+    TipoAssunto,
 };
 use bosco_nucleo::motor::{self, EventoRelevante};
 use bosco_nucleo::ontem;
@@ -586,7 +587,7 @@ fn efeitos() -> R {
     sem.mudancas = vec![MudancaNaGrade::Celula {
         desde: TER,
         ate: Ate::Sempre,
-        bloco: 1,
+        bloco: Linha(1),
         conteudo: Conteudo::Livre,
     }];
     let nunca = efeito(&sem, &criar(QUI, Lugar::Fim))?;

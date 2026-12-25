@@ -223,6 +223,8 @@ pub enum Erro {
     SemDia,
     /// Bloco que termina no horário em que começa, ou antes.
     BlocoInvalido,
+    /// Rotinas fora de ordem de data ou com a data repetida, ou dois blocos na mesma linha.
+    RotinasInvalidas,
     /// Aniversário com dia ou mês que não existe.
     AniversarioInvalido,
     /// A data limite é o dia do início ou antes dele.
@@ -299,6 +301,10 @@ impl fmt::Display for Erro {
             Erro::SemBloco => write!(f, "o plano precisa de pelo menos um bloco"),
             Erro::SemDia => write!(f, "o plano precisa de pelo menos um dia de estudo"),
             Erro::BlocoInvalido => write!(f, "cada bloco precisa terminar depois de começar"),
+            Erro::RotinasInvalidas => write!(
+                f,
+                "as rotinas precisam estar em ordem de data, cada bloco com a sua linha"
+            ),
             Erro::AniversarioInvalido => write!(f, "o aniversário precisa ser um dia que existe"),
             Erro::LimiteAntesDoInicio => {
                 write!(f, "a data limite precisa ser depois do início do plano")
@@ -358,6 +364,7 @@ impl Erro {
             Erro::SemBloco => "sem_bloco",
             Erro::SemDia => "sem_dia",
             Erro::BlocoInvalido => "bloco_invalido",
+            Erro::RotinasInvalidas => "rotinas_invalidas",
             Erro::AniversarioInvalido => "aniversario_invalido",
             Erro::LimiteAntesDoInicio => "limite_antes_do_inicio",
             Erro::SemDataLimite => "sem_data_limite",
@@ -420,6 +427,7 @@ impl Erro {
             | Erro::SemBloco
             | Erro::SemDia
             | Erro::BlocoInvalido
+            | Erro::RotinasInvalidas
             | Erro::AniversarioInvalido
             | Erro::LimiteAntesDoInicio
             | Erro::SemDataLimite

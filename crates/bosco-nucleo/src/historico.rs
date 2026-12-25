@@ -9,13 +9,13 @@ use serde::Serialize;
 use crate::banco::Erro;
 use crate::fila;
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, Bloco, Conteudo, Materia, MateriaId, MudancaNaGrade, Plano,
+    Agendada, Assunto, AssuntoId, Ate, Conteudo, Linha, Materia, MateriaId, MudancaNaGrade, Plano,
     Tarefa, TipoDia,
 };
 use crate::motor;
 use crate::ontem;
 use crate::operacoes::{self, Autor, Operacao};
-use crate::rotina::{self, LugarNaGrade};
+use crate::rotina;
 
 /// O que um lote fez, com os nomes da época.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -240,11 +240,7 @@ fn inicio_na_mesma(celula: &MudancaNaGrade, outra: &MudancaNaGrade) -> Option<Da
     let MudancaNaGrade::Celula { desde, bloco, .. } = celula else {
         return None;
     };
-    let lugar = LugarNaGrade {
-        dia: desde.weekday(),
-        bloco: *bloco,
-    };
-    rotina::inicio_na_celula(outra, lugar)
+    rotina::inicio_na_celula(outra, (desde.weekday(), *bloco))
 }
 
 /// A matéria tem assunto ou bloco, também o que outra mudança cobre, ou é a única do plano.
@@ -320,7 +316,8 @@ impl Volta {
                 Operacao::DefinirTipoDia { .. } => Impedimento::DiaMudou,
                 Operacao::MudarGrade(_)
                 | Operacao::DesfazerMudancaNaGrade(_)
-                | Operacao::InserirMudancaNaGrade { .. } => Impedimento::GradeMudou,
+                | Operacao::InserirMudancaNaGrade { .. }
+                | Operacao::DefinirRotinas(_) => Impedimento::GradeMudou,
                 Operacao::InserirAssunto { .. }
                 | Operacao::RemoverAssunto(_)
                 | Operacao::MoverAssunto { .. }
@@ -416,7 +413,7 @@ impl<'a> Registro<'a> {
     fn comecadas(&self) -> &[Tarefa] {
         self.comecadas.get_or_init(|| {
             let hoje = self.agora.date();
-            let blocos = motor::blocos_do_plano(self.plano);
+            let blocos = motor::blocos_em(self.plano, hoje);
             let mut tarefas = motor::encaixar(self.plano, hoje).tarefas;
             tarefas.retain(|t| {
                 blocos
@@ -483,7 +480,7 @@ impl<'a> Registro<'a> {
             }
         }
         // como em `fila::proteger`: fora disso não há bloco de hoje a segurar
-        let tem_hoje = !antes.blocos.is_empty() && (antes.inicio..=antes.limite).contains(&hoje);
+        let tem_hoje = motor::tem_blocos(&antes) && (antes.inicio..=antes.limite).contains(&hoje);
         if tem_hoje && antes.feitas != self.plano.feitas {
             self.segurar_as_de_hoje(&mut antes, volta)?;
         }
@@ -542,10 +539,7 @@ impl<'a> Registro<'a> {
                 parte,
                 dia: hoje,
                 bloco,
-                minutos: antes
-                    .blocos
-                    .get(usize::from(bloco))
-                    .map_or(0, Bloco::minutos),
+                minutos: motor::minutos_em(antes, hoje, bloco),
             });
             op.aplicar(antes)?;
             if aberta.is_none() {
@@ -669,6 +663,9 @@ impl<'a> Registro<'a> {
                     volta.por(inversa.clone())?;
                 }
                 Operacao::DefinirPlano { .. } => return Err(Impedimento::CriouOPlano),
+                // shortcut: a mudança dos blocos só sai pelo Ctrl+Z; a tarefa 5 do plano 7 a desfaz
+                // daqui, com o motivo próprio
+                Operacao::DefinirRotinas(_) => return Err(Impedimento::GradeMudou),
                 // a grade e as presas voltam no fim; o dia dourado, com a conclusão; o respondido,
                 // não
                 Operacao::MudarGrade(_)
@@ -1034,7 +1031,9 @@ impl<'a> Registro<'a> {
         match m {
             _ if fim < hoje => Some(Impedimento::JaPassou),
             MudancaNaGrade::Celula { bloco, .. }
-                if fim == hoje && self.blocos_comecados().contains(bloco) =>
+                if fim == hoje
+                    && motor::posicao_em(self.plano, hoje, *bloco)
+                        .is_some_and(|b| self.blocos_comecados().contains(&b)) =>
             {
                 Some(Impedimento::BlocoComecou)
             }
@@ -1047,7 +1046,7 @@ impl<'a> Registro<'a> {
         self.comecados.get_or_init(|| {
             let hoje = self.agora.date();
             let planejadas = motor::planejados(self.plano, hoje, &motor::presas(self.plano));
-            let blocos = motor::blocos_do_plano(self.plano);
+            let blocos = motor::blocos_em(self.plano, hoje);
             // `planejados` não conta as presas
             let presas = self.plano.agendadas.iter().filter(|a| a.dia == hoje);
             let mut comecados: BTreeSet<u8> = planejadas.into_values().collect();
@@ -1091,11 +1090,15 @@ impl<'a> Registro<'a> {
             // a tarefa da matéria que sai deixa o bloco, mesmo começado
             let saiu = matches!(era, Conteudo::Materia(m)
                 if volta.depois.materias.get(&m).is_some_and(|m| m.apagada.is_some()));
-            if fica != era && !nada_entra && !saiu {
+            if fica != era
+                && !nada_entra
+                && !saiu
+                && let Some(linha) = motor::linha_em(self.plano, hoje, bloco)
+            {
                 volta.por(Operacao::MudarGrade(MudancaNaGrade::Celula {
                     desde: hoje,
                     ate: Ate::Dia(hoje),
-                    bloco,
+                    bloco: linha,
                     conteudo: era,
                 }))?;
             }
@@ -1377,11 +1380,6 @@ impl<'a> Registro<'a> {
         }
     }
 
-    fn nome_do_bloco(&self, bloco: u8) -> Option<String> {
-        let blocos = motor::blocos_do_plano(self.plano);
-        blocos.get(usize::from(bloco)).map(|b| b.nome.clone())
-    }
-
     /// O assunto como as operações até o lote `i` o deixaram.
     fn gravado(&self, id: AssuntoId, i: usize) -> Option<&'a Assunto> {
         self.lotes
@@ -1493,7 +1491,7 @@ impl<'a> Registro<'a> {
     /// O que veio da Configuração. A Grade semanal grava a mudança com a posição, e o Calendário,
     /// no fim da lista (`MudarGrade`).
     fn acao_na_rotina(&self, i: usize, l: &Gravado) -> Option<Acao> {
-        let celulas: Vec<(Weekday, u8, &Conteudo)> = l
+        let celulas: Vec<(Weekday, Linha, &Conteudo)> = l
             .ops()
             .filter_map(|op| match op {
                 Operacao::InserirMudancaNaGrade {
@@ -1517,7 +1515,7 @@ impl<'a> Registro<'a> {
             {
                 return Some(Acao::MudouRotina {
                     dia: *dia,
-                    bloco: self.nome_do_bloco(*bloco).unwrap_or_default(),
+                    bloco: motor::nome_da_linha(self.plano, *bloco).unwrap_or_default(),
                     conteudo: (*conteudo).clone(),
                     materia: self.materia_do(conteudo, i),
                 });
@@ -1543,6 +1541,8 @@ impl<'a> Registro<'a> {
                 nome: m.nome.clone(),
             }),
             Operacao::DefinirPerfil(_) => Some(Acao::MudouPerfil),
+            // antes de `acao_no_dia`: as presas que vão no lote são apoio
+            Operacao::DefinirRotinas(_) => Some(Acao::Outra),
             _ => None,
         })
     }
@@ -1594,7 +1594,10 @@ impl<'a> Registro<'a> {
         let (materia, bloco) = match m {
             MudancaNaGrade::Celula {
                 bloco, conteudo, ..
-            } => (self.materia_do(conteudo, i), self.nome_do_bloco(*bloco)),
+            } => (
+                self.materia_do(conteudo, i),
+                motor::nome_da_linha(self.plano, *bloco),
+            ),
             MudancaNaGrade::Troca { .. } => (None, None),
         };
         let (MudancaNaGrade::Celula { ate, .. } | MudancaNaGrade::Troca { ate, .. }) = m;
@@ -1611,5 +1614,175 @@ impl<'a> Registro<'a> {
             bloco,
             fase,
         }
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use crate::modelo::{Bloco, BlocoDaRotina, RotinaDoPlano};
+    use jiff::civil::{date, time};
+
+    type R = Result<(), Box<dyn std::error::Error>>;
+
+    const SEG: Date = date(2027, 1, 4);
+    const QUIMICA: Conteudo = Conteudo::Materia(MateriaId(3));
+
+    /// Desde hoje, um bloco novo antes da Manhã: a Manhã é a posição 1, e a Tarde, a 2.
+    fn plano() -> Result<Plano, Box<dyn std::error::Error>> {
+        let mut p: Plano = serde_json::from_str(include_str!("../tests/fixtures/semana.json"))?;
+        p.dia_resolvido = Some(date(2027, 1, 3));
+        let mut blocos: Vec<BlocoDaRotina> = (0..)
+            .zip(&p.blocos)
+            .map(|(i, b)| BlocoDaRotina {
+                linha: Linha(i),
+                bloco: b.clone(),
+                cortado: None,
+            })
+            .collect();
+        let madrugada = Bloco {
+            nome: "Madrugada".into(),
+            inicio: time(4, 0, 0, 0),
+            fim: time(5, 0, 0, 0),
+        };
+        blocos.insert(
+            0,
+            BlocoDaRotina {
+                linha: Linha(3),
+                bloco: madrugada,
+                cortado: None,
+            },
+        );
+        p.rotinas = vec![RotinaDoPlano {
+            desde: SEG,
+            blocos,
+            dias_ativos: p.dias_ativos.clone(),
+            tempo_livre_minutos_semana: 0,
+        }];
+        Ok(p)
+    }
+
+    /// Os lotes, aplicados em `p`, como o banco os gravaria.
+    fn gravar(p: &mut Plano, lotes: Vec<Vec<Operacao>>) -> Result<Vec<Gravado>, Erro> {
+        let mut gravados = Vec::new();
+        for (lote, ops) in (1..).zip(lotes) {
+            let mut passos = Vec::new();
+            for op in ops {
+                op.validar(p)?;
+                let inversa = op.inversa(p);
+                op.aplicar(p)?;
+                passos.push((op, inversa));
+            }
+            gravados.push(Gravado {
+                lote,
+                autor: Autor::Pessoa,
+                quando: String::new(),
+                passos,
+            });
+        }
+        Ok(gravados)
+    }
+
+    fn trocar(linha: u8, ate: Ate, conteudo: Conteudo) -> Vec<Operacao> {
+        vec![Operacao::MudarGrade(MudancaNaGrade::Celula {
+            desde: SEG,
+            ate,
+            bloco: Linha(linha),
+            conteudo,
+        })]
+    }
+
+    /// O último lote não conta: é o Desfazer de sempre.
+    fn outro() -> Vec<Operacao> {
+        vec![Operacao::DefinirPerfil(crate::modelo::Perfil {
+            nome: "Ana".into(),
+            aniversario: None,
+        })]
+    }
+
+    /// Às 15:00, a troca só de hoje na Tarde não volta (o bloco começou), e a da Noite volta: a
+    /// posição da Noite era a de um bloco que ainda não começou, e a linha da Tarde, a da Manhã.
+    #[test]
+    fn a_troca_de_hoje_olha_o_bloco_da_linha() -> R {
+        let mut p = plano()?;
+        let hoje = || Ate::Dia(SEG);
+        let lotes = gravar(
+            &mut p,
+            vec![
+                trocar(1, hoje(), QUIMICA),
+                trocar(2, hoje(), QUIMICA),
+                outro(),
+            ],
+        )?;
+        let linhas = Registro::novo(&p, &lotes, SEG.at(15, 0, 0, 0)).linhas(3);
+        let impedimentos: Vec<_> = linhas.iter().map(|l| l.impedimento).collect();
+        assert_eq!(impedimentos, [None, None, Some(Impedimento::BlocoComecou)]);
+        let nomes: Vec<Option<&str>> = linhas
+            .iter()
+            .map(|l| match &l.acao {
+                Acao::MudouGrade { bloco, .. } => bloco.as_deref(),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(nomes, [None, Some("Noite"), Some("Tarde")]);
+        Ok(())
+    }
+
+    /// Desfazer a troca sem fim da Tarde, às 15:00: hoje ela fica como está, presa na linha dela.
+    #[test]
+    fn segura_o_bloco_de_hoje_na_linha_dele() -> R {
+        let mut p = plano()?;
+        let lotes = gravar(&mut p, vec![trocar(1, Ate::Sempre, QUIMICA), outro()])?;
+        let ops = Registro::novo(&p, &lotes, SEG.at(15, 0, 0, 0)).desfazer(1)?;
+        let so_hoje = trocar(1, Ate::Dia(SEG), QUIMICA);
+        assert!(ops.contains(&so_hoje[0]), "{ops:?}");
+        Ok(())
+    }
+
+    /// A linha com `DefinirRotinas` ainda não se desfaz sozinha, e as presas do lote não lhe dão nome.
+    #[test]
+    fn a_mudanca_dos_blocos_nao_se_desfaz_sozinha() -> R {
+        let mut p = plano()?;
+        let mut rotinas = p.rotinas.clone();
+        rotinas[0].blocos.pop();
+        let presa = Operacao::Agendar(Agendada {
+            assunto: AssuntoId(1001),
+            parte: 1,
+            dia: SEG,
+            bloco: 1,
+            minutos: 60,
+        });
+        let lotes = gravar(
+            &mut p,
+            vec![vec![Operacao::DefinirRotinas(rotinas), presa], outro()],
+        )?;
+        let registro = Registro::novo(&p, &lotes, SEG.at(5, 0, 0, 0));
+        let linha = &registro.linhas(2)[1];
+        assert_eq!(linha.acao, Acao::Outra);
+        assert_eq!(linha.impedimento, Some(Impedimento::GradeMudou));
+        assert!(matches!(
+            registro.desfazer(1),
+            Err(Erro::NaoDesfaz(Impedimento::GradeMudou))
+        ));
+        Ok(())
+    }
+
+    /// O nome é o da linha, também o de um bloco que saiu.
+    #[test]
+    fn nome_do_bloco_que_saiu() -> R {
+        let mut p = plano()?;
+        let mut sem_noite = p.rotinas[0].clone();
+        sem_noite.desde = date(2027, 1, 5);
+        sem_noite.blocos.pop();
+        sem_noite.blocos[0].bloco.nome = "Cedo".into();
+        p.rotinas.push(sem_noite);
+        let nome = |p: &Plano, linha| motor::nome_da_linha(p, Linha(linha));
+        assert_eq!(nome(&p, 2).as_deref(), Some("Noite"));
+        assert_eq!(nome(&p, 3).as_deref(), Some("Cedo"));
+        // só nos blocos do começo do plano
+        p.rotinas.remove(0);
+        assert_eq!(nome(&p, 2).as_deref(), Some("Noite"));
+        assert_eq!(nome(&p, 9), None);
+        Ok(())
     }
 }

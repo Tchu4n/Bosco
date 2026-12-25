@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, Bloco, Conteudo, MateriaId, Plano, Tarefa, TipoAssunto,
+    Agendada, Assunto, AssuntoId, Conteudo, MateriaId, Plano, Tarefa, TipoAssunto,
 };
 use crate::motor::{self, EventoRelevante};
 use crate::ontem;
@@ -358,7 +358,7 @@ pub(crate) fn proteger(
     let hoje = agora.date();
     let mut ops = Vec::new();
     // o `Agendar` pede blocos gravados e um dia do plano; fora disso o Hoje não mostra a fila
-    if !antes.blocos.is_empty() && (antes.inicio..=antes.limite).contains(&hoje) {
+    if motor::tem_blocos(depois) && (antes.inicio..=antes.limite).contains(&hoje) {
         // repete: a aberta presa muda a conta do bloco das feitas
         loop {
             let presas = ops.len();
@@ -383,7 +383,12 @@ pub(crate) fn proteger(
 /// Se o bloco só existe em `depois` (o Histórico devolveu a grade do dia), ela não toma a vez de
 /// ninguém: volta a ocupar o dela.
 fn prender_feitas(antes: &Plano, depois: &mut Plano, hoje: Date) -> Result<Vec<Operacao>, Erro> {
-    let planejadas = motor::planejados(antes, hoje, &motor::presas(antes));
+    // os blocos de hoje podem ter mudado: na posição que cada um tem em `depois`
+    let planejadas: BTreeMap<(AssuntoId, u8), u8> =
+        motor::planejados(antes, hoje, &motor::presas(antes))
+            .into_iter()
+            .filter_map(|(parte, b)| Some((parte, motor::mesma_linha(antes, depois, hoje, b)?)))
+            .collect();
     let de_hoje = |p: &Plano, assunto, parte| {
         p.feitas
             .iter()
@@ -409,10 +414,12 @@ fn prender_feitas(antes: &Plano, depois: &mut Plano, hoje: Date) -> Result<Vec<O
                 .filter(|((assunto, _), bloco)| {
                     assuntos
                         .get(assunto)
-                        .is_some_and(|a| motor::recebe_assunto(antes, hoje, **bloco, a.materia))
+                        .zip(motor::mesma_linha(depois, antes, hoje, **bloco))
+                        .is_some_and(|(a, b)| motor::recebe_assunto(antes, hoje, b, a.materia))
                 })
                 .find_map(|(&(assunto, parte), _)| {
-                    let feita = de_hoje(antes, assunto, parte)?;
+                    de_hoje(antes, assunto, parte)?;
+                    let feita = de_hoje(depois, assunto, parte)?;
                     Some((
                         feita,
                         fora_do_caminho(depois, &planejadas, feita)?,
@@ -429,10 +436,8 @@ fn prender_feitas(antes: &Plano, depois: &mut Plano, hoje: Date) -> Result<Vec<O
             dia: hoje,
             bloco,
             // a duração que o Hoje mostrava nela
-            minutos: depois
-                .blocos
-                .get(usize::from(duracao))
-                .map_or(0, Bloco::minutos),
+            minutos: motor::mesma_linha(depois, antes, hoje, duracao)
+                .map_or(0, |b| motor::minutos_em(antes, hoje, b)),
         });
         op.validar(depois)?;
         op.aplicar(depois)?;
@@ -466,15 +471,17 @@ fn fora_do_caminho(
                 (a.dia, a.bloco) == (feita.dia, *bloco) && materia(a.assunto) == Some(da_feita)
             })
     };
-    let blocos = (0..=u8::MAX).take(plano.blocos.len());
+    let blocos = (0..=u8::MAX).take(motor::blocos_em(plano, feita.dia).len());
     std::iter::once(feita.bloco).chain(blocos).find(serve)
 }
 
 #[cfg(test)]
 mod testes {
     use super::*;
-    use crate::modelo::{Ate, DiaEspecial, MudancaNaGrade, TipoDia};
-    use jiff::civil::date;
+    use crate::modelo::{
+        Ate, Bloco, BlocoDaRotina, DiaEspecial, Linha, MudancaNaGrade, RotinaDoPlano, TipoDia,
+    };
+    use jiff::civil::{date, time};
 
     type R = Result<(), Box<dyn std::error::Error>>;
 
@@ -500,7 +507,7 @@ mod testes {
         MudancaNaGrade::Celula {
             desde: SEG,
             ate: Ate::Sempre,
-            bloco,
+            bloco: Linha(bloco),
             conteudo,
         }
     }
@@ -552,6 +559,111 @@ mod testes {
             assert_eq!(hoje(&depois), [na(0, 1001), na(1, 2001)]);
             assert_eq!(motor::encaixar(&depois, SEG).previsao, previsao);
         }
+        Ok(())
+    }
+
+    fn de(linha: u8, inicio: i8, fim: i8, cortado: Option<u16>) -> BlocoDaRotina {
+        BlocoDaRotina {
+            linha: Linha(linha),
+            bloco: Bloco {
+                nome: format!("Linha {linha}"),
+                inicio: time(inicio, 0, 0, 0),
+                fim: time(fim, 0, 0, 0),
+            },
+            cortado,
+        }
+    }
+
+    /// `antes` com estes blocos desde hoje; com `troca`, a fila também anda, e a primeira tarefa da
+    /// matéria perderia o lugar.
+    fn com_blocos(antes: &Plano, blocos: Vec<BlocoDaRotina>, troca: Option<u32>) -> Plano {
+        let mut depois = antes.clone();
+        depois.rotinas = vec![RotinaDoPlano {
+            desde: SEG,
+            blocos,
+            dias_ativos: antes.dias_ativos.clone(),
+            tempo_livre_minutos_semana: 0,
+        }];
+        if let Some(fila) = troca.and_then(|m| depois.filas.get_mut(&MateriaId(m))) {
+            fila.swap(0, 2);
+        }
+        depois
+    }
+
+    fn presa(assunto: u32, bloco: u8, minutos: u16) -> Operacao {
+        Operacao::Agendar(Agendada {
+            assunto: AssuntoId(assunto),
+            parte: 1,
+            dia: SEG,
+            bloco,
+            minutos,
+        })
+    }
+
+    /// Às 11:30, a tarefa da Manhã está Atrasada na Tarde, que sai (D8 do plano 7).
+    #[test]
+    fn atrasada_cujo_destino_sai_e_protegida() -> R {
+        let antes = plano()?;
+        let agora = SEG.at(11, 30, 0, 0);
+        let blocos = || vec![de(0, 6, 10, None), de(2, 19, 21, None)];
+        let mut depois = com_blocos(&antes, blocos(), None);
+        assert_eq!(proteger(&antes, &mut depois, agora)?, []);
+        let mut depois = com_blocos(&antes, blocos(), Some(1));
+        assert_eq!(proteger(&antes, &mut depois, agora)?, [presa(1001, 0, 290)]);
+        Ok(())
+    }
+
+    /// Às 15:00, a Tarde é cortada: a tarefa dela aparece na Noite como Atrasada ou, se perderia o
+    /// lugar, é presa lá, com a duração que tinha.
+    #[test]
+    fn bloco_cortado_passa_a_tarefa_para_o_proximo() -> R {
+        let mut antes = plano()?;
+        antes.feitas = vec![na(0, 1001)];
+        let agora = SEG.at(15, 0, 0, 0);
+        let blocos = || {
+            vec![
+                de(0, 6, 10, None),
+                de(1, 14, 15, Some(150)),
+                de(2, 19, 21, None),
+            ]
+        };
+        let mut depois = com_blocos(&antes, blocos(), None);
+        assert_eq!(proteger(&antes, &mut depois, agora)?, []);
+        let noite = &motor::hoje(&depois, agora).blocos[2].tarefas;
+        assert_eq!((noite[0].assunto, noite[0].minutos), (AssuntoId(2001), 150));
+        let mut depois = com_blocos(&antes, blocos(), Some(2));
+        assert_eq!(proteger(&antes, &mut depois, agora)?, [presa(2001, 2, 150)]);
+        Ok(())
+    }
+
+    /// Às 15:00, a Tarde passa para as 17:00: a tarefa vai com ela.
+    #[test]
+    fn bloco_em_andamento_que_vai_para_mais_tarde_leva_a_tarefa() -> R {
+        let mut antes = plano()?;
+        antes.feitas = vec![na(0, 1001)];
+        let agora = SEG.at(15, 0, 0, 0);
+        let blocos = || vec![de(0, 6, 10, None), de(1, 17, 18, None), de(2, 19, 21, None)];
+        let mut depois = com_blocos(&antes, blocos(), None);
+        assert_eq!(proteger(&antes, &mut depois, agora)?, []);
+        let mut depois = com_blocos(&antes, blocos(), Some(2));
+        assert_eq!(proteger(&antes, &mut depois, agora)?, [presa(2001, 1, 150)]);
+        Ok(())
+    }
+
+    /// Um bloco novo antes da Manhã: a feita, já na posição nova, continua ocupando o bloco dela; e,
+    /// se perderia o lugar, é presa nele, e não na posição de antes.
+    #[test]
+    fn feita_acompanha_o_bloco_que_mudou_de_posicao() -> R {
+        let mut antes = plano()?;
+        antes.feitas = vec![na(0, 1001)];
+        let agora = SEG.at(11, 0, 0, 0);
+        let blocos = || vec![de(3, 4, 5, None), de(0, 6, 10, None), de(1, 14, 16, None)];
+        let mut depois = com_blocos(&antes, blocos(), None);
+        depois.feitas = vec![na(1, 1001)];
+        assert_eq!(proteger(&antes, &mut depois, agora)?, []);
+        let mut depois = com_blocos(&antes, blocos(), Some(1));
+        depois.feitas = vec![na(1, 1001)];
+        assert_eq!(proteger(&antes, &mut depois, agora)?, [presa(1001, 1, 290)]);
         Ok(())
     }
 }

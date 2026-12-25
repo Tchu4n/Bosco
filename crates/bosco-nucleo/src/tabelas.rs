@@ -10,8 +10,8 @@ use rusqlite::{OptionalExtension, Transaction, params};
 use crate::banco::Erro;
 use crate::modelo::{
     Agendada, Aniversario, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, Celula, Conteudo,
-    DiaEspecial, Fase, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa, TipoAssunto,
-    TipoDia, TipoFase,
+    DiaEspecial, Fase, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa,
+    TipoAssunto, TipoDia, TipoFase,
 };
 
 /// Troca tudo o que as tabelas guardam por `plano`.
@@ -161,7 +161,7 @@ fn gravar_grade(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
                     ate_tipo,
                     ate,
                     fase_inicio,
-                    bloco,
+                    bloco.0,
                     tipo,
                     materia,
                     texto,
@@ -219,7 +219,7 @@ fn ler_grade(tx: &Transaction<'_>) -> Result<(Vec<MudancaNaGrade>, Vec<DiaEspeci
                 "Celula" => Ok(MudancaNaGrade::Celula {
                     desde,
                     ate,
-                    bloco: l.get::<_, Option<u8>>(5)?.ok_or_else(|| invalido(5))?,
+                    bloco: Linha(l.get::<_, Option<u8>>(5)?.ok_or_else(|| invalido(5))?),
                     conteudo: conteudo(
                         &l.get::<_, Option<String>>(6)?.ok_or_else(|| invalido(6))?,
                         l.get(7)?,
@@ -409,6 +409,8 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
         mudancas,
         dias_especiais,
         atividades_feitas: ler_atividades(tx)?,
+        // as tabelas das rotinas vêm com a versão 8 do banco; até lá, nada as grava
+        rotinas: Vec::new(),
     })
 }
 

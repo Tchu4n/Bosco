@@ -7,7 +7,7 @@ use std::error::Error;
 use bosco_nucleo::banco::Erro;
 use bosco_nucleo::exemplo;
 use bosco_nucleo::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, Celula, Conteudo, Estado, Fase, Materia, MateriaId,
+    Agendada, Assunto, AssuntoId, Ate, Celula, Conteudo, Estado, Fase, Linha, Materia, MateriaId,
     MudancaNaGrade, Plano, Tarefa, TipoAssunto, TipoDia, TipoFase,
 };
 use bosco_nucleo::modelos::{blocos_padrao, dias_padrao};
@@ -1046,7 +1046,7 @@ fn atividade_marcada_sobrevive() -> R {
     Operacao::MudarGrade(MudancaNaGrade::Celula {
         desde: SEG,
         ate: Ate::Sempre,
-        bloco: NOITE,
+        bloco: Linha(NOITE),
         conteudo: Conteudo::Materia(MateriaId(1)),
     })
     .aplicar(&mut p)?;
@@ -1066,7 +1066,7 @@ fn atividade_marcada_sobrevive() -> R {
         Operacao::MudarGrade(MudancaNaGrade::Celula {
             desde: SEG,
             ate: Ate::Sempre,
-            bloco: NOITE,
+            bloco: Linha(NOITE),
             conteudo,
         })
         .aplicar(&mut p)?;

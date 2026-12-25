@@ -9,8 +9,8 @@ use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::fila::{self, DadosDoAssunto, Lugar, MudancaNaFila};
 use bosco_nucleo::historico::{Acao, Impedimento, LinhaDoHistorico};
 use bosco_nucleo::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, Conteudo, Estado, MateriaId, MudancaNaGrade, Perfil, Plano,
-    Tarefa, TipoAssunto, TipoDia,
+    Agendada, Assunto, AssuntoId, Ate, Conteudo, Estado, Linha, MateriaId, MudancaNaGrade, Perfil,
+    Plano, Tarefa, TipoAssunto, TipoDia,
 };
 use bosco_nucleo::modelos::Modelo;
 use bosco_nucleo::motor;
@@ -117,7 +117,7 @@ fn livre(dia: Date, conteudo: Conteudo) -> MudancaNaGrade {
     MudancaNaGrade::Celula {
         desde: dia,
         ate: Ate::Sempre,
-        bloco: 0,
+        bloco: Linha(0),
         conteudo,
     }
 }
@@ -653,7 +653,7 @@ fn mudanca_vencida() -> R {
     let so_nesta = t.gravar(vec![Operacao::MudarGrade(MudancaNaGrade::Celula {
         desde: SABADO,
         ate: Ate::Dia(SABADO),
-        bloco: 0,
+        bloco: Linha(0),
         conteudo: Conteudo::Livre,
     })])?;
     let sempre = t.gravar(vec![Operacao::MudarGrade(livre(SABADO, Conteudo::Revisao))])?;
@@ -1455,7 +1455,7 @@ fn duas_feitas_hoje() -> Result<(Teste, DateTime), Box<dyn Error>> {
     t.gravar(vec![Operacao::MudarGrade(MudancaNaGrade::Celula {
         desde: agora.date(),
         ate: Ate::Sempre,
-        bloco: 1,
+        bloco: Linha(1),
         conteudo: Conteudo::Materia(MAT),
     })])?;
     for (bloco, id) in [(0, 1001), (1, 1002)] {
@@ -2110,7 +2110,7 @@ fn refazer_nao_poe_materia_apagada_na_grade() -> R {
     let no_calendario = Operacao::MudarGrade(MudancaNaGrade::Celula {
         desde: d(2027, 1, 5),
         ate: Ate::Sempre,
-        bloco: 1,
+        bloco: Linha(1),
         conteudo: fisica.clone(),
     });
     for da_rotina in [true, false] {
@@ -2328,7 +2328,7 @@ fn uma_celula_em_dois_pontos_da_lista() -> R {
     let na_tarde = |desde, ate, conteudo| MudancaNaGrade::Celula {
         desde,
         ate,
-        bloco: 1,
+        bloco: Linha(1),
         conteudo,
     };
     let fisica = |desde, posicao| Operacao::InserirMudancaNaGrade {
@@ -2401,7 +2401,7 @@ fn volta_por_baixo_da_que_comeca_depois() -> R {
     let na_tarde = |desde, ate, conteudo| MudancaNaGrade::Celula {
         desde,
         ate,
-        bloco: 1,
+        bloco: Linha(1),
         conteudo,
     };
     let fisica = |desde| na_tarde(desde, Ate::Sempre, Conteudo::Materia(FIS));
@@ -2431,7 +2431,7 @@ fn volta_entre_duas_entradas_da_grade_semanal() -> R {
     let livre = |desde| MudancaNaGrade::Celula {
         desde,
         ate: Ate::Sempre,
-        bloco: 1,
+        bloco: Linha(1),
         conteudo: Conteudo::Livre,
     };
     let na_semana = |segunda, quarta| MudancaNaGrade::Troca {
@@ -2443,7 +2443,7 @@ fn volta_entre_duas_entradas_da_grade_semanal() -> R {
     let quimica = |desde| MudancaNaGrade::Celula {
         desde,
         ate: Ate::Sempre,
-        bloco: 1,
+        bloco: Linha(1),
         conteudo: Conteudo::Materia(QUI),
     };
     let mut t = novo()?;
@@ -3541,7 +3541,7 @@ fn tempo_da_lista() -> R {
                 t.gravar(vec![Operacao::MudarGrade(MudancaNaGrade::Celula {
                     desde: hoje,
                     ate: Ate::Dia(hoje),
-                    bloco,
+                    bloco: Linha(bloco),
                     conteudo: Conteudo::Livre,
                 })])?;
             }
@@ -3570,7 +3570,7 @@ fn atividade_fixa() -> R {
     t.gravar(vec![Operacao::MudarGrade(MudancaNaGrade::Celula {
         desde: hoje,
         ate: Ate::Sempre,
-        bloco: 2,
+        bloco: Linha(2),
         conteudo: Conteudo::AtividadeFixa("Treino".into()),
     })])?;
     let marcar = |t: &mut Teste| {

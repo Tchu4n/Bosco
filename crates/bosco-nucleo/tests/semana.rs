@@ -4,8 +4,8 @@ use std::error::Error;
 
 use bosco_nucleo::banco::Erro;
 use bosco_nucleo::modelo::{
-    Agendada, AssuntoId, Ate, Conteudo, DiaEspecial, Materia, MateriaId, MudancaNaGrade, Plano,
-    Tarefa, TipoDia,
+    Agendada, AssuntoId, Ate, Conteudo, DiaEspecial, Linha, Materia, MateriaId, MudancaNaGrade,
+    Plano, Tarefa, TipoDia,
 };
 use bosco_nucleo::motor::{self, EstadoTarefa, EventoRelevante};
 use bosco_nucleo::ontem;
@@ -383,7 +383,7 @@ fn forma_das_operacoes() -> R {
                 inicio: date(2027, 1, 4),
                 fim: date(2027, 6, 27),
             },
-            bloco: 1,
+            bloco: Linha(1),
             conteudo: FIS,
         })]
     );
@@ -404,7 +404,7 @@ fn forma_das_operacoes() -> R {
         [Operacao::MudarGrade(MudancaNaGrade::Celula {
             desde: TER,
             ate: Ate::Dia(TER),
-            bloco: 1,
+            bloco: Linha(1),
             conteudo: FIS,
         })]
     );
@@ -868,7 +868,7 @@ fn perde() -> R {
     depois.mudancas.push(MudancaNaGrade::Celula {
         desde: date(2027, 11, 9),
         ate: Ate::Sempre,
-        bloco: 1,
+        bloco: Linha(1),
         conteudo: FIS,
     });
     let so_quimica = [QUIMICA].into_iter().collect();
@@ -1441,7 +1441,7 @@ fn atrasada_que_continua_onde_aparecia_nao_e_presa() -> R {
         MudancaNaGrade::Celula {
             desde: SAB,
             ate: Ate::Sempre,
-            bloco: 1,
+            bloco: Linha(1),
             conteudo: Conteudo::Materia(MateriaId(1)),
         },
         MudancaNaGrade::Troca {

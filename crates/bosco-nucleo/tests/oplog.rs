@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::modelo::{
     Agendada, Aniversario, Assunto, AssuntoId, Ate, AtividadeFeita, Celula, Conteudo, Estado, Fase,
-    Materia, MateriaId, MudancaNaGrade, Perfil, Tarefa, TipoAssunto, TipoDia, TipoFase,
+    Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Tarefa, TipoAssunto, TipoDia, TipoFase,
 };
 use bosco_nucleo::modelos;
 use bosco_nucleo::motor::encaixar;
@@ -722,7 +722,7 @@ fn inversas_da_grade(pasta: &Pasta, banco: &mut Banco) -> R {
     let celula = MudancaNaGrade::Celula {
         desde: dia,
         ate: Ate::Dia(dia),
-        bloco: 1,
+        bloco: Linha(1),
         conteudo: Conteudo::Livre,
     };
     let troca = MudancaNaGrade::Troca {
@@ -791,7 +791,7 @@ fn celula_mudada(bloco: u8, conteudo: Conteudo) -> MudancaNaGrade {
     MudancaNaGrade::Celula {
         desde: d(2026, 12, 15),
         ate: Ate::Sempre,
-        bloco,
+        bloco: Linha(bloco),
         conteudo,
     }
 }
@@ -849,7 +849,7 @@ fn validar() -> R {
         recusa(Operacao::MudarGrade(MudancaNaGrade::Celula {
             desde: dia,
             ate: Ate::Dia(inicio),
-            bloco: 0,
+            bloco: Linha(0),
             conteudo: Conteudo::Livre,
         }))
         .is_some()
@@ -862,7 +862,7 @@ fn validar() -> R {
                 inicio: dia,
                 fim: d(2027, 8, 8),
             },
-            bloco: 0,
+            bloco: Linha(0),
             conteudo: Conteudo::Livre,
         }))
         .is_some()
@@ -873,7 +873,7 @@ fn validar() -> R {
             recusa(Operacao::MudarGrade(MudancaNaGrade::Celula {
                 desde,
                 ate: Ate::Sempre,
-                bloco: 0,
+                bloco: Linha(0),
                 conteudo: Conteudo::Livre,
             })),
             Some(Erro::DiaForaDoPlano(x)) if x == desde
@@ -913,7 +913,7 @@ fn validar() -> R {
                 inicio,
                 fim: d(2027, 8, 8),
             },
-            bloco: 2,
+            bloco: Linha(2),
             conteudo: Conteudo::Materia(MateriaId(2)),
         }),
         Operacao::MudarGrade(MudancaNaGrade::Troca {
@@ -1233,7 +1233,7 @@ fn mudanca() -> impl Strategy<Value = MudancaNaGrade> {
     (1..3i8, 0..2u8, prop::bool::ANY).prop_map(|(dia, bloco, livre)| MudancaNaGrade::Celula {
         desde: d(2027, 1, dia),
         ate: Ate::Sempre,
-        bloco,
+        bloco: Linha(bloco),
         conteudo: if livre {
             Conteudo::Livre
         } else {

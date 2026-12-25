@@ -52,6 +52,7 @@ fn erros_do_modelo_ampliado_tem_tipo_e_texto_proprios() {
         (Erro::BlocoInvalido, "bloco_invalido"),
         (Erro::AniversarioInvalido, "aniversario_invalido"),
         (Erro::LimiteAntesDoInicio, "limite_antes_do_inicio"),
+        (Erro::RotinasInvalidas, "rotinas_invalidas"),
     ] {
         assert_eq!(e.tipo(), tipo);
         assert_eq!(e.detalhe(), e.to_string());

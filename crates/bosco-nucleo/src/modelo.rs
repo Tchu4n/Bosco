@@ -30,8 +30,8 @@ pub struct Aniversario {
     pub mes: i8,
 }
 
-/// Um período do dia com horário (Manhã, Tarde, Noite). A posição na lista `Plano::blocos`
-/// é o número do bloco que as `Celula`s e as `Tarefa`s usam.
+/// Um período do dia com horário (Manhã, Tarde, Noite). As `Tarefa`s usam a posição dele na lista
+/// dos blocos do dia; a grade, a `Linha`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Bloco {
@@ -112,7 +112,8 @@ pub struct Celula {
     #[serde(with = "dia_iso")]
     #[cfg_attr(feature = "specta", specta(type = u8))]
     pub dia_semana: Weekday,
-    /// Posição do bloco no dia, a partir de 0 (Manhã).
+    /// Na grade gravada, a linha do bloco (`Linha`); no que o `motor` devolve, a posição dele no
+    /// dia, a partir de 0 (Manhã).
     pub bloco: u8,
     pub conteudo: Conteudo,
 }
@@ -215,7 +216,7 @@ pub enum MudancaNaGrade {
     Celula {
         desde: Date,
         ate: Ate,
-        bloco: u8,
+        bloco: Linha,
         conteudo: Conteudo,
     },
     /// Cada um dos dois dias da semana recebe o que o outro teria, na mesma semana.
@@ -230,6 +231,32 @@ pub enum MudancaNaGrade {
         #[cfg_attr(feature = "specta", specta(type = u8))]
         b: Weekday,
     },
+}
+
+/// O número da linha do bloco na grade: não muda quando ele troca de lugar no dia. Não é a posição
+/// dele; quem traduz é o `motor`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Linha(pub u8);
+
+/// Um bloco numa rotina, com a linha dele na grade.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlocoDaRotina {
+    pub linha: Linha,
+    pub bloco: Bloco,
+    /// Se o bloco foi cortado no meio, a duração, em minutos, que ele tinha antes.
+    #[serde(default)]
+    pub cortado: Option<u16>,
+}
+
+/// De `desde` em diante, estes blocos (em ordem de horário), dias de estudo e tempo livre.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RotinaDoPlano {
+    pub desde: Date,
+    pub blocos: Vec<BlocoDaRotina>,
+    #[serde(with = "dias_iso")]
+    pub dias_ativos: Vec<Weekday>,
+    pub tempo_livre_minutos_semana: u16,
 }
 
 /// O que um dia é por cima da grade: o dia normal não é gravado.
@@ -256,7 +283,9 @@ pub struct Plano {
     pub nome: String,
     #[serde(default)]
     pub perfil: Perfil,
-    /// Os blocos do dia, em ordem de bloco (o índice é o número do bloco), sem se sobrepor.
+    /// Os blocos com que o plano começou, em ordem e sem se sobrepor; o índice é a posição no dia e
+    /// também a linha na grade. Depois da primeira mudança valem os de `rotinas`, como nos dias de
+    /// estudo e no tempo livre.
     #[serde(default)]
     pub blocos: Vec<Bloco>,
     /// Os dias da semana em que a pessoa estuda.
@@ -297,6 +326,10 @@ pub struct Plano {
     /// No máximo uma por (dia, bloco).
     #[serde(default)]
     pub atividades_feitas: BTreeSet<AtividadeFeita>,
+    /// Em ordem de `desde`; vazia até a primeira mudança. A primeira vale também antes do `desde`
+    /// dela.
+    #[serde(default)]
+    pub rotinas: Vec<RotinaDoPlano>,
 }
 
 impl Plano {

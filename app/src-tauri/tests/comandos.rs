@@ -4,7 +4,7 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 
 use bosco_nucleo::banco::Banco;
-use bosco_nucleo::modelo::{Ate, Conteudo, MateriaId, MudancaNaGrade};
+use bosco_nucleo::modelo::{Ate, Conteudo, Linha, MateriaId, MudancaNaGrade};
 use bosco_nucleo::operacoes::{Autor, Operacao};
 use bosco_nucleo::{motor, rotina};
 use jiff::civil::{date, datetime};
@@ -1220,7 +1220,7 @@ fn apagar_e_trocar_celula_desfazem_identico_tambem_reabrindo() -> R {
         mudanca: MudancaNaGrade::Celula {
             desde: date(2027, 2, 4),
             ate: Ate::Sempre,
-            bloco: 1,
+            bloco: Linha(1),
             conteudo: Conteudo::Materia(MateriaId(1)),
         },
         posicao: 0,

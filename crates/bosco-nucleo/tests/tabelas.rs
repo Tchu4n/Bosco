@@ -7,7 +7,7 @@ use std::time::Instant;
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::exemplo;
 use bosco_nucleo::modelo::{
-    Agendada, Aniversario, AssuntoId, Ate, AtividadeFeita, Conteudo, DiaEspecial, Estado,
+    Agendada, Aniversario, AssuntoId, Ate, AtividadeFeita, Conteudo, DiaEspecial, Estado, Linha,
     MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa, TipoAssunto, TipoDia,
 };
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
@@ -410,7 +410,7 @@ fn ida_e_volta_das_tabelas() -> R {
             plano.mudancas.push(MudancaNaGrade::Celula {
                 desde: date(2026, 12, 15),
                 ate: ate.clone(),
-                bloco: 2 - u8::try_from(i)?,
+                bloco: Linha(2 - u8::try_from(i)?),
                 conteudo,
             });
         }
@@ -551,7 +551,7 @@ fn banco_v4_migra() -> R {
     let mudanca = MudancaNaGrade::Celula {
         desde: date(2026, 12, 17),
         ate: Ate::Sempre,
-        bloco: 0,
+        bloco: Linha(0),
         conteudo: Conteudo::Livre,
     };
     banco.aplicar(Lote {

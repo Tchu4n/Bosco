@@ -9,7 +9,7 @@ use std::error::Error;
 
 use bosco_nucleo::banco::Erro;
 use bosco_nucleo::modelo::{
-    Agendada, Aniversario, AssuntoId, Ate, Conteudo, DiaEspecial, MateriaId, MudancaNaGrade,
+    Agendada, Aniversario, AssuntoId, Ate, Conteudo, DiaEspecial, Linha, MateriaId, MudancaNaGrade,
     Perfil, Plano, Tarefa, TipoDia,
 };
 use bosco_nucleo::motor::{self, EventoRelevante, Situacao};
@@ -48,7 +48,7 @@ fn celula(desde: Date, ate: Ate, bloco: u8, materia: MateriaId) -> MudancaNaGrad
     MudancaNaGrade::Celula {
         desde,
         ate,
-        bloco,
+        bloco: Linha(bloco),
         conteudo: Conteudo::Materia(materia),
     }
 }
@@ -765,7 +765,7 @@ fn a_atividade_comprida_que_o_plano_ja_tem_vale_em_outra_celula() -> R {
     p.mudancas = vec![MudancaNaGrade::Celula {
         desde: TER,
         ate: Ate::Sempre,
-        bloco: 0,
+        bloco: Linha(0),
         conteudo: longa.clone(),
     }];
     let (ops, _) = mudar(&p, &grade(&[(Weekday::Wednesday, 1)], longa.clone()), agora)?;
@@ -1025,7 +1025,7 @@ fn atividade_some_quando_sai_de_tudo() -> R {
     p.mudancas = vec![MudancaNaGrade::Celula {
         desde: sexta,
         ate: Ate::Dia(sexta),
-        bloco: 2,
+        bloco: Linha(2),
         conteudo: Conteudo::AtividadeFixa("Treino".into()),
     }];
     assert_eq!(atividades(&p, cedo)?, ["Treinamento", "Treino"]);
@@ -1129,7 +1129,7 @@ fn por_extras(p: &mut Plano, hoje: Date, extras: &[Extra]) {
             MudancaNaGrade::Celula {
                 desde,
                 ate,
-                bloco: *bloco,
+                bloco: Linha(*bloco),
                 conteudo: conteudo(*c),
             },
         );
@@ -1296,7 +1296,7 @@ proptest! {
         let mut inicios: Vec<(Date, u8)> = Vec::new();
         for op in &ops {
             let Operacao::InserirMudancaNaGrade {
-                mudanca: MudancaNaGrade::Celula { desde, bloco, .. }, ..
+                mudanca: MudancaNaGrade::Celula { desde, bloco: Linha(bloco), .. }, ..
             } = op else { continue };
             if inicios.iter().any(|i| (i.0.weekday(), i.1) == (desde.weekday(), *bloco)) {
                 continue;

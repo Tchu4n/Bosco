@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::banco::Erro;
 use crate::fila::{self, EfeitoNaFila};
 use crate::modelo::{
-    AssuntoId, Ate, Conteudo, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa,
+    AssuntoId, Ate, Conteudo, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa,
 };
 use crate::motor::{self, EventoRelevante};
 use crate::ontem;
@@ -211,7 +211,7 @@ pub fn ler(plano: &Plano, agora: DateTime) -> Option<Rotina> {
     let tabela = tabela(plano);
     let (rotina, segunda) = rotina(plano);
     // o banco do Plano 1 não tem blocos gravados, e `grade` recusaria qualquer célula
-    let com_blocos = !plano.blocos.is_empty();
+    let com_blocos = motor::tem_blocos(plano);
     // como em `trocar_celula`: um conteúdo que ninguém tem só pergunta se há data para a mudança
     let marca = Conteudo::AtividadeFixa(String::new());
     let celulas: Vec<CelulaDaRotina> = tabela
@@ -273,7 +273,7 @@ pub fn ler(plano: &Plano, agora: DateTime) -> Option<Rotina> {
         passam: nomes(|m| m.passa),
         nao_terminam: nomes(|m| !m.sem_assuntos && m.termina.is_none()),
     };
-    let blocos = motor::blocos_do_plano(plano);
+    let blocos = motor::blocos_em(plano, segunda);
     Some(Rotina {
         perfil: plano.perfil.clone(),
         blocos: blocos.iter().map(|b| b.nome.clone()).collect(),
@@ -289,7 +289,6 @@ pub fn ler(plano: &Plano, agora: DateTime) -> Option<Rotina> {
 /// limite, sem repetir. Olha a grade de cada dia: a mudança sem fim já coberta por outra
 /// continua na lista, mas não vale mais.
 fn atividades(plano: &Plano, tabela: &[(Weekday, u8, Conteudo)], hoje: Date) -> Vec<String> {
-    let blocos = motor::blocos_do_plano(plano).len();
     let adiante = hoje
         .max(plano.inicio)
         .series(1.day())
@@ -297,7 +296,7 @@ fn atividades(plano: &Plano, tabela: &[(Weekday, u8, Conteudo)], hoje: Date) -> 
         .flat_map(|dia| {
             let grade = motor::grade_por_baixo(plano, dia).into_owned();
             (0..=u8::MAX)
-                .take(blocos)
+                .take(motor::blocos_em(plano, dia).len())
                 .map(move |bloco| conteudo_em(&grade, dia, bloco))
         });
     let mut nomes = Vec::new();
@@ -472,7 +471,7 @@ fn rotina(plano: &Plano) -> (Plano, Date) {
 #[must_use]
 pub fn tabela(plano: &Plano) -> Vec<(Weekday, u8, Conteudo)> {
     let (rotina, segunda) = rotina(plano);
-    let blocos = motor::blocos_do_plano(plano).len();
+    let blocos = motor::blocos_em(plano, segunda).len();
     segunda
         .series(1.day())
         .take(7)
@@ -497,7 +496,7 @@ fn grade(
     let (rotina, segunda) = rotina(plano);
     for lugar in celulas {
         // como o `Agendar`: o banco do Plano 1 não tem blocos gravados
-        if usize::from(lugar.bloco) >= plano.blocos.len() {
+        if !motor::tem_blocos(plano) || motor::linha_em(plano, segunda, lugar.bloco).is_none() {
             return Err(Erro::BlocoInexistente(lugar.bloco));
         }
         let mut dias = segunda.series(1.day()).take(7);
@@ -559,19 +558,22 @@ pub(crate) fn trocar_celula(
     conteudo: &Conteudo,
     agora: DateTime,
 ) -> Option<Vec<Operacao>> {
+    let (rotina, segunda) = rotina(plano);
+    let linha = motor::linha_em(plano, segunda, lugar.bloco)?;
     let com = |desde: Date, conteudo: &Conteudo| {
-        let ops = insercoes(atual, lugar, desde, conteudo);
+        let ops = insercoes(atual, (lugar.dia, linha), desde, conteudo);
         let mut depois = atual.clone();
         let aplicou = ops.iter().all(|op| op.aplicar(&mut depois).is_ok());
         aplicou.then_some((ops, depois))
     };
-    let (rotina, _) = rotina(plano);
     let mut dias = agora.date().max(plano.inicio).series(1.day());
     let primeiro = dias.find(|d| d.weekday() == lugar.dia)?;
     let (desde, ops) = primeiro
         .series(1.week())
         .take_while(|desde| *desde <= plano.limite)
         .filter(|desde| em_conteudo(plano, *desde) && motor::dia_de_estudo(&rotina, *desde))
+        // o bloco pode ainda não existir nesse dia
+        .filter(|desde| motor::posicao_em(plano, *desde, linha).is_some())
         .find_map(|desde| {
             let (ops, depois) = com(desde, conteudo)?;
             respeita_o_dia(plano, &depois, agora).then_some((desde, ops))
@@ -584,19 +586,23 @@ pub(crate) fn trocar_celula(
         .max(agora.date())
         .series(1.day())
         .take_while(|dia| *dia <= plano.limite)
-        .any(|dia| conteudo_em(&motor::grade_do_dia(&marcado, dia), dia, lugar.bloco) == marca)
+        .any(|dia| {
+            motor::posicao_em(plano, dia, linha).is_some_and(|bloco| {
+                conteudo_em(&motor::grade_do_dia(&marcado, dia), dia, bloco) == marca
+            })
+        })
         .then_some(ops)
 }
 
 /// Quando `m` começa a valer na célula, se é sem fim e mexe nela. A troca de dias conta como se já
 /// valesse (D4).
-pub(crate) fn inicio_na_celula(m: &MudancaNaGrade, lugar: LugarNaGrade) -> Option<Date> {
+pub(crate) fn inicio_na_celula(m: &MudancaNaGrade, (dia, linha): (Weekday, Linha)) -> Option<Date> {
     match m {
         _ if !sem_fim(m) => None,
         MudancaNaGrade::Celula { desde, bloco, .. } => {
-            ((desde.weekday(), *bloco) == (lugar.dia, lugar.bloco)).then_some(*desde)
+            ((desde.weekday(), *bloco) == (dia, linha)).then_some(*desde)
         }
-        MudancaNaGrade::Troca { a, b, .. } => [*a, *b].contains(&lugar.dia).then_some(Date::MIN),
+        MudancaNaGrade::Troca { a, b, .. } => [*a, *b].contains(&dia).then_some(Date::MIN),
     }
 }
 
@@ -609,7 +615,7 @@ pub(crate) fn inicio_na_celula(m: &MudancaNaGrade, lugar: LugarNaGrade) -> Optio
 // outro dia, que perderia o que tinha. Se incomodar, a grade precisa de mudança com começo e fim.
 fn insercoes(
     atual: &Plano,
-    lugar: LugarNaGrade,
+    lugar: (Weekday, Linha),
     desde: Date,
     conteudo: &Conteudo,
 ) -> Vec<Operacao> {
@@ -638,7 +644,7 @@ fn insercoes(
             mudanca: MudancaNaGrade::Celula {
                 desde,
                 ate: Ate::Sempre,
-                bloco: lugar.bloco,
+                bloco: lugar.1,
                 conteudo: conteudo.clone(),
             },
             // cada anterior empurra uma posição
@@ -652,9 +658,8 @@ fn insercoes(
 /// `fila::proteger`: é ele que segura a que sairia, e a feita que ele prende pode abrir uma vaga.
 fn respeita_o_dia(antes: &Plano, depois: &Plano, agora: DateTime) -> bool {
     let hoje = agora.date();
-    let blocos = motor::blocos_do_plano(antes);
-    let todos = || (0..=u8::MAX).zip(blocos.iter());
-    let comecados: BTreeSet<u8> = todos()
+    let comecados: BTreeSet<u8> = (0..=u8::MAX)
+        .zip(motor::blocos_em(antes, hoje).iter())
         .filter(|(_, b)| motor::bloco_de_hoje_comecou(hoje, b, agora))
         .map(|(bloco, _)| bloco)
         .collect();
@@ -666,7 +671,8 @@ fn respeita_o_dia(antes: &Plano, depois: &Plano, agora: DateTime) -> bool {
     let mut passados = motor::segunda_de(hoje)
         .series(1.day())
         .take_while(|dia| *dia < hoje);
-    if passados.any(|dia| todos().any(|(bloco, _)| muda(dia, bloco)))
+    let blocos = |dia| (0..=u8::MAX).take(motor::blocos_em(antes, dia).len());
+    if passados.any(|dia| blocos(dia).any(|bloco| muda(dia, bloco)))
         || comecados.iter().any(|bloco| muda(hoje, *bloco))
     {
         return false;
@@ -702,8 +708,8 @@ fn respeita_o_dia(antes: &Plano, depois: &Plano, agora: DateTime) -> bool {
         })
 }
 
-/// A célula sem fim que a operação põe: o início, o bloco e o conteúdo.
-fn celula(op: &Operacao) -> Option<(Date, u8, &Conteudo)> {
+/// A célula sem fim que a operação põe: o início, a linha do bloco e o conteúdo.
+fn celula(op: &Operacao) -> Option<(Date, Linha, &Conteudo)> {
     match op {
         Operacao::InserirMudancaNaGrade {
             mudanca:
@@ -766,7 +772,9 @@ fn continuam(depois: &Plano, ops: &[Operacao], hoje: Date) -> Vec<TrocaQueContin
                 .series(1.day())
                 .take_while(|dia| motor::segunda_de(*dia) <= fim)
                 .find(|dia| {
-                    conteudo_em(&motor::grade_por_baixo(&marcado, *dia), *dia, *bloco) == marca
+                    motor::posicao_em(depois, *dia, *bloco).is_some_and(|bloco| {
+                        conteudo_em(&motor::grade_por_baixo(&marcado, *dia), *dia, bloco) == marca
+                    })
                 });
             if let Some(desde) = aparece {
                 continuam.push(TrocaQueContinua {

@@ -1,5 +1,7 @@
 //! Toda mudança no plano é uma operação com inversa (`docs/sistema/operacoes-desfazer-ia.md`).
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
@@ -7,7 +9,8 @@ use jiff::civil::{Date, DateTime, Weekday};
 
 use crate::modelo::{
     Agendada, Assunto, AssuntoId, AtividadeFeita, Bloco, Conteudo, DiaEspecial, Estado, Fase,
-    Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa, TipoAssunto, TipoDia,
+    Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, RotinaDoPlano, Tarefa, TipoAssunto,
+    TipoDia,
 };
 use crate::modelos;
 use crate::motor;
@@ -57,6 +60,8 @@ pub enum Operacao {
         #[serde(default)]
         tempo_livre_minutos_semana: u16,
     },
+    /// A lista inteira de `Plano::rotinas`; a inversa é a de antes.
+    DefinirRotinas(Vec<RotinaDoPlano>),
     /// Nome e aniversário da pessoa; a inversa é o perfil de antes.
     DefinirPerfil(Perfil),
     /// Prende uma parte de assunto a um dia e bloco; sai do fluxo da fila.
@@ -161,6 +166,7 @@ impl Operacao {
                 dias_ativos: antes.dias_ativos.clone(),
                 tempo_livre_minutos_semana: antes.tempo_livre_minutos_semana,
             },
+            Operacao::DefinirRotinas(_) => Operacao::DefinirRotinas(antes.rotinas.clone()),
             Operacao::DefinirPerfil(_) => Operacao::DefinirPerfil(antes.perfil.clone()),
             Operacao::Agendar(a) => Operacao::Desagendar(*a),
             Operacao::Desagendar(a) => Operacao::Agendar(*a),
@@ -209,7 +215,7 @@ impl Operacao {
     /// # Errors
     /// Assunto sem nome ou com 0 blocos; nome de matéria vazio, longo ou repetido entre as ativas;
     /// nome da pessoa com mais de 40 caracteres; plano sem bloco, sem dia de estudo ou com blocos que
-    /// se sobrepõem, ou com fases fora de ordem.
+    /// se sobrepõem, ou com fases fora de ordem; rotinas que não valem.
     pub fn validar(&self, estado: &Estado) -> Result<(), Erro> {
         match self {
             Operacao::CriarAssunto(a)
@@ -241,6 +247,7 @@ impl Operacao {
                 }
             }
             Operacao::DefinirPerfil(perfil) => conferir_perfil(perfil)?,
+            Operacao::DefinirRotinas(rotinas) => conferir_rotinas(rotinas)?,
             Operacao::Agendar(a) => {
                 let assunto = estado
                     .filas
@@ -251,7 +258,7 @@ impl Operacao {
                 if !(1..=assunto.blocos).contains(&a.parte) {
                     return Err(Erro::ParteInexistente(*a));
                 }
-                if usize::from(a.bloco) >= estado.blocos.len() {
+                if !motor::tem_blocos(estado) || motor::linha_em(estado, a.dia, a.bloco).is_none() {
                     return Err(Erro::BlocoInexistente(a.bloco));
                 }
                 if !(estado.inicio..=estado.limite).contains(&a.dia) {
@@ -513,6 +520,7 @@ impl Operacao {
                 estado.dias_ativos.clone_from(dias_ativos);
                 estado.tempo_livre_minutos_semana = *tempo_livre_minutos_semana;
             }
+            Operacao::DefinirRotinas(rotinas) => estado.rotinas.clone_from(rotinas),
             Operacao::DefinirPerfil(perfil) => estado.perfil.clone_from(perfil),
             Operacao::Agendar(_)
             | Operacao::Desagendar(_)
@@ -567,8 +575,15 @@ fn conferir_mudanca(m: &MudancaNaGrade, estado: &Estado) -> Result<(), Erro> {
             bloco,
             conteudo,
         } => {
-            if usize::from(*bloco) >= estado.blocos.len() {
-                return Err(Erro::BlocoInexistente(*bloco));
+            // em alguma rotina: a mudança fica guardada nos dias em que a linha não tem bloco
+            let existe = if estado.rotinas.is_empty() {
+                usize::from(bloco.0) < estado.blocos.len()
+            } else {
+                let mut blocos = estado.rotinas.iter().flat_map(|r| &r.blocos);
+                blocos.any(|b| b.linha == *bloco)
+            };
+            if !existe {
+                return Err(Erro::BlocoInexistente(bloco.0));
             }
             if let Conteudo::Materia(id) = conteudo
                 && !estado.materias.contains_key(id)
@@ -636,6 +651,23 @@ pub(crate) fn conferir_blocos(blocos: &[Bloco], dias_ativos: &[Weekday]) -> Resu
     Ok(())
 }
 
+/// As rotinas em ordem de `desde`, sem repetir; em cada uma, os blocos e os dias de um plano
+/// (`conferir_blocos`) e cada bloco com a sua linha.
+fn conferir_rotinas(rotinas: &[RotinaDoPlano]) -> Result<(), Erro> {
+    if rotinas.windows(2).any(|par| par[0].desde >= par[1].desde) {
+        return Err(Erro::RotinasInvalidas);
+    }
+    for r in rotinas {
+        let blocos: Vec<Bloco> = r.blocos.iter().map(|b| b.bloco.clone()).collect();
+        conferir_blocos(&blocos, &r.dias_ativos)?;
+        let linhas: BTreeSet<Linha> = r.blocos.iter().map(|b| b.linha).collect();
+        if linhas.len() != r.blocos.len() {
+            return Err(Erro::RotinasInvalidas);
+        }
+    }
+    Ok(())
+}
+
 /// O lote de marcar `tarefa` como feita: a marcação, o `MarcarDiaCompleto` se ela fecha todas as
 /// tarefas do dia de `agora` (decisão D6 do plano 3) e o `DefinirDiaResolvido` se nenhum dia
 /// passado ficou aberto (`ontem::dias_sem_aberta`).
@@ -671,9 +703,7 @@ pub fn prender_no_bloco(plano: &Plano, origem: Tarefa) -> Vec<Operacao> {
         parte: origem.parte,
         dia: origem.dia,
         bloco: origem.bloco,
-        minutos: motor::blocos_do_plano(plano)
-            .get(usize::from(origem.bloco))
-            .map_or(0, Bloco::minutos),
+        minutos: motor::minutos_em(plano, origem.dia, origem.bloco),
     }));
     ops
 }
@@ -913,7 +943,7 @@ pub fn partes_feitas(estado: &Estado, assunto: &Assunto) -> usize {
         .iter()
         .filter(|t| t.assunto == assunto.id && (1..=assunto.blocos).contains(&t.parte))
         .map(|t| t.parte)
-        .collect::<std::collections::BTreeSet<_>>()
+        .collect::<BTreeSet<_>>()
         .len()
 }
 

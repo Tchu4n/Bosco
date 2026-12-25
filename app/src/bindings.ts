@@ -499,7 +499,7 @@ export type Ate =
  *  Atual e não conta para o dourado.
  */
 export type AtividadeDeHoje = {
-	/**  O número do bloco no plano: num dia só com algumas coisas, `Hoje.blocos` pula os vazios. */
+	/**  A posição do bloco no dia: num dia só com algumas coisas, `Hoje.blocos` pula os vazios. */
 	bloco: number,
 	nome: string,
 	minutos: number,
@@ -515,8 +515,8 @@ export type AvisoRascunho =
 } };
 
 /**
- *  Um período do dia com horário (Manhã, Tarde, Noite). A posição na lista `Plano::blocos`
- *  é o número do bloco que as `Celula`s e as `Tarefa`s usam.
+ *  Um período do dia com horário (Manhã, Tarde, Noite). As `Tarefa`s usam a posição dele na lista
+ *  dos blocos do dia; a grade, a `Linha`.
  */
 export type Bloco = {
 	nome: string,
@@ -603,7 +603,10 @@ export type CelulaDaSemana = {
 export type Celula_Deserialize = {
 	/**  O dia da semana como número ISO 8601 (1 = segunda), como o serde o escreve. */
 	dia_semana: number,
-	/**  Posição do bloco no dia, a partir de 0 (Manhã). */
+	/**
+	 *  Na grade gravada, a linha do bloco (`Linha`); no que o `motor` devolve, a posição dele no
+	 *  dia, a partir de 0 (Manhã).
+	 */
 	bloco: number,
 	conteudo: Conteudo,
 };
@@ -611,7 +614,10 @@ export type Celula_Deserialize = {
 export type Celula_Serialize = {
 	/**  O dia da semana como número ISO 8601 (1 = segunda), como o serde o escreve. */
 	dia_semana: number,
-	/**  Posição do bloco no dia, a partir de 0 (Manhã). */
+	/**
+	 *  Na grade gravada, a linha do bloco (`Linha`); no que o `motor` devolve, a posição dele no
+	 *  dia, a partir de 0 (Manhã).
+	 */
 	bloco: number,
 	conteudo: Conteudo,
 };
@@ -1077,6 +1083,12 @@ export type Impedimento = "AssuntoMudou" |
 /**  O nome da matéria que voltaria já é de outra. */
 "NomeDeMateriaRepetido" | "PerfilMudou";
 
+/**
+ *  O número da linha do bloco na grade: não muda quando ele troca de lugar no dia. Não é a posição
+ *  dele; quem traduz é o `motor`.
+ */
+export type Linha = number;
+
 export type LinhaDaFila = {
 	assunto: AssuntoId,
 	nome: string,
@@ -1307,7 +1319,7 @@ export type MudancaNaGrade_Deserialize =
 ({ Celula: {
 	desde: string,
 	ate: Ate,
-	bloco: number,
+	bloco: Linha,
 	conteudo: Conteudo,
 } }) & { Troca?: never } | 
 /**  Cada um dos dois dias da semana recebe o que o outro teria, na mesma semana. */
@@ -1325,7 +1337,7 @@ export type MudancaNaGrade_Serialize =
 ({ Celula: {
 	desde: string,
 	ate: Ate,
-	bloco: number,
+	bloco: Linha,
 	conteudo: Conteudo,
 } }) & { Troca?: never } | 
 /**  Cada um dos dois dias da semana recebe o que o outro teria, na mesma semana. */
@@ -1615,7 +1627,10 @@ export type Semana_Deserialize = {
 	anterior: boolean,
 	/**  A semana seguinte ainda tem dias dentro do plano. */
 	seguinte: boolean,
-	/**  Os blocos (nome e horário), em ordem de bloco: a tela tira do início o selo do bloco. */
+	/**
+	 *  Os blocos (nome e horário) da segunda-feira, em ordem de bloco: a tela tira do início o selo
+	 *  do bloco. Na semana em que a rotina muda, um dia pode ter outros.
+	 */
 	blocos: Bloco[],
 	/**  As matérias ativas do plano, na ordem do id: o menu da célula oferece qualquer uma (D6). */
 	materias: MateriaDaSemana[],
@@ -1639,7 +1654,10 @@ export type Semana_Serialize = {
 	anterior: boolean,
 	/**  A semana seguinte ainda tem dias dentro do plano. */
 	seguinte: boolean,
-	/**  Os blocos (nome e horário), em ordem de bloco: a tela tira do início o selo do bloco. */
+	/**
+	 *  Os blocos (nome e horário) da segunda-feira, em ordem de bloco: a tela tira do início o selo
+	 *  do bloco. Na semana em que a rotina muda, um dia pode ter outros.
+	 */
 	blocos: Bloco[],
 	/**  As matérias ativas do plano, na ordem do id: o menu da célula oferece qualquer uma (D6). */
 	materias: MateriaDaSemana[],

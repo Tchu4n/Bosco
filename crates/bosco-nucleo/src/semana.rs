@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, Bloco, Celula, Conteudo, Fase, MateriaId, MudancaNaGrade,
-    Plano, Tarefa, TipoDia, TipoFase,
+    Agendada, Assunto, AssuntoId, Ate, Bloco, Celula, Conteudo, Fase, Linha, MateriaId,
+    MudancaNaGrade, Plano, Tarefa, TipoDia, TipoFase,
 };
 use crate::motor::{self, EventoRelevante, TarefaDeHoje};
 use crate::ontem::{self, Efeito};
@@ -32,7 +32,8 @@ pub struct Semana {
     pub anterior: bool,
     /// A semana seguinte ainda tem dias dentro do plano.
     pub seguinte: bool,
-    /// Os blocos (nome e horário), em ordem de bloco: a tela tira do início o selo do bloco.
+    /// Os blocos (nome e horário) da segunda-feira, em ordem de bloco: a tela tira do início o selo
+    /// do bloco. Na semana em que a rotina muda, um dia pode ter outros.
     pub blocos: Vec<Bloco>,
     /// As matérias ativas do plano, na ordem do id: o menu da célula oferece qualquer uma (D6).
     pub materias: Vec<MateriaDaSemana>,
@@ -183,7 +184,6 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
 
     let (evento, numero, total, semanas_ate_evento) = pilulas(plano, segunda);
 
-    let blocos = motor::blocos_do_plano(plano);
     let encaixe = motor::encaixar(plano, hoje);
     let presas = motor::presas(plano);
     let assuntos = motor::assuntos(plano);
@@ -223,10 +223,9 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
             }
         }
 
-        let celulas = blocos
-            .iter()
-            .zip(0u8..)
-            .map(|(_, bloco)| {
+        let celulas = (0..=u8::MAX)
+            .take(motor::blocos_em(plano, d).len())
+            .map(|bloco| {
                 // sem Revisão, atividade fixa ou simulado
                 let conteudo = if so_feitas {
                     Conteudo::Livre
@@ -277,7 +276,7 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
         semanas_ate_evento,
         anterior: tem_plano && plano.inicio < segunda,
         seguinte: tem_plano && plano.limite > domingo,
-        blocos: blocos.into_owned(),
+        blocos: motor::blocos_em(plano, segunda).into_owned(),
         materias,
         atividades_fixas,
         dias,
@@ -328,7 +327,7 @@ fn conferir_celula(plano: &Plano, d: Date, bloco: u8, agora: DateTime) -> Result
     if d < agora.date() {
         return Err(Erro::DiaPassado(d));
     }
-    let blocos = motor::blocos_do_plano(plano);
+    let blocos = motor::blocos_em(plano, d);
     let b = blocos
         .get(usize::from(bloco))
         .ok_or(Erro::BlocoInexistente(bloco))?;
@@ -462,7 +461,8 @@ fn lote(
         troca: Troca::Celula { dia, bloco, .. },
         ..
     } = mudanca
-        && !muda_a_celula(plano, &depois, *dia, *bloco)
+        && let Some(linha) = motor::linha_em(plano, *dia, *bloco)
+        && !muda_a_celula(plano, &depois, *dia, linha)
     {
         return Err(Erro::LoteVazio);
     }
@@ -516,6 +516,9 @@ fn abertas_nos_blocos_comecados(
 ///
 /// Na Semana, a aberta fica se continua no bloco em que aparecia ou no de origem; na fila, com
 /// `pela_origem`, só no de origem: a nova ordem poria outra tarefa numa Manhã que já acabou.
+///
+/// Se os blocos de hoje mudaram: o que passou para mais tarde leva a tarefa dele, e o que foi
+/// cortado agora a passa para o próximo que não acabou.
 pub(crate) fn manter_no_bloco(
     plano: &Plano,
     depois: &mut Plano,
@@ -523,12 +526,33 @@ pub(crate) fn manter_no_bloco(
     pela_origem: bool,
 ) -> Result<Vec<Operacao>, Erro> {
     // o banco do Plano 1 não tem blocos gravados, e o `Agendar` os exige
-    if plano.blocos.is_empty() {
+    if !motor::tem_blocos(depois) {
         return Ok(Vec::new());
     }
-    let mut antes = abertas_nos_blocos_comecados(plano, agora, pela_origem);
+    let hoje = agora.date();
+    let blocos = motor::blocos_em(depois, hoje).into_owned();
+    let acabou = |b: Option<&Bloco>| b.is_some_and(|b| b.fim <= agora.time());
+    // onde cada uma aparecia, o bloco para o qual foi planejada e como prendê-la, nas posições de
+    // `depois`
+    let mut antes: Vec<(u8, u8, Agendada)> =
+        abertas_nos_blocos_comecados(plano, agora, pela_origem)
+            .into_iter()
+            .filter_map(|(bloco, a)| {
+                let origem = motor::mesma_linha(plano, depois, hoje, a.bloco)?;
+                // o bloco em que a Atrasada aparecia pode ter saído; o de origem já acabou e fica
+                let bloco = motor::mesma_linha(plano, depois, hoje, bloco).unwrap_or(origem);
+                let era = motor::blocos_em(plano, hoje);
+                let cortado = acabou(blocos.get(usize::from(origem)))
+                    && !acabou(era.get(usize::from(a.bloco)));
+                let onde = (0..)
+                    .zip(&blocos)
+                    .find(|(i, b)| cortado && *i > origem && !acabou(Some(b)))
+                    .map_or(origem, |(i, _)| i);
+                Some((bloco, origem, Agendada { bloco: onde, ..a }))
+            })
+            .collect();
     let materia = |p: &Plano, a: &Agendada| motor::assuntos(p).get(&a.assunto).map(|x| x.materia);
-    antes.retain(|(_, a)| {
+    antes.retain(|(_, _, a)| {
         let m = materia(depois, a);
         motor::tem_parte(depois, a.assunto, a.parte)
             && materia(plano, a) == m
@@ -539,17 +563,31 @@ pub(crate) fn manter_no_bloco(
     // repete: a presa ocupa a célula da sua matéria e pode tirar dali outra que tinha ficado
     loop {
         let ficaram = abertas_nos_blocos_comecados(depois, agora, pela_origem);
-        let sairam = antes.iter().filter(|(bloco, a)| {
+        let presas = motor::presas(depois);
+        let sairam = antes.iter().filter(|(bloco, origem, a)| {
+            if presas.contains(&(a.assunto, a.parte)) {
+                return false;
+            }
+            let no_bloco = blocos.get(usize::from(*origem));
+            if no_bloco.is_some_and(|b| b.inicio > agora.time()) {
+                let tarefa = Tarefa {
+                    dia: hoje,
+                    bloco: *origem,
+                    assunto: a.assunto,
+                    parte: a.parte,
+                };
+                return !motor::encaixar(depois, hoje).tarefas.contains(&tarefa);
+            }
             !ficaram.iter().any(|(b, f)| {
                 (f.assunto, f.parte) == (a.assunto, a.parte)
                     && if pela_origem {
-                        f.bloco == a.bloco
+                        f.bloco == *origem
                     } else {
-                        b == bloco || *b == a.bloco
+                        b == bloco || b == origem
                     }
             })
         });
-        let prender: Vec<Operacao> = sairam.map(|(_, a)| Operacao::Agendar(*a)).collect();
+        let prender: Vec<Operacao> = sairam.map(|(_, _, a)| Operacao::Agendar(*a)).collect();
         if prender.is_empty() {
             return Ok(ops);
         }
@@ -561,14 +599,17 @@ pub(crate) fn manter_no_bloco(
     }
 }
 
-/// O bloco tem outro conteúdo em `depois` em algum dia, de `dia` em diante, na grade por baixo do
-/// dia especial. Vai até a segunda semana depois do último dia mexido: dali em diante a projeção
+/// O bloco da `linha` tem outro conteúdo em `depois` em algum dia, de `dia` em diante, na grade por
+/// baixo do dia especial. Vai até a segunda semana depois do último dia mexido: dali em diante a projeção
 /// se repete.
-fn muda_a_celula(plano: &Plano, depois: &Plano, dia: Date, bloco: u8) -> bool {
+fn muda_a_celula(plano: &Plano, depois: &Plano, dia: Date, linha: Linha) -> bool {
     let fim = motor::ultimo_mexido(depois)
         .unwrap_or(dia)
         .saturating_add(2.weeks());
-    let conteudo = |p: &Plano, d| conteudo_em(&motor::grade_por_baixo(p, d), d, bloco);
+    let conteudo = |p: &Plano, d| {
+        let bloco = motor::posicao_em(p, d, linha)?;
+        Some(conteudo_em(&motor::grade_por_baixo(p, d), d, bloco))
+    };
     dia.series(1.week())
         .take_while(|d| *d <= fim)
         .any(|d| conteudo(plano, d) != conteudo(depois, d))
@@ -707,7 +748,8 @@ fn montar(
             Ok(vec![Operacao::MudarGrade(MudancaNaGrade::Celula {
                 desde: *dia,
                 ate: ate(plano, *alcance, *dia, *dia)?,
-                bloco: *bloco,
+                bloco: motor::linha_em(plano, *dia, *bloco)
+                    .ok_or(Erro::BlocoInexistente(*bloco))?,
                 conteudo: conteudo.clone(),
             })])
         }

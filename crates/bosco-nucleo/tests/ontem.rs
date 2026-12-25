@@ -6,7 +6,7 @@ use std::error::Error;
 
 use bosco_nucleo::banco::Erro;
 use bosco_nucleo::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, Bloco, Celula, Conteudo, DiaEspecial, Fase, Materia,
+    Agendada, Assunto, AssuntoId, Ate, Bloco, Celula, Conteudo, DiaEspecial, Fase, Linha, Materia,
     MateriaId, MudancaNaGrade, Plano, Tarefa, TipoAssunto, TipoDia, TipoFase,
 };
 use bosco_nucleo::modelos::dias_padrao;
@@ -904,7 +904,7 @@ fn trocar_por_livre(p: &mut Plano, dia: Date, bloco: u8) {
     p.mudancas.push(MudancaNaGrade::Celula {
         desde: dia,
         ate: Ate::Dia(dia),
-        bloco,
+        bloco: Linha(bloco),
         conteudo: Conteudo::Livre,
     });
 }

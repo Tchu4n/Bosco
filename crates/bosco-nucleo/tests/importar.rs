@@ -4,7 +4,7 @@ use std::error::Error;
 
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::modelo::{
-    Aniversario, AssuntoId, Ate, Conteudo, MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa,
+    Aniversario, AssuntoId, Ate, Conteudo, Linha, MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa,
     TipoDia,
 };
 use bosco_nucleo::modelos;
@@ -107,7 +107,7 @@ fn importar_troca_tudo() -> Result<(), Box<dyn Error>> {
         MudancaNaGrade::Celula {
             desde: date(2026, 12, 15),
             ate: Ate::Sempre,
-            bloco: 0,
+            bloco: Linha(0),
             conteudo: Conteudo::Livre,
         },
         MudancaNaGrade::Troca {
@@ -120,7 +120,7 @@ fn importar_troca_tudo() -> Result<(), Box<dyn Error>> {
         MudancaNaGrade::Celula {
             desde: date(2026, 12, 15),
             ate: Ate::Sempre,
-            bloco: 0,
+            bloco: Linha(0),
             conteudo: Conteudo::Livre,
         },
     ];
@@ -142,7 +142,7 @@ fn importar_troca_tudo() -> Result<(), Box<dyn Error>> {
     let nova = MudancaNaGrade::Celula {
         desde: plano.inicio,
         ate: Ate::Sempre,
-        bloco: 1,
+        bloco: Linha(1),
         conteudo: Conteudo::Revisao,
     };
     plano.mudancas = vec![nova];

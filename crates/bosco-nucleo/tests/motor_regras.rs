@@ -387,7 +387,8 @@ mod semana {
     use std::error::Error;
 
     use bosco_nucleo::modelo::{
-        AssuntoId, Ate, Conteudo, DiaEspecial, MateriaId, MudancaNaGrade, Plano, Tarefa, TipoDia,
+        AssuntoId, Ate, Conteudo, DiaEspecial, Linha, MateriaId, MudancaNaGrade, Plano, Tarefa,
+        TipoDia,
     };
     use bosco_nucleo::motor::{
         Aviso, Encaixe, EventoRelevante, encaixar, livres_da_semana, proximo_evento,
@@ -420,7 +421,7 @@ mod semana {
         MudancaNaGrade::Celula {
             desde: d(2027, 1, 12),
             ate,
-            bloco: TARDE,
+            bloco: Linha(TARDE),
             conteudo: Conteudo::Materia(FIS),
         }
     }
@@ -580,7 +581,7 @@ mod semana {
             &com(vec![MudancaNaGrade::Celula {
                 desde: sexta,
                 ate: Ate::Dia(sexta),
-                bloco: NOITE,
+                bloco: Linha(NOITE),
                 conteudo: Conteudo::Materia(FIS),
             }])?,
             HOJE,
@@ -591,7 +592,7 @@ mod semana {
             &com(vec![MudancaNaGrade::Celula {
                 desde: d(2027, 1, 12),
                 ate: Ate::Sempre,
-                bloco: 5,
+                bloco: Linha(5),
                 conteudo: Conteudo::Materia(FIS),
             }])?,
             HOJE,
@@ -731,7 +732,7 @@ mod semana {
         plano.mudancas = vec![MudancaNaGrade::Celula {
             desde: terca,
             ate: Ate::Dia(terca),
-            bloco: TARDE,
+            bloco: Linha(TARDE),
             conteudo: Conteudo::Livre,
         }];
         let enc = encaixar(&plano, HOJE);
@@ -850,7 +851,7 @@ mod semana {
         livre_e_folga.mudancas = vec![MudancaNaGrade::Celula {
             desde: sab,
             ate: Ate::Dia(sab),
-            bloco: MANHA,
+            bloco: Linha(MANHA),
             conteudo: Conteudo::Livre,
         }];
         assert_eq!(livres(&livre_e_folga), livres(&so_folga));
@@ -874,7 +875,7 @@ mod semana {
         let mut plano = com(vec![MudancaNaGrade::Celula {
             desde: sab,
             ate: Ate::Dia(sab),
-            bloco: MANHA,
+            bloco: Linha(MANHA),
             conteudo: Conteudo::Livre,
         }])?;
         plano.tempo_livre_minutos_semana = 600;
@@ -908,7 +909,7 @@ mod apagada {
 
     use super::comum::{SEG, aplicar, materia_de, plano, sorteio};
     use bosco_nucleo::modelo::{
-        AssuntoId, Ate, Conteudo, MateriaId, MudancaNaGrade, Plano, Tarefa, TipoFase,
+        AssuntoId, Ate, Conteudo, Linha, MateriaId, MudancaNaGrade, Plano, Tarefa, TipoFase,
     };
     use bosco_nucleo::motor::{self, Aviso, encaixar, livres_da_semana};
     use bosco_nucleo::ontem;
@@ -1042,7 +1043,7 @@ mod apagada {
             p.mudancas.push(MudancaNaGrade::Celula {
                 desde,
                 ate,
-                bloco: *bloco,
+                bloco: Linha(*bloco),
                 conteudo: match c {
                     0 => Conteudo::Livre,
                     4 => Conteudo::Revisao,
