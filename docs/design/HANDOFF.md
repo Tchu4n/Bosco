@@ -7,7 +7,7 @@ tags: [design, v2, handoff, stack]
 # Handoff do design para o código
 
 > [!NOTE]
-> **Situação em 2026-12-24:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês) e, na Configuração, "Cursos e filas" e "Histórico de alterações". O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
+> **Situação em 2026-12-25:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês) e, na Configuração, Perfil, "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
 
 Para quem constrói. Stack: [Tauri 2 + núcleo em Rust + React 19 + Mantine 9](../decisoes/2026-12-14-stack.md). Este documento junta o que já está decidido e completa o que faltava para programar sem adivinhar.
 
