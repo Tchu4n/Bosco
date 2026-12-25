@@ -22,7 +22,7 @@ Telas: "Desempenho" e "Desempenho — gerar relatório". "Guardado" é o que o b
 | Horas estudadas (não está no desenho) | a duração do bloco no dia em que foi feito | a feita não guarda a duração |
 
 > [!WARNING]
-> **A Configuração B2, que muda os horários dos blocos, precisa passar a guardar a duração da feita.** Sem isso, as horas do passado mudam junto. A atividade fixa feita já guarda a duração.
+> **A Configuração B2, que muda os horários dos blocos, precisa passar a guardar a duração da feita.** Sem isso, as horas do passado mudam junto. O desenho dela está na [spec](../specs/2026-12-25-configuracao-plano-e-blocos-design.md). A atividade fixa feita já guarda a duração.
 
 ## As outras telas que usam dados
 
