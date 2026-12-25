@@ -7,7 +7,7 @@ tags: [design, v2, configuracao, metas, fases]
 # Mapa da configuração e do planejamento
 
 > [!NOTE]
-> **Situação em 2026-12-24:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês) e, na Configuração, Perfil, "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
+> **Situação em 2026-12-25:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês) e, na Configuração, Perfil, "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". Os cartões "Plano" e "Blocos e dias" estão em construção ([Plano 7](../planos/2026-12-25-configuracao-plano-e-blocos.md)). O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
 
 Regras que cada tela fixou. Este mapa é vivo: cada tarefa do plano acrescenta a sua parte. A origem das regras está na spec.
 
@@ -85,12 +85,13 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
   - nome e aniversário;
   - o nome alimenta as saudações, e o aniversário abre uma mensagem no Hoje.
 - **Plano:**
-  - nome, início e **data limite**; a reta final é uma fase (ver Plano genérico, abaixo);
+  - nome, início, **data limite** e (≠) **reta final** (ver [Plano, blocos e dias](#plano-blocos-e-dias-decisões-de-2026-12-25));
   - mudar uma data recalcula a previsão de todas as matérias;
   - "Duplicar plano" copia fases, grade, metas e filas, e só as datas mudam;
   - os planos arquivados ficam listados, com "Duplicar" e "Abrir";
+  - (≠) "Duplicar plano", "Salvar como modelo", "Arquivar plano" e os arquivados não aparecem até existirem;
   - fases e metas ficam em Planejamento, não aqui.
-- **Blocos e dias:** os blocos com nome, início e fim, mais os dias ativos (de Seg a Dom) e os dias livres por semana.
+- **Blocos e dias:** os blocos com nome, início e fim, os dias ativos (de Seg a Dom) e (≠) o tempo livre em horas por semana. (≠) **Sem "Dias livres por semana"**, que está no desenho: ele repete os dias de estudo.
 - **Grade:**
   - a célula Treino é uma **atividade fixa**: não vem da fila e volta toda semana no mesmo bloco;
   - o botão "+ Atividade fixa" fica no card. Ver [Perfil, grade e matérias](#perfil-grade-e-matérias).
@@ -107,8 +108,8 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 ### Perfil, grade e matérias
 Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "… grade, escolher célula", "… nova matéria" e "… nova atividade fixa". Textos e regras na [spec](../specs/2026-12-24-configuracao-rotina-design.md). Diferenças do desenho estão marcadas com (≠).
 
-- Nas **Seções** abrem **Perfil**, **Grade semanal** e **Matérias e cores**, além de Cursos e filas e Histórico; Plano, Blocos e dias, Revisão, IA e Temas continuam com "Em breve".
-- (≠) Ao lado das Seções, **um grupo de cartões por vez**: Perfil; Grade semanal em cima e Matérias e cores embaixo; ou Cursos e filas ao lado do Histórico (o grupo que abre). Clicar numa seção mostra o grupo e leva o foco ao cartão.
+- Nas **Seções** abrem **Perfil**, **Plano**, **Blocos e dias**, **Grade semanal** e **Matérias e cores**, além de Cursos e filas e Histórico; Revisão, IA e Temas continuam com "Em breve".
+- (≠) Ao lado das Seções, **um grupo de cartões por vez**: Perfil em cima e Plano embaixo; Blocos e dias em cima, depois Grade semanal e Matérias e cores; ou Cursos e filas ao lado do Histórico (o grupo que abre). Clicar numa seção mostra o grupo e leva o foco ao cartão.
 - **Perfil:** grava ao sair do campo, com Enter ou ao fechar a janela, sem botão Salvar, com o aviso "Perfil salvo" e Desfazer. Valor inválido não grava, e o erro aparece embaixo do campo. (≠) O texto de apoio é só "O nome aparece nas saudações."
 - **Matérias e cores:** uma pílula por matéria (clicar edita) e "+ Matéria". A que não está em nenhuma célula diz "sem bloco na grade". O assistente inicial usa a mesma janela. **Apagar matéria** fica na janela de editar e confirma ali mesmo, dizendo o que sai e o que fica.
 - **Grade semanal:** blocos nas linhas, segunda a domingo nas colunas, com uma nota dizendo que as trocas com fim não aparecem ([Edição em níveis](../sistema/edicao-em-niveis.md#configuração--grade-semanal)).
@@ -116,6 +117,17 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 - (≠) **Confirmação no menu:** clicar na célula abre o menu do Calendário; escolher um item não grava, e o mesmo menu mostra a troca, a data em que passa a valer, o efeito e **Cancelar | Trocar**.
 - (≠) **Nova atividade fixa:** nome, dias (só os de estudo) e bloco, com o efeito antes de criar. **Sem duração e sem "Vale em"**: a atividade ocupa o bloco inteiro.
 - No menu da célula da Semana, "+" e "+ atividade fixa" abrem a Configuração com a janela correspondente.
+
+### Plano, blocos e dias (decisões de 2026-12-25)
+Telas: "Configuração — perfil e plano" e "… blocos, grade, matérias". Textos na [spec](../specs/2026-12-25-configuracao-plano-e-blocos-design.md). Regras em [Plano, fases e eventos](../sistema/plano-fases-eventos.md#mudar-o-nome-as-datas-e-a-reta-final) e [Motor](../sistema/motor.md#rotina-blocos-dias-e-tempo-livre). Diferenças do desenho estão marcadas com (≠).
+
+- **Cartão Plano:** Nome do plano, Início, Data limite e (≠) **Reta final** (Sem, ou o dia em que começa; o desenho a deixa só em Planejamento). O nome grava como no Perfil. (≠) Uma data não grava ao ser escolhida: o cartão mostra o efeito embaixo, com o vermelho da Grade semanal para quem passa, e **Cancelar | Mudar datas**. Data de outro ano leva o ano.
+- **Cartão Blocos e dias:** os campos do passo "Dia" do assistente: uma linha por bloco (nome, início e fim, lixeira), **+ Bloco** com a ajuda (?), os dias de estudo e o tempo livre.
+  - (≠) As mudanças ficam no cartão até salvar, com "Mudanças não salvas"; embaixo, "Vale a partir de: Hoje | Amanhã", o efeito e **Cancelar | Salvar**. Sair da seção descarta. Se os blocos gravados mudarem por outro caminho (a IA, o Desfazer do menu), o cartão mostra os gravados e diz "Os blocos mudaram. Confira de novo.".
+  - Mudando só nomes, o efeito diz "Só o nome muda."; com tempo livre novo, de quando ele vale ("O tempo livre novo vale de seg 28 dez.").
+  - Depois de criar um bloco, o aviso leva ao próximo passo: "Bloco Tarde 2 criado, ainda sem matéria. Escolha na Grade semanal.".
+- Depois de gravar, nos dois cartões, o aviso traz **Desfazer**.
+- **"Ficou de ontem":** em "Num dia que eu escolher", os blocos são os do dia escolhido.
 
 ### Filas e histórico (decisões de 2026-12-24)
 Tela: "Configuração — filas e histórico". Regras na [spec](../specs/2026-12-24-configuracao-filas-design.md). Diferenças do desenho estão marcadas com (≠).
@@ -167,7 +179,7 @@ Spec: plano genérico. Telas: "Configuração — novo evento", "Simulados — E
   - no Plano, cada linha mostra o escopo, a data e a previsão ("Matemática termina 11 ago, 11 dias antes");
   - os eventos aparecem na faixa de fases, com ícone e nome, e no calendário do Mês e ano;
   - um evento de matéria aparece no Hoje **só na semana do evento**, como aviso Info no topo dos blocos.
-- **Reta final:** não é mais um campo do Plano, é só uma fase do tipo "Só simulados".
+- **Reta final:** continua sendo uma fase do tipo "Só simulados", e (≠) tem um campo no cartão Plano para a [data dela](#plano-blocos-e-dias-decisões-de-2026-12-25).
 - **"Salvar como modelo"** fica ao lado de "Duplicar plano". Por enquanto, o único modelo pronto é o ENEM.
 - **Simulados:**
   - a categoria define as **partes da prova** (nome, cor, questões), como pontua (acertos, nota com **escala livre**, ou feito/não feito), quantos dias tem a prova e a meta de tempo;
@@ -188,8 +200,8 @@ Spec: [assistente](../specs/2026-12-13-assistente-configuracao-design.md). Regra
 
 ### Mudanças de 2026-12-14 (pedidas pelo dono, aprovadas)
 - **"Marcos" virou "Eventos"** em todas as telas e regras.
-- **Reta final no passo 2:** Sem · Padrão · Personalizada. Padrão começa 9 semanas antes da data limite e acompanha a data. Personalizada pede a data de início ou quantas semanas antes; o 2º semestre encolhe para caber. Sem: o plano todo é de conteúdo, e a reta final pode ser criada depois em Planejamento → Fases. Plano do zero e plano curto vêm com Sem.
-- **Tempo livre planejado no passo 4** (e em Configuração → Blocos e dias): quanto (horas) e por qual período (semana, mês ou fase). Regra no [motor](../sistema/motor.md#tempo-livre-planejado).
+- **Reta final no passo 2:** Sem · Padrão · Personalizada. Padrão começa 9 semanas antes da data limite e acompanha a data. Personalizada pede a data de início ou quantas semanas antes; o 2º semestre encolhe para caber. Sem: o plano todo é de conteúdo, e a reta final pode ser criada depois no cartão Plano da Configuração. Plano do zero e plano curto vêm com Sem.
+- **Tempo livre planejado no passo 4** (e em Configuração → Blocos e dias): quanto (horas) e por qual período (semana, mês ou fase). (≠) Por enquanto, só por semana. Regra no [motor](../sistema/motor.md#tempo-livre-planejado).
 - **Resumo:** além de Começar, tem **Configurar mais detalhes** (secundário).
 - **Mais detalhes** (opcional): lista com Eventos, Fases, Metas, Atividades fixas, Simulados, Lembretes, Revisão e Conectar a IA. Cada linha abre a seção, que usa as mesmas janelas da Configuração; uma seção já feita mostra o resumo ("3 eventos") e Editar. Concluir leva ao Hoje a qualquer momento. Na seção Eventos, a faixa da prévia mostra os eventos só com ícone, porque os nomes estão na lista.
 - **Fim do dia com tarefa aberta** (tela "Hoje — ficou de ontem"): na abertura seguinte, a janela "Ficou de ontem" (ícone `person-simple-run`) pergunta: No próximo tempo livre · Num dia que eu escolher · A fila anda, com o efeito de cada opção e um aviso Info para a opção marcada. A caixa "Não perguntar de novo" vem desmarcada. Regra em [Dia e tarefas](../sistema/dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta).

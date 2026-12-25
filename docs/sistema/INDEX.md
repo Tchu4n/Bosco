@@ -32,13 +32,13 @@ As caixas tracejadas ainda não existem no código. Onde cada regra está progra
 
 ## O que já existe
 
-Situação em 2026-12-24. Cada nota começa dizendo o que falta nela.
+Situação em 2026-12-25. Cada nota começa dizendo o que falta nela.
 
 | Regra | Situação |
 |---|---|
-| [Motor](motor.md) | pronto |
-| [Dia e tarefas](dia-e-tarefas.md) | pronto |
-| [Edição em níveis](edicao-em-niveis.md) | pronto |
+| [Motor](motor.md) | pronto, menos a parte B2 (em construção) |
+| [Dia e tarefas](dia-e-tarefas.md) | pronto, menos a parte B2 (em construção) |
+| [Edição em níveis](edicao-em-niveis.md) | pronto, menos a parte B2 (em construção) |
 | [Operações, desfazer e IA](operacoes-desfazer-ia.md) | em parte: falta quase tudo da IA |
 | [Assistente inicial](assistente-inicial.md) | em parte: faltam o "Mais detalhes", ligar a IA e importar arquivo |
 | [Plano, fases e eventos](plano-fases-eventos.md) | em parte: as datas, os blocos e as fases ainda não mudam depois do Começar |

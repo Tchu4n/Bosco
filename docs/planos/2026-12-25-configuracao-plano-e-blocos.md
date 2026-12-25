@@ -2,7 +2,7 @@
 title: "Plano 7: Configuração, parte B2 (plano, blocos e dias)"
 date: 2026-12-25
 tags: [plano, configuracao, blocos, datas, historico]
-status: à espera da aprovação do dono
+status: aprovado em 2026-12-25; em construção
 ---
 
 # Plano 7: Configuração, parte B2 (plano, blocos e dias)
@@ -35,7 +35,17 @@ Numa cópia do núcleo, em 2026-12-25: 10.800 histórias sorteadas, com mudança
 - **D8. A tarefa Atrasada cujo bloco de destino sai** continua no Hoje, no próximo bloco que não acabou. Achado da prova: a proteção de `semana::manter_no_bloco` a esquecia.
 - **D9. Importar um plano** grava `DefinirRotinas` vazia antes do `DefinirPlano`. O Desfazer devolve as duas coisas.
 - **D10. Testes visuais.** Automático, abaixo de 2%: só "Configuração — filas e histórico" e as telas do assistente, que já existem e não podem piorar. Os dois cartões novos: conferência a olho contra "Configuração — perfil e plano" e "… blocos, grade, matérias", com captura no relatório.
-- **D11. Quem faz** (tabela abaixo). Opus 5.6 onde um erro estraga o plano da pessoa, Sonnet 5.6 onde o padrão é conhecido. A revisão tenta primeiro o Antigravity, pela ponte; sem login ou sem cota, um revisor do Claude Code.
+- **D11. Quem faz** (tabela no fim desta seção). Opus 5.6 onde um erro estraga o plano da pessoa, Sonnet 5.6 onde o padrão é conhecido. A revisão tenta primeiro o Antigravity, pela ponte; sem login ou sem cota, um revisor do Claude Code.
+
+Da conferência com `docs/sistema/` e `docs/decisoes/`, em 2026-12-25:
+
+- **D12. Os dias passados sem pendência ficam respondidos** no mesmo lote (`ontem::dias_sem_aberta(antes)`), nas mudanças de blocos e de datas, como na fila e na Semana. Sem isso, a mudança poderia inventar tarefa aberta em ontem. A prova já fazia isso nos blocos; faltava escrever, e vale também para as datas ([Dia e tarefas](../sistema/dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta)).
+- **D13. O "Ficou de ontem" mostra os blocos do dia escolhido.** Hoje a janela tem uma lista só; com a rotina mudando amanhã, hoje e os outros dias têm blocos diferentes.
+- **D14. Fase que sai deixa a data de fim que tinha** nas mudanças "Até o fim da fase" que a seguiam ([Edição em níveis](../sistema/edicao-em-niveis.md#os-três-alcances)). Por isso `DefinirDatas` leva o fim novo de cada mudança atingida, e não só um par de datas.
+- **D15. Troca de dias e reta final na mesma semana:** vale a regra que já existe, a troca deixa de valer naquela semana. Os blocos de hoje já começados ficam como estão, e o efeito avisa antes. Um dia já passado da mesma semana pode mudar no planejado, nunca no feito, como já acontece com o tempo livre.
+- **D16. Reta final é a última fase, se for Só simulados.** Uma fase Só simulados no meio (plano importado) é uma fase como as outras.
+- **D17. Mudar blocos ou datas não põe nem tira o dourado** de um dia: ele só é gravado ao marcar uma tarefa.
+- **D18. O nome que já passa de 40 letras continua valendo** (o assistente não limita); o limite só pega quando a pessoa muda o nome.
 
 | Tarefa | Implementa | Revisa |
 |---|---|---|
@@ -63,7 +73,7 @@ Ordem: 0 e 1 juntas; 2; 3 e 4 juntas, em cópias separadas; 5; 6; 7; 8; 9. As de
 
 1. **Posição lida como linha, ou de outro dia,** num plano que já mudou de blocos: Semana, "Ficou de ontem", fila, Histórico → tarefas 1 e 5.
 2. **"Hoje" com tarefa Atrasada, presa ou adiantada** no bloco que sai → tarefa 3.
-3. **Mudar datas com troca "até o fim da fase", folga marcada ou presa** no trecho que sai → tarefa 4.
+3. **Mudar datas com troca "até o fim da fase", folga marcada ou presa** no trecho que sai, ou com dois dias trocados nesta semana → tarefa 4.
 4. **Banco da versão 7 com histórico,** desfeito até o começo depois de migrar → tarefa 2.
 5. **Hora digitada pela metade** ou dois blocos trocados de lugar ao salvar → tarefa 8.
 
@@ -87,7 +97,7 @@ Ordem: 0 e 1 juntas; 2; 3 e 4 juntas, em cópias separadas; 5; 6; 7; 8; 9. As de
 ### Tarefa 0: a fonte da verdade
 
 - [ ] `docs/sistema/modelo-de-dados.md`: D1 a D4 e a versão 8; trocar "Quem renumera blocos reescreve as mudanças…" por "A linha do bloco na grade nunca muda; a posição é traduzida dia a dia".
-- [ ] `motor.md`: a rotina do dia e o tempo livre pela segunda-feira. `dia-e-tarefas.md`: a tabela "O bloco de hoje" da spec e D5. `plano-fases-eventos.md`: como a reta final acompanha a data limite, e a prova adiada durante ela.
+- [ ] `motor.md`: a rotina do dia, o tempo livre pela segunda-feira, D15 e a exceção em "Mexer na fila com o dia em andamento": com "Hoje", a tarefa do bloco tirado pula para o próximo. `edicao-em-niveis.md`: a mesma exceção em "O que pode mudar, e desde quando", a linha no lugar do bloco e D14. `dia-e-tarefas.md`: a tabela "O bloco de hoje" da spec e D5. `plano-fases-eventos.md`: como a reta final acompanha a data limite, e a prova adiada durante ela.
 - [ ] `operacoes-desfazer-ia.md`: as três linhas e os quatro motivos do Histórico. `desempenho.md`: a feita passa a guardar os minutos. `glossario.md`: **Rotina** e **Linha**.
 - [ ] `docs/design/mapa-telas.md`: os cartões Plano e Blocos e dias, sem "Dias livres por semana", com o campo da reta final (≠).
 - [ ] Pronto: portões em 0; nenhuma frase de `docs/sistema/` contradiz a spec ou este plano.
@@ -103,7 +113,7 @@ Ordem: 0 e 1 juntas; 2; 3 e 4 juntas, em cópias separadas; 5; 6; 7; 8; 9. As de
 
 - [ ] Testes, vistos falhar, sobre `semana.json` com uma segunda rotina gravada à mão:
   - `quarta_muda_quinta_vale`: rotina nova com `desde` na quinta: `blocos_em` de segunda a quarta são os antigos, e de quinta em diante, os novos;
-  - `bloco_antes_da_manha`: com um bloco de linha 3 às 05:00, a Manhã passa à posição 1 e continua com a matéria que tinha em cada dia; a posição 0 é Livre;
+  - `bloco_antes_da_manha`: com um bloco de linha 3 às 05:00, a Manhã passa à posição 1 e continua com a matéria que tinha em cada dia; a posição 0 é Livre e não é oferecida como próximo tempo livre (nasceu livre na grade);
   - `bloco_entre_manha_e_tarde`: o mesmo no meio do dia, conferindo `hoje`, `semana` e `rotina::ler`;
   - `linha_sem_bloco_e_ignorada`: sem a Noite, nenhuma tarefa na linha dela, e a troca gravada para ela continua em `mudancas`;
   - `tempo_livre_da_segunda`: a semana com duas rotinas usa o tempo livre da que vale na segunda;
@@ -157,10 +167,10 @@ CREATE TABLE dia_da_rotina (rotina INTEGER NOT NULL, ordem INTEGER NOT NULL, dia
 **Produz:**
 - `ValeDesde { Hoje, Amanha }`; `BlocoPedido { linha: Option<Linha>, bloco: Bloco }`, em que `None` é bloco novo; `PedidoDeHorarios { blocos: Vec<BlocoPedido>, dias_ativos: Vec<Weekday>, tempo_livre_minutos_semana: u16, desde: ValeDesde }`.
 - `horarios::mudar(&Plano, &PedidoDeHorarios, DateTime) -> Result<(Vec<Operacao>, EfeitoNosHorarios), Erro>`.
-- `horarios::trocar(&Plano, Vec<RotinaDoPlano>, mexe: Date, DateTime) -> Result<Vec<Operacao>, Erro>`: a operação, as presas, feitas e atividades com a posição nova, e a proteção da fila. A tarefa 5 também a usa.
+- `horarios::trocar(&Plano, Vec<RotinaDoPlano>, mexe: Date, DateTime) -> Result<Vec<Operacao>, Erro>`: a operação, as presas, feitas e atividades com a posição nova, e a proteção da fila e os dias respondidos (D12). A tarefa 5 também a usa.
 - `horarios::ler(&Plano, DateTime) -> Option<Horarios>`, com `Horarios { blocos: Vec<BlocoPedido>, dias_ativos, tempo_livre_minutos_semana, terminou: Option<Date> }`: a última rotina.
 - `EfeitoNosHorarios { desde: Option<Date>, pergunta: bool, hoje_nao_da: Option<HojeNaoDa>, efeitos: Vec<EfeitoNaFila>, termina_antes: Option<Date>, termina: Option<Date>, pulam: Vec<Pulo>, voltam: Vec<Voltam>, tempo_livre_desde: Option<Date>, sem_materia: Vec<String> }`; `desde: None` = só nomes. `Pulo { nome: String, de: String, para: Option<String> }`; `Voltam { bloco: String, quantas: u32 }`; `HojeNaoDa { ComFeito(String), SemBloco }`.
-- Erros novos: `HojeNaoDa(HojeNaoDa)`, `PlanoTerminou(Date)`. No último dia do plano, também `PlanoTerminou`.
+- Erros novos: `HojeNaoDa(HojeNaoDa)`, `PlanoTerminou(Date)`. Em `Erro::detalhe`, `HojeNaoDa` vai só com o tipo: o nome do bloco é da pessoa e não entra no registro ([Diagnóstico](../sistema/diagnostico.md)). No último dia do plano, também `PlanoTerminou`.
 
 - [ ] Testes, vistos falhar (`semana.json`; Manhã 06:00–10:50, Tarde 14:00–16:30, Noite 19:00–21:00):
   - um por linha da tabela "O bloco de hoje" da spec, com os horários conferidos;
@@ -173,6 +183,8 @@ CREATE TABLE dia_da_rotina (rotina INTEGER NOT NULL, ordem INTEGER NOT NULL, dia
   - `antes_de_comecar` (D7): mudar os blocos, adiantar o início em 3 dias: o primeiro dia já usa os novos;
   - `tempo_livre_da_proxima_segunda`: `tempo_livre_desde` é a segunda seguinte, e os livres desta semana não mudam;
   - `presa_acompanha_o_bloco`: presa à Tarde de sexta, criar um bloco antes da Manhã: ela continua na Tarde; tirar a Tarde: volta para a fila, e `voltam` diz "Tarde", 1;
+  - `ontem_nao_ganha_tarefa` (D12): sem nada pendente, mudar os blocos grava ontem como respondido, e `ficou_de_ontem` continua vazio; com pendência que mudaria, `OntemSemResposta`;
+  - `dourado_fica` (D17): num dia dourado, criar um bloco com "Hoje" não tira o dourado; tirar o único bloco com tarefa aberta não o põe;
   - `plano_1_sem_blocos`: num plano com `blocos` vazio, `ler` traz os três padrão, e tirar a Noite funciona;
   - `sorteado`: a prova, com pelo menos 2.000 histórias na suíte e 10.000 numa rodada só, anotada no relatório.
 - [ ] Implementar a partir de `prova/horarios.rs`, que **não** trata só nomes (D6), plano não começado (D7), pedido igual ao atual, plano sem blocos gravados (banco do Plano 1: a rotina do começo leva os blocos padrão) nem o efeito.
@@ -185,20 +197,20 @@ CREATE TABLE dia_da_rotina (rotina INTEGER NOT NULL, ordem INTEGER NOT NULL, dia
 **Consome:** tarefa 2.
 
 **Produz:**
-- `Operacao::DefinirDatas { nome: String, inicio: Date, limite: Date, fases: Vec<Fase>, fase_movida: Option<(Date, Date)> }`. A inversa leva os valores de antes e o par trocado. Ao aplicar, cada `Ate::FimDaFase` com `inicio` igual ao primeiro do par passa a ter o segundo. Se já há uma mudança apontando para o segundo, o par não vai. Valida as fases como `DefinirPlano`, numa função comum.
+- `Operacao::DefinirDatas { nome: String, inicio: Date, limite: Date, fases: Vec<Fase>, ate: Vec<(u32, Ate)> }`. `ate` leva a posição e o `Ate` novo de cada mudança da grade que segue uma fase cujo início mudou (o início novo) ou que sai (o fim que ela tinha, D14). A inversa leva os valores de antes, nas mesmas posições. Desfeita do meio pelo Histórico, `ate` é recalculado. Valida as fases como `DefinirPlano`, numa função comum.
 - `MudancaNoPlano { Nome(String), Datas { inicio: Date, limite: Date, reta_final: Reta } }`; `Reta { Junto, Sem, Em(Date) }`: `Junto` = a mesma distância até a data limite.
 - `datas::mudar(&Plano, &MudancaNoPlano, DateTime) -> Result<(Vec<Operacao>, EfeitoNoPlano), Erro>` e `datas::ler(&Plano, DateTime) -> Option<DadosDoPlano>`, com `DadosDoPlano { nome, inicio, limite, reta_final: Option<Date>, inicio_abre: bool, limite_abre: bool, reta_abre: bool }`.
-- `EfeitoNoPlano { reta_antes: Option<Date>, reta: Option<Date>, ultimo_dia: Date, efeitos: Vec<EfeitoNaFila>, termina_antes: Option<Date>, termina: Option<Date>, fases_que_saem: Vec<String>, soltas: u32, dias_que_saem: u32, so_reta_final: bool, semanas: Option<u32> }`; `semanas` só quando são menos de 4.
-- Erros novos: `NomeDoPlanoInvalido`, `PlanoJaComecou`, `SemTempoAntesDaRetaFinal`, `RetaFinalInvalida`; os que já existem para o resto.
+- `EfeitoNoPlano { reta_antes: Option<Date>, reta: Option<Date>, ultimo_dia: Date, efeitos: Vec<EfeitoNaFila>, termina_antes: Option<Date>, termina: Option<Date>, fases_que_saem: Vec<String>, trocas_que_param: Vec<(Date, Date)>, soltas: u32, dias_que_saem: u32, so_reta_final: bool, semanas: Option<u32> }`; `semanas` só quando são menos de 4; `trocas_que_param` são as desta semana com um dos dias de hoje em diante (D15).
+- Erros novos, em `Erro::detalhe` só com o tipo: `NomeDoPlanoInvalido`, `PlanoJaComecou`, `SemTempoAntesDaRetaFinal`, `RetaFinalInvalida`; os que já existem para o resto.
 
 **As fases novas,** nesta ordem:
-1. Reta final que ainda não começou sai da lista; a que já começou fica.
+1. Reta final (D16) que ainda não começou sai da lista; a que já começou fica.
 2. Com `Em` ou `Sem` durante a reta final: ela termina hoje, e entra uma fase de Conteúdo de amanhã até a véspera da nova, com o nome da última de Conteúdo e `grade: None`.
 3. Fase que começa depois do novo fim do conteúdo, ou acaba antes do novo início, sai. Se tinha grade e a seguinte não tem, a grade passa para a seguinte.
 4. A primeira começa em `inicio`; a última antes da reta final acaba na véspera dela, ou na data limite.
 5. Entra a reta final nova.
 
-O lote: `Desagendar` as presas que ficam fora do plano ou dentro da reta final nova, `DefinirTipoDia` Normal nos dias especiais que saem, `DefinirDatas`, e a proteção da fila.
+O lote: `Desagendar` as presas que ficam fora do plano ou dentro da reta final nova, `DefinirTipoDia` Normal nos dias especiais que saem, `DefinirDatas`, a proteção da fila e os dias respondidos (D12).
 
 - [ ] Testes, vistos falhar:
   - `adiar_leva_a_reta_junto`: limite de 7 para 21 nov 2027: a reta final vai de 1 para 15 set, e `ultimo_dia` é 14 set;
@@ -207,9 +219,13 @@ O lote: `Desagendar` as presas que ficam fora do plano ou dentro da reta final n
   - `fase_some_e_volta`: encurtar até sair "2º semestre" passa a grade dele adiante, e Desfazer devolve o estado idêntico; esticar de novo não a recria;
   - `avisa_quem_nao_cabe`: sem reta final, limite para antes do fim de Matemática: Matemática vem em vermelho, mesmo com a data dela igual;
   - `ate_o_fim_da_fase_segue`: troca "até o fim da fase" acompanha o novo fim e o novo início;
+  - `fase_que_sai_deixa_o_fim` (D14): troca "até o fim da fase" gravada, fase esticada, depois tirada e o plano esticado de novo: a troca vale até o fim que a fase tinha ao sair;
+  - `troca_e_reta_na_mesma_semana` (D15): hoje quarta, trocada com sexta; reta final a partir de amanhã: `trocas_que_param` traz as duas datas, o bloco de hoje já começado conserva a tarefa, e Desfazer devolve tudo;
+  - `so_simulados_no_meio` (D16): a fase do meio não sai nem anda com a data limite;
+  - `ontem_nao_ganha_tarefa` (D12), como na tarefa 3;
   - `presas_e_folgas_saem`: contadas no efeito e devolvidas pelo Desfazer;
-  - `inicio_so_antes_de_comecar`, `limite_ate_o_dia_dela`, `nome_vazio`, `nome_com_41`;
-  - `sorteado`: datas misturadas com rotinas, grade, Semana e feitas; desfazer tudo volta ao idêntico; nenhum dia até hoje muda de fase, bloco ou matéria, fora o tempo livre da semana; fases em ordem, sem buraco, a última no limite. Mesmo tamanho da tarefa 3.
+  - `inicio_so_antes_de_comecar`, `limite_ate_o_dia_dela`, `nome_vazio`, `nome_com_41`; `nome_comprido_de_antes` (D18): num plano com nome de 50 letras, mudar a data limite funciona;
+  - `sorteado`: datas misturadas com rotinas, grade, Semana e feitas; desfazer tudo volta ao idêntico; nenhum dia até hoje muda de fase, bloco ou matéria, fora o tempo livre da semana e o caso de D15; fases em ordem, sem buraco, a última no limite. Mesmo tamanho da tarefa 3.
 - [ ] Implementar. O efeito mede cada matéria pelo evento e pelo limite **novos** e lista quem mudou de data ou passou a não caber; `fila::efeitos` continua como está para quem já a usa.
 - [ ] Pronto: os testes passam.
 
@@ -226,6 +242,7 @@ O lote: `Desagendar` as presas que ficam fora do plano ou dentro da reta final n
   - desfazer a mudança de blocos de ontem para amanhã, com uma troca da Semana feita depois: a troca fica, e a presa ganha a posição certa;
   - com uma rotina que mudou ontem, desfazer uma troca antiga da grade: os blocos de hoje ficam com a matéria certa;
   - desfazer uma linha antiga que prende, marca ou desmarca, num dia cuja rotina mudou depois: vai para a posição da mesma linha, ou é recusada com "Os blocos mudaram depois" se ela não existe mais no dia;
+  - desfazer uma troca "até o fim da fase" depois de as datas mudarem o `Ate` dela (D14): recusada com "A grade mudou depois", sem mudar nada;
   - trazer de volta uma troca de grade cuja linha foi reusada por outro bloco: recusada com "Os blocos mudaram depois" (D2);
   - o sorteio das tarefas 3 e 4, escolhendo uma linha qualquer do Histórico para desfazer: ou recusa sem mudar nada, ou o plano continua válido e nenhuma feita muda.
 - [ ] Implementar.
@@ -233,16 +250,18 @@ O lote: `Desagendar` as presas que ficam fora do plano ou dentro da reta final n
 
 ### Tarefa 6: comandos e o Calendário
 
-**Arquivos:** `app/src-tauri/src/lib.rs`, `app/src/bindings.ts` (gerado), `semana.rs`, `app/src/telas/{Semana.tsx,semana-do-banco.ts,configuracao-do-banco.ts}`, `app/src/componentes/DiaDaSemana.tsx`, `crates/bosco-mcp`.
+**Arquivos:** `app/src-tauri/src/lib.rs`, `app/src/bindings.ts` (gerado), `semana.rs`, `ontem.rs`, `app/src/telas/modais/FicouDeOntem.tsx`, `app/src/telas/{Semana.tsx,semana-do-banco.ts,configuracao-do-banco.ts}`, `app/src/componentes/DiaDaSemana.tsx`, `crates/bosco-mcp`.
 
 **Produz:**
 - Comandos `horarios(agora)`, `efeito_nos_horarios(pedido, agora)`, `mudar_horarios(pedido, agora)`, `dados_do_plano(agora)`, `efeito_no_plano(mudanca, agora)`, `mudar_plano(mudanca, agora)`. Erros por código, como em `mudar_rotina`.
 - `DiaDaSemana.blocos: Vec<Bloco>` no lugar de `Semana.blocos`.
+- `FicouDeOntem.blocos: Vec<BlocosDesde>`, com `BlocosDesde { desde: Date, nomes: Vec<String> }`, de hoje em diante (D13).
 - A loja da Configuração lê e relê `horarios` e `dados_do_plano` junto com `rotina`.
 
 - [ ] Testes, vistos falhar:
   - na página Calendário, botão Semana, com a rotina mudada numa quarta: segunda a quarta mostram os blocos antigos, e quinta em diante, os novos;
   - trocar uma célula de quinta grava na linha do bloco que a tela mostra, e a frase da janela "Aplicar a troca" leva o nome dele;
+  - na página Hoje, janela "Ficou de ontem", com a rotina mudando amanhã: "Num dia que eu escolher" mostra os blocos de hoje para hoje e os novos para depois; trocar de dia limpa o bloco que não existe nele; "No próximo tempo livre" diz o nome do bloco daquele dia;
   - o feito num bloco tirado continua no dia em que foi feito, com o nome e o horário;
   - `crates/bosco-mcp/tests/stdio.rs`: o conector lê e grava num plano com rotinas.
 - [ ] Implementar e regenerar os bindings.
@@ -257,7 +276,10 @@ O lote: `Desagendar` as presas que ficam fora do plano ou dentro da reta final n
   - o nome grava ao sair do campo, com Enter e ao fechar a janela, como o Perfil; vazio mostra o erro e não grava;
   - escolher outra data não grava; aparecem "Data limite: 7 nov → 21 nov", a frase da reta final, "O plano recebe assuntos até…", **Cancelar** e **Mudar datas**; Cancelar volta ao de antes;
   - "Não sobra tempo antes da reta final" deixa **Mudar datas** apagado até a pessoa escolher outra data ou "Sem";
-  - as frases "As semanas novas são de reta final. Para voltar a receber assuntos, mude a data dela.", "A fase 2º semestre sai do plano.", a das presas e a das folgas; o aviso de menos de 4 semanas;
+  - as frases "As semanas novas são de reta final. Para voltar a receber assuntos, mude a data dela.", "A fase 2º semestre sai do plano.", a das presas e a das folgas; o aviso de menos de 4 semanas; "A troca de qua 6 com sex 8 deixa de valer: a reta final entra nessa semana.";
+  - a data de outro ano leva o ano ("7 nov 2027"), como nos outros avisos de previsão;
+  - depois de gravar, o aviso "Datas do plano mudadas" traz **Desfazer**;
+  - a IA grava ou o minuto vira: o efeito é pedido de novo, e a data escolhida fica;
   - campo fechado diz o motivo: "O plano já começou", "O plano terminou em 7 nov";
   - com "Ficou de ontem" pendente, "Primeiro responda o que ficou de ontem." e "Ir para o Hoje";
   - tudo pelo teclado; o leitor de tela ouve o efeito mudar.
@@ -276,6 +298,9 @@ O lote: `Desagendar` as presas que ficam fora do plano ou dentro da reta final n
   - as frases "Cálculo mental passa da Tarde para a Noite.", "2 tarefas marcadas para a Noite voltam para a fila.", "O tempo livre novo vale de seg 28 dez.", "Só o nome muda.", "Os dias que já passaram ficam como estão.";
   - salvar um bloco novo mostra "Bloco Tarde 2 criado, ainda sem matéria. Escolha na Grade semanal.", e a Grade embaixo ganha a linha dele;
   - trocar os horários de dois blocos e salvar funciona; sobrepostos, sem bloco e sem dia mostram os erros do assistente e apagam **Salvar**; a hora pela metade também;
+  - depois de salvar, o aviso traz **Desfazer**, também o do bloco criado; sem bloco criado, diz "Blocos e dias salvos";
+  - a IA grava ou o minuto vira: o efeito é pedido de novo, e o que foi digitado fica; se os próprios blocos mudaram (a IA ou o Desfazer do menu), o cartão mostra os gravados e diz "Os blocos mudaram. Confira de novo.";
+  - a data de outro ano leva o ano;
   - no último dia do plano: "O plano terminou em 7 nov.";
   - o assistente continua igual, e os testes visuais dele, abaixo de 2%.
 - [ ] Implementar. O efeito é pedido 300 ms depois da última tecla, e a resposta de um pedido velho é descartada.

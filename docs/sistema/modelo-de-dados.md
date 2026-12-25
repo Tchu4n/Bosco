@@ -6,6 +6,9 @@ tags: [sistema, dados]
 
 # Modelo de dados
 
+> [!NOTE]
+> **Situação em 2026-12-25:** a [parte B2](../specs/2026-12-25-configuracao-plano-e-blocos-design.md) está em construção ([Plano 7](../planos/2026-12-25-configuracao-plano-e-blocos.md)). A rotina, a linha do bloco, os minutos da feita e a versão 8 do banco ainda não estão no código.
+
 ## O que existe hoje
 
 ```mermaid
@@ -37,6 +40,7 @@ Ainda não existe no código nem no banco.
 
 ```mermaid
 erDiagram
+    PLANO ||--o{ ROTINA : "parte B2, em construção"
     PLANO ||--o{ EVENTO : "provas e entregas"
     EVENTO }o--o| MATERIA : "do plano ou de uma matéria"
     PLANO ||--o{ META : tem
@@ -55,20 +59,22 @@ erDiagram
 | Peça | O que guarda |
 |---|---|
 | **Perfil** | nome (saudações) e aniversário (dia e mês) |
-| **Plano** | nome, início; até que dia o "Ficou de ontem" já foi respondido; a data limite e o tempo livre por semana. Hoje há um plano só; guardar outros arquivados é planejado |
+| **Plano** | nome, início; até que dia o "Ficou de ontem" já foi respondido; a data limite; os blocos, os dias de estudo e o tempo livre por semana **do começo do plano**; e as rotinas. Hoje há um plano só; guardar outros arquivados é planejado |
 | **Fase** | nome, início, fim, tipo (Conteúdo, Só simulados, Folga) e a grade própria, se tiver |
 | **Bloco** | nome, início e fim (ex.: Manhã 06:00–10:50) |
+| **Rotina** | "deste dia em diante, estes blocos, estes dias de estudo e este tempo livre" ([Motor](motor.md#rotina-blocos-dias-e-tempo-livre)). A lista fica em ordem de data e vazia até a primeira mudança; nela, os blocos, os dias e o tempo livre do começo são copiados para a primeira rotina, que vale também antes da própria data. Há no máximo uma que ainda não começou, e uma segunda mudança com a mesma data substitui a primeira |
+| **Linha** | o número de cada bloco na grade semanal. A posição do bloco no dia segue o horário; a linha nunca muda. Célula e mudança de célula apontam a linha; tarefa, tarefa presa, feita e atividade feita guardam a posição no dia. No que foi gravado antes das rotinas, a linha é a posição. A próxima linha é calculada: 1 + a maior em uso nas rotinas, nas mudanças da grade e nas grades das fases (sem contador guardado; o limite é 255). Um número só volta a ser usado se nada mais aponta para ele, então o bloco novo nasce vazio |
 | **Grade semanal** | o que cada célula (dia × bloco) recebe: uma matéria, atividade fixa, revisão, simulado ou livre |
 | **Matéria** | nome (até 24 caracteres), ícone, cor e, se foi [apagada](motor.md#matéria-apagada), a data: nada é removido. O nome é gravado sem espaços nas pontas e não se repete entre as não apagadas, ignorando maiúsculas. A cor sugerida fica guardada como nome do token do tema (`materia/mat`), e a tela a lê como variável do tema (D3, 2026-12-18) |
 | **Fila** | os assuntos de uma matéria, na ordem que a pessoa escolhe (coluna `assunto.ordem`); vem de um curso importado ou é montada à mão. O número do assunto não diz a posição |
 | **Assunto** | nome, tipo (Aula, Questões, Leitura, Projeto), quantos blocos ocupa e quantas vezes foi adiado (ainda sem uso). Material, link e prazo são planejados |
-| **Feita** | uma parte concluída, com o dia e o bloco |
+| **Feita** | uma parte concluída, com o dia, o bloco e os minutos: a duração que o Hoje mostrava nela, ou seja, a do bloco para o qual foi planejada, também quando foi feita atrasada em outro. 0 (as já gravadas) quer dizer a duração do bloco dela naquele dia |
 | **Atividade feita** | uma atividade fixa marcada no Hoje: dia, bloco, nome e duração em minutos; uma por dia e bloco ([Dia e tarefas](dia-e-tarefas.md#atividade-fixa-no-hoje)) |
-| **Dia ativo** | os dias da semana em que a pessoa estuda; pelo menos um |
+| **Dia ativo** | os dias da semana em que a pessoa estuda; pelo menos um. Cada rotina tem os seus |
 | **Dia especial** | data e tipo (simulado ou folga), só daquela data, por cima de tudo. O dia normal não é gravado |
-| **Mudança na grade** | uma lista, em ordem de gravação, com dois tipos: **mudança de célula** (início, fim, bloco, conteúdo: "neste bloco, nos dias da semana iguais ao do início, vale este conteúdo") e **dias trocados** (início, fim, dois dias da semana: guardada como regra, não como cópia das células). Os três alcances da [edição em níveis](edicao-em-niveis.md) são o mesmo registro com fins diferentes: "só esta semana" termina num dia; "até o fim da fase" termina no fim da fase e guarda qual fase segue (pela data de início dela, já que as fases não se sobrepõem) e a data de fim que ela tinha; se nenhuma fase começar mais naquela data, vale a data guardada; "daqui pra frente" não tem fim |
+| **Mudança na grade** | uma lista, em ordem de gravação, com dois tipos: **mudança de célula** (início, fim, bloco, conteúdo: "neste bloco, nos dias da semana iguais ao do início, vale este conteúdo") e **dias trocados** (início, fim, dois dias da semana: guardada como regra, não como cópia das células). Os três alcances da [edição em níveis](edicao-em-niveis.md) são o mesmo registro com fins diferentes: "só esta semana" termina num dia; "até o fim da fase" termina no fim da fase e guarda qual fase segue (pela data de início dela, já que as fases não se sobrepõem) e a data de fim que ela tinha; se nenhuma fase começar mais naquela data, vale a data guardada (mudar o início do plano move junto a data que identifica a fase, e a fase que sai deixa a data de fim que tinha); "daqui pra frente" não tem fim |
 | **Tarefa** | um assunto encaixado num bloco de um dia, com estado (ver [Dia e tarefas](dia-e-tarefas.md)) |
-| **Tarefa presa** | uma parte de assunto presa a um dia e bloco, fora do fluxo da fila: vem do Desfazer do arrasto, do "Ficou de ontem", de um dia escolhido (D2 do Plano 3) ou da proteção dos blocos de hoje já começados, na Semana e na fila (ali a tarefa presa pode já estar feita); guarda a duração do bloco para o qual foi planejada (`minutos`; 0 nas gravadas antes, vale o bloco em que está) |
+| **Tarefa presa** | uma parte de assunto presa a um dia e bloco, fora do fluxo da fila: vem do Desfazer do arrasto, do "Ficou de ontem", de um dia escolhido (D2 do Plano 3) do bloco cortado com "Hoje" ou da proteção dos blocos de hoje já começados, na Semana e na fila (ali a tarefa presa pode já estar feita); guarda a duração do bloco para o qual foi planejada (`minutos`; 0 nas gravadas antes, vale o bloco em que está) |
 | **Dia completo** | um dia em que tudo o que foi proposto foi feito; fica dourado no calendário |
 | **Operação** | cada mudança registrada no histórico, para desfazer. A posição na fila é dita pelo vizinho, não por número (antes de qual assunto; sem vizinho, no fim): desfeita na ordem, volta ao lugar exato; desfeita sozinha pelo Histórico, continua fazendo sentido mesmo que a fila tenha crescido. A mudança na grade guarda a posição na lista, e por isso a ordem que decide quem vale volta igual, mesmo quando se tira uma do meio (2026-12-24) |
 
@@ -83,12 +89,13 @@ Planejadas:
 
 ## No banco
 
-Quem renumera blocos reescreve as mudanças e os dias especiais no mesmo lote. Um banco de versão anterior abre e migra sem perder nada. O banco está na **versão 7**.
+A linha do bloco na grade nunca muda; a posição é traduzida dia a dia ([Motor](motor.md#rotina-blocos-dias-e-tempo-livre)). Um banco de versão anterior abre e migra sem perder nada. O banco sobe para a **versão 8** com a parte B2; o código de hoje está na 7.
 
 - **Tabelas do plano:** `plano`, `perfil`, `bloco`, `dia_ativo`, `fase`, `celula`, `materia`, `fila`, `assunto`, `feita`, `agendada` (a tarefa presa), `dia_completo`, `atividade_feita`, `mudanca_na_grade` e `dia_especial`. São regravadas por inteiro na transação de cada lote.
 - **Histórico:** `operacao`, com a operação e a inversa de cada uma.
 - **Por que a versão 6** (2026-12-24), se ela não cria tabela nem coluna: para um `bosco-mcp` antigo recusar o banco em vez de desfazer errado as operações com posição. Por isso o app e o conector são trocados juntos. O histórico gravado antes continua sendo lido, desfeito e refeito igual.
 - **Versão 7** (2026-12-24): a coluna `materia.apagada` e a tabela `atividade_feita` (chave: dia e bloco). O `bosco-mcp` antigo recusa o banco; o app e o conector são trocados juntos.
+- **Versão 8** (parte B2, em construção): as tabelas `rotina`, `bloco_da_rotina` e `dia_da_rotina`, a coluna `feita.minutos`, e `bloco` passa a se chamar `bloco_inicial`. A troca de nome é de propósito: um `bosco-mcp` da versão 7 ainda aberto falha antes de gravar, em vez de regravar o plano sem os minutos. A versão do banco passa a ser conferida dentro de cada gravação. Um banco sem dias de estudo gravados continua sem: vazio quer dizer todos os dias. O arquivo de `bosco-mcp --importar` não muda de formato, e importar um plano esvazia as rotinas antes, no mesmo lote, para o Desfazer devolver as duas coisas.
 
 O rascunho do assistente não entra no banco: fica em `rascunho.json`, ao lado dele, e some no Começar (D4, 2026-12-18).
 

@@ -18,7 +18,7 @@ App de computador para planejar estudos, que se reorganiza sozinho quando a vida
 **Para construir**
 - [Próximas fatias](proximas-fatias.md): o que já foi entregue, o que falta e em que ordem
 - [Workflow](workflow.md): como o projeto é desenvolvido, passo a passo
-- [Planos](planos/INDEX.md): um por fatia; o último é o [Plano 7: Configuração, parte B2](planos/2026-12-25-configuracao-plano-e-blocos.md), à espera da aprovação do dono
+- [Planos](planos/INDEX.md): um por fatia; o último é o [Plano 7: Configuração, parte B2](planos/2026-12-25-configuracao-plano-e-blocos.md), em construção
 - [Kit do Claude Code](planos/2026-12-14-kit-claude-code.md): prompts-modelo e critério de pronto para cada tipo de tarefa
 - [Stack](stack/INDEX.md): ADRs e spikes
 - [Design](design/INDEX.md): handoff, design system, mapa das telas, telas em imagem e tokens

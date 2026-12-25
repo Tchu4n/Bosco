@@ -6,6 +6,9 @@ tags: [sistema, glossario]
 
 # Glossário
 
+> [!NOTE]
+> **Situação em 2026-12-25:** **Rotina** e **Linha** são da [parte B2](../specs/2026-12-25-configuracao-plano-e-blocos-design.md), em construção ([Plano 7](../planos/2026-12-25-configuracao-plano-e-blocos.md)).
+
 Inclui os nomes das partes que ainda não existem no código; a [tabela do Sistema](INDEX.md#o-que-já-existe) diz quais são.
 
 | Termo | Significado |
@@ -13,11 +16,13 @@ Inclui os nomes das partes que ainda não existem no código; a [tabela do Siste
 | **Plano** | O planejamento de um objetivo (ex.: ENEM 2027): nome, início, fases, eventos e data limite. Um ativo por vez. |
 | **Data limite** | O evento obrigatório que fecha o plano (a prova, o fim do semestre). |
 | **Fase** | Trecho do plano com tipo próprio (Conteúdo, Só simulados, Folga); muda o que quiser e herda o resto da anterior. |
-| **Reta final** | Uma fase do tipo Só simulados, antes da data limite. Opcional. |
+| **Reta final** | A última fase do plano, quando é do tipo Só simulados. Opcional. |
 | **Evento** | Data com nome (prova, entrega, inscrição), do plano todo ou de uma matéria. |
-| **Próximo evento relevante** | A reta final que ainda não começou; senão a data limite. Referência das previsões e das pílulas "N semanas até…". |
+| **Próximo evento relevante** | A fase Só simulados que ainda não começou; senão a data limite. Referência das previsões e das pílulas "N semanas até…". |
 | **Tempo livre planejado** | Horas por período que o motor deixa sem assunto novo; absorve atrasos antes de empurrar a fila. Ver **tempo livre**. |
 | **Bloco** | Faixa de horário do dia (ex.: Manhã 06:00–10:50). Quantidade e horários configuráveis. |
+| **Rotina** | Os blocos, os dias de estudo e o tempo livre que valem de uma data em diante ([Motor](motor.md#rotina-blocos-dias-e-tempo-livre)). |
+| **Linha** | O número de um bloco na grade semanal. Nunca muda, mesmo que o bloco mude de posição no dia ([Modelo de dados](modelo-de-dados.md)). |
 | **Grade semanal** | O que cada célula (dia × bloco) recebe: matéria, atividade fixa, revisão, simulado ou livre. Pertence a uma fase. |
 | **Atividade fixa** | Célula que não vem da fila e volta toda semana no mesmo bloco (ex.: Treino). Dá para [marcar como feita no Hoje](dia-e-tarefas.md#atividade-fixa-no-hoje). |
 | **Célula** | Um dia × um bloco da grade. |

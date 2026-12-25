@@ -7,14 +7,35 @@ tags: [sistema, plano, fases, eventos]
 # Plano, fases e eventos
 
 > [!NOTE]
-> **Situação em 2026-12-24:** **em parte.** O assistente cria um plano com data limite e fases, e a fase sem grade própria herda a da anterior. As fases vêm prontas do modelo. Ainda não existem: dividir o plano (semestres, trimestres, meses, ciclos), mudar o plano ou as fases depois do Começar, fase com atividades, metas ou matérias próprias, eventos, salvar como modelo, duplicar e arquivar.
+> **Situação em 2026-12-25:** **em parte.** O assistente cria um plano com data limite e fases, e a fase sem grade própria herda a da anterior. As fases vêm prontas do modelo. A [parte B2](../specs/2026-12-25-configuracao-plano-e-blocos-design.md), em construção ([Plano 7](../planos/2026-12-25-configuracao-plano-e-blocos.md)): [mudar o nome, as datas e a reta final](#mudar-o-nome-as-datas-e-a-reta-final) ainda não está no código. Também não existem: dividir o plano (semestres, trimestres, meses, ciclos), mudar as outras fases depois do Começar, fase com atividades, metas ou matérias próprias, eventos, salvar como modelo, duplicar e arquivar.
 
 ## Plano
 
-- Tem nome, início e a **data limite** (obrigatória). Mudar uma data recalcula a previsão de todas as matérias.
+- Tem nome, início e a **data limite** (obrigatória). Mudar uma data recalcula a previsão de todas as matérias ([regras](#mudar-o-nome-as-datas-e-a-reta-final)).
 - Começa pelo **modelo ENEM** ou **do zero**. "Salvar como modelo" guarda a estrutura (matérias, blocos, grade, fases, tipos de meta, categorias de simulado), sem o progresso.
 - **Duplicar plano** copia fases, grade, metas e filas; só as datas mudam. Serve para refazer um ano.
 - Um plano ativo por vez; os outros ficam arquivados, com "Duplicar" e "Abrir".
+
+## Mudar o nome, as datas e a reta final
+
+É o cartão Plano da Configuração. A **reta final** continua sendo uma fase: é a **última** fase do plano, quando é do tipo Só simulados. Uma fase Só simulados no meio (plano importado) é uma fase como as outras.
+
+- **Nome:** até 40 letras, sem ficar vazio; não muda a previsão. Um nome do assistente que já passa de 40 continua valendo; o limite só pega quando a pessoa muda o nome.
+
+| Campo | Quando abre | O que aceita |
+|---|---|---|
+| Início | até a véspera do primeiro dia do plano; depois, "O plano já começou" | de hoje em diante, antes da reta final e da data limite |
+| Data limite | até o dia dela, inclusive; depois, "O plano terminou em 7 nov" | de hoje em diante, depois do início |
+| Reta final | até a véspera da data limite | Sem, ou de amanhã até a véspera da data limite, depois do início |
+
+- **A data limite leva a reta final junto,** com a mesma distância em dias, se ela ainda não começou. Se com isso ela cairia hoje ou antes, ou no início do plano ou antes: "Não sobra tempo antes da reta final", e a pessoa escolhe outra data para ela ou "Sem".
+- **Prova adiada durante a reta final:** ela não anda sozinha, e as semanas novas ficam nela. O efeito avisa: "As semanas novas são de reta final. Para voltar a receber assuntos, mude a data dela." Uma data nova, ou "Sem", abre um trecho de conteúdo de amanhã até a nova reta final, ou até a data limite; os dias de reta final que passaram ficam como foram.
+- **Fases:** a de Conteúdo antes da reta final estica ou encolhe para encostar nela. Toda fase tem pelo menos um dia, elas ficam em ordem e sem buraco, e a última acaba na data limite. A fase futura que ficaria sem dia sai, com aviso ("A fase 2º semestre sai do plano."); se ela tem grade própria e a seguinte a herdava, a grade passa para a seguinte.
+- **Tarefas presas** a um dia que saiu do plano, ou que caiu na nova reta final, voltam para a fila. A folga e o simulado marcados ali saem. O efeito diz quantos. As mudanças na grade fora das novas datas ficam guardadas: deixam de valer e voltam se a data voltar.
+- Dois dias trocados na semana em que a reta final entra: ver [Motor](motor.md#reta-final-numa-semana-com-dois-dias-trocados).
+- **O efeito avisa quem deixa de caber,** pelas datas novas, mesmo que a previsão da matéria não mude de dia.
+- Menos de 4 semanas entre o início e a data limite: aviso, sem bloquear.
+- O passado não muda. Depois da data limite o plano não reabre, e o plano começado não recomeça.
 
 ## Fases
 
@@ -37,7 +58,7 @@ flowchart LR
 ```
 
 - Fase nova (ao dividir) começa herdando tudo.
-- Uma mudança "até o fim da fase" na [edição em níveis](edicao-em-niveis.md) acompanha a fase: se a data de fim dela mudar, a mudança muda junto. "Daqui pra frente" atravessa as fases de Conteúdo, por cima da grade de cada uma; fase Só simulados ou Folga manda e nada disso vale nela.
+- Uma mudança "até o fim da fase" na [edição em níveis](edicao-em-niveis.md) acompanha a fase: se a data de fim ou de início dela mudar, a mudança muda junto. "Daqui pra frente" atravessa as fases de Conteúdo, por cima da grade de cada uma; fase Só simulados ou Folga manda e nada disso vale nela.
 - Um plano pode começar no meio do ano: a faixa de fases começa no início do plano.
 
 ## Eventos

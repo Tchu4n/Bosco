@@ -7,9 +7,9 @@ tags: [sistema, edicao, grade]
 # Edição em níveis
 
 > [!NOTE]
-> **Situação em 2026-12-24:** **pronto**, na Semana e na Configuração.
+> **Situação em 2026-12-25:** **pronto**, na Semana e na Configuração. A [parte B2](../specs/2026-12-25-configuracao-plano-e-blocos-design.md), em construção ([Plano 7](../planos/2026-12-25-configuracao-plano-e-blocos.md)), ainda não está no código: a linha do bloco, a exceção do bloco de hoje e a mudança de datas.
 
-Mudar o plano tem quatro portas, cada uma com um alcance.
+Mudar a grade tem quatro portas, cada uma com um alcance. Blocos, dias de estudo e tempo livre mudam pela [rotina](motor.md#rotina-blocos-dias-e-tempo-livre); nome, datas e reta final, pelo [Plano](plano-fases-eventos.md#mudar-o-nome-as-datas-e-a-reta-final).
 
 | Onde | O que muda | Alcance |
 |---|---|---|
@@ -23,7 +23,7 @@ Mudar o plano tem quatro portas, cada uma com um alcance.
 É uma mudança de célula **sem fim**, o mesmo registro do "Daqui pra frente"; a posição na lista e o dia em que começa estão no [Motor](motor.md#mudar-a-grade-pela-configuração).
 
 - A escolha **vence as mudanças sem fim** feitas antes naquela célula e **não toca nas que têm fim** ("Só esta semana" e "Até o fim da fase").
-- A tabela mostra só a rotina sem data de fim: a grade do plano (a da última fase de Conteúdo), já com as mudanças "Daqui pra frente". As que têm fim são exceções e não aparecem.
+- A tabela mostra só o que se repete sem data de fim: a grade do plano (a da última fase de Conteúdo), já com as mudanças "Daqui pra frente". As que têm fim são exceções e não aparecem.
 - Dia que não é de estudo, depois das trocas sem fim, não abre ("Dia livre"). Numa semana com dois dias trocados, a matéria nova acompanha o dia dela.
 - Se o bloco tem uma mudança com fim daqui em diante, a confirmação avisa o que continua ali ("Em ter 5 jan continua Biologia, como você trocou no Calendário.").
 - Uma célula só abre se ainda há, até a data limite, um dia de conteúdo em que a mudança valeria. Na reta final nenhuma abre: "Não há mais dias de conteúdo: a grade não muda mais."
@@ -38,7 +38,7 @@ Trocar uma célula e trocar dois dias abrem a mesma janela, "Aplicar a troca", c
 | Alcance | Até quando vale |
 |---|---|
 | **Só esta semana** | só aquele dia (célula) ou até o mais tarde dos dois dias (troca) |
-| **Até o fim da fase** | até o fim da fase em que a mudança foi feita; **acompanha a fase** se a data de fim dela mudar depois. Se a fase for removida, vale a data de fim que ela tinha |
+| **Até o fim da fase** | até o fim da fase em que a mudança foi feita; **acompanha a fase** se a data de fim ou de início dela mudar depois. Se a fase for removida (também numa mudança de datas do plano), vale a data de fim que ela tinha |
 | **Daqui pra frente** | sem fim: atravessa as fases de Conteúdo seguintes até a data limite, por cima da grade de cada fase, e continua na projeção depois dela, para a previsão não mudar de repente ali |
 
 "Até o fim da fase" só aparece quando o dia (ou os dois dias da troca) está numa fase, e mostra a data de fim que a fase tem agora ("Vale até 27 jun").
@@ -86,7 +86,7 @@ flowchart TD
     F2 --> E[Dia especial por cima de tudo:<br/>simulado ou folga, só naquela data]
 ```
 
-- A mudança de célula troca a matéria do bloco inteiro (uma matéria por bloco). Se a grade da fase não tem a célula, ela passa a ter; a de um bloco que não existe mais é ignorada.
+- A mudança de célula troca a matéria do bloco inteiro (uma matéria por bloco). Se a grade da fase não tem a célula, ela passa a ter. A mudança aponta a [linha](modelo-de-dados.md) do bloco, não a posição: num dia em que a linha não tem bloco, ela é ignorada.
 - A troca de dois dias é guardada como **regra** ("a terça recebe o que a quinta teria"), não como cópia das células. Numa fase seguinte com grade própria, a terça recebe a quinta **da fase nova**.
 - A troca vale numa semana em que os dois dias estão dentro do período dela **e** em fase de Conteúdo (ou na projeção, depois do plano). Na semana em que a reta final começa numa quarta, por exemplo, uma troca entre terça e quinta não vale: os dois dias ficam como estavam.
 - Exemplo da ordem: "toda terça à tarde vira Física" e, depois, "terça e quinta trocam só esta semana". Nesta semana, a Física vai para a quinta.
@@ -113,7 +113,7 @@ flowchart LR
 O passado não muda; muda uma regra.
 
 - Os dias que já passaram aparecem só com o que foi feito, sem nada clicável.
-- **Hoje:** só os blocos que ainda não começaram podem trocar de matéria. O bloco em andamento fica com a Atual e o cronômetro. Se a mudança (menos a do tipo do próprio dia de hoje) tiraria uma tarefa aberta de um bloco de hoje que já começou, ela fica presa ali na mesma gravação, e o Desfazer a solta; a Atrasada fica presa no bloco de onde veio, como no Desfazer do arrasto; a semana pode ficar com menos tempo livre do que o configurado. Decisão do dono em 2026-12-23. Célula de dia livre, de folga ou de simulado não troca de matéria.
+- **Hoje:** só os blocos que ainda não começaram podem trocar de matéria. O bloco em andamento fica com a Atual e o cronômetro. Se a mudança (menos a do tipo do próprio dia de hoje) tiraria uma tarefa aberta de um bloco de hoje que já começou, ela fica presa ali na mesma gravação, e o Desfazer a solta; a Atrasada fica presa no bloco de onde veio, como no Desfazer do arrasto; a semana pode ficar com menos tempo livre do que o configurado. Decisão do dono em 2026-12-23. Célula de dia livre, de folga ou de simulado não troca de matéria. A exceção é mudar os **blocos** com "Hoje": a tarefa de um bloco tirado, ou levado para um horário que já passou, [pula para o próximo](dia-e-tarefas.md#mudar-os-blocos-de-hoje).
 - **Simulado ou folga:** de hoje em diante. "Hoje vai ser folga" é aceito: o que já foi feito hoje continua feito.
 - **Trocar dois dias:** de amanhã em diante.
 - **Desfazer depois da meia-noite** é aceito. O Desfazer (rodapé, toast, Ctrl+Z) é sempre do último lote: o que foi feito depois da mudança é desfeito antes dela. Para tirar só uma mudança do meio, há a [linha do Histórico](operacoes-desfazer-ia.md#desfazer-uma-linha-do-histórico). O "Ficou de ontem" já respondido não reabre.

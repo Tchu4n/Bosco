@@ -7,7 +7,7 @@ tags: [sistema, hoje, tarefas]
 # Dia e tarefas
 
 > [!NOTE]
-> **Situação em 2026-12-24:** **pronto.** Faltam as pílulas do topo, o relógio grande, a mensagem de aniversário, o aviso da semana de evento, a revisão sugerida e o "Não perguntar de novo".
+> **Situação em 2026-12-25:** **pronto**, menos a [parte B2](../specs/2026-12-25-configuracao-plano-e-blocos-design.md), em construção ([Plano 7](../planos/2026-12-25-configuracao-plano-e-blocos.md)): [mudar os blocos de hoje](#mudar-os-blocos-de-hoje), os blocos do dia escolhido no "Ficou de ontem" e os minutos da feita ainda não estão no código. Faltam também as pílulas do topo, o relógio grande, a mensagem de aniversário, o aviso da semana de evento, a revisão sugerida e o "Não perguntar de novo".
 
 O Hoje mostra os blocos do dia (ex.: Manhã, Tarde, Noite), cada um com suas tarefas. O bloco em andamento fica em destaque ("agora").
 
@@ -50,11 +50,31 @@ Decisão D3 do Plano 3, 2026-12-21.
 - Tarefa aberta quando o bloco acaba aparece no **próximo bloco do mesmo dia** como Atrasada. O arrasto é calculado na hora de desenhar o Hoje; nada é gravado. Se o bloco que acabou é o último do dia, a tarefa fica nele e vai para o "Ficou de ontem" no dia seguinte.
 - Um toast avisa uma vez por tarefa, com os nomes como a pessoa os escreveu: "Manhã não terminou · Cálculo mental foi para Tarde". Ele espera a janela "Ficou de ontem" fechar, e sai da fila se a tarefa deixou de estar arrastada.
 - O **Desfazer** do toast prende a tarefa no bloco de onde ela saiu (grava uma tarefa presa). Ela não é mais arrastada, e o Ctrl+Z desfaz isso.
-- Toda tarefa presa a um dia e bloco (pelo Desfazer, pelo "Ficou de ontem", por um dia escolhido ou pela proteção dos blocos de hoje já começados, na Semana e na fila) fica no bloco dela e não é arrastada; se ficar aberta, volta no "Ficou de ontem".
-- A Atrasada diz "Atrasada de <Bloco> · <duração>" (texto trocado a pedido do dono em 2026-12-22) e entra na conta do bloco. A duração de uma tarefa é a do bloco para o qual ela foi planejada, mesmo depois de marcada como feita em outro bloco.
+- Toda tarefa presa a um dia e bloco (pelo Desfazer, pelo "Ficou de ontem", por um dia escolhido, pelo bloco cortado com "Hoje" ou pela proteção dos blocos de hoje já começados, na Semana e na fila) fica no bloco dela e não é arrastada; se ficar aberta, volta no "Ficou de ontem".
+- A Atrasada diz "Atrasada de <Bloco> · <duração>" (texto trocado a pedido do dono em 2026-12-22) e entra na conta do bloco. A duração de uma tarefa é a do bloco para o qual ela foi planejada, mesmo depois de marcada como feita em outro bloco; a [feita guarda esses minutos](modelo-de-dados.md), e mudar o horário depois não os altera.
 - O bloco para o qual uma feita foi planejada não depende de onde ela foi marcada: as partes que o dia tinha na fila da matéria ocupam, em ordem, os blocos dessa matéria no dia, como no começo do dia. Assim, com a matéria na Manhã e na Tarde, a Atrasada da Manhã feita na Tarde devolve a Manhã, e a tarefa da Tarde continua a Atual, sem novo arrasto; e a tarefa da Tarde marcada adiantada fica com a Tarde, sem tirar a Atual da Manhã.
 - Se o bloco passa a ter mais tarefa do que tempo, o rodapé avisa com o ícone de alerta: "4h50 de 4h00 — 50 min a mais". É aviso, não trava.
 - A Atrasada marcada como feita fica feita no bloco em que foi marcada.
+
+## Mudar os blocos de hoje
+
+Vale quando a pessoa muda os blocos e escolhe **Hoje** ([rotina](motor.md#rotina-blocos-dias-e-tempo-livre)): o que já aconteceu fica, e o resto do dia segue os blocos novos.
+
+| O bloco de hoje | O que acontece |
+|---|---|
+| já acabou | fica como foi |
+| está em andamento e continua valendo nesta hora | mantém o começo e ganha o fim novo |
+| está em andamento e passou para mais tarde | vai para o horário novo, com a tarefa dele |
+| está em andamento e foi tirado, ou o horário novo já passou | termina agora, e a tarefa aberta pula para o próximo bloco de hoje como Atrasada |
+| ainda não começou | segue o horário novo; se a hora de começar já passou, começa agora |
+| ainda não começou e foi tirado, ou o horário novo já passou | sai de hoje, e a tarefa volta para a fila |
+| é novo | entra vazio, se ainda não acabou |
+
+- O bloco que começa exatamente na hora da mudança conta como ainda não começado.
+- **A tarefa que pula** usa o [arrasto](#arrasto-entre-blocos), com o mesmo aviso. O bloco cortado guarda a duração que tinha, então a tarefa e o tempo livre da semana não encolhem com ele. A que estava presa ali não é arrastada: o lote a prende no próximo bloco. Sem outro bloco hoje, a tarefa fica onde estava e aparece no "Ficou de ontem" do dia seguinte. O efeito diz antes de salvar ("Cálculo mental passa da Tarde para a Noite.").
+- A tarefa Atrasada cujo bloco de destino sai continua no Hoje, no próximo bloco que não acabou.
+- Se a semana perde blocos, o tempo livre pode passar para um bloco de hoje que ainda não começou, como na Grade semanal. O bloco que já começou com tarefa e continua fica com ela, com a [proteção da fila](motor.md#mexer-na-fila-com-o-dia-em-andamento).
+- **"Hoje" fica apagado** se tiraria de hoje um bloco que ainda não começou e já tem algo feito ("A Noite de hoje já tem tarefa feita."), ou se o dia ficaria sem nenhum bloco ("Hoje ficaria sem nenhum bloco.").
 
 ## Atividade fixa no Hoje
 
@@ -94,10 +114,10 @@ Decisão do dono em 2026-12-14. Tela: "Hoje — ficou de ontem".
   - **Num dia que eu escolher:** dia e bloco escolhidos pela pessoa;
   - **A fila anda:** volta para o início da fila da matéria, e a previsão da matéria recua.
 - Conta como aberta o que o motor punha naquele dia, mais as tarefas presas a ele, menos o que foi feito, em todos os dias depois do último já respondido (sem resposta nenhuma, só ontem; no máximo os últimos 14 dias). Decisão D4 do Plano 3.
-- Marcar uma tarefa, criar assunto, mexer na fila ou mudar a Semana, quando nenhum dia passado ficou aberto, grava no mesmo lote que os dias até ontem estão respondidos: um assunto criado depois nunca aparece aberto num dia que já passou, e o dia que passou não ganha tarefa aberta quando o tempo livre muda de lugar.
+- Marcar uma tarefa, criar assunto, mexer na fila, mudar a Semana, os blocos ou as datas, quando nenhum dia passado ficou aberto, grava no mesmo lote que os dias até ontem estão respondidos: um assunto criado depois nunca aparece aberto num dia que já passou, e o dia que passou não ganha tarefa aberta quando o tempo livre muda de lugar.
 - O próximo tempo livre é o primeiro bloco liberado pelo tempo livre, de agora em diante e ainda não terminado, ou um bloco de matéria que a pessoa trocou por Livre (também ainda não terminado), ou o primeiro bloco de um dia fora dos dias de estudo, o que vier antes; nunca num dia de simulado ou folga, nem dentro de uma fase Só simulados ou Folga. Uma tarefa presa num dia fora dos dias de estudo aparece no Hoje desse dia.
 - O **bloco trocado por Livre** (decisão do dono em 2026-12-24) segue as regras dos outros blocos livres: não vale em dia de folga ou simulado, e conta o que já está preso ali. Só vale o bloco que era de matéria; Treino ou Revisão trocados por Livre, e o bloco que já nasceu livre na grade, não. Numa troca de dias, ele vai junto. A tarefa presa nele aparece no Hoje e na Semana.
-- "Num dia que eu escolher" vale de hoje até a data limite, sem os blocos de hoje que já acabaram (ficam desabilitados); se o bloco já tem tarefa, aparece um aviso vermelho e a escolha continua possível.
+- "Num dia que eu escolher" vale de hoje até a data limite, sem os blocos de hoje que já acabaram (ficam desabilitados). Os blocos oferecidos são os do dia escolhido, que podem não ser os de hoje; se o bloco já tem tarefa, aparece um aviso vermelho e a escolha continua possível.
 - O aviso Info só mostra o efeito que o núcleo calculou: enquanto calcula, ou com a escolha sem data, fica vazio (guardando o espaço do anterior); se a escolha não pode ser gravada, diz por quê.
 - Cada opção mostra o efeito antes de aplicar ("Matemática termina 1 dia depois"), comparado com o plano em que a tarefa tivesse sido feita. Uma tarefa presa num bloco da própria matéria ocupa o lugar do próximo assunto, e a fila dela anda um bloco depois; o efeito mostra isso.
 - Se não houver tempo livre até a data limite, a primeira opção aparece com aviso, mas segue disponível (avisa, não bloqueia): escolhida, a tarefa volta para a fila ("Não há tempo livre até a data limite: a tarefa volta para a fila.").
@@ -110,7 +130,7 @@ Decisão do dono em 2026-12-14. Tela: "Hoje — ficou de ontem".
 - "Não perguntar de novo" grava a escolha como padrão, que pode ser mudado em Configuração. Fica escondido até a Configuração ter onde mudar o padrão.
 - Uma tarefa aberta que já estava presa a um dia é solta antes de ir para o destino escolhido.
 - A resposta grava até que dia o "Ficou de ontem" foi respondido, no mesmo lote.
-- **Fila mexida antes da resposta** (decisão de 2026-12-24; só acontece se o dia virar, ou se a resposta for desfeita pela IA, com o app aberto): a mudança na fila, ou o Desfazer de uma linha do Histórico, que trocaria as tarefas que a janela vai perguntar é recusada (`ontem_sem_resposta`), e a tela diz "Primeiro responda o que ficou de ontem.", com um botão que leva ao Hoje. A mudança que não troca essas tarefas passa: um assunto novo no fim, por exemplo, desde que ele não entre num bloco que ficou vazio num dia ainda sem resposta. Mudar a grade pela Configuração segue a mesma regra, e não se apaga uma matéria que tem tarefa na pergunta.
+- **Fila mexida antes da resposta** (decisão de 2026-12-24; só acontece se o dia virar, ou se a resposta for desfeita pela IA, com o app aberto): a mudança na fila, ou o Desfazer de uma linha do Histórico, que trocaria as tarefas que a janela vai perguntar é recusada (`ontem_sem_resposta`), e a tela diz "Primeiro responda o que ficou de ontem.", com um botão que leva ao Hoje. A mudança que não troca essas tarefas passa: um assunto novo no fim, por exemplo, desde que ele não entre num bloco que ficou vazio num dia ainda sem resposta. Mudar a grade, os blocos ou as datas pela Configuração segue a mesma regra (o cartão oferece "Ir para o Hoje"), e não se apaga uma matéria que tem tarefa na pergunta.
 - Tudo pode ser desfeito.
 
 Como a janela decide o que vem marcado e o que cada escolha faz:
@@ -136,7 +156,7 @@ flowchart TD
 ## Dia completo
 
 - **Tudo o que foi proposto para o dia, concluído no mesmo dia** → mensagem de parabéns com uma frase de uma figura, e o dia fica **dourado** no calendário do Mês. Contam todas as tarefas que o Hoje mostra, Atrasadas e presas incluídas (a [atividade fixa](#atividade-fixa-no-hoje) não conta); um dia sem tarefa nunca fica dourado.
-- O dourado é gravado no mesmo lote da marcação que fecha o dia; desmarcar no mesmo dia ou desfazer tira o dourado. A janela abre uma vez, na marcação (D6 do Plano 3).
+- O dourado é gravado no mesmo lote da marcação que fecha o dia; desmarcar no mesmo dia ou desfazer tira o dourado. Mudar blocos ou datas não põe nem tira o dourado. A janela abre uma vez, na marcação (D6 do Plano 3).
 - A frase vem de uma lista curta de frases de domínio público, escolhida pelo dia; a citação do Hoje usa a mesma lista.
 - Arrastar entre blocos do mesmo dia não tira o dourado; só conta o fim do dia.
 - No calendário do Mês, cada dia mostra um ponto por matéria. Nos dias que passaram, os pontos vêm só do que foi concluído; de hoje até a data limite, do que o motor planejou (D7 do Plano 3).

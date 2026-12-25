@@ -7,7 +7,7 @@ tags: [sistema, desfazer, ia, mcp]
 # Operações, desfazer e IA
 
 > [!NOTE]
-> **Situação em 2026-12-24:** **em parte.** Operações, Desfazer e Histórico estão prontos. A IA já lista matérias e assuntos, cria assuntos e desfaz o último passo. Ainda não existem as outras ferramentas dela, o assistente que a liga, a seção IA da Configuração e o relatório.
+> **Situação em 2026-12-25:** **em parte.** Operações, Desfazer e Histórico estão prontos; as linhas do [plano, blocos e dias](#plano-blocos-e-dias), da [parte B2](../specs/2026-12-25-configuracao-plano-e-blocos-design.md), estão em construção ([Plano 7](../planos/2026-12-25-configuracao-plano-e-blocos.md)). A IA já lista matérias e assuntos, cria assuntos e desfaz o último passo. Ainda não existem as outras ferramentas dela, o assistente que a liga, a seção IA da Configuração e o relatório.
 
 Toda mudança no plano, venha da tela ou da IA, passa por uma **camada única de operações**. Cada operação vai para o **Histórico** e pode ser desfeita.
 
@@ -57,6 +57,7 @@ Dentro do lote novo:
 - o assunto reordenado, ou que mudou de matéria, volta antes do vizinho que tinha, ou no fim se estava no fim. Se esse vizinho foi apagado, trocou de matéria, foi movido depois ou o número dele já é de outro assunto, não se sabe mais para onde voltar, e a linha não se desfaz. Concluir, renomear ou mudar os blocos do vizinho não impede;
 - desfazer uma conclusão desmarca aquela tarefa, seja de que dia for, e tira o dia dourado que dependia dela;
 - desfazer uma desmarcação marca a tarefa de novo. Se o dia era dourado e nenhuma outra tarefa dele foi desmarcada depois, o dourado volta: em um dia que passou, mesmo que a fila tenha mudado; em hoje, só se nada ficou aberto;
+- uma linha antiga que prende, marca ou desmarca tarefa num dia cuja [rotina](motor.md#rotina-blocos-dias-e-tempo-livre) mudou traduz a posição gravada pela linha do bloco, ou é recusada: nunca prende no bloco errado;
 - valem as proteções da fila: os blocos de hoje que já começaram não mudam (ver [Motor](motor.md#mexer-na-fila-com-o-dia-em-andamento)) e o que trocaria o "Ficou de ontem" por responder é recusado (ver [Dia e tarefas](dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta)).
 
 "Mudou depois" olha o **estado de agora**, não só se houve outra mudança: se a coisa voltou a ficar como a linha a deixou, o botão volta. A exceção é a posição na fila e o número reusado: a linha que criou, moveu, editou ou trocou de matéria um assunto não se desfaz se um lote posterior moveu, apagou ou inseriu um assunto com o mesmo número. Só a linha de Apagar assunto escapa dessa regra: continua podendo ser desfeita, e o assunto volta com número novo.
@@ -87,5 +88,23 @@ A mudança de grade feita na Configuração aparece no Histórico separada da fe
 | a linha é de assunto ou tarefa de matéria apagada, ou poria a matéria apagada de volta na grade | "A matéria foi apagada" |
 | trazer de volta uma matéria cujo nome já é de outra | "Já existe outra matéria com este nome" |
 | o perfil mudou depois | "O perfil mudou depois" |
+
+### Plano, blocos e dias
+
+| Mudança | Linha no Histórico |
+|---|---|
+| nome do plano | "Mudou o nome do plano" |
+| início, data limite ou reta final | "Mudou as datas do plano" |
+| blocos, dias de estudo ou tempo livre | "Mudou os blocos e dias" |
+
+| Caso | Frase |
+|---|---|
+| o nome ou as datas mudaram depois | "O plano mudou depois" |
+| os blocos, os dias ou o tempo livre mudaram depois | "Os blocos mudaram depois" |
+| os blocos novos já estão valendo | "Já começou a valer" |
+| a data de antes já passou, ou o plano ou a reta final já começou | "Este dia já passou" |
+
+- A mudança só de nomes de blocos se desfaz sempre que ninguém mudou os blocos depois.
+- A mudança de blocos com "Hoje" só se desfaz enquanto é a última: depois de outra mudança, o Histórico diz "Já começou a valer".
 
 Related: [Sistema](INDEX.md) · [Motor](motor.md) · [Decisão: IA via MCP](../decisoes/2026-12-08-ia-via-mcp.md)

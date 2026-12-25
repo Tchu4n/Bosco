@@ -65,6 +65,8 @@ Em **Configuração → Seções**, "Plano" e "Blocos e dias" deixam de estar ap
 - A fase de Conteúdo antes da reta final estica ou encolhe para encostar nela. Uma fase futura que ficaria sem nenhum dia sai, e o efeito avisa: "A fase 2º semestre sai do plano."
 - Menos de 4 semanas entre o início e a data limite: aviso, sem bloquear, como no assistente.
 - **Tarefas presas** a um dia que saiu do plano, ou que caiu dentro da nova reta final, voltam para a fila. Os dias de folga e de simulado marcados ali também saem. O efeito diz quantos.
+- **Dois dias trocados na semana em que a reta final entra** voltam ao lugar, como manda a [Edição em níveis](../sistema/edicao-em-niveis.md#como-as-mudanças-valem). O efeito avisa: "A troca de qua 6 com sex 8 deixa de valer: a reta final entra nessa semana." Os blocos de hoje que já começaram ficam como estão.
+- Depois de gravar, o aviso traz **Desfazer**. A data de outro ano leva o ano.
 
 ### Cartão Blocos e dias
 
@@ -99,7 +101,9 @@ Em **Configuração → Seções**, "Plano" e "Blocos e dias" deixam de estar ap
 - **Tirar um bloco:** daquela data em diante ele some do Hoje, do Calendário e da Grade. O que foi feito nele continua no Calendário, nos dias em que foi feito, com o nome e o horário.
 - Os blocos ficam sempre em ordem de horário. Dois blocos não podem se sobrepor, e o plano precisa de pelo menos um bloco e um dia de estudo: os mesmos erros do assistente, no mesmo lugar.
 - Sem o campo "Dias livres por semana", que está no desenho: ele repete os dias de estudo.
-- Enquanto há mudança sem salvar, o cartão mostra "Mudanças não salvas". Sair da seção as descarta.
+- Enquanto há mudança sem salvar, o cartão mostra "Mudanças não salvas". Sair da seção as descarta. Se os blocos gravados mudarem por outro caminho (a IA, o Desfazer do menu), o cartão mostra os gravados e diz "Os blocos mudaram. Confira de novo."
+- Depois de salvar, o aviso traz **Desfazer**.
+- **A janela "Ficou de ontem", no Hoje,** mostra os blocos do dia escolhido: hoje e amanhã podem ter blocos diferentes.
 
 ### No Histórico
 
@@ -175,7 +179,7 @@ O Desfazer do menu e o Ctrl+Z, que tiram sempre a última mudança, continuam va
 - **Um lote de rotina** tem a operação das rotinas, a proteção da fila (`fila::proteger`) e, para as presas de `desde` em diante, `Desagendar` e `Agendar` com a posição nova. A presa guarda a duração com que foi planejada.
 - **Desfazer pelo Histórico uma linha antiga** que prende tarefa, marca ou desmarca, num dia cuja rotina mudou: a posição gravada pode ser de outro bloco. Traduzir pela linha ou recusar; nunca prender no bloco errado.
 - **O efeito das datas não pode usar `fila::efeitos` como está:** ela mede pelo limite de antes e só lista a matéria cuja data mudou.
-- **Mudar o início** move junto o início guardado em `Ate::FimDaFase`, dentro da própria operação de datas. A primeira rotina vale também antes do `desde` dela, então não precisa mudar. Regravar as mudanças da grade não serve: `conferir_mudanca` recusa um `desde` fora do plano.
+- **Mudar o início** move junto o início guardado em `Ate::FimDaFase`, dentro da própria operação de datas. A fase que sai deixa nele a data de fim que tinha. A primeira rotina vale também antes do `desde` dela, então não precisa mudar. Regravar as mudanças da grade não serve: `conferir_mudanca` recusa um `desde` fora do plano.
 - **Dias de folga e de simulado que saem** vão no mesmo lote, antes da operação de datas, para o Desfazer os devolver com o plano já de volta. As mudanças na grade fora das novas datas ficam guardadas: deixam de valer e voltam se a data voltar.
 - **Minutos da feita:** as que já estão gravadas ficam com a duração do bloco em que foram marcadas, naquele dia.
 - **O banco sobe para a versão 8.** Entram as tabelas das rotinas e a coluna dos minutos da feita, e `bloco` muda de nome. Um banco sem dias gravados (do Plano 1) continua sem: ali vazio quer dizer todos os dias.
@@ -185,7 +189,7 @@ O Desfazer do menu e o Ctrl+Z, que tiram sempre a última mudança, continuam va
 
 ## Como saber que está pronto
 
-- Mudanças sorteadas de rotina e de datas, misturadas com as da Semana, da fila, da grade e com feitas, avançando os dias: desfazer tudo volta ao idêntico; nenhuma feita muda; e cada dia que passou mostra os mesmos blocos, horários, matérias e dias de estudo de antes, fora o tempo livre da semana em curso. O efeito mostrado é sempre o aplicado.
+- Mudanças sorteadas de rotina e de datas, misturadas com as da Semana, da fila, da grade e com feitas, avançando os dias: desfazer tudo volta ao idêntico; nenhuma feita muda; e cada dia que passou mostra os mesmos blocos, horários, matérias e dias de estudo de antes, fora o tempo livre da semana em curso e a troca de dias da semana em que a reta final entra ou sai. O efeito mostrado é sempre o aplicado.
 - Nenhuma tarefa, presa ou não, num bloco que não existe no dia dela.
 - Um bloco criado antes da Manhã, e outro entre a Manhã e a Tarde: as matérias de cada bloco continuam nele, no Hoje, no Calendário e na Grade.
 - Mudar de rotina numa quarta, com "Amanhã": segunda a quarta com os blocos antigos, de quinta em diante com os novos, na mesma tela da Semana.
@@ -202,10 +206,11 @@ O Desfazer do menu e o Ctrl+Z, que tiram sempre a última mudança, continuam va
 
 ## Decisões minhas, para o dono conferir
 
+- Se a reta final entra na semana de dois dias trocados, a troca deixa de valer, com aviso antes (achado da conferência com as regras, depois da aprovação).
 - "Hoje" fica apagado se deixaria o dia sem nenhum bloco (achado da prova, depois da aprovação).
 - A escolha começa marcada em "Amanhã", e o tempo livre novo vale sempre da próxima segunda.
 - Os dias de estudo mudam sempre de amanhã em diante, mesmo com "Hoje".
-- Com "Hoje", a mudança só se desfaz pelo Ctrl+Z ou pelo Desfazer: no Histórico ela já conta como valendo.
+- Com "Hoje", a mudança só se desfaz enquanto é a última: depois de outra mudança, o Histórico diz "Já começou a valer".
 - A reta final tem campo no cartão Plano e acompanha a data limite.
 - Se a prova for adiada durante a reta final, a pessoa pode voltar a receber assuntos.
 - O início só muda antes de o plano começar.
