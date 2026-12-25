@@ -18,13 +18,13 @@ App de computador para planejar estudos, que se reorganiza sozinho quando a vida
 **Para construir**
 - [Próximas fatias](proximas-fatias.md): o que já foi entregue, o que falta e em que ordem
 - [Workflow](workflow.md): como o projeto é desenvolvido, passo a passo
-- [Planos](planos/INDEX.md): um por fatia; o último é o [Plano 6: Configuração, parte B1](planos/2026-12-24-configuracao-rotina.md), construído e testado no Linux
+- [Planos](planos/INDEX.md): um por fatia; o último é o [Plano 7: Configuração, parte B2](planos/2026-12-25-configuracao-plano-e-blocos.md), à espera da aprovação do dono
 - [Kit do Claude Code](planos/2026-12-14-kit-claude-code.md): prompts-modelo e critério de pronto para cada tipo de tarefa
 - [Stack](stack/INDEX.md): ADRs e spikes
 - [Design](design/INDEX.md): handoff, design system, mapa das telas, telas em imagem e tokens
 - [Spec: Configuração, parte A (filas e histórico)](specs/2026-12-24-configuracao-filas-design.md): desenho aprovado em 2026-12-24
 - [Spec: Configuração, parte B1 (perfil, matérias e grade)](specs/2026-12-24-configuracao-rotina-design.md): desenho aprovado em 2026-12-24
-- [Spec: Configuração, parte B2 (plano, blocos e dias)](specs/2026-12-25-configuracao-plano-e-blocos-design.md): rascunho de 2026-12-25, à espera da aprovação do dono
+- [Spec: Configuração, parte B2 (plano, blocos e dias)](specs/2026-12-25-configuracao-plano-e-blocos-design.md): aprovada em 2026-12-25
 - [Spec: assistente inicial](specs/2026-12-13-assistente-configuracao-design.md) e [spec: assistente de IA](specs/2026-12-14-assistente-ia-design.md): detalhes dos dois assistentes que não estão em `sistema/`
 - [Presets](presets/INDEX.md): pedidos prontos para a IA configurar o plano
 

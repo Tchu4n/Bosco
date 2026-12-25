@@ -2,7 +2,7 @@
 title: "Spec: Configuração, parte B2 (plano, blocos e dias)"
 date: 2026-12-25
 tags: [spec, configuracao, plano, blocos, datas]
-status: rascunho, à espera da aprovação do dono
+status: aprovada em 2026-12-25, com a escolha entre Hoje e Amanhã pedida pelo dono
 ---
 
 # Configuração, parte B2: plano, blocos e dias
@@ -90,7 +90,7 @@ Em **Configuração → Seções**, "Plano" e "Blocos e dias" deixam de estar ap
 | é novo | entra vazio, se ainda não acabou |
 
 - **A tarefa que pula** usa o [arrasto](../sistema/dia-e-tarefas.md#arrasto-entre-blocos) que já existe, com o mesmo aviso, e conserva a duração que tinha. Sem outro bloco hoje, ela fica onde estava e aparece no "Ficou de ontem" do dia seguinte. O efeito diz antes de salvar: "Cálculo mental passa da Tarde para a Noite."
-- **"Hoje" fica apagado** se tiraria de hoje um bloco que ainda não começou e já tem algo feito: "A Noite de hoje já tem tarefa feita."
+- **"Hoje" fica apagado** se tiraria de hoje um bloco que ainda não começou e já tem algo feito ("A Noite de hoje já tem tarefa feita."), ou se o dia ficaria vazio ("Hoje ficaria sem nenhum bloco.").
 - **Os dias de estudo mudam sempre de amanhã em diante.** Para folgar hoje, existe a Folga no Calendário.
 - **O tempo livre novo vale da próxima segunda,** porque ele é contado por semana. O efeito diz a data: "O tempo livre novo vale de seg 28 dez."
 - No último dia do plano, e depois dele, o cartão não abre: "O plano terminou em 7 nov."
@@ -131,7 +131,7 @@ O Desfazer do menu e o Ctrl+Z, que tiram sempre a última mudança, continuam va
 7. **Mudança que mexeria no "Ficou de ontem" ainda sem resposta espera a resposta,** com o botão "Ir para o Hoje".
 8. **A tarefa feita guarda os minutos que o Hoje mostrava nela.** É a duração do bloco para o qual ela foi planejada, também quando foi feita atrasada em outro bloco.
 9. **O efeito das datas avisa quem deixa de caber,** mesmo que a previsão da matéria não mude de dia: ele mede pelas datas novas.
-10. O que não muda nada não é gravado. Cada ação é um passo do Desfazer, e desfazer devolve o estado idêntico, fora o contador das linhas.
+10. O que não muda nada não é gravado. Cada ação é um passo do Desfazer, e desfazer devolve o estado idêntico.
 11. O efeito mostrado é o que será gravado: sai do núcleo, com as mesmas operações numa cópia.
 
 ## Caminhos considerados
@@ -147,7 +147,7 @@ O Desfazer do menu e o Ctrl+Z, que tiram sempre a última mudança, continuam va
 - Hoje, só se nada começou ainda. A resposta mudaria conforme a hora, sem a pessoa entender por quê.
 
 **Como ligar a grade ao bloco**
-- **Cada bloco leva o número da linha dele na grade (escolhido).** A posição na lista continua em ordem de horário, como o motor espera, e a linha nunca muda nem é reusada: senão um bloco novo nasceria com as matérias de um que a pessoa tirou.
+- **Cada bloco leva o número da linha dele na grade (escolhido).** A posição na lista continua em ordem de horário, como o motor espera, e a linha nunca muda, e o número dela não volta enquanto algo na grade aponta para ele: senão um bloco novo nasceria com as matérias de um que a pessoa tirou.
 - Renumerar a grade a cada mudança. A grade não tem data, então os dias passados seriam renumerados junto.
 
 **Como gravar os blocos**
@@ -160,26 +160,26 @@ O Desfazer do menu e o Ctrl+Z, que tiram sempre a última mudança, continuam va
 
 ## Limites para quem constrói
 
-- **Modelo:** `Plano.blocos`, `dias_ativos` e `tempo_livre_minutos_semana` dão lugar a `rotinas: Vec<Rotina>`, com `desde`, em ordem de data e nunca vazia num plano criado. Há no máximo uma que ainda não começou.
+- **Modelo:** `Plano.blocos`, `dias_ativos` e `tempo_livre_minutos_semana` ficam como os do começo do plano, e entra `rotinas`, com `desde`, em ordem de data e vazia até a primeira mudança. Há no máximo uma que ainda não começou.
 - **A linha é um tipo próprio (`Linha(u8)`),** para o compilador apontar cada lugar que a confunde com a posição. `Celula.bloco` e `MudancaNaGrade::Celula.bloco` viram linha; `Tarefa.bloco`, `Agendada.bloco` e `AtividadeFeita.bloco` continuam sendo a posição no dia. A linha fica na `Rotina`, ao lado do bloco, e não dentro de `Bloco`, que também existe no rascunho do assistente e no histórico gravado. No que foi gravado antes, a linha é a posição.
-- **O número da próxima linha é um contador guardado no plano, que só sobe.** Tirar dele o maior número em uso reusaria a linha de um bloco criado e tirado no mesmo dia. O Desfazer não o baixa: é a única parte do estado que não volta.
+- **O número da próxima linha é calculado:** 1 + a maior em uso nas rotinas, nas mudanças da grade e nas grades das fases. O bloco criado, com matéria, e tirado no mesmo dia ainda aparece nas mudanças, então o número dele não volta. Não há contador guardado, e o Desfazer devolve tudo.
 - **A leitura traduz linha em posição num lugar só,** `montar_semana` (`motor.rs`), dia a dia, porque uma semana pode ter duas rotinas. Linha sem bloco naquele dia é ignorada.
 - **Quem grava ou compara célula traduz no sentido contrário:** `semana.rs`, `rotina.rs` e também `historico.rs` (`segurar_hoje`, `venceu` e `nome_do_bloco`).
 - **`blocos_do_plano` passa a receber o dia.** Hoje é chamada em `motor`, `semana`, `rotina`, `ontem`, `operacoes` e `historico`: cada chamada tem de dizer de que dia fala. `Semana.blocos` passa a existir por dia.
 - **"Hoje" grava duas rotinas:** a de hoje, montada pela tabela do cartão, com os dias de estudo de antes; e a de amanhã, como a pessoa a deixou. "Amanhã" grava só a segunda. Outra mudança no mesmo dia parte da rotina de hoje que já está gravada.
-- **O bloco que começa exatamente na hora da mudança conta como ainda não começado.** Sem isso, dois blocos se sobrepõem. A regra montada assim passou em 900 mil dias sorteados, com até três mudanças em cada um, sem sobreposição, bloco vazio nem mudança no que já acabou (sorteio fora do Bosco, só com horários; repetir no núcleo, com tarefas).
+- **O bloco que começa exatamente na hora da mudança conta como ainda não começado.** Sem isso, dois blocos se sobrepõem. A regra montada assim passou em 900 mil dias sorteados, com até três mudanças em cada um, sem sobreposição, bloco vazio nem mudança no que já acabou (só com horários), e em 10.800 histórias sorteadas numa cópia do núcleo, com tarefas, trocas e Desfazer.
 - **O bloco cortado guarda a duração que tinha,** para a tarefa que pula e o tempo livre da semana não encolherem com ele.
 - **A tarefa presa a um bloco cortado** não é arrastada, e `semana::manter_no_bloco` prenderia a que ele perdeu. Ali a proteção não vale: o lote prende a tarefa no próximo bloco, com a mesma duração, se houver um. As feitas, as presas e as atividades de hoje são regravadas com a posição nova do bloco delas.
 - **Tempo livre numa semana com duas rotinas:** vale o da rotina da segunda-feira, para a semana toda; na semana em que o plano começa, o da primeira rotina.
-- **Operações novas:** uma para as rotinas e uma para nome, datas e fases, cada uma com o valor de antes como inversa. `DefinirPlano` fica para criar e importar o plano, com um campo opcional para as rotinas: a inversa de uma importação precisa devolver todas. O que está gravado no histórico precisa continuar sendo lido, desfeito e refeito. Uma segunda mudança com o mesmo `desde` substitui a primeira.
+- **Operações novas:** uma para as rotinas e uma para nome, datas e fases, cada uma com o valor de antes como inversa. `DefinirPlano` fica como está, para criar e importar o plano; importar esvazia as rotinas antes, no mesmo lote, para a inversa devolver todas. O que está gravado no histórico precisa continuar sendo lido, desfeito e refeito. Uma segunda mudança com o mesmo `desde` substitui a primeira.
 - **Um lote de rotina** tem a operação das rotinas, a proteção da fila (`fila::proteger`) e, para as presas de `desde` em diante, `Desagendar` e `Agendar` com a posição nova. A presa guarda a duração com que foi planejada.
 - **Desfazer pelo Histórico uma linha antiga** que prende tarefa, marca ou desmarca, num dia cuja rotina mudou: a posição gravada pode ser de outro bloco. Traduzir pela linha ou recusar; nunca prender no bloco errado.
 - **O efeito das datas não pode usar `fila::efeitos` como está:** ela mede pelo limite de antes e só lista a matéria cuja data mudou.
-- **Mudar o início** move junto o `desde` da primeira rotina e o início guardado em `Ate::FimDaFase`, dentro da própria operação de datas. Regravar as mudanças da grade não serve: `conferir_mudanca` recusa um `desde` fora do plano.
+- **Mudar o início** move junto o início guardado em `Ate::FimDaFase`, dentro da própria operação de datas. A primeira rotina vale também antes do `desde` dela, então não precisa mudar. Regravar as mudanças da grade não serve: `conferir_mudanca` recusa um `desde` fora do plano.
 - **Dias de folga e de simulado que saem** vão no mesmo lote, antes da operação de datas, para o Desfazer os devolver com o plano já de volta. As mudanças na grade fora das novas datas ficam guardadas: deixam de valer e voltam se a data voltar.
 - **Minutos da feita:** as que já estão gravadas ficam com a duração do bloco em que foram marcadas, naquele dia.
-- **O banco sobe para a versão 8.** As tabelas `bloco` e `dia_ativo` e o tempo livre viram a primeira rotina, com `desde` no início do plano, e as duas tabelas são apagadas. Um banco sem dias gravados (do Plano 1) continua sem: ali vazio quer dizer todos os dias.
-- **Conferir a versão do banco dentro de cada gravação,** pendência da [B1](../decisoes/2026-12-25-configuracao-rotina.md), nas três entradas de `banco.rs` (`gravar_lote_em`, `desfazer_lote` e `voltar`). O `bosco-mcp` da versão 7 não tem essa conferência, mas lê e apaga as tabelas que saíram, então falha antes de gravar. [Inferência: provar com um teste.]
+- **O banco sobe para a versão 8.** Entram as tabelas das rotinas e a coluna dos minutos da feita, e `bloco` muda de nome. Um banco sem dias gravados (do Plano 1) continua sem: ali vazio quer dizer todos os dias.
+- **Conferir a versão do banco dentro de cada gravação,** pendência da [B1](../decisoes/2026-12-25-configuracao-rotina.md), nas três entradas de `banco.rs` (`gravar_lote_em`, `desfazer_lote` e `voltar`). O `bosco-mcp` da versão 7 não tem essa conferência, mas lê a tabela que mudou de nome, então falha antes de gravar. [Inferência: provar com um teste.]
 - O arquivo JSON do `bosco-mcp --importar` continua aceito no formato de hoje.
 - Os campos do passo "Dia" do assistente viram um componente usado nos dois lugares, sem duas listas de regras. Nenhuma dependência nova.
 
@@ -202,6 +202,7 @@ O Desfazer do menu e o Ctrl+Z, que tiram sempre a última mudança, continuam va
 
 ## Decisões minhas, para o dono conferir
 
+- "Hoje" fica apagado se deixaria o dia sem nenhum bloco (achado da prova, depois da aprovação).
 - A escolha começa marcada em "Amanhã", e o tempo livre novo vale sempre da próxima segunda.
 - Os dias de estudo mudam sempre de amanhã em diante, mesmo com "Hoje".
 - Com "Hoje", a mudança só se desfaz pelo Ctrl+Z ou pelo Desfazer: no Histórico ela já conta como valendo.
