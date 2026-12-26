@@ -11,8 +11,8 @@ Como o Bosco funciona por dentro: as regras em vigor, as lógicas e os diagramas
 ```mermaid
 flowchart LR
     ASS[Assistente inicial<br/>perfil, blocos, grade,<br/>matérias, fases] --> PLANO[Plano]
-    CFG[Configuração<br/>filas, grade,<br/>matérias, perfil] --> PLANO
-    ROT[Configuração<br/>datas, blocos e eventos] --> PLANO
+    CFG[Configuração<br/>filas, grade, matérias,<br/>perfil, datas, blocos] --> PLANO
+    EVE[Configuração<br/>eventos] --> PLANO
     PLANO --> MOTOR{{Motor}}
     MOTOR --> DIA[Hoje<br/>blocos e tarefas]
     MOTOR --> CAL[Calendário<br/>semana e mês]
@@ -25,23 +25,23 @@ flowchart LR
     IA[IA via MCP] --> OPS[(Operações<br/>e histórico)]
     OPS -.toda mudança.- MOTOR
     classDef futuro stroke-dasharray:6 4
-    class METAS,SIM,REV,PEND,ROT futuro
+    class METAS,SIM,REV,PEND,EVE futuro
 ```
 
 As caixas tracejadas ainda não existem no código. Onde cada regra está programada: [mapa do núcleo](../arquitetura.md#mapa-do-núcleo).
 
 ## O que já existe
 
-Situação em 2026-12-25. Cada nota começa dizendo o que falta nela.
+Situação em 2026-12-26. Cada nota começa dizendo o que falta nela.
 
 | Regra | Situação |
 |---|---|
-| [Motor](motor.md) | pronto, menos a parte B2 (em construção) |
-| [Dia e tarefas](dia-e-tarefas.md) | pronto, menos a parte B2 (em construção) |
-| [Edição em níveis](edicao-em-niveis.md) | pronto, menos a parte B2 (em construção) |
+| [Motor](motor.md) | pronto |
+| [Dia e tarefas](dia-e-tarefas.md) | pronto |
+| [Edição em níveis](edicao-em-niveis.md) | pronto |
 | [Operações, desfazer e IA](operacoes-desfazer-ia.md) | em parte: falta quase tudo da IA |
 | [Assistente inicial](assistente-inicial.md) | em parte: faltam o "Mais detalhes", ligar a IA e importar arquivo |
-| [Plano, fases e eventos](plano-fases-eventos.md) | em parte: as datas, os blocos e as fases ainda não mudam depois do Começar |
+| [Plano, fases e eventos](plano-fases-eventos.md) | em parte: faltam os eventos e mudar as fases do meio |
 | [Diagnóstico](diagnostico.md) | em parte: falta a tela |
 | [Revisão](revisao.md) | planejado |
 | [Metas](metas.md) | planejado |

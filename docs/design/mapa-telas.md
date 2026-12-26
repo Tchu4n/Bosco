@@ -7,7 +7,7 @@ tags: [design, v2, configuracao, metas, fases]
 # Mapa da configuração e do planejamento
 
 > [!NOTE]
-> **Situação em 2026-12-25:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês) e, na Configuração, Perfil, "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". Os cartões "Plano" e "Blocos e dias" estão em construção ([Plano 7](../planos/2026-12-25-configuracao-plano-e-blocos.md)). O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
+> **Situação em 2026-12-26:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês) e, na Configuração, Perfil, "Plano", "Blocos e dias", "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
 
 Regras que cada tela fixou. Este mapa é vivo: cada tarefa do plano acrescenta a sua parte. A origem das regras está na spec.
 
@@ -122,8 +122,9 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 Telas: "Configuração — perfil e plano" e "… blocos, grade, matérias". Textos na [spec](../specs/2026-12-25-configuracao-plano-e-blocos-design.md). Regras em [Plano, fases e eventos](../sistema/plano-fases-eventos.md#mudar-o-nome-as-datas-e-a-reta-final) e [Motor](../sistema/motor.md#rotina-blocos-dias-e-tempo-livre). Diferenças do desenho estão marcadas com (≠).
 
 - **Cartão Plano:** Nome do plano, Início, Data limite e (≠) **Reta final** (Sem, ou o dia em que começa; o desenho a deixa só em Planejamento). O nome grava como no Perfil. (≠) Uma data não grava ao ser escolhida: o cartão mostra o efeito embaixo, com o vermelho da Grade semanal para quem passa, e **Cancelar | Mudar datas**. Data de outro ano leva o ano.
+  - (≠) Os campos de data são os do assistente (digitados, sem calendário). A **Reta final** fica na linha de baixo, com o botão **Sem**; apagar o campo vale o mesmo. No dia da data limite ela só se lê, com "Só muda até a véspera da data limite". Sem os três botões de plano (Duplicar, Modelo, Arquivar) até existirem.
 - **Cartão Blocos e dias:** os campos do passo "Dia" do assistente: uma linha por bloco (nome, início e fim, lixeira), **+ Bloco** com a ajuda (?), os dias de estudo e o tempo livre.
-  - (≠) As mudanças ficam no cartão até salvar, com "Mudanças não salvas"; embaixo, "Vale a partir de: Hoje | Amanhã", o efeito e **Cancelar | Salvar**. Sair da seção descarta. Se os blocos gravados mudarem por outro caminho (a IA, o Desfazer do menu), o cartão mostra os gravados e diz "Os blocos mudaram. Confira de novo.".
+  - (≠) As mudanças ficam no cartão até salvar, com "Mudanças não salvas" sempre à vista, mesmo com os botões abaixo da borda; embaixo, "Vale a partir de: Hoje | Amanhã", o efeito e **Cancelar | Salvar**. Sair da seção descarta. Se os blocos gravados mudarem por outro caminho (a IA, o Desfazer do menu), o cartão mostra os gravados e diz "Os blocos mudaram. Confira de novo.".
   - Mudando só nomes, o efeito diz "Só o nome muda."; com tempo livre novo, de quando ele vale ("O tempo livre novo vale de seg 28 dez.").
   - Depois de criar um bloco, o aviso leva ao próximo passo: "Bloco Tarde 2 criado, ainda sem matéria. Escolha na Grade semanal.".
 - Depois de gravar, nos dois cartões, o aviso traz **Desfazer**.

@@ -2,12 +2,12 @@
 title: "Plano 7: Configuração, parte B2 (plano, blocos e dias)"
 date: 2026-12-25
 tags: [plano, configuracao, blocos, datas, historico]
-status: aprovado em 2026-12-25; em construção
+status: concluído em 2026-12-26 no Linux; falta o teste no Windows
 ---
 
 # Plano 7: Configuração, parte B2 (plano, blocos e dias)
 
-> **Para quem executa:** use superpowers:subagent-driven-development, uma tarefa por agente e um revisor novo por tarefa. As caixas (`- [ ]`) marcam o andamento. **Ninguém faz commit, push nem branch:** são do dono. A revisão usa o diff da árvore.
+> **Para quem executa:** use superpowers:subagent-driven-development, uma tarefa por agente e um revisor novo por tarefa. As caixas (`- [x]`) marcam o andamento. **Ninguém faz commit, push nem branch:** são do dono. A revisão usa o diff da árvore.
 
 **Meta:** depois do Começar, a pessoa muda o nome e as datas do plano, os blocos, os dias de estudo e o tempo livre, vendo antes o efeito, sem mudar nada do que já passou.
 
@@ -96,11 +96,11 @@ Ordem: 0 e 1 juntas; 2; 3 e 4 juntas, em cópias separadas; 5; 6; 7; 8; 9. As de
 
 ### Tarefa 0: a fonte da verdade
 
-- [ ] `docs/sistema/modelo-de-dados.md`: D1 a D4 e a versão 8; trocar "Quem renumera blocos reescreve as mudanças…" por "A linha do bloco na grade nunca muda; a posição é traduzida dia a dia".
-- [ ] `motor.md`: a rotina do dia, o tempo livre pela segunda-feira, D15 e a exceção em "Mexer na fila com o dia em andamento": com "Hoje", a tarefa do bloco tirado pula para o próximo. `edicao-em-niveis.md`: a mesma exceção em "O que pode mudar, e desde quando", a linha no lugar do bloco e D14. `dia-e-tarefas.md`: a tabela "O bloco de hoje" da spec e D5. `plano-fases-eventos.md`: como a reta final acompanha a data limite, e a prova adiada durante ela.
-- [ ] `operacoes-desfazer-ia.md`: as três linhas e os quatro motivos do Histórico. `desempenho.md`: a feita passa a guardar os minutos. `glossario.md`: **Rotina** e **Linha**.
-- [ ] `docs/design/mapa-telas.md`: os cartões Plano e Blocos e dias, sem "Dias livres por semana", com o campo da reta final (≠).
-- [ ] Pronto: portões em 0; nenhuma frase de `docs/sistema/` contradiz a spec ou este plano.
+- [x] `docs/sistema/modelo-de-dados.md`: D1 a D4 e a versão 8; trocar "Quem renumera blocos reescreve as mudanças…" por "A linha do bloco na grade nunca muda; a posição é traduzida dia a dia".
+- [x] `motor.md`: a rotina do dia, o tempo livre pela segunda-feira, D15 e a exceção em "Mexer na fila com o dia em andamento": com "Hoje", a tarefa do bloco tirado pula para o próximo. `edicao-em-niveis.md`: a mesma exceção em "O que pode mudar, e desde quando", a linha no lugar do bloco e D14. `dia-e-tarefas.md`: a tabela "O bloco de hoje" da spec e D5. `plano-fases-eventos.md`: como a reta final acompanha a data limite, e a prova adiada durante ela.
+- [x] `operacoes-desfazer-ia.md`: as três linhas e os quatro motivos do Histórico. `desempenho.md`: a feita passa a guardar os minutos. `glossario.md`: **Rotina** e **Linha**.
+- [x] `docs/design/mapa-telas.md`: os cartões Plano e Blocos e dias, sem "Dias livres por semana", com o campo da reta final (≠).
+- [x] Pronto: portões em 0; nenhuma frase de `docs/sistema/` contradiz a spec ou este plano.
 
 ### Tarefa 1: a linha e a rotina no motor
 
@@ -111,7 +111,7 @@ Ordem: 0 e 1 juntas; 2; 3 e 4 juntas, em cópias separadas; 5; 6; 7; 8; 9. As de
 - Em `motor`, para o núcleo: `rotina_em(&Plano, Date) -> Option<&RotinaDoPlano>`, `blocos_em(&Plano, Date) -> Cow<[Bloco]>`, `minutos_em(&Plano, Date, u8) -> u16`, `linha_em(&Plano, Date, u8) -> Option<Linha>`, `posicao_em(&Plano, Date, Linha) -> Option<u8>`, `mesma_linha(antes: &Plano, depois: &Plano, Date, u8) -> Option<u8>`. `blocos_do_plano` deixa de existir.
 - `Operacao::DefinirRotinas(Vec<RotinaDoPlano>)`; a inversa é a lista de antes. Validar: `desde` em ordem e sem repetir, `conferir_blocos` em cada uma, linhas sem repetir na mesma rotina.
 
-- [ ] Testes, vistos falhar, sobre `semana.json` com uma segunda rotina gravada à mão:
+- [x] Testes, vistos falhar, sobre `semana.json` com uma segunda rotina gravada à mão:
   - `quarta_muda_quinta_vale`: rotina nova com `desde` na quinta: `blocos_em` de segunda a quarta são os antigos, e de quinta em diante, os novos;
   - `bloco_antes_da_manha`: com um bloco de linha 3 às 05:00, a Manhã passa à posição 1 e continua com a matéria que tinha em cada dia; a posição 0 é Livre e não é oferecida como próximo tempo livre (nasceu livre na grade);
   - `bloco_entre_manha_e_tarde`: o mesmo no meio do dia, conferindo `hoje`, `semana` e `rotina::ler`;
@@ -119,8 +119,8 @@ Ordem: 0 e 1 juntas; 2; 3 e 4 juntas, em cópias separadas; 5; 6; 7; 8; 9. As de
   - `tempo_livre_da_segunda`: a semana com duas rotinas usa o tempo livre da que vale na segunda;
   - `bloco_cortado_conserva_a_duracao`: `minutos_em` de um bloco com `cortado: Some(150)` é 150;
   - `atrasada_sem_destino` (D8): o destino da Atrasada sai, e ela aparece no próximo bloco do Hoje com a mesma duração.
-- [ ] Implementar a partir de `prova/nucleo.diff`. Sem rotinas gravadas, `montar_semana` não copia as células: na prova, a cópia levou `encaixar` de 0,16 para 0,37 ms.
-- [ ] Pronto: os testes novos e os antigos passam sem mudar o que os antigos esperam, fora escrever `Linha(…)`; `encaixar` sem rotinas não fica mais de 10% mais lento.
+- [x] Implementar a partir de `prova/nucleo.diff`. Sem rotinas gravadas, `montar_semana` não copia as células: na prova, a cópia levou `encaixar` de 0,16 para 0,37 ms.
+- [x] Pronto: os testes novos e os antigos passam sem mudar o que os antigos esperam, fora escrever `Linha(…)`; `encaixar` sem rotinas não fica mais de 10% mais lento.
 
 ### Tarefa 2: o banco na versão 8
 
@@ -147,7 +147,7 @@ CREATE TABLE dia_da_rotina (rotina INTEGER NOT NULL, ordem INTEGER NOT NULL, dia
 
 - `gravar_lote_em`, `desfazer_lote` e `voltar` conferem `user_version` dentro da transação e devolvem `VersaoNova` se for maior que `VERSAO`.
 
-- [ ] Testes, vistos falhar:
+- [x] Testes, vistos falhar:
   - `banco_da_versao_7`: abre com a mesma previsão por matéria, `rotinas` vazia e `minutos` 0; desfazer tudo e refazer tudo dá o mesmo estado;
   - `rotina_vai_e_volta`: gravar, reabrir e desfazer dão o estado idêntico, com `cortado`;
   - `feita_atrasada_guarda_os_minutos`: a da Manhã (290 min) feita à noite guarda 290; trocar os horários depois não muda o que `minutos_da_feita` devolve;
@@ -155,8 +155,8 @@ CREATE TABLE dia_da_rotina (rotina INTEGER NOT NULL, ordem INTEGER NOT NULL, dia
   - `versao_subiu_no_meio`: com o banco aberto, outra conexão põe `user_version = 9`; as três entradas devolvem `VersaoNova(9)` e nada muda;
   - `conector_da_versao_7`: as consultas que o código da 7 fazia antes de gravar (`SELECT … FROM bloco`) falham no banco 8;
   - `importar_com_rotinas` (D9): importar por cima de um plano com rotinas e desfazer devolve as rotinas.
-- [ ] Implementar.
-- [ ] Pronto: os testes passam; `bosco-mcp --importar` aceita o JSON de hoje.
+- [x] Implementar.
+- [x] Pronto: os testes passam; `bosco-mcp --importar` aceita o JSON de hoje.
 
 ### Tarefa 3: mudar blocos, dias e tempo livre
 
@@ -172,7 +172,7 @@ CREATE TABLE dia_da_rotina (rotina INTEGER NOT NULL, ordem INTEGER NOT NULL, dia
 - `EfeitoNosHorarios { desde: Option<Date>, pergunta: bool, hoje_nao_da: Option<HojeNaoDa>, efeitos: Vec<EfeitoNaFila>, termina_antes: Option<Date>, termina: Option<Date>, pulam: Vec<Pulo>, voltam: Vec<Voltam>, tempo_livre_desde: Option<Date>, sem_materia: Vec<String> }`; `desde: None` = só nomes. `Pulo { nome: String, de: String, para: Option<String> }`; `Voltam { bloco: String, quantas: u32 }`; `HojeNaoDa { ComFeito(String), SemBloco }`.
 - Erros novos: `HojeNaoDa(HojeNaoDa)`, `PlanoTerminou(Date)`. Em `Erro::detalhe`, `HojeNaoDa` vai só com o tipo: o nome do bloco é da pessoa e não entra no registro ([Diagnóstico](../sistema/diagnostico.md)). No último dia do plano, também `PlanoTerminou`.
 
-- [ ] Testes, vistos falhar (`semana.json`; Manhã 06:00–10:50, Tarde 14:00–16:30, Noite 19:00–21:00):
+- [x] Testes, vistos falhar (`semana.json`; Manhã 06:00–10:50, Tarde 14:00–16:30, Noite 19:00–21:00):
   - um por linha da tabela "O bloco de hoje" da spec, com os horários conferidos;
   - `tirar_a_tarde_as_15h`: a aberta aparece na Noite como Atrasada, com 150 min; a Tarde fica 14:00–15:00; `pulam` diz de "Tarde" para "Noite"; Desfazer devolve tudo;
   - `tirar_a_tarde_sem_noite`: `para: None`, e no dia seguinte `ficou_de_ontem` a traz;
@@ -187,8 +187,8 @@ CREATE TABLE dia_da_rotina (rotina INTEGER NOT NULL, ordem INTEGER NOT NULL, dia
   - `dourado_fica` (D17): num dia dourado, criar um bloco com "Hoje" não tira o dourado; tirar o único bloco com tarefa aberta não o põe;
   - `plano_1_sem_blocos`: num plano com `blocos` vazio, `ler` traz os três padrão, e tirar a Noite funciona;
   - `sorteado`: a prova, com pelo menos 2.000 histórias na suíte e 10.000 numa rodada só, anotada no relatório.
-- [ ] Implementar a partir de `prova/horarios.rs`, que **não** trata só nomes (D6), plano não começado (D7), pedido igual ao atual, plano sem blocos gravados (banco do Plano 1: a rotina do começo leva os blocos padrão) nem o efeito.
-- [ ] Pronto: os testes passam; o efeito é conferido no sorteio contra o plano depois de aplicado.
+- [x] Implementar a partir de `prova/horarios.rs`, que **não** trata só nomes (D6), plano não começado (D7), pedido igual ao atual, plano sem blocos gravados (banco do Plano 1: a rotina do começo leva os blocos padrão) nem o efeito.
+- [x] Pronto: os testes passam; o efeito é conferido no sorteio contra o plano depois de aplicado.
 
 ### Tarefa 4: mudar nome e datas
 
@@ -200,7 +200,7 @@ CREATE TABLE dia_da_rotina (rotina INTEGER NOT NULL, ordem INTEGER NOT NULL, dia
 - `Operacao::DefinirDatas { nome: String, inicio: Date, limite: Date, fases: Vec<Fase>, ate: Vec<(u32, Ate)> }`. `ate` leva a posição e o `Ate` novo de cada mudança da grade que segue uma fase cujo início mudou (o início novo) ou que sai (o fim que ela tinha, D14). A inversa leva os valores de antes, nas mesmas posições. Desfeita do meio pelo Histórico, `ate` é recalculado. Valida as fases como `DefinirPlano`, numa função comum.
 - `MudancaNoPlano { Nome(String), Datas { inicio: Date, limite: Date, reta_final: Reta } }`; `Reta { Junto, Sem, Em(Date) }`: `Junto` = a mesma distância até a data limite.
 - `datas::mudar(&Plano, &MudancaNoPlano, DateTime) -> Result<(Vec<Operacao>, EfeitoNoPlano), Erro>` e `datas::ler(&Plano, DateTime) -> Option<DadosDoPlano>`, com `DadosDoPlano { nome, inicio, limite, reta_final: Option<Date>, inicio_abre: bool, limite_abre: bool, reta_abre: bool }`.
-- `EfeitoNoPlano { reta_antes: Option<Date>, reta: Option<Date>, ultimo_dia: Date, efeitos: Vec<EfeitoNaFila>, termina_antes: Option<Date>, termina: Option<Date>, fases_que_saem: Vec<String>, trocas_que_param: Vec<(Date, Date)>, soltas: u32, dias_que_saem: u32, so_reta_final: bool, semanas: Option<u32> }`; `semanas` só quando são menos de 4; `trocas_que_param` são as desta semana com um dos dias de hoje em diante (D15).
+- `EfeitoNoPlano { reta_antes: Option<Date>, reta: Option<Date>, ultimo_dia: Date, efeitos: Vec<EfeitoNaFila>, termina_antes: Option<Date>, termina: Option<Date>, fases_que_saem: Vec<String>, trocas_que_param: Vec<(Date, Date)>, soltas: u32, dias_que_saem: u32, so_reta_final: bool, semanas: Option<u32> }`; `semanas` só quando são menos de 4; `trocas_que_param` são as desta semana com um dos dias de hoje em diante e as da semana em que a reta final entra (D15).
 - Erros novos, em `Erro::detalhe` só com o tipo: `NomeDoPlanoInvalido`, `PlanoJaComecou`, `SemTempoAntesDaRetaFinal`, `RetaFinalInvalida`; os que já existem para o resto.
 
 **As fases novas,** nesta ordem:
@@ -212,7 +212,7 @@ CREATE TABLE dia_da_rotina (rotina INTEGER NOT NULL, ordem INTEGER NOT NULL, dia
 
 O lote: `Desagendar` as presas que ficam fora do plano ou dentro da reta final nova, `DefinirTipoDia` Normal nos dias especiais que saem, `DefinirDatas`, a proteção da fila e os dias respondidos (D12).
 
-- [ ] Testes, vistos falhar:
+- [x] Testes, vistos falhar:
   - `adiar_leva_a_reta_junto`: limite de 7 para 21 nov 2027: a reta final vai de 1 para 15 set, e `ultimo_dia` é 14 set;
   - `sem_tempo_antes_da_reta`: `Junto` que cairia hoje, ou no início, é recusado; `Em` e `Sem` com o mesmo limite são aceitos;
   - `adiar_durante_a_reta`: `Junto` só estica, com `so_reta_final`; `Em` abre conteúdo de amanhã até a véspera, os assuntos voltam a entrar, e os dias de reta que passaram continuam de reta;
@@ -226,8 +226,8 @@ O lote: `Desagendar` as presas que ficam fora do plano ou dentro da reta final n
   - `presas_e_folgas_saem`: contadas no efeito e devolvidas pelo Desfazer;
   - `inicio_so_antes_de_comecar`, `limite_ate_o_dia_dela`, `nome_vazio`, `nome_com_41`; `nome_comprido_de_antes` (D18): num plano com nome de 50 letras, mudar a data limite funciona;
   - `sorteado`: datas misturadas com rotinas, grade, Semana e feitas; desfazer tudo volta ao idêntico; nenhum dia até hoje muda de fase, bloco ou matéria, fora o tempo livre da semana e o caso de D15; fases em ordem, sem buraco, a última no limite. Mesmo tamanho da tarefa 3.
-- [ ] Implementar. O efeito mede cada matéria pelo evento e pelo limite **novos** e lista quem mudou de data ou passou a não caber; `fila::efeitos` continua como está para quem já a usa.
-- [ ] Pronto: os testes passam.
+- [x] Implementar. O efeito mede cada matéria pelo evento e pelo limite **novos** e lista quem mudou de data ou passou a não caber; `fila::efeitos` continua como está para quem já a usa.
+- [x] Pronto: os testes passam.
 
 ### Tarefa 5: o Histórico
 
@@ -237,7 +237,7 @@ O lote: `Desagendar` as presas que ficam fora do plano ou dentro da reta final n
 
 **Produz:** `Acao::{MudouNomeDoPlano, MudouDatas, MudouBlocos}` ("Mudou o nome do plano", "Mudou as datas do plano", "Mudou os blocos e dias") e `Impedimento::{PlanoMudou, BlocosMudaram, JaValendo}` ("O plano mudou depois", "Os blocos mudaram depois", "Já começou a valer"); "Este dia já passou" é o `JaPassou` que existe.
 
-- [ ] Testes, vistos falhar:
+- [x] Testes, vistos falhar:
   - cada frase e cada motivo da spec, um teste por linha das duas tabelas;
   - desfazer a mudança de blocos de ontem para amanhã, com uma troca da Semana feita depois: a troca fica, e a presa ganha a posição certa;
   - com uma rotina que mudou ontem, desfazer uma troca antiga da grade: os blocos de hoje ficam com a matéria certa;
@@ -245,8 +245,8 @@ O lote: `Desagendar` as presas que ficam fora do plano ou dentro da reta final n
   - desfazer uma troca "até o fim da fase" depois de as datas mudarem o `Ate` dela (D14): recusada com "A grade mudou depois", sem mudar nada;
   - trazer de volta uma troca de grade cuja linha foi reusada por outro bloco: recusada com "Os blocos mudaram depois" (D2);
   - o sorteio das tarefas 3 e 4, escolhendo uma linha qualquer do Histórico para desfazer: ou recusa sem mudar nada, ou o plano continua válido e nenhuma feita muda.
-- [ ] Implementar.
-- [ ] Pronto: os testes passam; nenhum `match` de operação com `_ =>` escondendo as duas novas.
+- [x] Implementar.
+- [x] Pronto: os testes passam; nenhum `match` de operação com `_ =>` escondendo as duas novas.
 
 ### Tarefa 6: comandos e o Calendário
 
@@ -258,20 +258,20 @@ O lote: `Desagendar` as presas que ficam fora do plano ou dentro da reta final n
 - `FicouDeOntem.blocos: Vec<BlocosDesde>`, com `BlocosDesde { desde: Date, nomes: Vec<String> }`, de hoje em diante (D13).
 - A loja da Configuração lê e relê `horarios` e `dados_do_plano` junto com `rotina`.
 
-- [ ] Testes, vistos falhar:
+- [x] Testes, vistos falhar:
   - na página Calendário, botão Semana, com a rotina mudada numa quarta: segunda a quarta mostram os blocos antigos, e quinta em diante, os novos;
   - trocar uma célula de quinta grava na linha do bloco que a tela mostra, e a frase da janela "Aplicar a troca" leva o nome dele;
   - na página Hoje, janela "Ficou de ontem", com a rotina mudando amanhã: "Num dia que eu escolher" mostra os blocos de hoje para hoje e os novos para depois; trocar de dia limpa o bloco que não existe nele; "No próximo tempo livre" diz o nome do bloco daquele dia;
   - o feito num bloco tirado continua no dia em que foi feito, com o nome e o horário;
   - `crates/bosco-mcp/tests/stdio.rs`: o conector lê e grava num plano com rotinas.
-- [ ] Implementar e regenerar os bindings.
-- [ ] Pronto: testes passam; `git diff --exit-code app/src/bindings.ts` limpo depois de regenerar de novo; os testes visuais da Semana continuam abaixo de 2%.
+- [x] Implementar e regenerar os bindings.
+- [x] Pronto: testes passam; `git diff --exit-code app/src/bindings.ts` limpo depois de regenerar de novo; os testes visuais da Semana continuam abaixo de 2%.
 
 ### Tarefa 7: o cartão Plano
 
 **Arquivos:** `CartaoPlano.tsx` (novo), `frases-do-plano.ts` (novo), `Configuracao.tsx`; testes em `app/tests/configuracao.spec.ts` e ao lado das frases.
 
-- [ ] Testes, vistos falhar:
+- [x] Testes, vistos falhar:
   - Configuração → Seções: "Plano" abre o grupo do Perfil e leva o foco ao cartão;
   - o nome grava ao sair do campo, com Enter e ao fechar a janela, como o Perfil; vazio mostra o erro e não grava;
   - escolher outra data não grava; aparecem "Data limite: 7 nov → 21 nov", a frase da reta final, "O plano recebe assuntos até…", **Cancelar** e **Mudar datas**; Cancelar volta ao de antes;
@@ -283,14 +283,14 @@ O lote: `Desagendar` as presas que ficam fora do plano ou dentro da reta final n
   - campo fechado diz o motivo: "O plano já começou", "O plano terminou em 7 nov";
   - com "Ficou de ontem" pendente, "Primeiro responda o que ficou de ontem." e "Ir para o Hoje";
   - tudo pelo teclado; o leitor de tela ouve o efeito mudar.
-- [ ] Implementar, com `CampoData` do assistente e o desenho do efeito que a Grade semanal usa.
-- [ ] Pronto: testes do navegador passam; captura ao lado do PNG no relatório; "Configuração — filas e histórico" abaixo de 2%.
+- [x] Implementar, com `CampoData` do assistente e o desenho do efeito que a Grade semanal usa.
+- [x] Pronto: testes do navegador passam; captura ao lado do PNG no relatório; "Configuração — filas e histórico" abaixo de 2%.
 
 ### Tarefa 8: o cartão Blocos e dias
 
 **Arquivos:** `CamposDoDia.tsx` (novo, tirado de `assistente/Dia.tsx`), `CartaoBlocos.tsx` (novo), `frases-do-plano.ts`, `Configuracao.tsx`, `assistente/Dia.tsx`; testes em `app/tests/{configuracao,assistente}.spec.ts`.
 
-- [ ] Testes, vistos falhar:
+- [x] Testes, vistos falhar:
   - Configuração → Seções: "Blocos e dias" abre o grupo da Grade, com o cartão em cima dela;
   - mudar algo mostra "Mudanças não salvas", o efeito, **Cancelar** e **Salvar**; sair da seção descarta;
   - "Vale a partir de: Hoje / Amanhã, sáb 26 dez" só aparece com bloco criado, tirado ou de horário mudado; começa em Amanhã; trocar a escolha troca o efeito;
@@ -303,15 +303,15 @@ O lote: `Desagendar` as presas que ficam fora do plano ou dentro da reta final n
   - a data de outro ano leva o ano;
   - no último dia do plano: "O plano terminou em 7 nov.";
   - o assistente continua igual, e os testes visuais dele, abaixo de 2%.
-- [ ] Implementar. O efeito é pedido 300 ms depois da última tecla, e a resposta de um pedido velho é descartada.
-- [ ] Pronto: testes do navegador passam; captura ao lado do PNG no relatório.
+- [x] Implementar. O efeito é pedido 300 ms depois da última tecla, e a resposta de um pedido velho é descartada.
+- [x] Pronto: testes do navegador passam; captura ao lado do PNG no relatório.
 
 ### Tarefa 9: revisão final e teste no app
 
-- [ ] Revisão da branch inteira por um agente que não escreveu nada, com o foco acima.
-- [ ] No app compilado, com uma cópia do plano: adiar a data limite, criar um bloco e dar matéria a ele, tirar com "Hoje" um bloco em andamento, tirar a Noite com tarefa feita nela, ver o feito no Calendário, e desfazer tudo até o banco ficar idêntico.
-- [ ] Todos os itens de "Como saber que está pronto" da spec, cada um com o teste ou a captura que o prova.
-- [ ] Obsidian em dia: nota de decisões, arquitetura, situação das regras em `docs/sistema/INDEX.md`, próximas fatias (banco na versão 8), índices.
-- [ ] Portões em 0. Avisar o dono: o app e o `bosco-mcp` são trocados juntos.
+- [x] Revisão da branch inteira por um agente que não escreveu nada, com o foco acima.
+- [x] No app compilado, com uma cópia do plano: adiar a data limite, criar um bloco e dar matéria a ele, tirar com "Hoje" um bloco em andamento, tirar a Noite com tarefa feita nela, ver o feito no Calendário, e desfazer tudo até o banco ficar idêntico.
+- [x] Todos os itens de "Como saber que está pronto" da spec, cada um com o teste ou a captura que o prova.
+- [x] Obsidian em dia: nota de decisões, arquitetura, situação das regras em `docs/sistema/INDEX.md`, próximas fatias (banco na versão 8), índices.
+- [x] Portões em 0. Avisar o dono: o app e o `bosco-mcp` são trocados juntos.
 
 Related: [Spec](../specs/2026-12-25-configuracao-plano-e-blocos-design.md) · [Plano 6](2026-12-24-configuracao-rotina.md) · [Próximas fatias](../proximas-fatias.md) · [Workflow](../workflow.md)

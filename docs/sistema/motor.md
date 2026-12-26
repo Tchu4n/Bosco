@@ -7,7 +7,7 @@ tags: [sistema, motor]
 # Motor de reorganização
 
 > [!NOTE]
-> **Situação em 2026-12-25:** **pronto**, menos a [parte B2](../specs/2026-12-25-configuracao-plano-e-blocos-design.md), em construção ([Plano 7](../planos/2026-12-25-configuracao-plano-e-blocos.md)): a [rotina](#rotina-blocos-dias-e-tempo-livre), a linha do bloco e a mudança de blocos, dias, tempo livre e datas depois do Começar ainda não estão no código. Faltam também as ligações com partes que ainda não existem: metas, eventos de matéria, notificações, sugestões de revisão e a contagem de adiamentos.
+> **Situação em 2026-12-26:** **pronto.** Faltam só as ligações com partes que ainda não existem: metas, eventos de matéria, notificações, sugestões de revisão e a contagem de adiamentos.
 
 ## Ideia
 
@@ -37,7 +37,7 @@ Cada dia usa a última **rotina** que já valia nele: os blocos, os dias de estu
 - **O passado não muda.** Um dia que passou mostra os blocos, os horários e os dias de estudo que valiam nele. A única exceção é o nome do bloco, que muda no app inteiro, como o nome da matéria.
 - **Só o nome:** troca o nome em todas as rotinas, sem criar uma de hoje ou de amanhã e sem mexer em tarefa presa. Sem nenhuma rotina ainda, grava a do começo com o nome novo.
 - **Blocos:** ficam em ordem de horário, sem sobreposição, e o plano precisa de pelo menos um bloco e um dia de estudo (os mesmos erros do assistente).
-- **Desde quando:** ao criar, tirar ou mudar o horário de um bloco com o plano já começado, a pessoa escolhe **Hoje** ou **Amanhã** (vem marcado Amanhã). Com "Hoje", vale a [tabela do bloco de hoje](dia-e-tarefas.md#mudar-os-blocos-de-hoje). "Amanhã" grava uma rotina; "Hoje" grava duas, a de hoje (com os dias de estudo de antes) e a de amanhã. Outra mudança no mesmo dia parte da de hoje já gravada.
+- **Desde quando:** ao criar, tirar ou mudar o horário de um bloco com o plano já começado, a pessoa escolhe **Hoje** ou **Amanhã** (vem marcado Amanhã). Com "Hoje", vale a [tabela do bloco de hoje](dia-e-tarefas.md#mudar-os-blocos-de-hoje). "Amanhã" grava uma rotina; "Hoje" grava duas, a de hoje (com os dias de estudo de antes) e a de amanhã. Outra mudança no mesmo dia parte da de hoje já gravada. O que está no cartão é o que passa a valer: quem mudou um bloco com "Amanhã" e depois muda outro com "Hoje" traz as duas mudanças para hoje.
 - **Plano ainda não começado:** a mudança vale desde o primeiro dia dele, e a lista fica só com a rotina nova (senão adiantar o início traria de volta os blocos de antes).
 - **Dias de estudo:** mudam sempre de amanhã em diante, mesmo com "Hoje". Para folgar hoje existe a Folga no Calendário.
 - **Tempo livre:** é contado por semana. Numa semana com duas rotinas vale o da rotina da segunda-feira; na semana em que o plano começa, o da primeira. Por isso o tempo livre novo vale da próxima segunda.
@@ -114,7 +114,7 @@ Decisão de 2026-12-24. Vale para reordenar, criar, editar, apagar, importar, mu
 
 - **Nos blocos de hoje que já começaram e tinham tarefa, nenhuma tarefa sai e nenhuma entra.** A tarefa aberta que sairia é presa ali no mesmo lote, como a Semana faz.
 - **Bloco com tarefa já feita continua ocupado.** O motor calcula em que bloco a feita estava pela ordem atual da fila (regra 8). Por isso, a tarefa feita hoje que perderia o bloco para o qual foi planejada é presa nele no mesmo lote, e o bloco não ganha outra no lugar. Nada novo é guardado no banco.
-- **Bloco vazio pode receber.** O bloco que já começou e estava sem assunto recebe o assunto novo na hora, como no Hoje.
+- **Bloco vazio pode receber.** O bloco que já começou e estava sem assunto recebe o assunto novo na hora, como no Hoje. **A decidir com o dono:** hoje isso vale também para o bloco que já acabou (a tarefa nova aparece ali já Atrasada) e para o que só mostra uma Atrasada de outro bloco.
 - **O que a pessoa tira, sai.** Se ela apaga o assunto do bloco, o muda de matéria ou tira a parte que estava ali, o próximo da fila entra no lugar. O que já foi feito nunca sai.
 - Os dias passados sem pendência são marcados como respondidos no mesmo lote, para a nova ordem não inventar tarefa aberta em ontem. Com o "Ficou de ontem" por responder, ver [Dia e tarefas](dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta).
 - O que não muda nada não é gravado.
@@ -139,7 +139,7 @@ Apagar não remove nada: a matéria ganha a data em que foi apagada. O Desfazer 
 O que a tabela mostra está em [Edição em níveis](edicao-em-niveis.md#configuração--grade-semanal). A mudança é uma mudança de célula sem fim na mesma lista da Semana.
 
 - **Posição na lista:** logo depois da última mudança sem fim que mexe naquela célula (a de célula no mesmo dia da semana e bloco, ou a troca que envolve o dia); sem nenhuma, no começo. Assim as mudanças com fim continuam por cima.
-- **Início:** um dia da semana da célula, de hoje (ou do início do plano, se vier depois) em diante, em fase de Conteúdo e até a data limite. Vale o primeiro em que o conteúdo de nenhum bloco de hoje já começado muda, e nenhum desses blocos que tinha tarefa ganha outra. Se a semana não serve, tenta a seguinte. Mudar quinta de manhã numa quinta às 10h vale da quinta seguinte.
+- **Início:** um dia da semana da célula, de hoje (ou do início do plano, se vier depois) em diante, em fase de Conteúdo e até a data limite. Vale o primeiro em que o conteúdo de nenhum bloco de hoje já começado muda, e nenhum desses blocos que tinha tarefa ganha outra. Se a semana não serve, tenta a seguinte. Mudar quinta de manhã numa quinta às 10h vale da quinta seguinte. Antes de o plano começar, a mudança é gravada desde já: se o início for adiantado depois, a semana que entra também a segue.
 - Sem data que sirva, ou se nada muda, nada é gravado.
 - O efeito mostrado antes de gravar sai da mesma função que monta o lote.
 

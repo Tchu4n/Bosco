@@ -7,7 +7,7 @@ tags: [sistema, edicao, grade]
 # Edição em níveis
 
 > [!NOTE]
-> **Situação em 2026-12-25:** **pronto**, na Semana e na Configuração. A [parte B2](../specs/2026-12-25-configuracao-plano-e-blocos-design.md), em construção ([Plano 7](../planos/2026-12-25-configuracao-plano-e-blocos.md)), ainda não está no código: a linha do bloco, a exceção do bloco de hoje e a mudança de datas.
+> **Situação em 2026-12-26:** **pronto**, na Semana e na Configuração.
 
 Mudar a grade tem quatro portas, cada uma com um alcance. Blocos, dias de estudo e tempo livre mudam pela [rotina](motor.md#rotina-blocos-dias-e-tempo-livre); nome, datas e reta final, pelo [Plano](plano-fases-eventos.md#mudar-o-nome-as-datas-e-a-reta-final).
 

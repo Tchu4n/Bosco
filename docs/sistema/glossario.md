@@ -6,9 +6,6 @@ tags: [sistema, glossario]
 
 # Glossário
 
-> [!NOTE]
-> **Situação em 2026-12-25:** **Rotina** e **Linha** são da [parte B2](../specs/2026-12-25-configuracao-plano-e-blocos-design.md), em construção ([Plano 7](../planos/2026-12-25-configuracao-plano-e-blocos.md)).
-
 Inclui os nomes das partes que ainda não existem no código; a [tabela do Sistema](INDEX.md#o-que-já-existe) diz quais são.
 
 | Termo | Significado |

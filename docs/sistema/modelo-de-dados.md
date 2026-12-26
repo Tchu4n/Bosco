@@ -7,7 +7,7 @@ tags: [sistema, dados]
 # Modelo de dados
 
 > [!NOTE]
-> **Situação em 2026-12-25:** a [parte B2](../specs/2026-12-25-configuracao-plano-e-blocos-design.md) está em construção ([Plano 7](../planos/2026-12-25-configuracao-plano-e-blocos.md)). A rotina, a linha do bloco, os minutos da feita e a versão 8 do banco ainda não estão no código.
+> **Situação em 2026-12-26:** **pronto**, com o banco na versão 8. O que está em "Planejado" ainda não existe.
 
 ## O que existe hoje
 
@@ -15,8 +15,11 @@ tags: [sistema, dados]
 erDiagram
     PLANO ||--|| PERFIL : "de quem é"
     PLANO ||--|{ FASE : "dividido em"
-    PLANO ||--|{ BLOCO : "o dia tem"
-    PLANO ||--|{ DIA_ATIVO : "estuda em"
+    PLANO ||--|{ BLOCO : "o dia do começo tem"
+    PLANO ||--|{ DIA_ATIVO : "no começo, estuda em"
+    PLANO ||--o{ ROTINA : "de um dia em diante"
+    ROTINA ||--|{ BLOCO : "o dia passa a ter"
+    ROTINA ||--|{ DIA_ATIVO : "passa a estudar em"
     PLANO ||--o{ DIA_ESPECIAL : "simulado ou folga"
     PLANO ||--o{ MUDANCA_NA_GRADE : "em ordem"
     MUDANCA_NA_GRADE }o--o| FASE : "até o fim da fase acompanha"
@@ -40,7 +43,6 @@ Ainda não existe no código nem no banco.
 
 ```mermaid
 erDiagram
-    PLANO ||--o{ ROTINA : "parte B2, em construção"
     PLANO ||--o{ EVENTO : "provas e entregas"
     EVENTO }o--o| MATERIA : "do plano ou de uma matéria"
     PLANO ||--o{ META : tem
@@ -61,7 +63,7 @@ erDiagram
 | **Perfil** | nome (saudações) e aniversário (dia e mês) |
 | **Plano** | nome, início; até que dia o "Ficou de ontem" já foi respondido; a data limite; os blocos, os dias de estudo e o tempo livre por semana **do começo do plano**; e as rotinas. Hoje há um plano só; guardar outros arquivados é planejado |
 | **Fase** | nome, início, fim, tipo (Conteúdo, Só simulados, Folga) e a grade própria, se tiver |
-| **Bloco** | nome, início e fim (ex.: Manhã 06:00–10:50) |
+| **Bloco** | nome, início e fim (ex.: Manhã 06:00–10:50). O de uma rotina guarda também a linha e, se foi cortado com "Hoje", os minutos que tinha antes do corte (`cortado`) |
 | **Rotina** | "deste dia em diante, estes blocos, estes dias de estudo e este tempo livre" ([Motor](motor.md#rotina-blocos-dias-e-tempo-livre)). A lista fica em ordem de data e vazia até a primeira mudança; nela, os blocos, os dias e o tempo livre do começo são copiados para a primeira rotina, que vale também antes da própria data. Há no máximo uma que ainda não começou, e uma segunda mudança com a mesma data substitui a primeira |
 | **Linha** | o número de cada bloco na grade semanal. A posição do bloco no dia segue o horário; a linha nunca muda. Célula e mudança de célula apontam a linha; tarefa, tarefa presa, feita e atividade feita guardam a posição no dia. No que foi gravado antes das rotinas, a linha é a posição. A próxima linha é calculada: 1 + a maior em uso nas rotinas, nas mudanças da grade e nas grades das fases (sem contador guardado; o limite é 255). Um número só volta a ser usado se nada mais aponta para ele, então o bloco novo nasce vazio |
 | **Grade semanal** | o que cada célula (dia × bloco) recebe: uma matéria, atividade fixa, revisão, simulado ou livre |
@@ -89,13 +91,13 @@ Planejadas:
 
 ## No banco
 
-A linha do bloco na grade nunca muda; a posição é traduzida dia a dia ([Motor](motor.md#rotina-blocos-dias-e-tempo-livre)). Um banco de versão anterior abre e migra sem perder nada. O banco sobe para a **versão 8** com a parte B2; o código de hoje está na 7.
+A linha do bloco na grade nunca muda; a posição é traduzida dia a dia ([Motor](motor.md#rotina-blocos-dias-e-tempo-livre)). Um banco de versão anterior abre e migra sem perder nada. O código de hoje está na **versão 8**.
 
-- **Tabelas do plano:** `plano`, `perfil`, `bloco`, `dia_ativo`, `fase`, `celula`, `materia`, `fila`, `assunto`, `feita`, `agendada` (a tarefa presa), `dia_completo`, `atividade_feita`, `mudanca_na_grade` e `dia_especial`. São regravadas por inteiro na transação de cada lote.
+- **Tabelas do plano:** `plano`, `perfil`, `bloco_inicial`, `dia_ativo`, `rotina`, `bloco_da_rotina`, `dia_da_rotina`, `fase`, `celula`, `materia`, `fila`, `assunto`, `feita`, `agendada` (a tarefa presa), `dia_completo`, `atividade_feita`, `mudanca_na_grade` e `dia_especial`. São regravadas por inteiro na transação de cada lote.
 - **Histórico:** `operacao`, com a operação e a inversa de cada uma.
 - **Por que a versão 6** (2026-12-24), se ela não cria tabela nem coluna: para um `bosco-mcp` antigo recusar o banco em vez de desfazer errado as operações com posição. Por isso o app e o conector são trocados juntos. O histórico gravado antes continua sendo lido, desfeito e refeito igual.
 - **Versão 7** (2026-12-24): a coluna `materia.apagada` e a tabela `atividade_feita` (chave: dia e bloco). O `bosco-mcp` antigo recusa o banco; o app e o conector são trocados juntos.
-- **Versão 8** (parte B2, em construção): as tabelas `rotina`, `bloco_da_rotina` e `dia_da_rotina`, a coluna `feita.minutos`, e `bloco` passa a se chamar `bloco_inicial`. A troca de nome é de propósito: um `bosco-mcp` da versão 7 ainda aberto falha antes de gravar, em vez de regravar o plano sem os minutos. A versão do banco passa a ser conferida dentro de cada gravação. Um banco sem dias de estudo gravados continua sem: vazio quer dizer todos os dias. O arquivo de `bosco-mcp --importar` não muda de formato, e importar um plano esvazia as rotinas antes, no mesmo lote, para o Desfazer devolver as duas coisas.
+- **Versão 8** (2026-12-26): as tabelas `rotina`, `bloco_da_rotina` e `dia_da_rotina`, a coluna `feita.minutos`, e `bloco` passou a se chamar `bloco_inicial`. A troca de nome é de propósito: um `bosco-mcp` da versão 7 ainda aberto falha antes de gravar, em vez de regravar o plano sem os minutos. A versão do banco é conferida dentro de cada gravação. Um banco sem dias de estudo gravados continua sem: vazio quer dizer todos os dias. O arquivo de `bosco-mcp --importar` não muda de formato, e importar um plano põe as rotinas do arquivo no lugar das que havia, no mesmo lote, para o Desfazer devolver as duas coisas.
 
 O rascunho do assistente não entra no banco: fica em `rascunho.json`, ao lado dele, e some no Começar (D4, 2026-12-18).
 

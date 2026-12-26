@@ -7,7 +7,7 @@ tags: [sistema, plano, fases, eventos]
 # Plano, fases e eventos
 
 > [!NOTE]
-> **Situação em 2026-12-25:** **em parte.** O assistente cria um plano com data limite e fases, e a fase sem grade própria herda a da anterior. As fases vêm prontas do modelo. A [parte B2](../specs/2026-12-25-configuracao-plano-e-blocos-design.md), em construção ([Plano 7](../planos/2026-12-25-configuracao-plano-e-blocos.md)): [mudar o nome, as datas e a reta final](#mudar-o-nome-as-datas-e-a-reta-final) ainda não está no código. Também não existem: dividir o plano (semestres, trimestres, meses, ciclos), mudar as outras fases depois do Começar, fase com atividades, metas ou matérias próprias, eventos, salvar como modelo, duplicar e arquivar.
+> **Situação em 2026-12-26:** **em parte.** O assistente cria um plano com data limite e fases, e a fase sem grade própria herda a da anterior. As fases vêm prontas do modelo, e a Configuração [muda o nome, as datas e a reta final](#mudar-o-nome-as-datas-e-a-reta-final). Ainda não existem: dividir o plano (semestres, trimestres, meses, ciclos), mudar as outras fases depois do Começar, fase com atividades, metas ou matérias próprias, eventos, salvar como modelo, duplicar e arquivar.
 
 ## Plano
 
@@ -30,9 +30,9 @@ tags: [sistema, plano, fases, eventos]
 
 - **A data limite leva a reta final junto,** com a mesma distância em dias, se ela ainda não começou. Se com isso ela cairia hoje ou antes, ou no início do plano ou antes: "Não sobra tempo antes da reta final", e a pessoa escolhe outra data para ela ou "Sem".
 - **Prova adiada durante a reta final:** ela não anda sozinha, e as semanas novas ficam nela. O efeito avisa: "As semanas novas são de reta final. Para voltar a receber assuntos, mude a data dela." Uma data nova, ou "Sem", abre um trecho de conteúdo de amanhã até a nova reta final, ou até a data limite; os dias de reta final que passaram ficam como foram.
-- **Fases:** a de Conteúdo antes da reta final estica ou encolhe para encostar nela. Toda fase tem pelo menos um dia, elas ficam em ordem e sem buraco, e a última acaba na data limite. A fase futura que ficaria sem dia sai, com aviso ("A fase 2º semestre sai do plano."); se ela tem grade própria e a seguinte a herdava, a grade passa para a seguinte.
+- **Fases:** a de Conteúdo antes da reta final estica ou encolhe para encostar nela. Toda fase tem pelo menos um dia, elas ficam em ordem e sem buraco, e a última acaba na data limite. Só a de Conteúdo estica: se a última antes do fim é de outro tipo (Folga, por exemplo), entra depois dela um trecho com o nome da última de Conteúdo. A fase futura que ficaria sem dia sai, com aviso ("A fase 2º semestre sai do plano."); se ela tem grade própria e a seguinte a herdava, a grade passa para a seguinte.
 - **Tarefas presas** a um dia que saiu do plano, ou que caiu na nova reta final, voltam para a fila. A folga e o simulado marcados ali saem. O efeito diz quantos. As mudanças na grade fora das novas datas ficam guardadas: deixam de valer e voltam se a data voltar.
-- Dois dias trocados na semana em que a reta final entra: ver [Motor](motor.md#reta-final-numa-semana-com-dois-dias-trocados).
+- **Dois dias trocados** no Calendário, com a reta final ou o fim da fase caindo entre eles, deixam de valer naquela semana, e o efeito diz quais. A troca "Só esta semana" cortada só pela data limite continua, porque a previsão repete a grade depois do plano. Na semana em que a reta final entra: ver [Motor](motor.md#reta-final-numa-semana-com-dois-dias-trocados).
 - **O efeito avisa quem deixa de caber,** pelas datas novas, mesmo que a previsão da matéria não mude de dia.
 - Menos de 4 semanas entre o início e a data limite: aviso, sem bloquear.
 - O passado não muda. Depois da data limite o plano não reabre, e o plano começado não recomeça.

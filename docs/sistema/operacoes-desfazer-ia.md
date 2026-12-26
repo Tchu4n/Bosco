@@ -7,7 +7,7 @@ tags: [sistema, desfazer, ia, mcp]
 # Operações, desfazer e IA
 
 > [!NOTE]
-> **Situação em 2026-12-25:** **em parte.** Operações, Desfazer e Histórico estão prontos; as linhas do [plano, blocos e dias](#plano-blocos-e-dias), da [parte B2](../specs/2026-12-25-configuracao-plano-e-blocos-design.md), estão em construção ([Plano 7](../planos/2026-12-25-configuracao-plano-e-blocos.md)). A IA já lista matérias e assuntos, cria assuntos e desfaz o último passo. Ainda não existem as outras ferramentas dela, o assistente que a liga, a seção IA da Configuração e o relatório.
+> **Situação em 2026-12-26:** **em parte.** Operações, Desfazer e Histórico estão prontos. A IA já lista matérias e assuntos, cria assuntos e desfaz o último passo. Ainda não existem as outras ferramentas dela, o assistente que a liga, a seção IA da Configuração e o relatório.
 
 Toda mudança no plano, venha da tela ou da IA, passa por uma **camada única de operações**. Cada operação vai para o **Histórico** e pode ser desfeita.
 
@@ -105,6 +105,7 @@ A mudança de grade feita na Configuração aparece no Histórico separada da fe
 | a data de antes já passou, ou o plano ou a reta final já começou | "Este dia já passou" |
 
 - A mudança só de nomes de blocos se desfaz sempre que ninguém mudou os blocos depois.
-- A mudança de blocos com "Hoje" só se desfaz enquanto é a última: depois de outra mudança, o Histórico diz "Já começou a valer".
+- A mudança de blocos com "Hoje" só se desfaz enquanto é a última: depois de outra mudança, o Histórico diz "Já começou a valer" ou, se a outra também foi de blocos, "Os blocos mudaram depois". A mudança só do tempo livre se desfaz até a véspera da segunda em que ele passa a valer.
+- Desfazer as datas recusa com "A grade mudou depois" quando uma troca feita depois, "Até o fim da fase", segue uma fase que não existia antes delas.
 
 Related: [Sistema](INDEX.md) · [Motor](motor.md) · [Decisão: IA via MCP](../decisoes/2026-12-08-ia-via-mcp.md)

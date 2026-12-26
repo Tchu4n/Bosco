@@ -7,7 +7,7 @@ tags: [sistema, hoje, tarefas]
 # Dia e tarefas
 
 > [!NOTE]
-> **Situação em 2026-12-25:** **pronto**, menos a [parte B2](../specs/2026-12-25-configuracao-plano-e-blocos-design.md), em construção ([Plano 7](../planos/2026-12-25-configuracao-plano-e-blocos.md)): [mudar os blocos de hoje](#mudar-os-blocos-de-hoje), os blocos do dia escolhido no "Ficou de ontem" e os minutos da feita ainda não estão no código. Faltam também as pílulas do topo, o relógio grande, a mensagem de aniversário, o aviso da semana de evento, a revisão sugerida e o "Não perguntar de novo".
+> **Situação em 2026-12-26:** **pronto.** Faltam as pílulas do topo, o relógio grande, a mensagem de aniversário, o aviso da semana de evento, a revisão sugerida e o "Não perguntar de novo".
 
 O Hoje mostra os blocos do dia (ex.: Manhã, Tarde, Noite), cada um com suas tarefas. O bloco em andamento fica em destaque ("agora").
 
@@ -73,7 +73,7 @@ Vale quando a pessoa muda os blocos e escolhe **Hoje** ([rotina](motor.md#rotina
 - O bloco que começa exatamente na hora da mudança conta como ainda não começado.
 - **A tarefa que pula** usa o [arrasto](#arrasto-entre-blocos), com o mesmo aviso. O bloco cortado guarda a duração que tinha, então a tarefa e o tempo livre da semana não encolhem com ele. A que estava presa ali não é arrastada: o lote a prende no próximo bloco. Sem outro bloco hoje, a tarefa fica onde estava e aparece no "Ficou de ontem" do dia seguinte. O efeito diz antes de salvar ("Cálculo mental passa da Tarde para a Noite.").
 - A tarefa Atrasada cujo bloco de destino sai continua no Hoje, no próximo bloco que não acabou.
-- Se a semana perde blocos, o tempo livre pode passar para um bloco de hoje que ainda não começou, como na Grade semanal. O bloco que já começou com tarefa e continua fica com ela, com a [proteção da fila](motor.md#mexer-na-fila-com-o-dia-em-andamento).
+- Se a semana perde blocos, o tempo livre pode passar para um bloco de hoje que ainda não começou, como na Grade semanal. O bloco que já começou com tarefa e continua fica com ela, com a [proteção da fila](motor.md#mexer-na-fila-com-o-dia-em-andamento). Se a mudança poria outra tarefa nele, o bloco vira Livre só hoje, na mesma gravação, e o Desfazer o devolve; vale também para a mudança de datas.
 - **"Hoje" fica apagado** se tiraria de hoje um bloco que ainda não começou e já tem algo feito ("A Noite de hoje já tem tarefa feita."), ou se o dia ficaria sem nenhum bloco ("Hoje ficaria sem nenhum bloco.").
 
 ## Atividade fixa no Hoje

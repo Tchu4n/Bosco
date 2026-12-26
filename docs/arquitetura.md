@@ -76,12 +76,13 @@ sequenceDiagram
     T-->>P: tarefa riscada e aviso com Desfazer
 ```
 
-Quatro ideias explicam o resto do código:
+Cinco ideias explicam o resto do código:
 
 1. **O encaixe não é guardado.** O banco tem o plano (filas, grade, mudanças, o que foi feito). Em que dia cada assunto cai é recalculado pelo [motor](sistema/motor.md) a cada leitura. A exceção é a **tarefa presa**, que guarda o dia e o bloco (tabela `agendada`).
 2. **Toda mudança é um lote de operações, cada uma com a sua inversa.** Desfazer aplica as inversas. O lote grava inteiro ou não grava ([Operações](sistema/operacoes-desfazer-ia.md)).
 3. **O que vai ser gravado é decidido dentro da transação**, com o plano relido. A IA pode ter gravado um instante antes.
-4. **A prévia e a gravação saem da mesma função** na Semana (`semana::lote`, chamada pela prévia em `alcances` e pela gravação em `mudar`), na fila (`fila::mudar`) e na rotina (`rotina::mudar`). O efeito mostrado é o que será gravado.
+4. **A prévia e a gravação saem da mesma função** na Semana (`semana::lote`, chamada pela prévia em `alcances` e pela gravação em `mudar`), na fila (`fila::mudar`), na rotina (`rotina::mudar`), nos blocos (`horarios::mudar`) e nas datas (`datas::mudar`). O efeito mostrado é o que será gravado.
+5. **O bloco tem uma linha fixa na grade e uma posição em cada dia.** Os blocos mudam com data: de um dia em diante, pode haver um a mais ou a menos. A grade guarda a **linha**; as tarefas e as telas usam a **posição no dia**. Quem converte é o `motor.rs` (`linha_em`, `posicao_em`), e uma posição lida em outro dia aponta para o bloco errado.
 
 ## A IA grava com o app aberto
 
@@ -123,6 +124,8 @@ sequenceDiagram
 | `configuracao.rs` | as pílulas do topo e o cartão "Cursos e filas" | [Mapa das telas](design/mapa-telas.md) |
 | `fila.rs` | reordenar, criar, editar, apagar e importar assuntos | [Motor](sistema/motor.md#mexer-na-fila-com-o-dia-em-andamento) |
 | `rotina.rs` | perfil, matérias (criar, editar, apagar), Grade semanal e "Quando termina" | [Motor](sistema/motor.md#mudar-a-grade-pela-configuração), [Edição em níveis](sistema/edicao-em-niveis.md#configuração--grade-semanal) |
+| `horarios.rs` | os blocos, os dias de estudo e o tempo livre depois do Começar, com a data em que passam a valer | [Edição em níveis](sistema/edicao-em-niveis.md), [Motor](sistema/motor.md) |
+| `datas.rs` | o nome, o início, a data limite e a reta final do plano | [Plano, fases e eventos](sistema/plano-fases-eventos.md#mudar-o-nome-as-datas-e-a-reta-final) |
 | `historico.rs` | as linhas do Histórico e o desfazer de uma só | [Operações](sistema/operacoes-desfazer-ia.md#desfazer-uma-linha-do-histórico) |
 | `rascunho.rs`, `modelos.rs` | o assistente inicial e os padrões do ENEM e do zero | [Assistente inicial](sistema/assistente-inicial.md) |
 | `exemplo.rs` | o plano de exemplo dos testes | |
