@@ -46,7 +46,11 @@ const ficou: FicouDeOntem_Serialize = {
   dia: ontem.dia,
   tarefas: [{ tarefa: ontem, nome: 'Funções', materia: 'Matemática', materia_cor: 'materia/mat', minutos: 290, padrao: 'FilaAnda', tempo_livre: null }],
   tempo_livre: null,
-  blocos: ['Manhã', 'Tarde', 'Noite', 'Madrugada'],
+  // de 2027 em diante a rotina é outra: sem a Tarde
+  blocos: [
+    { desde: '2026-12-21', nomes: ['Manhã', 'Tarde', 'Noite', 'Madrugada'] },
+    { desde: '2027-01-01', nomes: ['Manhã', 'Noite', 'Madrugada'] },
+  ],
   blocos_acabados: [],
   limite: '2027-08-08',
 };

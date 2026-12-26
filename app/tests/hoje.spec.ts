@@ -318,3 +318,45 @@ test('com movimento reduzido, o dia sob o mouse muda de cor na hora', async ({ p
   await page.getByRole('button', { name: 'Mês', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Mês' }).locator('button[data-dia$="-03"]')).toHaveCSS('transition-property', 'none');
 });
+
+// Plano 7, tarefa 6: de 2027 em diante a rotina do falso não tem a Tarde.
+test('no "Ficou de ontem", trocar para um dia sem o bloco marcado o limpa, e Aplicar espera a escolha', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 21, 9));
+  await page.goto('/exemplo-hoje.html?ficou');
+  const janela = page.getByRole('dialog', { name: 'Ficou de ontem' });
+  await janela.getByRole('radio', { name: /dia/ }).first().check();
+  const bloco = (nome: string) => janela.getByRole('group', { name: 'Bloco' }).getByRole('button', { name: nome });
+  const aplicar = janela.getByRole('button', { name: 'Aplicar' });
+  await janela.getByRole('textbox', { name: 'Dia' }).fill('22/12/2026');
+  await bloco('Tarde').click();
+  await expect(aplicar).toBeEnabled();
+  await janela.getByRole('textbox', { name: 'Dia' }).fill('04/01/2027');
+  await expect(bloco('Tarde')).toHaveCount(0);
+  await expect(janela.getByRole('group', { name: 'Bloco' }).getByRole('button', { pressed: true })).toHaveCount(0);
+  await expect(aplicar).toBeDisabled();
+  await expect(janela.getByRole('status').filter({ hasText: 'Escolha o bloco deste dia.' })).toBeVisible();
+  await bloco('Noite').click();
+  await expect(aplicar).toBeEnabled();
+  await expect(janela.getByText('Escolha o bloco deste dia.')).toHaveCount(0);
+});
+
+test('no "Ficou de ontem", o erro de ler o bloco sai quando a leitura seguinte dá certo', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 21, 9));
+  await page.goto('/exemplo-hoje.html?ficou');
+  const janela = page.getByRole('dialog', { name: 'Ficou de ontem' });
+  await janela.getByRole('radio', { name: /dia/ }).first().check();
+  await page.evaluate(() => {
+    const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, ...r: unknown[]) => Promise<unknown> } }).__TAURI_INTERNALS__;
+    const invoke = tauri.invoke;
+    let falhou = false;
+    tauri.invoke = (cmd, ...r) => {
+      if (cmd !== 'bloco_cheio' || falhou) return invoke(cmd, ...r);
+      falhou = true;
+      return Promise.reject('io');
+    };
+  });
+  await janela.getByRole('textbox', { name: 'Dia' }).fill('22/12/2026');
+  await expect(janela.getByRole('alert')).toContainText('Não deu para aplicar');
+  await janela.getByRole('group', { name: 'Bloco' }).getByRole('button', { name: 'Noite' }).click();
+  await expect(janela.getByRole('alert')).toHaveCount(0);
+});

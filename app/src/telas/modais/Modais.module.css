@@ -255,6 +255,11 @@
   justify-content: flex-end;
 }
 
+/* vazia, continua à vista do leitor de tela, sem ocupar o espaço entre as linhas */
+.ontemFalta:empty {
+  margin-top: -8px;
+}
+
 .ontemLinha {
   display: flex;
   flex-direction: column;

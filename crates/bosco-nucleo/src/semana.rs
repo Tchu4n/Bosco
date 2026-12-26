@@ -32,9 +32,6 @@ pub struct Semana {
     pub anterior: bool,
     /// A semana seguinte ainda tem dias dentro do plano.
     pub seguinte: bool,
-    /// Os blocos (nome e horário) da segunda-feira, em ordem de bloco: a tela tira do início o selo
-    /// do bloco. Na semana em que a rotina muda, um dia pode ter outros.
-    pub blocos: Vec<Bloco>,
     /// As matérias ativas do plano, na ordem do id: o menu da célula oferece qualquer uma (D6).
     pub materias: Vec<MateriaDaSemana>,
     /// As atividades fixas das grades dos sete dias, já com as mudanças, sem repetir. Na folga e
@@ -70,6 +67,9 @@ pub struct DiaDaSemana {
     /// Pode virar simulado ou folga: de hoje em diante, dentro do plano e fora da reta final.
     pub muda_tipo: bool,
     pub fase: Option<FaseDoDia>,
+    /// Os blocos (nome e horário) deste dia, em ordem de bloco: a tela tira do início o selo do
+    /// bloco.
+    pub blocos: Vec<Bloco>,
     /// Uma por bloco, em ordem de bloco.
     pub celulas: Vec<CelulaDaSemana>,
 }
@@ -93,6 +93,9 @@ pub struct CelulaDaSemana {
     /// na matéria cuja fila acabou e no dia que passou.
     // também `false` fora do plano
     pub tempo_livre: bool,
+    /// A posição deste bloco na Grade semanal da Configuração, que é a dos blocos mais novos;
+    /// `None` se ele não está mais lá.
+    pub na_grade: Option<u8>,
     pub tarefas: Vec<TarefaDaSemana>,
 }
 
@@ -111,6 +114,21 @@ pub struct TarefaDaSemana {
 /// Quantas semanas há de `de` a `ate` (segundas), sem passar de 0 para baixo.
 fn semanas_entre(de: Date, ate: Date) -> u32 {
     u32::try_from(i64::from((ate - de).get_days()) / 7).unwrap_or(0)
+}
+
+/// Junta a `nomes` as atividades fixas de `dia` que ainda não estão lá.
+fn juntar_atividades(plano: &Plano, dia: Date, nomes: &mut Vec<String>) {
+    // na folga e no simulado a grade de baixo, para a atividade fixa só daquele dia não sumir
+    for c in motor::grade_por_baixo(plano, dia)
+        .iter()
+        .filter(|c| c.dia_semana == dia.weekday())
+    {
+        if let Conteudo::AtividadeFixa(nome) = &c.conteudo
+            && !nomes.contains(nome)
+        {
+            nomes.push(nome.clone());
+        }
+    }
 }
 
 fn tarefa_da_semana(
@@ -188,6 +206,7 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
     let presas = motor::presas(plano);
     let assuntos = motor::assuntos(plano);
     let livres = motor::livres_da_semana(plano, segunda);
+    let da_grade = rotina::linhas_da_grade(plano);
 
     // o menu da célula (D6) oferece todas as matérias ativas do plano
     let materias = plano
@@ -211,20 +230,11 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
         let so_feitas = passado || d < plano.inicio || d > plano.limite;
         let grade = motor::grade_do_dia(plano, d);
 
-        // na folga e no simulado a grade de baixo, para a atividade fixa só daquele dia não sumir
-        for c in motor::grade_por_baixo(plano, d)
-            .iter()
-            .filter(|c| c.dia_semana == d.weekday())
-        {
-            if let Conteudo::AtividadeFixa(nome) = &c.conteudo
-                && !atividades_fixas.contains(nome)
-            {
-                atividades_fixas.push(nome.clone());
-            }
-        }
+        juntar_atividades(plano, d, &mut atividades_fixas);
 
+        let blocos = motor::blocos_em(plano, d).into_owned();
         let celulas = (0..=u8::MAX)
-            .take(motor::blocos_em(plano, d).len())
+            .take(blocos.len())
             .map(|bloco| {
                 // sem Revisão, atividade fixa ou simulado
                 let conteudo = if so_feitas {
@@ -244,6 +254,11 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
                     conteudo,
                     editavel: conferir_celula(plano, d, bloco, agora).is_ok(),
                     tempo_livre: !so_feitas && livres.contains(&(d, bloco)),
+                    na_grade: motor::linha_em(plano, d, bloco).and_then(|linha| {
+                        (0..)
+                            .zip(&da_grade)
+                            .find_map(|(i, l)| (*l == linha).then_some(i))
+                    }),
                     tarefas,
                 }
             })
@@ -263,6 +278,7 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
                 inicio: f.inicio,
                 fim: f.fim,
             }),
+            blocos,
             celulas,
         });
     }
@@ -276,7 +292,6 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
         semanas_ate_evento,
         anterior: tem_plano && plano.inicio < segunda,
         seguinte: tem_plano && plano.limite > domingo,
-        blocos: motor::blocos_em(plano, segunda).into_owned(),
         materias,
         atividades_fixas,
         dias,
@@ -527,7 +542,7 @@ fn abertas_nos_blocos_comecados(
 /// `pela_origem`, só no de origem: a nova ordem poria outra tarefa numa Manhã que já acabou.
 ///
 /// Se os blocos de hoje mudaram: o que passou para mais tarde leva a tarefa dele, e o que foi
-/// cortado agora a passa para o próximo que não acabou.
+/// cortado agora a passa para o próximo que não acabou, e a Atrasada cujo destino saiu também.
 pub(crate) fn manter_no_bloco(
     plano: &Plano,
     depois: &mut Plano,
@@ -549,13 +564,16 @@ pub(crate) fn manter_no_bloco(
             .filter_map(|(bloco, a)| {
                 let origem = motor::mesma_linha(plano, depois, hoje, a.bloco)?;
                 // o bloco em que a Atrasada aparecia pode ter saído; o de origem já acabou e fica
-                let bloco = motor::mesma_linha(plano, depois, hoje, bloco).unwrap_or(origem);
+                let destino = motor::mesma_linha(plano, depois, hoje, bloco);
                 let era = motor::blocos_em(plano, hoje);
+                let saiu = !acabou(era.get(usize::from(bloco)))
+                    && destino.is_none_or(|d| acabou(blocos.get(usize::from(d))));
+                let bloco = destino.unwrap_or(origem);
                 let cortado = acabou(blocos.get(usize::from(origem)))
                     && !acabou(era.get(usize::from(a.bloco)));
                 let onde = (0..)
                     .zip(&blocos)
-                    .find(|(i, b)| cortado && *i > origem && !acabou(Some(b)))
+                    .find(|(i, b)| (cortado || saiu) && *i > origem && !acabou(Some(b)))
                     .map_or(origem, |(i, _)| i);
                 Some((bloco, origem, Agendada { bloco: onde, ..a }))
             })

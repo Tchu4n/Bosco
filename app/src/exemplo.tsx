@@ -39,7 +39,7 @@ const ficouExemplo = {
   dia: '2027-01-11',
   tarefas: [{ tarefa: { dia: '2027-01-11', bloco: 0, assunto: 1, parte: 1 }, nome: 'Razão e proporção — 15 questões', materia: 'Matemática', materia_cor: 'materia/mat', minutos: 70, padrao: 'TempoLivre' as const, tempo_livre: ['2027-01-16', 1] satisfies [string, number] }],
   tempo_livre: ['2027-01-16', 1] satisfies [string, number],
-  blocos: ['Manhã', 'Tarde', 'Noite'],
+  blocos: [{ desde: '2027-01-12', nomes: ['Manhã', 'Tarde', 'Noite'] }],
   blocos_acabados: [],
   limite: '2027-08-08',
 };
@@ -85,7 +85,7 @@ const ficouVarias = {
     { tarefa: { dia: '2027-01-11', bloco: 1, assunto: 3, parte: 1 }, nome: 'Citoplasma 1 e 2', materia: 'Biologia', materia_cor: 'materia/bio', minutos: 90, padrao: 'TempoLivre' as const, tempo_livre: ['2027-01-16', 1] satisfies [string, number] },
   ],
   tempo_livre: ['2027-01-16', 1] satisfies [string, number],
-  blocos: ['Manhã', 'Tarde', 'Noite'],
+  blocos: [{ desde: '2027-01-12', nomes: ['Manhã', 'Tarde', 'Noite'] }],
   blocos_acabados: [],
   limite: '2027-08-08',
 };

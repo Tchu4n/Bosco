@@ -70,7 +70,7 @@ function cartao({ chave, marca, assunto, tracejado }: Cartao, bloco: Bloco | und
         {lapis && <PencilSimpleIcon size={14} className={c.lapis} aria-hidden />}
         {bloco && (
           // o selo do bloco vem do horário de início, como no Hoje; o nome vai para o leitor de tela
-          <span className={c.seloDoBloco} role="img" aria-label={bloco.nome}>
+          <span className={c.seloDoBloco} role="img" aria-label={bloco.nome} title={bloco.nome}>
             <Selo {...seloDoPeriodo[periodo(bloco.inicio)]} tamanho={16} />
           </span>
         )}
@@ -98,6 +98,7 @@ export type AcoesDaSemana = {
   aoEscolher: (conteudo: Conteudo) => void;
   /** As portas do menu para a Configuração: "+" (matéria) e "+ atividade fixa". */
   aoNovaMateria: () => void;
+  /** `bloco`: a posição na Grade da Configuração. */
   aoNovaAtividade: (dia: string, bloco: number) => void;
   /** Clicar no nome do dia (o tipo dele) ou na alça (trocar com outro dia). */
   aoAbrirDoDia: (dia: string, doDia: 'tipo' | 'troca') => void;
@@ -107,8 +108,6 @@ export type AcoesDaSemana = {
 
 type Props = {
   dia: DiaDaSemana_Serialize;
-  /** Os blocos do plano (nome e horário), em ordem de bloco. */
-  blocos: Bloco[];
   /** As matérias e as atividades fixas que o menu da célula oferece (D6). */
   materias?: MateriaDaSemana[];
   atividades?: string[];
@@ -119,7 +118,7 @@ type Props = {
 };
 
 /** Um dia da Semana: a coluna com a etiqueta e um cartão por tarefa, ou a coluna do dia especial. Só mostra. */
-export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], trocaveis = [], edicao }: Props) {
+export function DiaDaSemana({ dia, materias = [], atividades = [], trocaveis = [], edicao }: Props) {
   // o dia especial fica por cima de tudo (R1); depois a reta final; depois o dia fora dos dias de estudo
   const especial: [string, Icon | undefined] | undefined =
     dia.tipo === 'Folga' ? ['Folga', CalendarXIcon] : dia.tipo === 'Simulado' ? ['Simulado', ExamIcon] : dia.reta_final ? ['Reta final · só simulados', ExamIcon] : !dia.de_estudo ? ['Livre', undefined] : undefined;
@@ -209,9 +208,10 @@ export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], troca
       </div>
       {celulas.map((x) => {
         const chave = `${dia.dia}:${x.bloco}`;
+        const naGrade = x.na_grade;
         const editando = edicao?.editando === chave;
         const escolhido = editando && edicao.escolhido !== undefined ? cartaoEscolhido(edicao.escolhido, materias) : undefined;
-        const cartoes = (escolhido ? [escolhido] : cartoesDa(x)).map((k, i) => cartao(k, blocos[x.bloco], editando && i === 0));
+        const cartoes = (escolhido ? [escolhido] : cartoesDa(x)).map((k, i) => cartao(k, dia.blocos[x.bloco], editando && i === 0));
         // o passado e o bloco que já começou não são editáveis (o núcleo diz); a coluna especial não tem alvo
         if (!edicao || !x.editavel || especial)
           return (
@@ -225,7 +225,7 @@ export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], troca
             key={x.bloco}
             dia={dia.dia}
             celula={x}
-            bloco={blocos[x.bloco]?.nome ?? ''}
+            bloco={dia.blocos[x.bloco]?.nome ?? ''}
             materias={materias}
             atividades={atividades}
             aberto={edicao.menu?.dia === dia.dia && edicao.menu.bloco === x.bloco}
@@ -235,7 +235,7 @@ export function DiaDaSemana({ dia, blocos, materias = [], atividades = [], troca
             aoFechar={edicao.aoFechar}
             aoEscolher={edicao.aoEscolher}
             aoNovaMateria={edicao.aoNovaMateria}
-            aoNovaAtividade={() => edicao.aoNovaAtividade(dia.dia, x.bloco)}
+            aoNovaAtividade={naGrade === null ? undefined : () => edicao.aoNovaAtividade(dia.dia, naGrade)}
           >
             {cartoes.length > 0 ? cartoes : null}
           </MenuDaCelula>

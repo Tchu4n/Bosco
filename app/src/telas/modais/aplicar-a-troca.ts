@@ -46,8 +46,10 @@ const minusculo = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const masculino = (iso: string) => /^(Sábado|Domingo)/.test(semana(iso));
 const toda = (iso: string) => `${masculino(iso) ? 'Todo' : 'Toda'} ${minusculo(semana(iso))}`;
 const artigo = (iso: string) => `${masculino(iso) ? 'o' : 'a'} ${minusculo(semana(iso))}`;
+/** "bloco Plantão"; o nome que já diz ("Bloco 4", o que o app sugere) fica como está. */
+export const comBloco = (nome: string) => (/^bloco(\s|$)/i.test(nome) ? nome : `bloco ${nome}`);
 // shortcut: só manhã, tarde e noite viram locução; outro nome de bloco fica "no bloco <nome>"
-export const noBloco = (bloco: string) => ({ manhã: 'de manhã', tarde: 'à tarde', noite: 'à noite' })[bloco.toLowerCase()] ?? `no bloco ${bloco}`;
+export const noBloco = (bloco: string) => ({ manhã: 'de manhã', tarde: 'à tarde', noite: 'à noite' })[bloco.toLowerCase()] ?? `no ${comBloco(bloco)}`;
 
 /** O topo: "terça 12 · tarde" (célula) ou "terça 12 ⇄ quinta 14" (dias). */
 export const cabecalho = (troca: Troca, bloco = '') =>

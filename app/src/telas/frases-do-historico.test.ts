@@ -44,6 +44,10 @@ describe('fraseDaAcao', () => {
     [{ PosNaGrade: { conteudo: { AtividadeFixa: 'Treino' }, materia: null, dias: 3 } }, 'Pôs Treino na grade em 3 dias'],
     [{ PosNaGrade: { conteudo: { Materia: 2 }, materia: 'Física', dias: 1 } }, 'Pôs Física na grade em 1 dia'],
     [{ Desfez: 'MudouPerfil' }, 'Desfez: Mudou o perfil'],
+    ['MudouNomeDoPlano', 'Mudou o nome do plano'],
+    ['MudouDatas', 'Mudou as datas do plano'],
+    ['MudouBlocos', 'Mudou os blocos e dias'],
+    [{ Desfez: 'MudouBlocos' }, 'Desfez: Mudou os blocos e dias'],
     ['Outra', 'Outra mudança'],
     [{ Desfez: { Desfez: { ReordenouFila: { materia: 'Química' } } } }, 'Refez: Reordenou a fila de Química'],
     [{ Desfez: { Desfez: { Desfez: { ReordenouFila: { materia: 'Química' } } } } }, 'Desfez: Reordenou a fila de Química'],
@@ -92,6 +96,9 @@ describe('fraseDoImpedimento (D7)', () => {
     ['MateriaApagada', 'A matéria foi apagada'],
     ['NomeDeMateriaRepetido', 'Já existe outra matéria com este nome'],
     ['PerfilMudou', 'O perfil mudou depois'],
+    ['PlanoMudou', 'O plano mudou depois'],
+    ['BlocosMudaram', 'Os blocos mudaram depois'],
+    ['JaValendo', 'Já começou a valer'],
   ];
   it.each(casos)('%j', (i, frase) => expect(fraseDoImpedimento(i)).toBe(frase));
 });

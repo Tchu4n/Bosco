@@ -159,7 +159,8 @@ fn uma_aberta() -> R {
     let f = ontem::ficou_de_ontem(&p, TER.at(7, 0, 0, 0)).ok_or("devia abrir")?;
     assert_eq!(f.dia, SEG);
     assert_eq!(f.tempo_livre, Some((SAB, 2)));
-    assert_eq!(f.blocos, vec!["Bloco 0", "Bloco 1", "Bloco 2"]);
+    assert_eq!(f.blocos[0].nomes, ["Bloco 0", "Bloco 1", "Bloco 2"]);
+    assert_eq!((f.blocos.len(), f.blocos[0].desde), (1, TER));
     assert_eq!(f.tarefas.len(), 1);
     let a = &f.tarefas[0];
     assert_eq!(a.tarefa, tarefa(SEG, 1, 201));

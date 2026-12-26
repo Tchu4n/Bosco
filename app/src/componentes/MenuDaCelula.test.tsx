@@ -130,4 +130,9 @@ describe('MenuDaCelula: as opções (D6)', () => {
     expect(p.aoNovaAtividade).toHaveBeenCalledTimes(1);
     expect(p.aoEscolher).not.toHaveBeenCalled();
   });
+
+  it('sem o bloco na grade da Configuração, não oferece "+ atividade fixa"', () => {
+    const d = dropdown(MenuDaCelula({ ...props(), aoNovaAtividade: undefined }));
+    expect(achar(d, (e) => e.type === 'button' && texto(e) === '+ atividade fixa')).toHaveLength(0);
+  });
 });

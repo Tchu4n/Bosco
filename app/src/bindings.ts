@@ -208,6 +208,51 @@ export const commands = {
 	 */
 	mudarRotina: (mudanca: MudancaNaRotina_Deserialize, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<MateriaId | null>("mudar_rotina", { mudanca, agora }, options),
 	/**
+	 * O que o cartão Blocos e dias mostra; `None` sem plano.
+	 * 
+	 * # Errors
+	 * O banco não pôde ser lido.
+	 */
+	horarios: (agora: string, options?: InvokeOptions) => __TAURI_INVOKE<Horarios_Serialize | null>("horarios", { agora }, options),
+	/**
+	 * O efeito que os blocos, os dias e o tempo livre pedidos teriam; não grava.
+	 * 
+	 * # Errors
+	 * O código (`Erro::tipo`) que a tela traduz: `lote_vazio` quando nada mudaria, `hoje_nao_da`,
+	 * `plano_terminou`, `ontem_sem_resposta`, os dos blocos e os demais de `horarios::mudar`.
+	 */
+	efeitoNosHorarios: (pedido: PedidoDeHorarios_Deserialize, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<EfeitoNosHorarios_Serialize>("efeito_nos_horarios", { pedido, agora }, options),
+	/**
+	 * Grava a mudança num lote da pessoa, montado com o plano relido na mesma transação.
+	 * 
+	 * # Errors
+	 * Os códigos de `efeito_nos_horarios`, ou a falha do banco; nada muda.
+	 */
+	mudarHorarios: (pedido: PedidoDeHorarios_Deserialize, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("mudar_horarios", { pedido, agora }, options),
+	/**
+	 * O que o cartão Plano mostra; `None` sem plano.
+	 * 
+	 * # Errors
+	 * O banco não pôde ser lido.
+	 */
+	dadosDoPlano: (agora: string, options?: InvokeOptions) => __TAURI_INVOKE<DadosDoPlano_Serialize | null>("dados_do_plano", { agora }, options),
+	/**
+	 * O efeito que o nome ou as datas teriam; não grava.
+	 * 
+	 * # Errors
+	 * O código (`Erro::tipo`) que a tela traduz: `lote_vazio` quando nada mudaria,
+	 * `nome_do_plano_invalido`, `plano_ja_comecou`, `sem_tempo_antes_da_reta_final`,
+	 * `reta_final_invalida`, `ontem_sem_resposta` e os demais de `datas::mudar`.
+	 */
+	efeitoNoPlano: (mudanca: MudancaNoPlano, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<EfeitoNoPlano_Serialize>("efeito_no_plano", { mudanca, agora }, options),
+	/**
+	 * Grava a mudança num lote da pessoa, montado com o plano relido na mesma transação.
+	 * 
+	 * # Errors
+	 * Os códigos de `efeito_no_plano`, ou a falha do banco; nada muda.
+	 */
+	mudarPlano: (mudanca: MudancaNoPlano, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("mudar_plano", { mudanca, agora }, options),
+	/**
 	 * As `quantas` linhas mais novas do Histórico.
 	 * 
 	 * # Errors
@@ -383,7 +428,11 @@ export type Acao_Deserialize = "CriouPlano" | ({ CriouAssunto: {
 	conteudo: Conteudo,
 	materia?: string | null,
 	dias: number,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "MudouPerfil" | 
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "MudouPerfil" | "MudouNomeDoPlano" | 
+/**  O início, a data limite ou a reta final. */
+"MudouDatas" | 
+/**  Os blocos, os dias de estudo ou o tempo livre. */
+"MudouBlocos" | 
 /**  O Desfazer, pelo Histórico, de um lote que não era o último. */
 ({ Desfez: Acao_Deserialize }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "Outra";
 
@@ -453,7 +502,11 @@ export type Acao_Serialize = "CriouPlano" | ({ CriouAssunto: {
 	conteudo: Conteudo,
 	materia: string | null,
 	dias: number,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "MudouPerfil" | 
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "MudouPerfil" | "MudouNomeDoPlano" | 
+/**  O início, a data limite ou a reta final. */
+"MudouDatas" | 
+/**  Os blocos, os dias de estudo ou o tempo livre. */
+"MudouBlocos" | 
 /**  O Desfazer, pelo Histórico, de um lote que não era o último. */
 ({ Desfez: Acao_Serialize }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "Outra";
 
@@ -565,6 +618,27 @@ export type BlocoDoDia_Serialize = {
 	minutos_feitos: number,
 };
 
+export type BlocoPedido = BlocoPedido_Serialize | BlocoPedido_Deserialize;
+
+export type BlocoPedido_Deserialize = {
+	/**  A linha que o bloco já tem na grade; `None` no bloco novo. */
+	linha?: Linha | null,
+	bloco: Bloco,
+};
+
+export type BlocoPedido_Serialize = {
+	/**  A linha que o bloco já tem na grade; `None` no bloco novo. */
+	linha: Linha | null,
+	bloco: Bloco,
+};
+
+/**  Os blocos que valem de `desde` até a entrada seguinte. */
+export type BlocosDesde = {
+	desde: string,
+	/**  Na ordem do bloco. */
+	nomes: string[],
+};
+
 export type Celula = Celula_Serialize | Celula_Deserialize;
 
 export type CelulaDaRotina = CelulaDaRotina_Serialize | CelulaDaRotina_Deserialize;
@@ -587,7 +661,9 @@ export type CelulaDaRotina_Serialize = {
 	abre: boolean,
 };
 
-export type CelulaDaSemana = {
+export type CelulaDaSemana = CelulaDaSemana_Serialize | CelulaDaSemana_Deserialize;
+
+export type CelulaDaSemana_Deserialize = {
 	bloco: number,
 	/**  `Livre` no bloco sem célula. */
 	conteudo: Conteudo,
@@ -597,6 +673,29 @@ export type CelulaDaSemana = {
 	 *  na matéria cuja fila acabou e no dia que passou.
 	 */
 	tempo_livre: boolean,
+	/**
+	 *  A posição deste bloco na Grade semanal da Configuração, que é a dos blocos mais novos;
+	 *  `None` se ele não está mais lá.
+	 */
+	na_grade?: number | null,
+	tarefas: TarefaDaSemana[],
+};
+
+export type CelulaDaSemana_Serialize = {
+	bloco: number,
+	/**  `Livre` no bloco sem célula. */
+	conteudo: Conteudo,
+	editavel: boolean,
+	/**
+	 *  O tempo livre planejado deixou o bloco sem assunto (`motor::livres_da_semana`); `false`
+	 *  na matéria cuja fila acabou e no dia que passou.
+	 */
+	tempo_livre: boolean,
+	/**
+	 *  A posição deste bloco na Grade semanal da Configuração, que é a dos blocos mais novos;
+	 *  `None` se ele não está mais lá.
+	 */
+	na_grade: number | null,
 	tarefas: TarefaDaSemana[],
 };
 
@@ -698,6 +797,33 @@ export type DadosDoAssunto = {
 	blocos: number,
 };
 
+/**  O que o cartão Plano mostra (`ler`). */
+export type DadosDoPlano = DadosDoPlano_Serialize | DadosDoPlano_Deserialize;
+
+/**  O que o cartão Plano mostra (`ler`). */
+export type DadosDoPlano_Deserialize = {
+	nome: string,
+	inicio: string,
+	limite: string,
+	reta_final?: string | null,
+	/**  Os campos que ainda dá para mudar. */
+	inicio_abre: boolean,
+	limite_abre: boolean,
+	reta_abre: boolean,
+};
+
+/**  O que o cartão Plano mostra (`ler`). */
+export type DadosDoPlano_Serialize = {
+	nome: string,
+	inicio: string,
+	limite: string,
+	reta_final: string | null,
+	/**  Os campos que ainda dá para mudar. */
+	inicio_abre: boolean,
+	limite_abre: boolean,
+	reta_abre: boolean,
+};
+
 /**  Para onde a tarefa aberta vai. */
 export type Destino = "TempoLivre" | { Dia: {
 	dia: string,
@@ -720,8 +846,13 @@ export type DiaDaSemana_Deserialize = {
 	/**  Pode virar simulado ou folga: de hoje em diante, dentro do plano e fora da reta final. */
 	muda_tipo: boolean,
 	fase?: FaseDoDia | null,
+	/**
+	 *  Os blocos (nome e horário) deste dia, em ordem de bloco: a tela tira do início o selo do
+	 *  bloco.
+	 */
+	blocos: Bloco[],
 	/**  Uma por bloco, em ordem de bloco. */
-	celulas: CelulaDaSemana[],
+	celulas: CelulaDaSemana_Deserialize[],
 };
 
 export type DiaDaSemana_Serialize = {
@@ -738,8 +869,13 @@ export type DiaDaSemana_Serialize = {
 	/**  Pode virar simulado ou folga: de hoje em diante, dentro do plano e fora da reta final. */
 	muda_tipo: boolean,
 	fase: FaseDoDia | null,
+	/**
+	 *  Os blocos (nome e horário) deste dia, em ordem de bloco: a tela tira do início o selo do
+	 *  bloco.
+	 */
+	blocos: Bloco[],
 	/**  Uma por bloco, em ordem de bloco. */
-	celulas: CelulaDaSemana[],
+	celulas: CelulaDaSemana_Serialize[],
 };
 
 export type DiaDoMes = {
@@ -823,6 +959,116 @@ export type EfeitoNaRotina_Serialize = {
 	termina: string | null,
 	/**  Só ao apagar uma matéria. */
 	saem: OQueSai | null,
+};
+
+export type EfeitoNoPlano = EfeitoNoPlano_Serialize | EfeitoNoPlano_Deserialize;
+
+export type EfeitoNoPlano_Deserialize = {
+	reta_antes?: string | null,
+	reta?: string | null,
+	/**
+	 *  O último dia que recebe assunto: a véspera da reta final que não começou, ou a data limite.
+	 *  `None` com a reta final em curso: nenhum dia mais recebe.
+	 */
+	ultimo_dia?: string | null,
+	/**  As matérias cuja data em que terminam mudou, e as que deixaram de caber. */
+	efeitos: EfeitoNaFila_Deserialize[],
+	/**  Quando o plano termina, como em `EfeitoNaRotina`. */
+	termina_antes?: string | null,
+	termina?: string | null,
+	/**  Os nomes, sem a reta final. */
+	fases_que_saem: string[],
+	/**
+	 *  Os dois dias de cada troca que deixa de valer nesta semana, com um deles de hoje em diante,
+	 *  ou na semana em que a reta final entra (sem ela, na da data limite).
+	 */
+	trocas_que_param: ([string, string])[],
+	/**  As tarefas abertas presas a um dia que sai, que voltam para a fila. */
+	soltas: number,
+	/**  Os dias de folga e de simulado que saem. */
+	dias_que_saem: number,
+	/**  O plano ficou mais longo durante a reta final, e ela não mudou: os dias novos são dela. */
+	so_reta_final: boolean,
+	/**  Quantas semanas o plano tem, se são menos de 4. */
+	semanas?: number | null,
+};
+
+export type EfeitoNoPlano_Serialize = {
+	reta_antes: string | null,
+	reta: string | null,
+	/**
+	 *  O último dia que recebe assunto: a véspera da reta final que não começou, ou a data limite.
+	 *  `None` com a reta final em curso: nenhum dia mais recebe.
+	 */
+	ultimo_dia: string | null,
+	/**  As matérias cuja data em que terminam mudou, e as que deixaram de caber. */
+	efeitos: EfeitoNaFila_Serialize[],
+	/**  Quando o plano termina, como em `EfeitoNaRotina`. */
+	termina_antes: string | null,
+	termina: string | null,
+	/**  Os nomes, sem a reta final. */
+	fases_que_saem: string[],
+	/**
+	 *  Os dois dias de cada troca que deixa de valer nesta semana, com um deles de hoje em diante,
+	 *  ou na semana em que a reta final entra (sem ela, na da data limite).
+	 */
+	trocas_que_param: ([string, string])[],
+	/**  As tarefas abertas presas a um dia que sai, que voltam para a fila. */
+	soltas: number,
+	/**  Os dias de folga e de simulado que saem. */
+	dias_que_saem: number,
+	/**  O plano ficou mais longo durante a reta final, e ela não mudou: os dias novos são dela. */
+	so_reta_final: boolean,
+	/**  Quantas semanas o plano tem, se são menos de 4. */
+	semanas: number | null,
+};
+
+export type EfeitoNosHorarios = EfeitoNosHorarios_Serialize | EfeitoNosHorarios_Deserialize;
+
+export type EfeitoNosHorarios_Deserialize = {
+	/**  O dia em que a mudança começa; `None` se só os nomes mudam. */
+	desde?: string | null,
+	/**  A escolha entre hoje e amanhã aparece. */
+	pergunta: boolean,
+	/**  Vem também com "Amanhã" escolhido, para a tela apagar o "Hoje". */
+	hoje_nao_da?: HojeNaoDa | null,
+	/**  As matérias cuja data em que terminam mudou, como na fila. */
+	efeitos: EfeitoNaFila_Deserialize[],
+	/**  Quando o plano termina: a última data entre as matérias com assunto aberto. */
+	termina_antes?: string | null,
+	termina?: string | null,
+	pulam: Pulo_Deserialize[],
+	voltam: Voltam[],
+	/**
+	 *  A segunda em que o tempo livre novo começa; `None` se ele não mudou, ou se o plano ainda não
+	 *  começou e tudo vale desde o primeiro dia.
+	 */
+	tempo_livre_desde?: string | null,
+	/**  Os blocos criados, que nascem sem matéria. */
+	sem_materia: string[],
+};
+
+export type EfeitoNosHorarios_Serialize = {
+	/**  O dia em que a mudança começa; `None` se só os nomes mudam. */
+	desde: string | null,
+	/**  A escolha entre hoje e amanhã aparece. */
+	pergunta: boolean,
+	/**  Vem também com "Amanhã" escolhido, para a tela apagar o "Hoje". */
+	hoje_nao_da: HojeNaoDa | null,
+	/**  As matérias cuja data em que terminam mudou, como na fila. */
+	efeitos: EfeitoNaFila_Serialize[],
+	/**  Quando o plano termina: a última data entre as matérias com assunto aberto. */
+	termina_antes: string | null,
+	termina: string | null,
+	pulam: Pulo_Serialize[],
+	voltam: Voltam[],
+	/**
+	 *  A segunda em que o tempo livre novo começa; `None` se ele não mudou, ou se o plano ainda não
+	 *  começou e tudo vale desde o primeiro dia.
+	 */
+	tempo_livre_desde: string | null,
+	/**  Os blocos criados, que nascem sem matéria. */
+	sem_materia: string[],
 };
 
 /**
@@ -949,8 +1195,11 @@ export type FicouDeOntem_Deserialize = {
 	tarefas: Aberta_Deserialize[],
 	/**  O "No próximo tempo livre"; `None` se não há nenhum até a data limite. */
 	tempo_livre?: [string, number] | null,
-	/**  Os nomes dos blocos do plano, na ordem do bloco (para escolher o bloco de um dia). */
-	blocos: string[],
+	/**
+	 *  Os blocos de hoje em diante, para escolher o bloco de um dia: os de hoje e os de cada
+	 *  rotina que ainda vai começar, em ordem de data.
+	 */
+	blocos: BlocosDesde[],
 	/**  Os blocos de hoje que já tinham acabado em `agora`: não servem de destino para hoje. */
 	blocos_acabados: number[],
 	/**  A data limite do plano (para o aviso de que uma matéria passa dela). */
@@ -965,8 +1214,11 @@ export type FicouDeOntem_Serialize = {
 	tarefas: Aberta_Serialize[],
 	/**  O "No próximo tempo livre"; `None` se não há nenhum até a data limite. */
 	tempo_livre: [string, number] | null,
-	/**  Os nomes dos blocos do plano, na ordem do bloco (para escolher o bloco de um dia). */
-	blocos: string[],
+	/**
+	 *  Os blocos de hoje em diante, para escolher o bloco de um dia: os de hoje e os de cada
+	 *  rotina que ainda vai começar, em ordem de data.
+	 */
+	blocos: BlocosDesde[],
 	/**  Os blocos de hoje que já tinham acabado em `agora`: não servem de destino para hoje. */
 	blocos_acabados: number[],
 	/**  A data limite do plano (para o aviso de que uma matéria passa dela). */
@@ -1017,6 +1269,13 @@ export type Historico_Serialize = {
 
 export type Hoje = Hoje_Serialize | Hoje_Deserialize;
 
+/**  Por que a mudança não pode começar hoje. */
+export type HojeNaoDa = 
+/**  Sairia de hoje este bloco, que ainda não começou e já tem algo feito. */
+{ ComFeito: string } | 
+/**  Hoje ficaria sem nenhum bloco. */
+"SemBloco";
+
 export type Hoje_Deserialize = {
 	situacao: Situacao,
 	/**
@@ -1065,6 +1324,27 @@ export type Hoje_Serialize = {
 	mensagem: string,
 };
 
+/**  O que o cartão mostra: a última rotina, mesmo que ela ainda não tenha começado. */
+export type Horarios = Horarios_Serialize | Horarios_Deserialize;
+
+/**  O que o cartão mostra: a última rotina, mesmo que ela ainda não tenha começado. */
+export type Horarios_Deserialize = {
+	blocos: BlocoPedido_Deserialize[],
+	dias_ativos: number[],
+	tempo_livre_minutos_semana: number,
+	/**  A data limite, do dia dela em diante: nada mais muda. */
+	terminou?: string | null,
+};
+
+/**  O que o cartão mostra: a última rotina, mesmo que ela ainda não tenha começado. */
+export type Horarios_Serialize = {
+	blocos: BlocoPedido_Serialize[],
+	dias_ativos: number[],
+	tempo_livre_minutos_semana: number,
+	/**  A data limite, do dia dela em diante: nada mais muda. */
+	terminou: string | null,
+};
+
 /**  Por que o lote não pode ser desfeito sozinho. */
 export type Impedimento = "AssuntoMudou" | 
 /**  O vizinho de antes saiu do lugar: não se sabe mais para onde o assunto voltaria. */
@@ -1081,7 +1361,13 @@ export type Impedimento = "AssuntoMudou" |
 /**  A linha é de assunto ou tarefa de matéria apagada, ou poria a apagada de volta na grade. */
 "MateriaApagada" | 
 /**  O nome da matéria que voltaria já é de outra. */
-"NomeDeMateriaRepetido" | "PerfilMudou";
+"NomeDeMateriaRepetido" | "PerfilMudou" | 
+/**  O nome ou as datas do plano mudaram depois. */
+"PlanoMudou" | 
+/**  Os blocos, os dias ou o tempo livre mudaram depois; ou o bloco da linha não existe mais no dia. */
+"BlocosMudaram" | 
+/**  Os blocos que a linha gravou já estão valendo. */
+"JaValendo";
 
 /**
  *  O número da linha do bloco na grade: não muda quando ele troca de lugar no dia. Não é a posição
@@ -1396,6 +1682,14 @@ export type MudancaNaSemana = ({ Troca: {
 	tipo: TipoDia,
 } }) & { Troca?: never };
 
+export type MudancaNoPlano = ({ Nome: string }) & { Datas?: never } | 
+/**  As três datas como a pessoa as deixou; a que não mudou vai igual (na reta final, `Junto`). */
+({ Datas: {
+	inicio: string,
+	limite: string,
+	reta_final: Reta,
+} }) & { Nome?: never };
+
 export type OQueSai = {
 	/**  Os que ainda têm parte a fazer. */
 	assuntos: number,
@@ -1442,6 +1736,33 @@ export type OpcaoDeAlcance_Serialize = {
 	 */
 	evento: EventoRelevante,
 	efeitos: Efeito_Serialize[],
+};
+
+/**  O cartão como a pessoa o deixou, com todos os blocos, em qualquer ordem. */
+export type PedidoDeHorarios = PedidoDeHorarios_Serialize | PedidoDeHorarios_Deserialize;
+
+/**  O cartão como a pessoa o deixou, com todos os blocos, em qualquer ordem. */
+export type PedidoDeHorarios_Deserialize = {
+	blocos: BlocoPedido_Deserialize[],
+	dias_ativos: number[],
+	tempo_livre_minutos_semana: number,
+	/**
+	 *  Só conta se algum bloco foi criado, tirado ou mudou de horário: os dias e o tempo livre
+	 *  mudam sempre de amanhã em diante.
+	 */
+	desde: ValeDesde,
+};
+
+/**  O cartão como a pessoa o deixou, com todos os blocos, em qualquer ordem. */
+export type PedidoDeHorarios_Serialize = {
+	blocos: BlocoPedido_Serialize[],
+	dias_ativos: number[],
+	tempo_livre_minutos_semana: number,
+	/**
+	 *  Só conta se algum bloco foi criado, tirado ou mudou de horário: os dias e o tempo livre
+	 *  mudam sempre de amanhã em diante.
+	 */
+	desde: ValeDesde,
 };
 
 /**  Quem estuda: o nome e, se a pessoa quiser, o aniversário (`docs/sistema/modelo-de-dados.md`). */
@@ -1519,6 +1840,27 @@ export type Previa_Serialize = {
 	semanas_da_reta_final: number | null,
 };
 
+/**  A tarefa aberta que sai do bloco em que o Hoje a mostrava. */
+export type Pulo = Pulo_Serialize | Pulo_Deserialize;
+
+/**  A tarefa aberta que sai do bloco em que o Hoje a mostrava. */
+export type Pulo_Deserialize = {
+	/**  O nome do assunto. */
+	nome: string,
+	de: string,
+	/**  `None` se não há outro bloco hoje: ela aparece no "Ficou de ontem" de amanhã. */
+	para?: string | null,
+};
+
+/**  A tarefa aberta que sai do bloco em que o Hoje a mostrava. */
+export type Pulo_Serialize = {
+	/**  O nome do assunto. */
+	nome: string,
+	de: string,
+	/**  `None` se não há outro bloco hoje: ela aparece no "Ficou de ontem" de amanhã. */
+	para: string | null,
+};
+
 /**
  *  Tudo o que a pessoa respondeu no assistente, e o passo em que parou.
  * 
@@ -1572,6 +1914,11 @@ export type Rascunho_Serialize = {
 	dias_ativos: number[],
 	tempo_livre_minutos_semana: number,
 };
+
+/**  Para onde vai a reta final. */
+export type Reta = 
+/**  À mesma distância da data limite; a que já começou, ou a que não existe, fica como está. */
+"Junto" | "Sem" | { Em: string };
 
 /**  Quando começa a reta final (fase de só simulados). */
 export type RetaFinal = 
@@ -1627,11 +1974,6 @@ export type Semana_Deserialize = {
 	anterior: boolean,
 	/**  A semana seguinte ainda tem dias dentro do plano. */
 	seguinte: boolean,
-	/**
-	 *  Os blocos (nome e horário) da segunda-feira, em ordem de bloco: a tela tira do início o selo
-	 *  do bloco. Na semana em que a rotina muda, um dia pode ter outros.
-	 */
-	blocos: Bloco[],
 	/**  As matérias ativas do plano, na ordem do id: o menu da célula oferece qualquer uma (D6). */
 	materias: MateriaDaSemana[],
 	/**
@@ -1654,11 +1996,6 @@ export type Semana_Serialize = {
 	anterior: boolean,
 	/**  A semana seguinte ainda tem dias dentro do plano. */
 	seguinte: boolean,
-	/**
-	 *  Os blocos (nome e horário) da segunda-feira, em ordem de bloco: a tela tira do início o selo
-	 *  do bloco. Na semana em que a rotina muda, um dia pode ter outros.
-	 */
-	blocos: Bloco[],
 	/**  As matérias ativas do plano, na ordem do id: o menu da célula oferece qualquer uma (D6). */
 	materias: MateriaDaSemana[],
 	/**
@@ -1835,6 +2172,15 @@ export type UsoDoTempoLivre = {
 	total: number,
 	/**  Alguma escolha `TempoLivre` não coube em bloco nenhum (a regra do `resolver`). */
 	passa: boolean,
+};
+
+/**  Quando os blocos novos começam a valer, com o plano já começado. */
+export type ValeDesde = "Hoje" | "Amanha";
+
+/**  As tarefas presas a um bloco que saiu: voltam para a fila. */
+export type Voltam = {
+	bloco: string,
+	quantas: number,
 };
 
 /* Tauri Specta runtime */

@@ -18,7 +18,7 @@ export const materiaCriada = (nome: string) => `${nome} criada. Escolha um bloco
 export const nomeDoDia = (dia: number) => tituloDoDia(`2024-01-0${dia}`).split(',')[0];
 
 /** "ter 29 dez", com o ano quando não é o de hoje. */
-const diaComData = (iso: string, hoje: string) => `${tituloDoDia(iso).slice(0, 3).toLowerCase()} ${data(iso, hoje)}`;
+export const diaComData = (iso: string, hoje: string) => `${tituloDoDia(iso).slice(0, 3).toLowerCase()} ${data(iso, hoje)}`;
 
 export const valeDesde = (desde: string, hoje: string) => `Vale toda semana, a partir de ${diaComData(desde, hoje)}.`;
 

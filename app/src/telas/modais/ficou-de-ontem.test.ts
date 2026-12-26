@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Aberta, Efeito_Serialize } from '../../bindings';
-import { destinoDe, ehRecusa, escolhaDoPadrao, fraseDaRecusa, fraseDoEfeito, linhaDoLimite, linhaFilaAnda, linhaTempoLivre, linhaUsoDoTempoLivre, resolver, tituloDoEfeito, todasFilaAnda } from './ficou-de-ontem';
+import { destinoDe, ehRecusa, escolhaDoPadrao, fraseDaRecusa, fraseDoEfeito, linhaDoLimite, linhaFilaAnda, linhaTempoLivre, linhaUsoDoTempoLivre, mudarEscolha, resolver, tituloDoEfeito, todasFilaAnda } from './ficou-de-ontem';
 
 const aberta = (assunto: number, materia = 'Matemática', padrao: Aberta['padrao'] = 'TempoLivre'): Aberta => ({
   tarefa: { dia: '2027-01-11', bloco: 0, assunto, parte: 1 },
@@ -48,6 +48,43 @@ describe('escolhas', () => {
     expect(destinoDe(escolhaDoPadrao('FilaAnda'))).toBe('FilaAnda');
     expect(destinoDe(escolhaDoPadrao({ Dia: { dia: '2027-01-14', bloco: 1 } }))).toEqual({ Dia: { dia: '2027-01-14', bloco: 1 } });
     expect(destinoDe({ tipo: 'Dia', bloco: 0 })).toBeUndefined(); // dia ainda sem data
+  });
+});
+
+describe('mudarEscolha: os blocos são os do dia', () => {
+  const blocos = [
+    { desde: '2027-01-12', nomes: ['Manhã', 'Tarde', 'Noite'] },
+    { desde: '2027-01-13', nomes: ['Manhã', 'Noite'] },
+  ];
+  const na = (dia: string | undefined, bloco: number) => ({ tipo: 'Dia' as const, dia, bloco });
+
+  it('trocar de dia mantém o bloco pelo nome, também se ele mudou de posição', () => {
+    expect(mudarEscolha(blocos, na('2027-01-12', 2), { dia: '2027-01-14' })).toEqual(na('2027-01-14', 1));
+    expect(mudarEscolha(blocos, na(undefined, 2), { dia: '2027-01-14' })).toEqual(na('2027-01-14', 1));
+    expect(mudarEscolha(blocos, na('2027-01-14', 1), { dia: '2027-01-12' })).toEqual(na('2027-01-12', 2));
+  });
+
+  it('o bloco que não existe no dia novo é limpo, e a escolha fica incompleta', () => {
+    const e = mudarEscolha(blocos, na('2027-01-12', 1), { dia: '2027-01-13' });
+    expect(e.bloco).toBeUndefined();
+    expect(destinoDe(e)).toBeUndefined();
+    // e continua limpo na próxima troca de dia, até a pessoa escolher
+    expect(mudarEscolha(blocos, e, { dia: '2027-01-12' }).bloco).toBeUndefined();
+    expect(mudarEscolha(blocos, e, { bloco: 0 }).bloco).toBe(0);
+  });
+
+  it('com dois blocos de mesmo nome não dá para saber qual é, e a marca sai', () => {
+    const iguais = [
+      { desde: '2027-01-12', nomes: ['Estudo', 'Estudo'] },
+      { desde: '2027-01-13', nomes: ['Estudo', 'Noite'] },
+    ];
+    expect(mudarEscolha(iguais, na('2027-01-12', 1), { dia: '2027-01-13' }).bloco).toBeUndefined();
+    expect(mudarEscolha(iguais, na('2027-01-13', 0), { dia: '2027-01-12' }).bloco).toBeUndefined();
+  });
+
+  it('entre dias da mesma rotina, e ao escolher outra coisa, o bloco fica', () => {
+    expect(mudarEscolha(blocos, na('2027-01-13', 1), { dia: '2027-01-20' })).toEqual(na('2027-01-20', 1));
+    expect(mudarEscolha(blocos, na('2027-01-12', 1), { tipo: 'FilaAnda' })).toEqual({ tipo: 'FilaAnda', dia: '2027-01-12', bloco: 1 });
   });
 });
 

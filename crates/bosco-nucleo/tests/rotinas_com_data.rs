@@ -498,3 +498,97 @@ fn trocar_dias_de_rotinas_diferentes() -> R {
     assert_eq!(materias(&q, QUI, 1)?, materias(&p, QUA, 0)?);
     Ok(())
 }
+
+/// O nome e o horário de cada bloco que a Semana mostra em cada dia, um por célula.
+fn blocos_da_semana(p: &Plano, agora: Date) -> Vec<Vec<(String, Time, Time)>> {
+    let dias = semana(p, SEG, agora.at(5, 0, 0, 0)).dias;
+    dias.iter()
+        .map(|d| {
+            assert_eq!(d.blocos.len(), d.celulas.len(), "{}", d.dia);
+            let blocos = d.blocos.iter();
+            blocos.map(|b| (b.nome.clone(), b.inicio, b.fim)).collect()
+        })
+        .collect()
+}
+
+#[test]
+fn a_semana_traz_os_blocos_de_cada_dia() -> R {
+    let p = com_rotina(&plano()?, QUI, vec![manha(), noite()])?;
+    let nomes: Vec<Vec<String>> = blocos_da_semana(&p, SEG)
+        .into_iter()
+        .map(|d| d.into_iter().map(|b| b.0).collect())
+        .collect();
+    let antes = vec!["Manhã", "Tarde", "Noite"];
+    let depois = vec!["Manhã", "Noite"];
+    assert_eq!(
+        nomes,
+        [
+            &antes[..],
+            &antes,
+            &antes,
+            &depois,
+            &depois,
+            &depois,
+            &depois
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_celula_grava_na_linha_do_bloco_mostrado() -> R {
+    // sem a Tarde, a segunda célula de quinta é a Noite, a linha 2 da grade
+    let p = com_rotina(&plano()?, QUI, vec![manha(), noite()])?;
+    let troca = MudancaNaSemana::Troca {
+        troca: Troca::Celula {
+            dia: QUI,
+            bloco: 1,
+            conteudo: QUIMICA,
+        },
+        alcance: Alcance::SoEstaSemana,
+    };
+    let (ops, _) = mudar(&p, &troca, SEG.at(5, 0, 0, 0))?;
+    assert_eq!(linhas_postas(&ops), [Linha(2)]);
+    Ok(())
+}
+
+#[test]
+fn a_celula_diz_onde_o_bloco_esta_na_grade_da_configuracao() -> R {
+    // a grade da Configuração já é a de quinta, sem a Tarde: a Noite de segunda é a segunda linha dela
+    let p = com_rotina(&plano()?, QUI, vec![manha(), noite()])?;
+    let na_grade = |dia| -> Result<Vec<Option<u8>>, Box<dyn Error>> {
+        Ok(celulas(&p, dia)?.iter().map(|c| c.na_grade).collect())
+    };
+    assert_eq!(na_grade(SEG)?, [Some(0), None, Some(1)]);
+    assert_eq!(na_grade(QUI)?, [Some(0), Some(1)]);
+    Ok(())
+}
+
+#[test]
+fn feito_no_bloco_tirado_fica_no_dia() -> R {
+    let mut antes = plano()?;
+    let na_tarde = celulas(&antes, SEG)?[1].tarefas[0].tarefa;
+    antes.feitas = vec![na_tarde.into()];
+    let p = com_rotina(&antes, QUI, vec![manha(), noite()])?;
+    let dia = semana(&p, SEG, SEX.at(5, 0, 0, 0)).dias.remove(0);
+    let tarde = tarde().bloco;
+    assert_eq!(dia.blocos[1], tarde);
+    let feitas: Vec<Tarefa> = dia.celulas[1].tarefas.iter().map(|t| t.tarefa).collect();
+    assert_eq!(feitas, [na_tarde]);
+    Ok(())
+}
+
+#[test]
+fn ficou_de_ontem_traz_os_blocos_de_hoje_em_diante() -> R {
+    let p = com_rotina(&plano()?, QUI, vec![manha(), noite()])?;
+    let desde = |agora: Date| {
+        let f = ontem::ficou_de_ontem(&p, agora.at(5, 0, 0, 0)).ok_or("nada aberto")?;
+        let blocos = f.blocos.into_iter();
+        Ok::<Vec<_>, Box<dyn Error>>(blocos.map(|b| (b.desde, b.nomes.join(" "))).collect())
+    };
+    let (tres, dois) = ("Manhã Tarde Noite".to_owned(), "Manhã Noite".to_owned());
+    assert_eq!(desde(QUA)?, [(QUA, tres), (QUI, dois.clone())]);
+    // a rotina que já vale é a de hoje
+    assert_eq!(desde(SEX)?, [(SEX, dois)]);
+    Ok(())
+}

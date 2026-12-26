@@ -27,7 +27,8 @@ type Props = {
   aoEscolher: (conteudo: Conteudo) => void;
   /** "+" (matéria) e "+ atividade fixa": na Semana, levam à Configuração. */
   aoNovaMateria: () => void;
-  aoNovaAtividade: () => void;
+  /** Sem ela, o bloco não está mais na Grade da Configuração. */
+  aoNovaAtividade?: () => void;
   /** Os cartões da célula; sem eles (`null`), o alvo do bloco vazio. */
   children: ReactNode;
   /** A Grade semanal da Configuração, que vale toda semana: o que muda do menu da Semana. */
@@ -99,10 +100,12 @@ export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto,
             </div>
             <div className={c.menuLista}>
               {atividades.map((f) => item(TimerIcon, f, 'atividade fixa', { AtividadeFixa: f }))}
-              <button type="button" className={`${c.menuItem} foco`} onClick={aoNovaAtividade}>
-                <PlusIcon size={16} />
-                <span className={c.menuItemNome}>+ atividade fixa</span>
-              </button>
+              {aoNovaAtividade && (
+                <button type="button" className={`${c.menuItem} foco`} onClick={aoNovaAtividade}>
+                  <PlusIcon size={16} />
+                  <span className={c.menuItemNome}>+ atividade fixa</span>
+                </button>
+              )}
               {item(ArrowsClockwiseIcon, 'Revisão', 'bloco livre com sugestões', 'Revisao')}
               {item(ExamIcon, 'Simulado', 'só este bloco', 'Simulado')}
               {item(CalendarXIcon, 'Livre', 'sem nada neste bloco', 'Livre')}

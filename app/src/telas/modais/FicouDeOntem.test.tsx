@@ -43,8 +43,11 @@ const aberta = (assunto: number, nome: string, materia: string, minutos: number)
   padrao: 'TempoLivre',
   tempo_livre: ['2027-01-16', 1],
 });
-const um: FicouDeOntem_Serialize = { dia: '2027-01-11', tarefas: [aberta(1, 'Razão e proporção — 15 questões', 'Matemática', 70)], tempo_livre: ['2027-01-16', 1], blocos: ['Manhã', 'Tarde', 'Noite'], blocos_acabados: [], limite: '2027-08-08' };
-const tres: FicouDeOntem_Serialize = { dia: '2027-01-11', tarefas: [um.tarefas[0], aberta(2, 'Escalas termométricas', 'Física', 60), aberta(3, 'Citoplasma 1 e 2', 'Biologia', 90)], tempo_livre: ['2027-01-16', 1], blocos: ['Manhã', 'Tarde', 'Noite'], blocos_acabados: [], limite: '2027-08-08' };
+const desdeHoje = [{ desde: '2027-01-12', nomes: ['Manhã', 'Tarde', 'Noite'] }];
+// a rotina muda amanhã: sai a Tarde e entra a Madrugada
+const mudaAmanha = [...desdeHoje, { desde: '2027-01-13', nomes: ['Madrugada', 'Manhã', 'Noite'] }];
+const um: FicouDeOntem_Serialize = { dia: '2027-01-11', tarefas: [aberta(1, 'Razão e proporção — 15 questões', 'Matemática', 70)], tempo_livre: ['2027-01-16', 1], blocos: desdeHoje, blocos_acabados: [], limite: '2027-08-08' };
+const tres: FicouDeOntem_Serialize = { dia: '2027-01-11', tarefas: [um.tarefas[0], aberta(2, 'Escalas termométricas', 'Física', 60), aberta(3, 'Citoplasma 1 e 2', 'Biologia', 90)], tempo_livre: ['2027-01-16', 1], blocos: desdeHoje, blocos_acabados: [], limite: '2027-08-08' };
 const efeito = (nome: string, dias: number, termina: string | null = null, passa_do_limite = false): Efeito_Serialize => ({ materia: 1, nome, dias, blocos: 0, termina, passa_do_limite, passa_do_evento: termina === null, apertada: false, perde: dias > 0 });
 const livre: Escolha = { tipo: 'TempoLivre', bloco: 0 };
 
@@ -186,6 +189,23 @@ describe('JanelaFicouDeOntem', () => {
   it('uma tarefa: "No próximo tempo livre" diz o bloco que o núcleo deu a ela', () => {
     const dados = { ...um, tarefas: [{ ...um.tarefas[0], tempo_livre: ['2027-01-16', 2] as [string, number] }] };
     expect(desc(radios(JanelaFicouDeOntem({ ...base, dados }))[0])).toBe('Sábado 16, noite: o tempo livre da semana. A fila de Matemática não muda.');
+  });
+
+  it('com a rotina mudando amanhã, "Num dia que eu escolher" mostra os blocos do dia: os de hoje para hoje, os novos para depois', () => {
+    const botoesDoBloco = (dia: string | undefined) => {
+      const arvore = JanelaFicouDeOntem({ ...base, dados: { ...um, blocos: mudaAmanha }, hoje: '2027-01-12', escolhas: [{ tipo: 'Dia', dia, bloco: 0 }] });
+      const [grupo] = achar(arvore, (e) => e.props['aria-label'] === 'Bloco');
+      return achar(grupo, (e) => typeof e.props.onClick === 'function').map(texto);
+    };
+    expect(botoesDoBloco(undefined)).toEqual(['Manhã', 'Tarde', 'Noite']);
+    expect(botoesDoBloco('2027-01-12')).toEqual(['Manhã', 'Tarde', 'Noite']);
+    expect(botoesDoBloco('2027-01-13')).toEqual(['Madrugada', 'Manhã', 'Noite']);
+    expect(botoesDoBloco('2027-01-20')).toEqual(['Madrugada', 'Manhã', 'Noite']);
+  });
+
+  it('com a rotina mudando amanhã, "No próximo tempo livre" diz o nome do bloco daquele dia', () => {
+    const dados = { ...um, blocos: mudaAmanha };
+    expect(desc(radios(JanelaFicouDeOntem({ ...base, dados }))[0])).toBe('Sábado 16, manhã: o tempo livre da semana. A fila de Matemática não muda.');
   });
 
   it('enquanto o núcleo recalcula, o aviso Info guarda a altura do anterior sem mostrá-lo', () => {

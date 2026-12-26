@@ -1,15 +1,31 @@
 // O "Ficou de ontem": só apresentação. Os números (dias, data em que a matéria termina, o tempo
 // livre) vêm do núcleo; aqui eles viram frase e a escolha da pessoa vira o destino do comando.
-import type { Aberta, commands, Destino, Efeito_Serialize, UsoDoTempoLivre } from '../../bindings';
+import type { Aberta, BlocosDesde, commands, Destino, Efeito_Serialize, UsoDoTempoLivre } from '../../bindings';
 import { duracao } from '../hoje-do-banco';
 import { rotuloCurto, tituloDoDia } from '../assistente/formato-data';
 
-/** O que a pessoa marcou para uma tarefa; `dia` fica vazio até a data ser digitada. */
-export type Escolha = { tipo: 'TempoLivre' | 'Dia' | 'FilaAnda'; dia?: string; bloco: number };
+/** O que a pessoa marcou para uma tarefa; `dia` fica vazio até a data ser digitada, e `bloco`, depois de uma troca
+ *  para um dia sem o bloco marcado. */
+export type Escolha = { tipo: 'TempoLivre' | 'Dia' | 'FilaAnda'; dia?: string; bloco?: number };
 
 export const escolhaDoPadrao = (d: Destino): Escolha => (typeof d === 'string' ? { tipo: d, bloco: 0 } : { tipo: 'Dia', dia: d.Dia.dia, bloco: d.Dia.bloco });
 
-export const destinoDe = (e: Escolha): Destino | undefined => (e.tipo !== 'Dia' ? e.tipo : e.dia === undefined ? undefined : { Dia: { dia: e.dia, bloco: e.bloco } });
+export const destinoDe = (e: Escolha): Destino | undefined => (e.tipo !== 'Dia' ? e.tipo : e.dia === undefined || e.bloco === undefined ? undefined : { Dia: { dia: e.dia, bloco: e.bloco } });
+
+/** Os nomes dos blocos que valem em `dia`; sem dia (ou antes de hoje), os de hoje. */
+export const nomesEm = (blocos: BlocosDesde[], dia = '') => blocos.reduce((nomes, b) => (b.desde <= dia ? b.nomes : nomes), blocos[0]?.nomes ?? []);
+
+/** A escolha com a mudança. Num dia com outros blocos, o marcado segue o nome dele; se não existe lá, ou se há dois
+ *  com o nome, é limpo. */
+export function mudarEscolha(blocos: BlocosDesde[], antes: Escolha, parcial: Partial<Escolha>): Escolha {
+  const e = { ...antes, ...parcial };
+  if (parcial.dia === undefined || antes.bloco === undefined) return e;
+  const [de, para] = [nomesEm(blocos, antes.dia), nomesEm(blocos, e.dia)];
+  if (de === para) return e;
+  const nome = de[antes.bloco];
+  const unico = [de, para].every((nomes) => nomes.filter((x) => x === nome).length === 1);
+  return { ...e, bloco: unico ? para.indexOf(nome) : undefined };
+}
 
 export const todasFilaAnda = (tarefas: Aberta[]): Escolha[] => tarefas.map(() => ({ tipo: 'FilaAnda', bloco: 0 }));
 
@@ -22,7 +38,7 @@ export function paraComando(tarefas: Aberta[], escolhas: Escolha[]): [Aberta['ta
 /** Grava as escolhas (um lote só, com `dia_resolvido`); falha se alguma não tem data. */
 export async function resolver(c: Pick<typeof commands, 'resolverFicouDeOntem'>, tarefas: Aberta[], escolhas: Escolha[], agora: string): Promise<void> {
   const lote = paraComando(tarefas, escolhas);
-  if (!lote) throw new Error('Falta a data de uma tarefa.');
+  if (!lote) throw new Error('Falta o dia ou o bloco de uma tarefa.');
   await c.resolverFicouDeOntem(lote, agora);
 }
 
@@ -63,7 +79,7 @@ export const tituloDoAviso = (efeitos: Efeito_Serialize[] | undefined, recusa: s
 export const linhaDoLimite = (e: Efeito_Serialize, limite: string, hoje?: string) =>
   e.passa_do_limite && e.termina ? `${e.nome} passa da data limite: termina ${rotuloCurto(e.termina, hoje)}, a data limite é ${rotuloCurto(limite, hoje)}.` : undefined;
 
-export const nomeDoBloco = (blocos: string[], n: number) => blocos[n] ?? '';
+export const nomeDoBloco = (blocos: string[], n: number | undefined) => (n === undefined ? '' : (blocos[n] ?? ''));
 
 /** "Sábado 16", a partir de AAAA-MM-DD. */
 export function diaCurto(iso: string): string {

@@ -258,6 +258,15 @@ pub enum Erro {
     PlanoTerminou(Date),
     /// Aniversário com dia ou mês que não existe.
     AniversarioInvalido,
+    /// Nome do plano vazio ou com mais de 40 caracteres.
+    NomeDoPlanoInvalido,
+    /// Mudar o início de um plano que já começou.
+    PlanoJaComecou,
+    /// A reta final, que vai junto com a data limite, cairia hoje ou antes, ou no início do plano.
+    SemTempoAntesDaRetaFinal,
+    /// A data escolhida para a reta final não é de amanhã até a véspera da data limite, depois do
+    /// início.
+    RetaFinalInvalida,
     /// A data limite é o dia do início ou antes dele.
     LimiteAntesDoInicio,
     /// O assistente não tem data limite.
@@ -342,6 +351,15 @@ impl fmt::Display for Erro {
             Erro::HojeNaoDa(HojeNaoDa::SemBloco) => write!(f, "hoje ficaria sem nenhum bloco"),
             Erro::PlanoTerminou(d) => write!(f, "o plano terminou em {d}"),
             Erro::AniversarioInvalido => write!(f, "o aniversário precisa ser um dia que existe"),
+            Erro::NomeDoPlanoInvalido => {
+                write!(f, "o nome do plano precisa ter de 1 a 40 caracteres")
+            }
+            Erro::PlanoJaComecou => write!(f, "o plano já começou"),
+            Erro::SemTempoAntesDaRetaFinal => write!(f, "não sobra tempo antes da reta final"),
+            Erro::RetaFinalInvalida => write!(
+                f,
+                "a reta final precisa começar de amanhã até a véspera da data limite, depois do início"
+            ),
             Erro::LimiteAntesDoInicio => {
                 write!(f, "a data limite precisa ser depois do início do plano")
             }
@@ -404,6 +422,10 @@ impl Erro {
             Erro::HojeNaoDa(_) => "hoje_nao_da",
             Erro::PlanoTerminou(_) => "plano_terminou",
             Erro::AniversarioInvalido => "aniversario_invalido",
+            Erro::NomeDoPlanoInvalido => "nome_do_plano_invalido",
+            Erro::PlanoJaComecou => "plano_ja_comecou",
+            Erro::SemTempoAntesDaRetaFinal => "sem_tempo_antes_da_reta_final",
+            Erro::RetaFinalInvalida => "reta_final_invalida",
             Erro::LimiteAntesDoInicio => "limite_antes_do_inicio",
             Erro::SemDataLimite => "sem_data_limite",
             Erro::SemMateria => "sem_materia",
@@ -419,6 +441,10 @@ impl Erro {
         match self {
             // sem texto da pessoa: só o tipo
             Erro::Json(_)
+            | Erro::NomeDoPlanoInvalido
+            | Erro::PlanoJaComecou
+            | Erro::SemTempoAntesDaRetaFinal
+            | Erro::RetaFinalInvalida
             | Erro::AssuntoSemBlocos(_)
             | Erro::NomeDeMateriaInvalido(_)
             | Erro::NomeDeMateriaRepetido(_)

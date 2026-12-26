@@ -22,16 +22,23 @@
 // tela relê tudo a cada 500 ms.
 // Com o menu aberto: `window.__iaCelula(dia, bloco, conteudo, quieta)` a IA muda a célula; `window.__iaFecha(dia,
 // bloco)` a célula deixa de abrir (ou volta); `window.__iaApaga(id)` a IA apaga a matéria.
+// Nos blocos e dias: `?recusa`, `?falha-gravar`, `?lento-efeito` e `?lento-gravar` valem também; `?hoje-nao-da=feito|vazio`
+// apaga o "Hoje" (`window.__hojeNaoDa()` faz o mesmo com a tela aberta); `?terminou` o plano já acabou;
+// `window.__iaBlocos()`: a IA troca o nome do primeiro bloco.
+// No cartão Plano: `?inicio=`, `?limite=` e `?reta-em=` (AAAA-MM-DD, ou `sem`) são as datas gravadas;
+// `?efeito-tudo`: o efeito traz fase, tarefas, dias e troca que saem; `?recusa` recusa o efeito e a gravação,
+// `?falha-gravar` só o `mudar_plano`, e `?lento-gravar` o atrasa. `window.__iaPlano(dados)`: a IA muda o plano.
 // `?janela`: há uma janela do Tauri, e `window.__fechar()` é o sistema pedindo para fechá-la (Alt+F4).
 import { emit } from '@tauri-apps/api/event';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 
-import type { Acao_Serialize, Configuracao_Serialize, Conteudo, EfeitoNaRotina_Serialize, Hoje_Serialize, LinhaDaFila, LinhaDoHistorico_Serialize, Lugar, MateriaDaRotina_Serialize, MateriaId, MudancaNaFila_Serialize, MudancaNaRotina_Serialize, Rotina_Serialize } from './bindings';
+import type { Acao_Serialize, Configuracao_Serialize, Conteudo, DadosDoPlano_Serialize, EfeitoNaRotina_Serialize, EfeitoNoPlano_Serialize, EfeitoNosHorarios_Serialize, MudancaNoPlano, Hoje_Serialize, Horarios_Serialize, PedidoDeHorarios_Serialize, LinhaDaFila, LinhaDoHistorico_Serialize, Lugar, MateriaDaRotina_Serialize, MateriaId, MudancaNaFila_Serialize, MudancaNaRotina_Serialize, Rotina_Serialize } from './bindings';
+import { diasEntre } from './telas/assistente/formato-data';
 import { configuracaoExemplo } from './telas/configuracao-exemplo';
 import { semanaExemplo } from './telas/semana-exemplo';
 
 type Chamada = { cmd: string; args: Record<string, unknown> };
-const janela = window as unknown as { __iaCelula: (dia: number, bloco: number, conteudo: Conteudo, quieta?: boolean) => void; __iaFecha: (dia: number, bloco: number) => void; __iaApaga: (id: number) => void; __chamadas: Chamada[]; __ia: (quieta?: boolean) => void; __iaEdita: () => void; __iaTira: () => void; __iaParte: () => void; __iaMateria: () => void; __iaRenomeia: () => void; __iaPerfil: (nome: string) => void; __falhar: (cmd: string, sim: boolean) => void; __fechar: () => Promise<void> };
+const janela = window as unknown as { __hojeNaoDa: () => void; __iaBlocos: () => void; __iaPlano: (dados: Partial<{ nome: string; limite: string }>) => void; __iaCelula: (dia: number, bloco: number, conteudo: Conteudo, quieta?: boolean) => void; __iaFecha: (dia: number, bloco: number) => void; __iaApaga: (id: number) => void; __chamadas: Chamada[]; __ia: (quieta?: boolean) => void; __iaEdita: () => void; __iaTira: () => void; __iaParte: () => void; __iaMateria: () => void; __iaRenomeia: () => void; __iaPerfil: (nome: string) => void; __falhar: (cmd: string, sim: boolean) => void; __fechar: () => Promise<void> };
 janela.__chamadas = [];
 const falhando = new Set<string>();
 janela.__falhar = (cmd, sim) => void (sim ? falhando.add(cmd) : falhando.delete(cmd));
@@ -108,9 +115,11 @@ function rotina(): Rotina_Serialize {
     vazio: { ...base, termina: null, dias: 0 },
     limite: { ...base, evento: 'DataLimite', ultimo_dia: '2027-11-07', dias: -87 },
   };
-  const celulas = grade.map((c) => ({ ...c, de_estudo: c.dia !== 7, abre: c.dia !== 7 && !consulta.has('reta') && !(consulta.has('sem-data') && c.dia === 6 && c.bloco === 2) && !fechadas.has(`${c.dia}:${c.bloco}`) }));
+  // a célula do bloco é a da linha dele; a do bloco novo nasce livre
+  const porBloco = [1, 2, 3, 4, 5, 6, 7].flatMap((dia) => horarios.blocos.map((b, bloco) => ({ dia, bloco, conteudo: grade.find((c) => c.dia === dia && c.bloco === b.linha)?.conteudo ?? ('Livre' as Conteudo) })));
+  const celulas = porBloco.map((c) => ({ ...c, de_estudo: c.dia !== 7, abre: c.dia !== 7 && !consulta.has('reta') && !(consulta.has('sem-data') && c.dia === 6 && c.bloco === 2) && !fechadas.has(`${c.dia}:${c.bloco}`) }));
   const atividades = [...new Set(grade.flatMap((c) => (typeof c.conteudo === 'object' && c.conteudo.AtividadeFixa !== undefined ? [c.conteudo.AtividadeFixa] : [])))];
-  return { perfil, blocos: ['Manhã', 'Tarde', 'Noite'], celulas, materias, atividades, fim: fins[fim ?? ''] ?? base, nada_abre: consulta.has('reta') };
+  return { perfil, blocos: horarios.blocos.map((b) => b.bloco.nome), celulas, materias, atividades, fim: fins[fim ?? ''] ?? base, nada_abre: consulta.has('reta') };
 }
 const naFila = (materia: number, nome: string, antes: string, termina: string) => ({ materia, nome, antes, termina, vazia: false, evento: 'RetaFinal' as const, vermelho: false });
 // como o núcleo: o que as células já têm é `lote_vazio`
@@ -310,7 +319,117 @@ function mudarFila(m: MudancaNaFila_Serialize) {
   return [];
 }
 
+// os blocos e dias (Plano 7, tarefa 8): como o núcleo, só o bastante para os testes
+const blocoDoFalso = (linha: number, nome: string, inicio: string, fim: string) => ({ linha, bloco: { nome, inicio: `${inicio}:00`, fim: `${fim}:00` } });
+let horarios: Horarios_Serialize = {
+  blocos: [blocoDoFalso(0, 'Manhã', '06:00', '10:50'), blocoDoFalso(1, 'Tarde', '14:00', '18:00'), blocoDoFalso(2, 'Noite', '19:00', '21:00')],
+  dias_ativos: [1, 2, 3, 4, 5, 6],
+  tempo_livre_minutos_semana: 240,
+  terminou: consulta.has('terminou') ? '2027-11-07' : null,
+};
+let hojeNaoDa: EfeitoNosHorarios_Serialize['hoje_nao_da'] = consulta.get('hoje-nao-da') === 'feito' ? { ComFeito: 'Noite' } : consulta.get('hoje-nao-da') === 'vazio' ? 'SemBloco' : null;
+const maisDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const emOrdem = (p: PedidoDeHorarios_Serialize) => p.blocos.toSorted((a, b) => a.bloco.inicio.localeCompare(b.bloco.inicio));
+function efeitoNosHorarios(p: PedidoDeHorarios_Serialize, agora: string): EfeitoNosHorarios_Serialize {
+  const blocos = emOrdem(p);
+  if (blocos.length === 0) throw 'sem_bloco';
+  if (blocos.some((b) => b.bloco.fim <= b.bloco.inicio)) throw 'bloco_invalido';
+  if (blocos.some((b, i) => i > 0 && b.bloco.inicio < blocos[i - 1].bloco.fim)) throw 'blocos_sobrepostos';
+  if (p.dias_ativos.length === 0) throw 'sem_dia';
+  const horas = (x: typeof blocos) => JSON.stringify(x.map((b) => [b.linha, b.bloco.inicio, b.bloco.fim]));
+  const mudouBlocos = horas(blocos) !== horas(horarios.blocos);
+  const mudouTempo = p.tempo_livre_minutos_semana !== horarios.tempo_livre_minutos_semana;
+  const soNomes = !mudouBlocos && !mudouTempo && JSON.stringify(p.dias_ativos) === JSON.stringify(horarios.dias_ativos);
+  if (soNomes && JSON.stringify(blocos) === JSON.stringify(horarios.blocos)) throw 'lote_vazio';
+  const comHoje = mudouBlocos && p.desde === 'Hoje';
+  if (comHoje && hojeNaoDa) throw 'hoje_nao_da';
+  const dia = agora.slice(0, 10);
+  const sairam = horarios.blocos.filter((a) => !blocos.some((b) => b.linha === a.linha));
+  return {
+    desde: soNomes ? null : maisDias(dia, comHoje ? 0 : 1),
+    pergunta: mudouBlocos,
+    hoje_nao_da: hojeNaoDa,
+    efeitos: soNomes ? [] : [naFila(1, 'Matemática', '2027-08-12', '2027-08-26')],
+    termina_antes: '2027-08-12',
+    termina: '2027-08-12',
+    pulam: comHoje && sairam.some((b) => b.bloco.nome === 'Tarde') ? [{ nome: 'Cálculo mental', de: 'Tarde', para: 'Noite' }] : [],
+    voltam: sairam.map((b) => ({ bloco: b.bloco.nome, quantas: 2 })),
+    // a segunda que vem
+    tempo_livre_desde: mudouTempo ? maisDias(dia, 7 - ((new Date(`${dia}T00:00:00Z`).getUTCDay() + 6) % 7)) : null,
+    sem_materia: p.blocos.filter((b) => b.linha === null).map((b) => b.bloco.nome),
+  };
+}
+function mudarHorarios(p: PedidoDeHorarios_Serialize) {
+  const antes = horarios;
+  let livre = Math.max(...antes.blocos.map((b) => b.linha ?? 0)) + 1;
+  horarios = { ...antes, blocos: emOrdem(p).map((b) => ({ ...b, linha: b.linha ?? livre++ })), dias_ativos: p.dias_ativos, tempo_livre_minutos_semana: p.tempo_livre_minutos_semana };
+  gravarLote('Outra', 'Pessoa', daQuimica, undefined, () => (horarios = antes));
+}
+janela.__hojeNaoDa = () => {
+  hojeNaoDa = { ComFeito: 'Noite' };
+  versao++;
+};
+janela.__iaBlocos = () => {
+  horarios = { ...horarios, blocos: horarios.blocos.map((b, i) => (i === 0 ? { ...b, bloco: { ...b.bloco, nome: 'Cedo' } } : b)) };
+  gravarLote('Outra', 'IaMcp');
+  versao++;
+};
+
 const hoje: Hoje_Serialize = { situacao: 'DiaDeEstudo', blocos: [], inicio_do_plano: '2027-01-04', arrastadas: [], dia_completo: false, nome: '', saudacao: 'Bom dia', mensagem: '' };
+
+// Cartão Plano: como `datas::mudar`, só o bastante para os testes
+let doPlano = {
+  nome: 'ENEM 2027',
+  inicio: consulta.get('inicio') ?? '2027-01-04',
+  limite: consulta.get('limite') ?? '2027-11-07',
+  reta_final: consulta.get('reta-em') === 'sem' ? null : (consulta.get('reta-em') ?? '2027-09-05'),
+};
+const somar = (iso: string, dias: number) => new Date(Date.parse(iso) + dias * 86_400_000).toISOString().slice(0, 10);
+const dadosDoPlano = (hoje: string): DadosDoPlano_Serialize => ({ ...doPlano, inicio_abre: hoje < doPlano.inicio, limite_abre: hoje <= doPlano.limite, reta_abre: hoje < doPlano.limite });
+function planoNovo(m: MudancaNoPlano, hoje: string): typeof doPlano {
+  if (m.Nome !== undefined) {
+    const nome = m.Nome.trim();
+    if (nome === doPlano.nome) throw 'lote_vazio';
+    if (nome === '' || [...nome].length > 40) throw 'nome_do_plano_invalido';
+    return { ...doPlano, nome };
+  }
+  const { inicio, limite, reta_final: pedida } = m.Datas;
+  let reta = doPlano.reta_final;
+  if (pedida === 'Sem') reta = null;
+  else if (pedida !== 'Junto') reta = pedida.Em;
+  else if (reta && reta > hoje) {
+    reta = somar(reta, diasEntre(doPlano.limite, limite));
+    if (reta <= hoje || reta <= inicio) throw 'sem_tempo_antes_da_reta_final';
+  }
+  return { ...doPlano, inicio, limite, reta_final: reta };
+}
+function efeitoNoPlano(m: MudancaNoPlano, hoje: string): EfeitoNoPlano_Serialize {
+  const novo = planoNovo(m, hoje);
+  const tudo = consulta.has('efeito-tudo');
+  return {
+    reta_antes: doPlano.reta_final,
+    reta: novo.reta_final,
+    ultimo_dia: !novo.reta_final ? novo.limite : novo.reta_final > hoje ? somar(novo.reta_final, -1) : null,
+    efeitos: tudo ? [{ ...naFila(1, 'Matemática', '2027-08-12', '2027-09-30'), vermelho: true }] : [],
+    termina_antes: '2027-08-12',
+    termina: '2027-08-12',
+    fases_que_saem: tudo ? ['2º semestre'] : [],
+    trocas_que_param: tudo ? [['2027-01-13', '2027-01-15']] : [],
+    soltas: tudo ? 2 : 0,
+    dias_que_saem: tudo ? 1 : 0,
+    so_reta_final: tudo,
+    semanas: tudo ? 3 : null,
+  };
+}
+function mudarPlano(m: MudancaNoPlano, hoje: string) {
+  const antes = doPlano;
+  doPlano = planoNovo(m, hoje);
+  gravarLote('Outra', 'Pessoa', daQuimica, undefined, () => (doPlano = antes));
+}
+janela.__iaPlano = (dados) => {
+  doPlano = { ...doPlano, ...dados };
+  versao++;
+};
 
 if (consulta.has('janela')) mockWindows('main');
 janela.__fechar = () => emit('tauri://close-requested');
@@ -368,6 +487,32 @@ mockIPC(async (cmd, args) => {
       const recusa = consulta.get('recusa') ?? (cmd === 'mudar_rotina' ? consulta.get('falha-gravar') : null);
       if (recusa) throw recusa;
       return cmd === 'mudar_rotina' ? mudarRotina(a.mudanca as MudancaNaRotina_Serialize) : efeitoNaRotina(a.mudanca as MudancaNaRotina_Serialize);
+    }
+    case 'horarios':
+      return structuredClone(horarios);
+    case 'bloco_novo': {
+      const blocos = a.blocos as Horarios_Serialize['blocos'][number]['bloco'][];
+      const inicio = blocos.at(-1)?.fim ?? '08:00:00';
+      return { nome: `Bloco ${blocos.length + 1}`, inicio, fim: `${String(Number(inicio.slice(0, 2)) + 1).padStart(2, '0')}${inicio.slice(2)}` };
+    }
+    case 'efeito_nos_horarios':
+    case 'mudar_horarios': {
+      if (consulta.has(cmd === 'mudar_horarios' ? 'lento-gravar' : 'lento-efeito')) await new Promise((r) => setTimeout(r, 1500));
+      const recusa = consulta.get('recusa') ?? (cmd === 'mudar_horarios' ? consulta.get('falha-gravar') : null);
+      if (recusa) throw recusa;
+      const pedido = a.pedido as PedidoDeHorarios_Serialize;
+      return cmd === 'mudar_horarios' ? mudarHorarios(pedido) : efeitoNosHorarios(pedido, a.agora as string);
+    }
+    case 'dados_do_plano':
+      return dadosDoPlano((a.agora as string).slice(0, 10));
+    case 'efeito_no_plano':
+    case 'mudar_plano': {
+      if (cmd === 'mudar_plano' && consulta.has('lento-gravar')) await new Promise((r) => setTimeout(r, 1500));
+      const recusa = consulta.get('recusa') ?? (cmd === 'mudar_plano' ? consulta.get('falha-gravar') : null);
+      if (recusa) throw recusa;
+      const m = a.mudanca as MudancaNoPlano;
+      const hoje = (a.agora as string).slice(0, 10);
+      return cmd === 'mudar_plano' ? mudarPlano(m, hoje) : efeitoNoPlano(m, hoje);
     }
     case 'linhas_da_lista':
       return linhasDaLista(a.texto as string);

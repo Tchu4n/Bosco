@@ -26,7 +26,7 @@ const data = (iso: string) => {
   return new Date(ano, mes - 1, dia);
 };
 /** AAAA-MM-DD `dias` depois de `iso` (antes, se negativo). */
-const somarDias = (iso: string, dias: number) => {
+export const somarDias = (iso: string, dias: number) => {
   const d = data(iso);
   d.setDate(d.getDate() + dias);
   return dataLocal(d);
@@ -223,14 +223,15 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
       if (gravando) return;
       const m = estado.menu;
       const s = estado.semana;
-      const x = s?.dias.find((d) => d.dia === m?.dia)?.celulas.find((y) => y.bloco === m?.bloco);
-      if (!m || m.bloco === undefined || !s || !x) return mudar({ menu: undefined });
+      const d = s?.dias.find((y) => y.dia === m?.dia);
+      const x = d?.celulas.find((y) => y.bloco === m?.bloco);
+      if (!m || m.bloco === undefined || !s || !d || !x) return mudar({ menu: undefined });
       const troca: TrocaAberta = {
         chave: `${m.dia}:${m.bloco}`,
         troca: { Celula: { dia: m.dia, bloco: m.bloco, conteudo } },
         de: pilulaDo(x.conteudo, s.materias),
         para: pilulaDo(conteudo, s.materias),
-        bloco: s.blocos[m.bloco]?.nome ?? '',
+        bloco: d.blocos[m.bloco]?.nome ?? '',
         deTempoLivre: x.tempo_livre,
       };
       mudar({ menu: undefined, toast: undefined, troca });

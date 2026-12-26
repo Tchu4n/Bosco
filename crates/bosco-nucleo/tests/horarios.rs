@@ -288,6 +288,33 @@ fn feita_sem_minutos_conserva_a_duracao() -> R {
     Ok(())
 }
 
+/// A presa gravada sem minutos continua com a duração de antes quando o bloco dela encolhe.
+#[test]
+fn presa_sem_minutos_conserva_a_duracao() -> R {
+    let mut p = base()?;
+    let agora = SEG.at(5, 0, 0, 0);
+    let antiga = Agendada {
+        minutos: 0,
+        ..presa(TER, 1, 3001)
+    };
+    p.agendadas = vec![antiga];
+    let pedido = no_horario(
+        cartao(&p, agora, ValeDesde::Hoje)?,
+        "Tarde",
+        h(14, 0),
+        h(15, 0),
+    );
+    let (depois, _) = mudar(&p, &pedido, agora)?;
+    assert_eq!(
+        depois.agendadas,
+        [Agendada {
+            minutos: 150,
+            ..antiga
+        }]
+    );
+    Ok(())
+}
+
 #[test]
 fn que_nao_comecou_e_saiu_devolve_a_tarefa() -> R {
     let mut p = base()?;
@@ -591,6 +618,8 @@ fn so_o_nome() -> R {
         assert_eq!(q.agendadas, p.agendadas);
         // num dia que passou, a Semana mostra o nome novo
         let nomes: Vec<String> = semana(&q, SEG, agora)
+            .dias
+            .remove(0)
             .blocos
             .into_iter()
             .map(|b| b.nome)

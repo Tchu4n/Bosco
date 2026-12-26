@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use crate::banco::Erro;
 use crate::fila::{self, EfeitoNaFila};
 use crate::modelo::{
-    Agendada, Ate, AtividadeFeita, Bloco, BlocoDaRotina, Conteudo, Feita, Linha, MudancaNaGrade,
-    Plano, RotinaDoPlano, Tarefa,
+    Agendada, AtividadeFeita, Bloco, BlocoDaRotina, Feita, Linha, MudancaNaGrade, Plano,
+    RotinaDoPlano, Tarefa,
 };
 use crate::motor::{self, TarefaDeHoje};
 use crate::ontem;
@@ -219,16 +219,68 @@ pub fn mudar(
     Ok((ops, efeito))
 }
 
-/// O lote que põe estas `rotinas`, iguais às de antes até a véspera de `mexe`. O que está preso ou
-/// feito de `mexe` em diante vai com o bloco dele para a posição nova; a presa de um bloco que saiu
-/// volta para a fila; e a aberta presa a um bloco cortado agora passa para o próximo de hoje. Leva
-/// também a proteção do dia em andamento (`segurar_hoje`, `fila::proteger`) e os dias
-/// respondidos (`ontem::dias_sem_aberta`).
+/// O lote que põe estas `rotinas` (`levar`), com a proteção do dia em andamento
+/// (`fila::proteger_comecados`) e os dias respondidos (`ontem::dias_sem_aberta`).
 ///
 /// # Errors
 /// `BlocoInexistente` se sairia um bloco com algo feito; `RotinasInvalidas` e os erros dos blocos;
 /// `OntemSemResposta`.
 pub(crate) fn trocar(
+    plano: &Plano,
+    rotinas: Vec<RotinaDoPlano>,
+    mexe: Date,
+    agora: DateTime,
+) -> Result<Vec<Operacao>, Erro> {
+    let mut ops = levar(plano, rotinas, mexe, agora)?;
+    let mut depois = plano.clone();
+    rotina::aplicar(&mut depois, &ops)?;
+    ops.extend(fila::proteger_comecados(plano, &mut depois, agora)?);
+    ops.extend(ontem::dias_sem_aberta(plano, agora));
+    Ok(ops)
+}
+
+/// O primeiro dia do plano em que `outras` valeriam diferente das de agora; `None` se só mudam os
+/// nomes dos blocos. O tempo livre é da semana: o da rotina que começa no meio dela só vale na
+/// segunda seguinte.
+pub(crate) fn mudam_desde(plano: &Plano, outras: &[RotinaDoPlano]) -> Option<Date> {
+    let depois = Plano {
+        rotinas: outras.to_vec(),
+        ..plano.clone()
+    };
+    let vale = |p: &Plano, dia| {
+        let rotina = motor::rotina_em(p, dia).cloned();
+        let r = rotina.unwrap_or_else(|| do_comeco(p));
+        let blocos = r.blocos.into_iter();
+        let blocos: Vec<_> = blocos
+            .map(|b| (b.linha, b.bloco.inicio, b.bloco.fim, b.cortado))
+            .collect();
+        let dias_ativos = em_ordem(&r.dias_ativos);
+        ((blocos, dias_ativos), r.tempo_livre_minutos_semana)
+    };
+    let comecam = plano.rotinas.iter().chain(outras).map(|r| r.desde);
+    let dias: BTreeSet<Date> = comecam
+        .filter(|d| *d > plano.inicio)
+        .chain([plano.inicio])
+        .collect();
+    dias.into_iter()
+        .filter_map(|dia| {
+            let ((era, tempo_era), (fica, tempo_fica)) = (vale(plano, dia), vale(&depois, dia));
+            let segunda = motor::segunda_de(dia);
+            if era != fica || (tempo_era != tempo_fica && [segunda, plano.inicio].contains(&dia)) {
+                return Some(dia);
+            }
+            (tempo_era != tempo_fica).then(|| segunda.saturating_add(1.week()))
+        })
+        .min()
+}
+
+/// O que põe estas `rotinas`, iguais às de antes até a véspera de `mexe`. O que está preso ou feito
+/// de `mexe` em diante vai com o bloco dele para a posição nova; a presa de um bloco que saiu volta
+/// para a fila; e a aberta presa a um bloco cortado agora passa para o próximo de hoje.
+///
+/// # Errors
+/// `BlocoInexistente` se sairia um bloco com algo feito.
+pub(crate) fn levar(
     plano: &Plano,
     rotinas: Vec<RotinaDoPlano>,
     mexe: Date,
@@ -256,7 +308,8 @@ pub(crate) fn trocar(
             let mut seguintes = blocos.filter(|b| *b > bloco && !acabou(&depois, *b));
             onde = seguintes.next().or(onde);
         }
-        if onde != Some(a.bloco) {
+        // a gravada sem minutos também, como as feitas: os dela vinham do bloco
+        if onde != Some(a.bloco) || a.minutos == 0 {
             ops.push(Operacao::Desagendar(*a));
             poe.extend(onde.map(|bloco| {
                 Operacao::Agendar(Agendada {
@@ -269,60 +322,7 @@ pub(crate) fn trocar(
     }
     ops.push(Operacao::DefinirRotinas(rotinas));
     ops.extend(poe);
-    let mut depois = plano.clone();
-    rotina::aplicar(&mut depois, &ops)?;
-    // repete: o bloco segurado gasta tempo livre, que pode sair de outro já começado
-    loop {
-        let mut protegido = depois.clone();
-        let protecao = fila::proteger(plano, &mut protegido, agora)?;
-        let segurar = segurar_hoje(plano, &protegido, agora);
-        if segurar.is_empty() {
-            ops.extend(protecao);
-            break;
-        }
-        rotina::aplicar(&mut depois, &segurar)?;
-        ops.extend(segurar);
-    }
-    ops.extend(ontem::dias_sem_aberta(plano, agora));
     Ok(ops)
-}
-
-/// O bloco de hoje que já começou e tinha tarefa, presa ou feita, fica Livre, só hoje, se a fila
-/// poria outra nele, porque deixou de ser tempo livre ou porque a presa dele passou para o próximo:
-/// `fila::proteger` segura as tarefas dele, mas não impede outra de entrar. O vazio pode receber.
-fn segurar_hoje(plano: &Plano, depois: &Plano, agora: DateTime) -> Vec<Operacao> {
-    let hoje = agora.date();
-    let de_hoje = |p: &Plano| -> Vec<Tarefa> {
-        let tarefas = motor::encaixar(p, hoje).tarefas.into_iter();
-        tarefas.filter(|t| t.dia == hoje).collect()
-    };
-    let era = de_hoje(plano);
-    // a planejada para ele e feita em outro bloco também o ocupava
-    let planejadas = motor::planejados(plano, hoje, &BTreeSet::new());
-    let presas = motor::presas(depois);
-    let entraram: BTreeSet<Linha> = de_hoje(depois)
-        .iter()
-        .filter(|t| !presas.contains(&(t.assunto, t.parte)))
-        .filter_map(|t| {
-            let bloco = motor::mesma_linha(depois, plano, hoje, t.bloco)?;
-            let blocos = motor::blocos_em(plano, hoje);
-            let comecou =
-                motor::bloco_de_hoje_comecou(hoje, blocos.get(usize::from(bloco))?, agora);
-            let mut ocupados = era.iter().map(|x| &x.bloco).chain(planejadas.values());
-            let tinha = ocupados.any(|b| *b == bloco);
-            let estava = era.contains(&Tarefa { bloco, ..*t });
-            (comecou && tinha && !estava).then(|| motor::linha_em(plano, hoje, bloco))?
-        })
-        .collect();
-    let livre = |bloco| {
-        Operacao::MudarGrade(MudancaNaGrade::Celula {
-            desde: hoje,
-            ate: Ate::Dia(hoje),
-            bloco,
-            conteudo: Conteudo::Livre,
-        })
-    };
-    entraram.into_iter().map(livre).collect()
 }
 
 /// O que tira cada tarefa e atividade feita, de `mexe` em diante, da posição que tinha em `antes`, e
@@ -598,7 +598,7 @@ fn em_ordem(dias: &[Weekday]) -> Vec<Weekday> {
 #[cfg(test)]
 mod testes {
     use super::*;
-    use crate::modelo::{AssuntoId, MateriaId};
+    use crate::modelo::{AssuntoId, Ate, Conteudo, MateriaId};
     use jiff::civil::date;
 
     /// Matemática o dia todo, com a da Tarde (150 min) já feita e marcada na Manhã (290 min). Sem a

@@ -8,7 +8,7 @@ const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 export const dataCurta = (iso: string, hoje: string) => rotuloCurto(iso, hoje).replace(/^1 /, '1º ');
 
 /** "sáb 16"; com o mês quando não é o de hoje ("sáb 6 fev"), para o número não apontar para o mês errado. */
-function diaMarcado(iso: string, hoje: string): string {
+export function diaMarcado(iso: string, hoje: string): string {
   const [a, m, d] = iso.split('-').map(Number);
   const semana = SEMANA[new Date(a, m - 1, d).getDay()];
   return `${semana} ${iso.slice(0, 7) === hoje.slice(0, 7) ? d : dataCurta(iso, hoje)}`;
@@ -50,10 +50,14 @@ const RECUSAS: Record<string, string> = {
   nome_de_atividade_invalido: 'O nome da atividade precisa ter de 1 a 24 caracteres.',
   dia_nao_trocavel: 'Esse dia não é mais de estudo.',
   bloco_inexistente: 'Esse bloco não existe mais.',
+  // os blocos e dias (Plano 7)
+  hoje_nao_da: 'Não dá mais para valer a partir de hoje. Confira de novo.',
+  plano_terminou: 'O plano já terminou.',
+  rotinas_invalidas: 'Os blocos mudaram. Confira de novo.',
 };
 
 /** A frase de uma gravação recusada; `undefined` quando não havia nada a fazer. */
-export function fraseDaFalha(codigo: string): string | undefined {
+export function fraseDaFalha(codigo: string, semFrase = 'Não deu para gravar. Tente de novo.'): string | undefined {
   if (codigo === 'lote_vazio') return undefined;
-  return Object.hasOwn(RECUSAS, codigo) ? RECUSAS[codigo] : 'Não deu para gravar. Tente de novo.';
+  return Object.hasOwn(RECUSAS, codigo) ? RECUSAS[codigo] : semFrase;
 }

@@ -349,6 +349,26 @@ fn montar_semana<'a>(plano: &'a Plano, grades: &Grades<'a>, segunda: Date) -> Se
     Semana { datas, dias, ordem }
 }
 
+/// Os dois dias de uma troca, do mais cedo ao mais tarde, se ela vale na semana que começa em
+/// `segunda`: a mesma regra de `montar_semana`.
+pub(crate) fn troca_na_semana(
+    plano: &Plano,
+    m: &MudancaNaGrade,
+    segunda: Date,
+) -> Option<(Date, Date)> {
+    let MudancaNaGrade::Troca { desde, ate, a, b } = m else {
+        return None;
+    };
+    let grades = Grades::new(plano);
+    let ultimo = ate.ultimo_dia(plano);
+    let dias = segunda.series(1.day()).take(7);
+    let mut dela = dias.filter(|d| [*a, *b].contains(&d.weekday()));
+    let par = (dela.next()?, dela.next()?);
+    let vale =
+        |d: Date| grades.da_fase(d).is_some() && d >= *desde && ultimo.is_none_or(|u| d <= u);
+    (vale(par.0) && vale(par.1)).then_some(par)
+}
+
 impl Semana<'_> {
     /// O dia de onde a posição `i` veio está nos dias de estudo da rotina da data `i` (ou não há
     /// `dias_ativos`).
@@ -479,7 +499,7 @@ pub(crate) fn tem_blocos(plano: &Plano) -> bool {
 
 /// Os blocos do começo do plano; sem nenhum gravado (banco do Plano 1), os padrão, como nos dias
 /// ativos.
-fn blocos_do_comeco(plano: &Plano) -> Cow<'_, [Bloco]> {
+pub(crate) fn blocos_do_comeco(plano: &Plano) -> Cow<'_, [Bloco]> {
     if plano.blocos.is_empty() {
         Cow::Owned(modelos::blocos_padrao())
     } else {

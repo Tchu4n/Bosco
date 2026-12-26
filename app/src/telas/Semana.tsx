@@ -131,7 +131,7 @@ export function Semana({ semPlano, semana: s, sentido, cartao, naoLidas, hoje, c
       {s && (
         <div key={s.segunda} className={`${c.grade} ${deslize.deslize}`} data-dias="" data-sentido={sentido}>
           {s.dias.map((dia) => (
-            <DiaDaSemana key={dia.dia} dia={dia} blocos={s.blocos} materias={s.materias} atividades={s.atividades_fixas} trocaveis={s.dias.filter((x) => x.trocavel).map((x) => x.dia)} edicao={edicao} />
+            <DiaDaSemana key={dia.dia} dia={dia} materias={s.materias} atividades={s.atividades_fixas} trocaveis={s.dias.filter((x) => x.trocavel).map((x) => x.dia)} edicao={edicao} />
           ))}
         </div>
       )}

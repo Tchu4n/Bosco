@@ -54,7 +54,7 @@ fn pilulas() -> R {
     assert_eq!((s.numero, s.total, s.semanas_ate_evento), (2, 34, 33));
     assert!(!dia(&s, date(2027, 1, 17))?.de_estudo);
     assert!(dia(&s, date(2027, 1, 16))?.de_estudo);
-    let blocos: Vec<_> = s
+    let blocos: Vec<_> = dia(&s, date(2027, 1, 13))?
         .blocos
         .iter()
         .map(|b| (b.nome.as_str(), b.inicio))

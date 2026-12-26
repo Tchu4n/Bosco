@@ -8,7 +8,7 @@ use crate::banco::Erro;
 use jiff::civil::{Date, DateTime, Weekday};
 
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, AtividadeFeita, Bloco, Conteudo, DiaEspecial, Estado, Fase,
+    Agendada, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, Conteudo, DiaEspecial, Estado, Fase,
     Feita, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, RotinaDoPlano, Tarefa,
     TipoAssunto, TipoDia,
 };
@@ -64,6 +64,16 @@ pub enum Operacao {
     },
     /// A lista inteira de `Plano::rotinas`; a inversa é a de antes.
     DefinirRotinas(Vec<RotinaDoPlano>),
+    /// O nome, as datas e as fases do plano. `ate` troca o fim das mudanças da grade que seguem uma
+    /// fase que mudou de início ou saiu, pela posição delas na lista. A inversa são os valores de
+    /// antes, nas mesmas posições.
+    DefinirDatas {
+        nome: String,
+        inicio: Date,
+        limite: Date,
+        fases: Vec<Fase>,
+        ate: Vec<(u32, Ate)>,
+    },
     /// Nome e aniversário da pessoa; a inversa é o perfil de antes.
     DefinirPerfil(Perfil),
     /// Prende uma parte de assunto a um dia e bloco; sai do fluxo da fila.
@@ -173,6 +183,21 @@ impl Operacao {
                 tempo_livre_minutos_semana: antes.tempo_livre_minutos_semana,
             },
             Operacao::DefinirRotinas(_) => Operacao::DefinirRotinas(antes.rotinas.clone()),
+            Operacao::DefinirDatas { ate, .. } => Operacao::DefinirDatas {
+                nome: antes.nome.clone(),
+                inicio: antes.inicio,
+                limite: antes.limite,
+                fases: antes.fases.clone(),
+                ate: ate
+                    .iter()
+                    .filter_map(|(i, _)| {
+                        let m = antes.mudancas.get(usize::try_from(*i).ok()?)?;
+                        let (MudancaNaGrade::Celula { ate, .. }
+                        | MudancaNaGrade::Troca { ate, .. }) = m;
+                        Some((*i, ate.clone()))
+                    })
+                    .collect(),
+            },
             Operacao::DefinirPerfil(_) => Operacao::DefinirPerfil(antes.perfil.clone()),
             Operacao::Agendar(a) => Operacao::Desagendar(*a),
             Operacao::Desagendar(a) => Operacao::Agendar(*a),
@@ -254,6 +279,16 @@ impl Operacao {
             }
             Operacao::DefinirPerfil(perfil) => conferir_perfil(perfil)?,
             Operacao::DefinirRotinas(rotinas) => conferir_rotinas(rotinas)?,
+            // o nome é conferido em `datas`: o do assistente pode passar do limite e continua valendo
+            Operacao::DefinirDatas {
+                inicio,
+                limite,
+                fases,
+                ..
+            } => {
+                let blocos = motor::blocos_do_comeco(estado).len();
+                conferir_fases(*inicio, *limite, fases, blocos)?;
+            }
             Operacao::Agendar(a) => {
                 let assunto = estado
                     .filas
@@ -272,7 +307,8 @@ impl Operacao {
                 }
             }
             Operacao::MudarGrade(m) | Operacao::InserirMudancaNaGrade { mudanca: m, .. } => {
-                conferir_mudanca(m, estado)?;
+                let inserida = matches!(self, Operacao::InserirMudancaNaGrade { .. });
+                conferir_mudanca(m, inserida, estado)?;
             }
             Operacao::DefinirTipoDia { dia, .. } => conferir_dia(*dia, estado)?,
             Operacao::DefinirPlano {
@@ -284,20 +320,7 @@ impl Operacao {
                 ..
             } => {
                 conferir_blocos(blocos, dias_ativos)?;
-                // toda célula das grades aponta para um bloco que existe
-                let celulas = fases.iter().filter_map(|f| f.grade.as_deref()).flatten();
-                if celulas
-                    .into_iter()
-                    .any(|c| usize::from(c.bloco) >= blocos.len())
-                {
-                    return Err(Erro::FasesInvalidas);
-                }
-                // cada fase com início antes do fim, e as fases em ordem, sem sobreposição
-                let em_ordem = fases.iter().all(|f| f.inicio <= f.fim)
-                    && fases.windows(2).all(|par| par[0].fim < par[1].inicio);
-                if inicio > limite || !em_ordem {
-                    return Err(Erro::FasesInvalidas);
-                }
+                conferir_fases(*inicio, *limite, fases, blocos.len())?;
             }
             _ => {}
         }
@@ -470,7 +493,8 @@ impl Operacao {
     /// # Errors
     /// Assunto repetido ou inexistente (também o vizinho de `antes_de` que não está na fila da
     /// matéria, e `DefinirAssunto` com outra matéria); tarefa já feita ou não feita;
-    /// matéria repetida ou inexistente; atividade já feita naquele bloco, ou não feita.
+    /// matéria repetida ou inexistente; atividade já feita naquele bloco, ou não feita; posição de
+    /// `DefinirDatas` sem mudança na grade.
     pub fn aplicar(&self, estado: &mut Estado) -> Result<(), Erro> {
         match self {
             Operacao::CriarAssunto(_)
@@ -527,6 +551,33 @@ impl Operacao {
                 estado.tempo_livre_minutos_semana = *tempo_livre_minutos_semana;
             }
             Operacao::DefinirRotinas(rotinas) => estado.rotinas.clone_from(rotinas),
+            Operacao::DefinirDatas {
+                nome,
+                inicio,
+                limite,
+                fases,
+                ate,
+            } => {
+                // confere todas antes de mudar: recusada, a operação não muda nada
+                let quantas = estado.mudancas.len();
+                if ate
+                    .iter()
+                    .any(|(i, _)| usize::try_from(*i).map_or(true, |i| i >= quantas))
+                {
+                    return Err(Erro::MudancaInexistente);
+                }
+                for (i, m) in (0u32..).zip(&mut estado.mudancas) {
+                    let (MudancaNaGrade::Celula { ate: atual, .. }
+                    | MudancaNaGrade::Troca { ate: atual, .. }) = m;
+                    if let Some((_, novo)) = ate.iter().find(|(posicao, _)| *posicao == i) {
+                        atual.clone_from(novo);
+                    }
+                }
+                estado.nome.clone_from(nome);
+                estado.inicio = *inicio;
+                estado.limite = *limite;
+                estado.fases.clone_from(fases);
+            }
             Operacao::DefinirPerfil(perfil) => estado.perfil.clone_from(perfil),
             Operacao::Agendar(_)
             | Operacao::Desagendar(_)
@@ -573,7 +624,7 @@ fn conferir_dia(dia: Date, estado: &Estado) -> Result<(), Erro> {
 /// A mudança aponta para o que existe: bloco e matéria da célula, `desde` dentro do plano, um
 /// `Ate` que não termina antes de `desde` e que segue uma fase que começa onde diz, e dois dias
 /// diferentes na troca. Quem remove matéria ou bloco reescreve as mudanças no mesmo lote.
-fn conferir_mudanca(m: &MudancaNaGrade, estado: &Estado) -> Result<(), Erro> {
+fn conferir_mudanca(m: &MudancaNaGrade, inserida: bool, estado: &Estado) -> Result<(), Erro> {
     let (desde, ate) = match m {
         MudancaNaGrade::Celula {
             desde,
@@ -606,7 +657,11 @@ fn conferir_mudanca(m: &MudancaNaGrade, estado: &Estado) -> Result<(), Erro> {
             (*desde, ate)
         }
     };
-    conferir_dia(desde, estado)?;
+    // a da Grade semanal pode vir de antes do início: ajustada antes de o plano começar
+    let sem_inicio = inserida && *ate == crate::modelo::Ate::Sempre && desde < estado.inicio;
+    if !sem_inicio {
+        conferir_dia(desde, estado)?;
+    }
     match ate {
         crate::modelo::Ate::Dia(fim) if *fim < desde => Err(Erro::DiaForaDoPlano(*fim)),
         crate::modelo::Ate::FimDaFase { inicio, .. }
@@ -653,6 +708,18 @@ pub(crate) fn conferir_blocos(blocos: &[Bloco], dias_ativos: &[Weekday]) -> Resu
     }
     if blocos.windows(2).any(|par| par[1].inicio < par[0].fim) {
         return Err(Erro::BlocosSobrepostos);
+    }
+    Ok(())
+}
+
+/// Toda célula das grades aponta para um dos `blocos` do começo do plano; e cada fase tem início
+/// antes do fim, em ordem e sem sobreposição.
+fn conferir_fases(inicio: Date, limite: Date, fases: &[Fase], blocos: usize) -> Result<(), Erro> {
+    let mut celulas = fases.iter().filter_map(|f| f.grade.as_deref()).flatten();
+    let em_ordem = fases.iter().all(|f| f.inicio <= f.fim)
+        && fases.windows(2).all(|par| par[0].fim < par[1].inicio);
+    if celulas.any(|c| usize::from(c.bloco) >= blocos) || inicio > limite || !em_ordem {
+        return Err(Erro::FasesInvalidas);
     }
     Ok(())
 }

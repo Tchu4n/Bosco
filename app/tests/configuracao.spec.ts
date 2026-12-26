@@ -53,18 +53,18 @@ test('a matéria muda pelo teclado; a que não tem assuntos diz isso, com os mes
 
 test('seção apagada não abre; a de Histórico e a de Cursos e filas levam o foco ao cartão', async ({ page }) => {
   await abrir(page);
-  const plano = secoes(page).getByRole('button', { name: 'Plano' });
-  await expect(plano).toHaveAttribute('aria-disabled', 'true');
+  const revisao = secoes(page).getByRole('button', { name: 'Revisão' });
+  await expect(revisao).toHaveAttribute('aria-disabled', 'true');
   // o motivo vale também com a dica fechada
-  await expect(plano).toHaveAccessibleDescription('Em breve');
+  await expect(revisao).toHaveAccessibleDescription('Em breve');
   await expect(secoes(page).getByRole('button', { name: 'Histórico' })).toHaveAccessibleDescription('');
-  await page.keyboard.press('Tab'); // do título para a primeira seção
+  await secoes(page).getByRole('button', { name: 'Cursos e filas' }).focus();
   await page.keyboard.press('Tab'); // a dica abre no foco do teclado
-  await expect(plano).toBeFocused();
+  await expect(revisao).toBeFocused();
   await expect(page.getByRole('tooltip')).toHaveText('Em breve');
-  await expect(plano).toHaveAccessibleDescription('Em breve');
+  await expect(revisao).toHaveAccessibleDescription('Em breve');
   await page.keyboard.press('Enter');
-  await expect(plano).toBeFocused();
+  await expect(revisao).toBeFocused();
   await expect(secoes(page).getByRole('button', { name: 'Cursos e filas' })).toHaveAttribute('aria-current', 'true');
 
   await secoes(page).getByRole('button', { name: 'Histórico' }).press('Enter');
@@ -2097,4 +2097,726 @@ test('a mesma troca do Calendário em dois dias da atividade fixa: a frase apare
   await janela(page).getByRole('textbox', { name: 'Nome' }).fill('Treino novo');
   for (const dia of ['Ter', 'Qua']) await janela(page).getByRole('button', { name: dia }).click();
   await expect(janela(page).getByText('continua Biologia')).toHaveCount(1);
+});
+
+// Plano 7, tarefa 8: o cartão Blocos e dias (relógio: segunda, 11 jan 2027, 9h)
+const blocosEDias = (page: Page) => cartao(page, 'Blocos e dias');
+const abrirBlocos = (page: Page, consulta = '') => abrirEm(page, 'Blocos e dias', consulta);
+const nomeDoBloco = (page: Page, i: number) => blocosEDias(page).getByRole('textbox', { name: `Nome do bloco ${i}` });
+const inicioDe = (page: Page, i: number) => blocosEDias(page).getByRole('textbox', { name: `Início do bloco ${i}` });
+const fimDe = (page: Page, i: number) => blocosEDias(page).getByRole('textbox', { name: `Fim do bloco ${i}` });
+const tirar = (page: Page, i: number) => blocosEDias(page).getByRole('button', { name: `Tirar bloco ${i}` }).click();
+const diaDeEstudo = (page: Page, nome: string) => blocosEDias(page).getByRole('button', { name: nome, exact: true }).click();
+const salvar = (page: Page) => blocosEDias(page).getByRole('button', { name: 'Salvar' });
+const cancelar = (page: Page) => blocosEDias(page).getByRole('button', { name: 'Cancelar' });
+const valeHoje = (page: Page) => blocosEDias(page).getByRole('radio', { name: /^Hoje/ });
+const valeAmanha = (page: Page) => blocosEDias(page).getByRole('radio', { name: /^Amanhã/ });
+const tempoLivre = (page: Page) => blocosEDias(page).getByRole('textbox', { name: 'Quanto (horas)' });
+const blocosDaGrade = (page: Page) => tabela(page).getByRole('rowheader');
+const pedidosDeEfeito = async (page: Page) => (await chamadas(page, 'efeito_nos_horarios')).length;
+const NAO_SALVO = 'Mudanças não salvas';
+const MUDARAM = 'Os blocos mudaram. Confira de novo.';
+
+test('"Blocos e dias" abre o grupo da Grade, com o cartão em cima dela', async ({ page }) => {
+  await abrirBlocos(page);
+  await expect(secoes(page).getByRole('button', { name: 'Blocos e dias' })).toHaveAttribute('aria-current', 'true');
+  await expect(blocosEDias(page)).toBeFocused();
+  await expect(grade(page)).toBeVisible();
+  await expect(cartao(page, 'Matérias e cores')).toBeVisible();
+  const topo = async (l: Locator) => (await l.boundingBox())?.y ?? NaN;
+  expect(await topo(blocosEDias(page))).toBeLessThan(await topo(grade(page)));
+  await expect(nomeDoBloco(page, 1)).toHaveValue('Manhã');
+  await expect(inicioDe(page, 1)).toHaveValue('06:00');
+  await expect(salvar(page)).toHaveCount(0);
+  await expect(blocosEDias(page)).not.toContainText(NAO_SALVO);
+});
+
+test('mudar os blocos mostra o efeito; Cancelar volta aos gravados e sair da seção descarta', async ({ page }) => {
+  await abrirBlocos(page);
+  await nomeDoBloco(page, 1).fill('Cedo');
+  await expect(blocosEDias(page)).toContainText(NAO_SALVO);
+  await expect(blocosEDias(page)).toContainText('Só o nome muda.');
+  await expect(valeAmanha(page)).toHaveCount(0);
+  await expect(salvar(page)).toBeEnabled();
+  await cancelar(page).click();
+  await expect(nomeDoBloco(page, 1)).toHaveValue('Manhã');
+  await expect(salvar(page)).toHaveCount(0);
+  await expect(blocosEDias(page)).toBeFocused();
+  for (const secao of ['Grade semanal', 'Perfil']) {
+    await nomeDoBloco(page, 1).fill('Cedo');
+    await irPara(page, secao);
+    await irPara(page, 'Blocos e dias');
+    await expect(nomeDoBloco(page, 1)).toHaveValue('Manhã');
+    await expect(salvar(page)).toHaveCount(0);
+  }
+  expect(await chamadas(page, 'mudar_horarios')).toEqual([]);
+});
+
+test('"Vale a partir de" só com bloco criado, tirado ou de horário mudado; começa em Amanhã, e a escolha troca o efeito', async ({ page }) => {
+  await abrirBlocos(page);
+  await diaDeEstudo(page, 'Sáb');
+  await expect(blocosEDias(page)).toContainText('Os dias que já passaram ficam como estão.');
+  await expect(valeAmanha(page)).toHaveCount(0);
+  await cancelar(page).click();
+  await fimDe(page, 3).fill('2130');
+  await expect(valeAmanha(page)).toBeChecked();
+  await expect(valeAmanha(page)).toHaveAccessibleName('Amanhã, ter 12 jan');
+  await expect(valeHoje(page)).toHaveAccessibleName('Hoje, seg 11 jan');
+  await cancelar(page).click();
+  await tirar(page, 2);
+  await expect(blocosEDias(page)).toContainText('2 tarefas marcadas para a Tarde voltam para a fila.');
+  await expect(blocosEDias(page)).not.toContainText('passa da Tarde');
+  await valeHoje(page).check();
+  await expect(blocosEDias(page)).toContainText('Cálculo mental passa da Tarde para a Noite.');
+  await expect(salvar(page)).toBeEnabled();
+  await salvar(page).click();
+  await expect(salvar(page)).toHaveCount(0);
+  expect((await chamadas(page, 'mudar_horarios'))[0].pedido).toEqual({
+    blocos: [
+      { linha: 0, bloco: { nome: 'Manhã', inicio: '06:00:00', fim: '10:50:00' } },
+      { linha: 2, bloco: { nome: 'Noite', inicio: '19:00:00', fim: '21:00:00' } },
+    ],
+    dias_ativos: [1, 2, 3, 4, 5, 6],
+    tempo_livre_minutos_semana: 240,
+    desde: 'Hoje',
+  });
+});
+
+for (const [caso, motivo] of [['feito', 'A Noite de hoje já tem tarefa feita.'], ['vazio', 'Hoje ficaria sem nenhum bloco.']]) {
+  test(`"Hoje" fica apagado: ${motivo}`, async ({ page }) => {
+    await abrirBlocos(page, `?hoje-nao-da=${caso}`);
+    await tirar(page, 3);
+    await expect(valeHoje(page)).toBeDisabled();
+    await expect(valeHoje(page)).toHaveAccessibleDescription(motivo);
+    await expect(valeAmanha(page)).toBeChecked();
+  });
+}
+
+test('escolhido "Hoje" que deixa de dar, a escolha volta para Amanhã, com o motivo', async ({ page }) => {
+  await abrirBlocos(page);
+  await tirar(page, 3);
+  await valeHoje(page).check();
+  await expect(salvar(page)).toBeEnabled();
+  await page.evaluate(() => (window as unknown as { __hojeNaoDa: () => void }).__hojeNaoDa());
+  await expect(valeHoje(page)).toBeDisabled();
+  await expect(valeAmanha(page)).toBeChecked();
+  await expect(salvar(page)).toBeEnabled();
+});
+
+test('as frases do efeito: quem volta para a fila, o tempo livre e só o nome', async ({ page }) => {
+  await abrirBlocos(page);
+  await tirar(page, 3);
+  await tempoLivre(page).fill('5');
+  for (const frase of ['Os dias que já passaram ficam como estão.', 'Matemática termina 2 semanas depois (26 ago)', '2 tarefas marcadas para a Noite voltam para a fila.', 'O tempo livre novo vale de seg 18 jan.']) {
+    await expect(blocosEDias(page)).toContainText(frase);
+  }
+  await cancelar(page).click();
+  await nomeDoBloco(page, 3).fill('Serão');
+  await expect(blocosEDias(page)).toContainText('Só o nome muda.');
+  await expect(blocosEDias(page)).not.toContainText('Os dias que já passaram');
+});
+
+test('o bloco novo: o aviso diz o próximo passo, a Grade ganha a linha dele e o Desfazer a tira', async ({ page }) => {
+  await abrirBlocos(page);
+  await blocosEDias(page).getByRole('button', { name: 'Bloco', exact: true }).click();
+  await expect(nomeDoBloco(page, 4)).toHaveValue('Bloco 4');
+  await nomeDoBloco(page, 4).fill('Tarde 2');
+  await salvar(page).click();
+  const aviso = avisoCom(page, 'Bloco Tarde 2 criado, ainda sem matéria. Escolha na Grade semanal.');
+  await expect(aviso).toBeVisible();
+  await expect(blocosDaGrade(page)).toHaveText(['Manhã', 'Tarde', 'Noite', 'Tarde 2']);
+  await expect(salvar(page)).toHaveCount(0);
+  await expect(blocosEDias(page)).not.toContainText(MUDARAM);
+  await expect(blocosEDias(page)).toBeFocused();
+  expect((await chamadas(page, 'mudar_horarios'))[0].pedido).toMatchObject({ blocos: [{ linha: 0 }, { linha: 1 }, { linha: 2 }, { linha: null, bloco: { nome: 'Tarde 2', inicio: '21:00:00', fim: '22:00:00' } }], desde: 'Amanha' });
+  await aviso.getByRole('button', { name: 'Desfazer' }).click();
+  await expect(blocosDaGrade(page)).toHaveText(['Manhã', 'Tarde', 'Noite']);
+  await expect(nomeDoBloco(page, 4)).toHaveCount(0);
+});
+
+test('trocar os horários de dois blocos passa por sobrepostos e salva', async ({ page }) => {
+  await abrirBlocos(page);
+  await inicioDe(page, 1).fill('1400');
+  await fimDe(page, 1).fill('1800');
+  await expect(blocosEDias(page)).toContainText('Os horários dos blocos não podem se sobrepor.');
+  await expect(salvar(page)).toBeDisabled();
+  await inicioDe(page, 2).fill('0600');
+  await fimDe(page, 2).fill('1050');
+  await expect(blocosEDias(page)).not.toContainText('não podem se sobrepor');
+  await salvar(page).click();
+  await expect(avisoCom(page, 'Blocos e dias salvos').getByRole('button', { name: 'Desfazer' })).toBeVisible();
+  await expect(nomeDoBloco(page, 1)).toHaveValue('Tarde');
+  await expect(nomeDoBloco(page, 2)).toHaveValue('Manhã');
+  await expect(blocosDaGrade(page)).toHaveText(['Tarde', 'Manhã', 'Noite']);
+});
+
+test('sem bloco, sem dia e hora pela metade apagam o Salvar', async ({ page }) => {
+  await abrirBlocos(page);
+  for (const dia of ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']) await diaDeEstudo(page, dia);
+  await expect(blocosEDias(page)).toContainText('Escolha pelo menos um dia de estudo.');
+  await expect(salvar(page)).toBeDisabled();
+  await cancelar(page).click();
+  for (let i = 0; i < 3; i++) await tirar(page, 1);
+  await expect(blocosEDias(page)).toContainText('Inclua pelo menos um bloco.');
+  await expect(salvar(page)).toBeDisabled();
+  await cancelar(page).click();
+  await inicioDe(page, 1).fill('060');
+  await expect(blocosEDias(page)).toContainText(NAO_SALVO);
+  await expect(salvar(page)).toBeDisabled();
+  await cancelar(page).click();
+  await expect(inicioDe(page, 1)).toHaveValue('06:00');
+  await nomeDoBloco(page, 1).fill('Cedo');
+  await expect(salvar(page)).toBeEnabled();
+  await inicioDe(page, 1).fill('2599');
+  await expect(salvar(page)).toBeDisabled();
+});
+
+test('o efeito é pedido depois da última tecla, de novo se a IA grava ou o minuto vira, e o digitado fica', async ({ page }) => {
+  await abrirBlocos(page);
+  await nomeDoBloco(page, 1).press('End');
+  await nomeDoBloco(page, 1).pressSequentially(' cedo', { delay: 30 });
+  await expect(salvar(page)).toBeEnabled();
+  expect(await pedidosDeEfeito(page)).toBe(1);
+  await virar(page, 9, 1);
+  await expect.poll(() => pedidosDeEfeito(page)).toBe(2);
+  await page.evaluate(() => (window as unknown as { __ia: () => void }).__ia());
+  await expect.poll(() => pedidosDeEfeito(page)).toBe(3);
+  await expect(nomeDoBloco(page, 1)).toHaveValue('Manhã cedo');
+  await expect(salvar(page)).toBeEnabled();
+  await expect(blocosEDias(page)).not.toContainText(MUDARAM);
+});
+
+test('a resposta de um pedido velho não vale', async ({ page }) => {
+  await abrirBlocos(page, '?lento-efeito');
+  await tirar(page, 3);
+  await expect.poll(() => pedidosDeEfeito(page)).toBe(1);
+  await cancelar(page).click();
+  await nomeDoBloco(page, 1).fill('Cedo');
+  await expect.poll(() => pedidosDeEfeito(page)).toBe(2);
+  await expect(salvar(page)).toBeDisabled();
+  await expect(blocosEDias(page)).not.toContainText('voltam para a fila');
+  await expect(blocosEDias(page)).toContainText('Só o nome muda.');
+  await expect(salvar(page)).toBeEnabled();
+});
+
+test('os blocos mudados por fora (IA ou Desfazer do menu): o cartão mostra os gravados e avisa', async ({ page }) => {
+  await abrirBlocos(page);
+  await nomeDoBloco(page, 2).fill('Meu nome');
+  await page.evaluate(() => (window as unknown as { __iaBlocos: () => void }).__iaBlocos());
+  await expect(nomeDoBloco(page, 1)).toHaveValue('Cedo');
+  await expect(nomeDoBloco(page, 2)).toHaveValue('Tarde');
+  await expect(blocosEDias(page)).toContainText(MUDARAM);
+  await expect(salvar(page)).toHaveCount(0);
+  await nomeDoBloco(page, 1).fill('Aurora');
+  await expect(blocosEDias(page)).not.toContainText(MUDARAM);
+  await salvar(page).click();
+  await expect(salvar(page)).toHaveCount(0);
+  await expect(blocosEDias(page)).not.toContainText(MUDARAM);
+  await page.keyboard.press('Control+z');
+  await expect(nomeDoBloco(page, 1)).toHaveValue('Cedo');
+  await expect(blocosEDias(page)).toContainText(MUDARAM);
+});
+
+test('a data de outro ano leva o ano', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 31, 9));
+  await abrirBlocos(page);
+  await tirar(page, 3);
+  await expect(valeAmanha(page)).toHaveAccessibleName('Amanhã, sex 1º jan 2027');
+  await expect(blocosEDias(page)).toContainText('(26 ago 2027)');
+});
+
+test('no último dia do plano, o cartão não abre e diz quando terminou', async ({ page }) => {
+  await abrirBlocos(page, '?terminou');
+  await expect(blocosEDias(page)).toContainText('O plano terminou em 7 nov.');
+  await expect(blocosEDias(page).getByRole('textbox')).toHaveCount(0);
+  await expect(blocosEDias(page).getByRole('button')).toHaveCount(0);
+});
+
+test('com o "Ficou de ontem" sem resposta, o efeito leva ao Hoje', async ({ page }) => {
+  await abrirBlocos(page, '?recusa=ontem_sem_resposta');
+  await tirar(page, 3);
+  await expect(blocosEDias(page).getByRole('alert')).toHaveText('Primeiro responda o que ficou de ontem.');
+  await expect(salvar(page)).toBeDisabled();
+  await blocosEDias(page).getByRole('button', { name: 'Ir para o Hoje' }).click();
+  await expect(page.getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('a falha do banco fica no cartão com o digitado, e Salvar tenta de novo uma vez só', async ({ page }) => {
+  await abrirBlocos(page, '?lento-gravar');
+  await nomeDoBloco(page, 1).fill('Cedo');
+  await falhar(page, 'mudar_horarios');
+  await salvar(page).click();
+  await expect(blocosEDias(page).getByRole('alert')).toHaveText('Não deu para gravar. Tente de novo.');
+  await expect(nomeDoBloco(page, 1)).toHaveValue('Cedo');
+  await falhar(page, 'mudar_horarios', false);
+  await salvar(page).dblclick();
+  await expect(cancelar(page)).toBeDisabled();
+  await expect(salvar(page)).toHaveCount(0);
+  expect((await chamadas(page, 'mudar_horarios')).length).toBe(2);
+});
+
+test('trocada a seção durante a gravação, a falha aparece no aviso da página', async ({ page }) => {
+  await abrirBlocos(page, '?lento-gravar&falha-gravar=io');
+  await nomeDoBloco(page, 1).fill('Cedo');
+  await salvar(page).click();
+  await irPara(page, 'Cursos e filas');
+  await expect(page.getByRole('alert').filter({ hasText: 'Não deu para gravar.' })).toBeVisible();
+});
+
+test('trocada uma célula na Grade com mudança por salvar, o efeito é pedido de novo', async ({ page }) => {
+  await abrirBlocos(page);
+  await tirar(page, 3);
+  await expect(salvar(page)).toBeEnabled();
+  expect(await pedidosDeEfeito(page)).toBe(1);
+  await celula(page, 'Terça, Tarde').click();
+  await escolher(page, 'Física');
+  await trocar(page).click();
+  await expect.poll(() => pedidosDeEfeito(page)).toBe(2);
+  await expect(blocosEDias(page)).toContainText(NAO_SALVO);
+});
+
+// Plano 7, tarefa 7: o cartão Plano.
+const cartaoPlano = (page: Page) => cartao(page, 'Plano');
+const campoDoPlano = (page: Page, nome: string) => cartaoPlano(page).getByRole('textbox', { name: nome, exact: true });
+const doPlano = async (page: Page) => (await chamadas(page, 'mudar_plano')).map((a) => a.mudanca);
+const efeitosPedidos = async (page: Page) => (await chamadas(page, 'efeito_no_plano')).length;
+const efeitoDoPlano = (page: Page) => cartaoPlano(page).getByRole('status');
+const botaoDoPlano = (page: Page, nome: string) => cartaoPlano(page).getByRole('button', { name: nome, exact: true });
+
+test('"Plano" nas Seções abre o grupo do Perfil e leva o foco ao cartão', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  await expect(cartaoPlano(page)).toBeFocused();
+  await expect(secoes(page).getByRole('button', { name: 'Plano' })).toHaveAttribute('aria-current', 'true');
+  await expect(cartao(page, 'Perfil')).toBeVisible();
+  await expect(fila(page)).toHaveCount(0);
+  await expect(campoDoPlano(page, 'Nome do plano')).toHaveValue('ENEM 2027');
+  await expect(campoDoPlano(page, 'Início')).toHaveValue('04 / 01 / 2027');
+  await expect(campoDoPlano(page, 'Data limite')).toHaveValue('07 / 11 / 2027');
+  await expect(campoDoPlano(page, 'Reta final')).toHaveValue('05 / 09 / 2027');
+  await expect(efeitoDoPlano(page)).toBeEmpty();
+});
+
+test('o nome do plano grava ao sair do campo e com Enter, uma vez, com Desfazer', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  await campoDoPlano(page, 'Nome do plano').fill('Fuvest');
+  await page.keyboard.press('Tab');
+  await expect(avisoCom(page, 'Nome do plano salvo')).toBeVisible();
+  await campoDoPlano(page, 'Nome do plano').fill('Unicamp');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => doPlano(page)).toEqual([{ Nome: 'Fuvest' }, { Nome: 'Unicamp' }]);
+  await page.keyboard.press('Tab');
+  await avisoCom(page, 'Nome do plano salvo').getByRole('button', { name: 'Desfazer' }).click();
+  await expect(campoDoPlano(page, 'Nome do plano')).toHaveValue('Fuvest');
+  expect(await doPlano(page)).toHaveLength(2);
+});
+
+test('nome vazio: o erro fica no campo, nada é gravado, e a página avisa fora do cartão', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  await campoDoPlano(page, 'Nome do plano').fill('');
+  await page.keyboard.press('Enter');
+  await expect(campoDoPlano(page, 'Nome do plano')).toHaveAccessibleDescription('O nome do plano precisa ter de 1 a 40 caracteres.');
+  await expect(avisoCom(page, 'Nome do plano salvo')).toHaveCount(0);
+  await irPara(page, 'Histórico');
+  await expect(linhasDoHistorico(page)).toHaveCount(0);
+  await expect(avisoDaPagina(page)).toContainText('Plano: O nome do plano precisa ter de 1 a 40 caracteres.');
+  await irPara(page, 'Plano');
+  await expect(avisoDaPagina(page)).toHaveCount(0);
+});
+
+test('fechar a janela com o cursor no nome do plano grava antes de fechar', async ({ page }) => {
+  await abrirEm(page, 'Plano', '?janela&lento-gravar');
+  await campoDoPlano(page, 'Nome do plano').fill('Fuvest');
+  await fecharAJanela(page);
+  await expect.poll(() => doPlano(page)).toEqual([{ Nome: 'Fuvest' }]);
+  expect(await janelasFechadas(page)).toBe(0); // a gravação ainda não terminou
+  await expect.poll(() => janelasFechadas(page)).toBe(1);
+});
+
+test('escolher outra data mostra o efeito sem gravar; Cancelar volta ao de antes', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  await expect(botaoDoPlano(page, 'Mudar datas')).toHaveCount(0);
+  await campoDoPlano(page, 'Data limite').fill('21112027');
+  for (const frase of ['Data limite: 7 nov → 21 nov', 'A reta final vai junto: começa em 19 set, em vez de 5 set.', 'O plano recebe assuntos até 18 set. No ritmo atual, termina em 12 ago.'])
+    await expect(efeitoDoPlano(page)).toContainText(frase);
+  await expect(botaoDoPlano(page, 'Mudar datas')).toBeEnabled();
+  expect(await doPlano(page)).toEqual([]);
+  await botaoDoPlano(page, 'Cancelar').click();
+  await expect(campoDoPlano(page, 'Data limite')).toHaveValue('07 / 11 / 2027');
+  await expect(efeitoDoPlano(page)).toBeEmpty();
+  await expect(botaoDoPlano(page, 'Mudar datas')).toHaveCount(0);
+  await expect(cartaoPlano(page)).toBeFocused();
+  // data pela metade: não há o que gravar, e Cancelar a desfaz
+  await campoDoPlano(page, 'Data limite').fill('21');
+  await expect(botaoDoPlano(page, 'Mudar datas')).toHaveAttribute('aria-disabled', 'true');
+  await botaoDoPlano(page, 'Cancelar').click();
+  await expect(campoDoPlano(page, 'Data limite')).toHaveValue('07 / 11 / 2027');
+});
+
+test('"Não sobra tempo antes da reta final": Mudar datas espera outra data para ela ou "Sem"', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  await campoDoPlano(page, 'Data limite').fill('01032027');
+  await expect(cartaoPlano(page).getByRole('alert')).toContainText('Não sobra tempo antes da reta final');
+  await expect(botaoDoPlano(page, 'Mudar datas')).toHaveAttribute('aria-disabled', 'true');
+  await botaoDoPlano(page, 'Mudar datas').click({ force: true });
+  expect(await doPlano(page)).toEqual([]);
+  await campoDoPlano(page, 'Reta final').fill('01022027');
+  await expect(efeitoDoPlano(page)).toContainText('Reta final: 5 set → 1º fev');
+  await expect(botaoDoPlano(page, 'Mudar datas')).not.toHaveAttribute('aria-disabled', 'true');
+  await botaoDoPlano(page, 'Sem').click();
+  await expect(campoDoPlano(page, 'Reta final')).toHaveValue('');
+  await expect(botaoDoPlano(page, 'Sem')).toHaveAttribute('aria-pressed', 'true');
+  await expect(efeitoDoPlano(page)).toContainText('Reta final: 5 set → Sem');
+  await expect(cartaoPlano(page).getByRole('alert')).toHaveCount(0);
+  await botaoDoPlano(page, 'Mudar datas').click();
+  await expect.poll(() => doPlano(page)).toEqual([{ Datas: { inicio: '2027-01-04', limite: '2027-03-01', reta_final: 'Sem' } }]);
+});
+
+test('o efeito diz o que sai, o que volta para a fila e quem passa, em vermelho', async ({ page }) => {
+  await abrirEm(page, 'Plano', '?efeito-tudo');
+  await campoDoPlano(page, 'Data limite').fill('21112027');
+  for (const frase of [
+    'As semanas novas são de reta final. Para voltar a receber assuntos, mude a data dela.',
+    'A fase 2º semestre sai do plano.',
+    '2 tarefas com dia marcado voltam para a fila.',
+    '1 dia de folga ou simulado deixa de estar marcado.',
+    'A troca de qua 13 com sex 15 deixa de valer: o plano muda nessa semana.',
+    'são 3 semanas',
+  ])
+    await expect(efeitoDoPlano(page)).toContainText(frase);
+  await expect(efeitoDoPlano(page).locator('[data-vermelha]', { hasText: 'Matemática' })).toContainText('depois da reta final');
+});
+
+test('"Mudar datas" grava uma vez, avisa com Desfazer e deixa o foco no cartão', async ({ page }) => {
+  await abrirEm(page, 'Plano', '?lento-gravar');
+  await campoDoPlano(page, 'Data limite').fill('21112027');
+  await expect(botaoDoPlano(page, 'Mudar datas')).not.toHaveAttribute('aria-disabled', 'true');
+  await botaoDoPlano(page, 'Mudar datas').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(avisoCom(page, 'Datas do plano mudadas')).toBeVisible();
+  expect(await doPlano(page)).toEqual([{ Datas: { inicio: '2027-01-04', limite: '2027-11-21', reta_final: 'Junto' } }]);
+  await expect(campoDoPlano(page, 'Data limite')).toHaveValue('21 / 11 / 2027');
+  await expect(campoDoPlano(page, 'Reta final')).toHaveValue('19 / 09 / 2027');
+  await expect(botaoDoPlano(page, 'Mudar datas')).toHaveCount(0);
+  await expect(cartaoPlano(page)).toBeFocused();
+  await avisoCom(page, 'Datas do plano mudadas').getByRole('button', { name: 'Desfazer' }).click();
+  await expect(campoDoPlano(page, 'Data limite')).toHaveValue('07 / 11 / 2027');
+});
+
+test('a gravação que falha deixa a escolha e a frase, e dá para tentar de novo', async ({ page }) => {
+  await abrirEm(page, 'Plano', '?falha-gravar=io');
+  await campoDoPlano(page, 'Data limite').fill('21112027');
+  await botaoDoPlano(page, 'Mudar datas').click();
+  await expect(cartaoPlano(page).getByRole('alert')).toHaveText('Não deu para gravar. Tente de novo.');
+  await expect(campoDoPlano(page, 'Data limite')).toHaveValue('21 / 11 / 2027');
+  await botaoDoPlano(page, 'Mudar datas').click();
+  await expect.poll(async () => (await doPlano(page)).length).toBe(2);
+});
+
+test('a IA grava ou o minuto vira: o efeito é pedido de novo, e a data escolhida fica', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  await campoDoPlano(page, 'Data limite').fill('21112027');
+  await expect.poll(() => efeitosPedidos(page)).toBe(1);
+  await page.evaluate(() => (window as unknown as { __iaPlano: (d: { nome: string }) => void }).__iaPlano({ nome: 'Da IA' }));
+  await expect.poll(() => efeitosPedidos(page)).toBe(2);
+  await expect(campoDoPlano(page, 'Nome do plano')).toHaveValue('Da IA');
+  await virar(page, 9, 1);
+  await expect.poll(() => efeitosPedidos(page)).toBe(3);
+  await expect(campoDoPlano(page, 'Data limite')).toHaveValue('21 / 11 / 2027');
+  await expect(efeitoDoPlano(page)).toContainText('Data limite: 7 nov → 21 nov');
+});
+
+test('o início abre antes de o plano começar; depois, o campo diz por quê', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  await expect(campoDoPlano(page, 'Início')).not.toBeEditable();
+  await expect(campoDoPlano(page, 'Início')).toHaveAccessibleDescription('O plano já começou');
+  await abrirEm(page, 'Plano', '?inicio=2027-02-01');
+  await campoDoPlano(page, 'Início').fill('08022027');
+  await expect(efeitoDoPlano(page)).toContainText('Início: 1º fev → 8 fev');
+});
+
+test('com o plano terminado, as datas fecham e dizem quando; o nome continua aberto', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 10, 8, 9));
+  await abrirEm(page, 'Plano');
+  for (const campo of ['Data limite', 'Reta final']) {
+    await expect(campoDoPlano(page, campo)).not.toBeEditable();
+    await expect(campoDoPlano(page, campo)).toHaveAccessibleDescription('O plano terminou em 7 nov');
+  }
+  await expect(botaoDoPlano(page, 'Sem')).toHaveCount(0);
+  await expect(campoDoPlano(page, 'Nome do plano')).toBeEditable();
+});
+
+test('no dia da data limite, só a reta final fecha', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 10, 7, 9));
+  await abrirEm(page, 'Plano');
+  await expect(campoDoPlano(page, 'Data limite')).toBeEditable();
+  await expect(campoDoPlano(page, 'Reta final')).not.toBeEditable();
+  await expect(campoDoPlano(page, 'Reta final')).toHaveAccessibleDescription('Só muda até a véspera da data limite');
+});
+
+test('com o "Ficou de ontem" sem resposta, o cartão diz e leva ao Hoje', async ({ page }) => {
+  await abrirEm(page, 'Plano', '?recusa=ontem_sem_resposta');
+  await campoDoPlano(page, 'Data limite').fill('21112027');
+  await expect(cartaoPlano(page).getByRole('alert')).toHaveText('Primeiro responda o que ficou de ontem.');
+  await expect(botaoDoPlano(page, 'Mudar datas')).toHaveAttribute('aria-disabled', 'true');
+  await botaoDoPlano(page, 'Ir para o Hoje').click();
+  await expect(page.getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('o cartão Plano inteiro pelo teclado', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  await campoDoPlano(page, 'Nome do plano').focus();
+  await page.keyboard.press('Tab'); // Início, fechado
+  await page.keyboard.press('Tab');
+  await expect(campoDoPlano(page, 'Data limite')).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('21112027');
+  await page.keyboard.press('Tab');
+  await expect(campoDoPlano(page, 'Reta final')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(botaoDoPlano(page, 'Sem')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(botaoDoPlano(page, 'Cancelar')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(botaoDoPlano(page, 'Mudar datas')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(avisoCom(page, 'Datas do plano mudadas')).toBeVisible();
+});
+
+// O cartão Blocos e dias com respostas do núcleo que o falso não dá sozinho.
+type Invocar = (cmd: string, args: { pedido?: { desde: string } }, o?: unknown) => Promise<unknown>;
+/** `cmd` passa a responder por `resposta`: um valor a somar ao que viria, `{ recusa }`, ou `{ espera }` em ms; com `so`, só para esse "Vale a partir de". */
+const responder = (page: Page, cmd: string, resposta: { soma?: object; recusa?: string; espera?: number }, so?: string) =>
+  page.evaluate(
+    ([cmd, resposta, so]) => {
+      const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invocar } }).__TAURI_INTERNALS__;
+      const antes = tauri.invoke;
+      tauri.invoke = async (c, args, o) => {
+        if (c !== cmd || (so && args.pedido?.desde !== so)) return antes(c, args, o);
+        if (resposta.recusa) throw resposta.recusa;
+        if (resposta.espera) await new Promise((r) => setTimeout(r, resposta.espera));
+        const veio = await antes(c, args, o);
+        return resposta.soma ? { ...(veio as object), ...resposta.soma } : veio;
+      };
+    },
+    [cmd, resposta, so] as const,
+  );
+
+test('duas partes do mesmo assunto que pulam dão uma frase só, e ela sai ao voltar para Amanhã', async ({ page }) => {
+  await abrirBlocos(page);
+  const pulo = { nome: 'Funções', de: 'Tarde', para: 'Noite' };
+  await responder(page, 'efeito_nos_horarios', { soma: { pulam: [pulo, pulo] } }, 'Hoje');
+  await tirar(page, 2);
+  await valeHoje(page).check();
+  await expect(blocosEDias(page).getByText('Funções passa da Tarde para a Noite.')).toHaveCount(1);
+  await valeAmanha(page).check();
+  await expect(salvar(page)).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(blocosEDias(page).getByText('Funções passa')).toHaveCount(0);
+});
+
+test('só "Hoje" recusado pelo "Ficou de ontem": a escolha fica à vista, e Amanhã volta a dar', async ({ page }) => {
+  await abrirBlocos(page);
+  await responder(page, 'efeito_nos_horarios', { recusa: 'ontem_sem_resposta' }, 'Hoje');
+  await tirar(page, 2);
+  await valeHoje(page).check();
+  await expect(blocosEDias(page).getByRole('alert')).toHaveText('Primeiro responda o que ficou de ontem.');
+  await expect(valeHoje(page)).toBeFocused();
+  await valeAmanha(page).check();
+  await expect(blocosEDias(page).getByRole('alert')).toHaveCount(0);
+  await expect(salvar(page)).not.toHaveAttribute('aria-disabled', 'true');
+});
+
+test('"Hoje" que deixa de dar na hora de gravar, ou porque o dia virou, volta para Amanhã', async ({ page }) => {
+  await abrirBlocos(page);
+  await tirar(page, 3);
+  await valeHoje(page).check();
+  await responder(page, 'mudar_horarios', { recusa: 'hoje_nao_da' });
+  await expect(salvar(page)).not.toHaveAttribute('aria-disabled', 'true');
+  await salvar(page).click();
+  await expect(valeAmanha(page)).toBeChecked();
+  await valeHoje(page).check();
+  await page.clock.setFixedTime(new Date(2027, 0, 12, 0, 0));
+  await expect(blocosEDias(page).getByRole('radio', { name: /^Hoje, ter 12 jan/ })).toBeVisible();
+  await expect(blocosEDias(page).getByRole('radio', { name: /^Amanhã, qua 13 jan/ })).toBeChecked();
+});
+
+test('gravou, mas a releitura falhou: os campos ficam com o gravado, e a leitura seguinte não acusa outra mudança', async ({ page }) => {
+  await abrirBlocos(page);
+  await nomeDoBloco(page, 1).fill('Cedo');
+  await expect(salvar(page)).not.toHaveAttribute('aria-disabled', 'true');
+  const falhar = (sim: boolean) => page.evaluate((sim) => (window as unknown as { __falhar: (cmd: string, sim: boolean) => void }).__falhar('horarios', sim), sim);
+  await falhar(true);
+  await salvar(page).click();
+  await expect(salvar(page)).toHaveCount(0);
+  await expect(nomeDoBloco(page, 1)).toHaveValue('Cedo');
+  await falhar(false);
+  await virar(page, 9, 1);
+  await expect(nomeDoBloco(page, 1)).toHaveValue('Cedo');
+  await expect(blocosEDias(page).getByText('Os blocos mudaram')).toHaveCount(0);
+});
+
+test('"+ Bloco" cancelado antes da resposta não volta depois', async ({ page }) => {
+  await abrirBlocos(page);
+  await responder(page, 'bloco_novo', { espera: 500 });
+  await nomeDoBloco(page, 1).fill('Cedo');
+  await blocosEDias(page).getByRole('button', { name: 'Bloco', exact: true }).click();
+  await cancelar(page).click();
+  await page.waitForTimeout(800);
+  await expect(blocosEDias(page).getByRole('textbox', { name: /^Nome do bloco/ })).toHaveCount(3);
+});
+
+test('a recusa que tem frase aparece com ela também no efeito', async ({ page }) => {
+  await abrirBlocos(page, '?recusa=rotinas_invalidas');
+  await tirar(page, 3);
+  await expect(blocosEDias(page).getByRole('alert')).toHaveText('Os blocos mudaram. Confira de novo.');
+});
+
+test('com o plano por começar, Cancelar e Mudar datas não repetem os campos', async ({ page }) => {
+  await abrirEm(page, 'Plano', '?inicio=2027-02-01');
+  const campos = async () => {
+    await expect(campoDoPlano(page, 'Início')).toHaveCount(1);
+    await expect(campoDoPlano(page, 'Data limite')).toHaveCount(1);
+  };
+  for (const botao of ['Cancelar', 'Cancelar', 'Mudar datas']) {
+    await campoDoPlano(page, 'Data limite').fill('21112027');
+    await expect(botaoDoPlano(page, 'Mudar datas')).not.toHaveAttribute('aria-disabled', 'true');
+    await botaoDoPlano(page, botao).click();
+    await expect(botaoDoPlano(page, 'Mudar datas')).toHaveCount(0);
+    await campos();
+  }
+});
+
+test('a reta final posta de volta na data gravada volta a ir junto com a data limite', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  await botaoDoPlano(page, 'Sem').click();
+  await campoDoPlano(page, 'Reta final').fill('05092027');
+  await expect(botaoDoPlano(page, 'Mudar datas')).toHaveCount(0);
+  await campoDoPlano(page, 'Data limite').fill('21112027');
+  await expect(efeitoDoPlano(page)).toContainText('A reta final vai junto: começa em 19 set, em vez de 5 set.');
+});
+
+test('a data digitada de volta não reaparece quando o Desfazer muda a gravada', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  await campoDoPlano(page, 'Data limite').fill('21112027');
+  await botaoDoPlano(page, 'Mudar datas').click();
+  await expect(avisoCom(page, 'Datas do plano mudadas')).toBeVisible();
+  await campoDoPlano(page, 'Data limite').fill('28112027');
+  await campoDoPlano(page, 'Data limite').fill('21112027');
+  await avisoCom(page, 'Datas do plano mudadas').getByRole('button', { name: 'Desfazer' }).click();
+  await expect(campoDoPlano(page, 'Data limite')).toHaveValue('07 / 11 / 2027');
+  await expect(botaoDoPlano(page, 'Mudar datas')).toHaveCount(0);
+});
+
+test('trocada uma célula na Grade com uma data escolhida, o efeito das datas é pedido de novo', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  await campoDoPlano(page, 'Data limite').fill('21112027');
+  await expect.poll(() => efeitosPedidos(page)).toBe(1);
+  await irPara(page, 'Grade semanal');
+  await celula(page, 'Terça, Tarde').click();
+  await escolher(page, 'Física');
+  await trocar(page).click();
+  await expect(avisoCom(page, 'Terça à tarde virou Física, toda semana')).toBeVisible();
+  await irPara(page, 'Plano');
+  await expect.poll(() => efeitosPedidos(page)).toBe(2);
+  await expect(botaoDoPlano(page, 'Mudar datas')).not.toHaveAttribute('aria-disabled', 'true');
+});
+
+test('com a Reta final pela metade, o primeiro clique em Sem e em Cancelar vale', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  await campoDoPlano(page, 'Reta final').fill('21');
+  await botaoDoPlano(page, 'Sem').click({ delay: 80 });
+  await expect(campoDoPlano(page, 'Reta final')).toHaveValue('');
+  await campoDoPlano(page, 'Reta final').fill('21');
+  await botaoDoPlano(page, 'Cancelar').click({ delay: 80 });
+  await expect(campoDoPlano(page, 'Reta final')).toHaveValue('05 / 09 / 2027');
+});
+
+test('o efeito das datas que falha diz que não deu para calcular, e não para gravar', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  await page.evaluate(() => (window as unknown as { __falhar: (c: string, s: boolean) => void }).__falhar('efeito_no_plano', true));
+  await campoDoPlano(page, 'Data limite').fill('21112027');
+  await expect(cartaoPlano(page).getByRole('alert')).toHaveText('Não deu para calcular o efeito.');
+});
+
+test('numa tela de 720 de altura, o efeito das datas traz os botões à vista', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await abrirEm(page, 'Plano', '?efeito-tudo');
+  await campoDoPlano(page, 'Data limite').fill('21112027');
+  await expect(botaoDoPlano(page, 'Mudar datas')).toBeInViewport({ ratio: 1 });
+  await expect(botaoDoPlano(page, 'Cancelar')).toBeInViewport({ ratio: 1 });
+  await expect(campoDoPlano(page, 'Data limite')).toBeInViewport({ ratio: 1 });
+});
+
+test('com o cursor na Reta final, o clique em Sem leva o foco ao botão, e não ao vazio', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  await campoDoPlano(page, 'Reta final').click();
+  await botaoDoPlano(page, 'Sem').click();
+  await expect(botaoDoPlano(page, 'Sem')).toBeFocused();
+});
+
+test('Cancelar em "Blocos e dias" leva embora o erro de acrescentar bloco', async ({ page }) => {
+  await abrirEm(page, 'Blocos e dias');
+  await responder(page, 'bloco_novo', { recusa: 'banco' });
+  await cartao(page, 'Blocos e dias').getByRole('button', { name: 'Bloco', exact: true }).click();
+  await expect(cartao(page, 'Blocos e dias')).toContainText('Não deu para acrescentar o bloco.');
+  await nomeDoBloco(page, 1).fill('Aurora');
+  await cancelar(page).click();
+  await expect(cartao(page, 'Blocos e dias')).not.toContainText('Não deu para acrescentar o bloco.');
+});
+
+test('devolvido o horário e mudado só o nome, com "Hoje" escolhido, a pergunta sai da tela', async ({ page }) => {
+  await abrirBlocos(page);
+  const fim = await fimDe(page, 2).inputValue();
+  await fimDe(page, 2).fill('1700');
+  await valeHoje(page).check();
+  await fimDe(page, 2).fill(fim);
+  await nomeDoBloco(page, 1).fill('Cedo');
+  await expect(blocosEDias(page)).toContainText('Só o nome muda.');
+  await expect(valeHoje(page)).toHaveCount(0);
+});
+
+test('com uma data escolhida, o minuto que vira não tira da vista o campo em que se escreve', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await abrirEm(page, 'Plano', '?efeito-tudo');
+  await campoDoPlano(page, 'Data limite').fill('21112027');
+  await expect(botaoDoPlano(page, 'Mudar datas')).toBeInViewport({ ratio: 1 });
+  const nome = cartao(page, 'Perfil').getByRole('textbox', { name: 'Nome', exact: true });
+  await nome.click();
+  const antes = await nome.boundingBox();
+  await virar(page, 9, 1);
+  await expect.poll(() => efeitosPedidos(page)).toBe(2);
+  await expect(botaoDoPlano(page, 'Mudar datas')).not.toHaveAttribute('aria-disabled', 'true');
+  expect((await nome.boundingBox())?.y).toBe(antes?.y);
+});
+
+test('numa tela de 720 de altura, a recusa ao gravar as datas não esconde os botões', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await abrirEm(page, 'Plano', '?efeito-tudo&falha-gravar=io');
+  await campoDoPlano(page, 'Data limite').fill('21112027');
+  await botaoDoPlano(page, 'Mudar datas').click();
+  await expect(cartaoPlano(page).getByRole('alert')).toHaveText('Não deu para gravar. Tente de novo.');
+  await expect(botaoDoPlano(page, 'Mudar datas')).toBeInViewport({ ratio: 1 });
+});
+
+test('ir para a Grade durante a gravação dos blocos não acusa outra mudança', async ({ page }) => {
+  await abrirBlocos(page, '?lento-gravar');
+  await nomeDoBloco(page, 1).fill('Cedo');
+  await salvar(page).click();
+  await irPara(page, 'Grade semanal');
+  await expect(avisoCom(page, 'Blocos e dias salvos')).toBeVisible();
+  await expect(nomeDoBloco(page, 1)).toHaveValue('Cedo');
+  await expect(blocosEDias(page)).not.toContainText(MUDARAM);
+});
+
+test('numa tela de 720 de altura, "Mudanças não salvas" fica à vista ao mudar o primeiro bloco', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await abrirBlocos(page);
+  await nomeDoBloco(page, 1).fill('Cedo');
+  const aviso = blocosEDias(page).getByText(NAO_SALVO);
+  await expect(aviso).toBeInViewport({ ratio: 1 });
+  // nada do cartão aparece por baixo dele
+  expect(await aviso.evaluate((el) => {
+    const grupo = el.closest('[class*="grupo"]');
+    return (grupo?.getBoundingClientRect().bottom ?? NaN) - el.getBoundingClientRect().bottom;
+  })).toBeLessThan(1);
 });

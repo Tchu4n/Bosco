@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use jiff::civil::{Date, DateTime};
 use serde::Serialize;
 
-use crate::modelo::{Assunto, AssuntoId, MateriaId, Plano, TipoAssunto, TipoFase};
+use crate::datas;
+use crate::modelo::{Assunto, AssuntoId, MateriaId, Plano, TipoAssunto};
 use crate::motor::{self, EstadoTarefa};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -104,11 +105,7 @@ pub fn configuracao(
     Some(Configuracao {
         nome: plano.nome.clone(),
         inicio: plano.inicio,
-        reta_final: plano
-            .fases
-            .iter()
-            .find(|f| f.tipo == TipoFase::SoSimulados)
-            .map(|f| f.inicio),
+        reta_final: datas::reta_final(plano).map(|f| f.inicio),
         limite: plano.limite,
         materias,
         materia,

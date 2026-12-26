@@ -5,8 +5,10 @@ use std::sync::{Mutex, MutexGuard};
 
 use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::configuracao::{self, Configuracao};
+use bosco_nucleo::datas::{self, DadosDoPlano, EfeitoNoPlano, MudancaNoPlano};
 use bosco_nucleo::fila::{self, EfeitoNaFila, MudancaNaFila};
 use bosco_nucleo::historico::Historico;
+use bosco_nucleo::horarios::{self, EfeitoNosHorarios, Horarios, PedidoDeHorarios};
 use bosco_nucleo::mes::Mes;
 use bosco_nucleo::modelo::{Bloco, MateriaId, Tarefa};
 use bosco_nucleo::modelos::{self, Modelo, SugestaoDeMateria};
@@ -65,7 +67,7 @@ fn registrar(comando: &str, o_que: &str, e: &Erro) -> String {
 
 /// Como `registrar`, mas devolve o código fixo (`Erro::tipo`) que a tela do assistente traduz em
 /// frase (`mensagemDoErro`), e não o texto do `Display`. As recusas do dia a dia (`LoteVazio`,
-/// "nada mudaria", e as da fila, da rotina e do Histórico) não são falha: ficam no nível debug.
+/// "nada mudaria", e as da fila, da rotina, dos blocos, das datas e do Histórico) não são falha: ficam no nível debug.
 fn registrar_codigo(comando: &str, o_que: &str, e: &Erro) -> String {
     if matches!(
         e,
@@ -80,6 +82,18 @@ fn registrar_codigo(comando: &str, o_que: &str, e: &Erro) -> String {
             | Erro::NomeDeAtividadeInvalido(_)
             | Erro::NomeLongo
             | Erro::AniversarioInvalido
+            | Erro::HojeNaoDa(_)
+            | Erro::PlanoTerminou(_)
+            | Erro::DiaPassado(_)
+            | Erro::SemBloco
+            | Erro::SemDia
+            | Erro::BlocoInvalido
+            | Erro::BlocosSobrepostos
+            | Erro::NomeDoPlanoInvalido
+            | Erro::PlanoJaComecou
+            | Erro::SemTempoAntesDaRetaFinal
+            | Erro::RetaFinalInvalida
+            | Erro::LimiteAntesDoInicio
     ) {
         tracing::debug!(comando, tipo = e.tipo(), "{o_que}");
     } else {
@@ -566,6 +580,120 @@ fn mudar_rotina(
     Ok(criada)
 }
 
+/// O que o cartão Blocos e dias mostra; `None` sem plano.
+///
+/// # Errors
+/// O banco não pôde ser lido.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn horarios(agora: DateTime, dados: State<'_, Dados>) -> Result<Option<Horarios>, String> {
+    let mut banco = travar("horarios", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("horarios", "ler o plano", &e))?;
+    Ok(horarios::ler(plano, agora))
+}
+
+/// O efeito que os blocos, os dias e o tempo livre pedidos teriam; não grava.
+///
+/// # Errors
+/// O código (`Erro::tipo`) que a tela traduz: `lote_vazio` quando nada mudaria, `hoje_nao_da`,
+/// `plano_terminou`, `ontem_sem_resposta`, os dos blocos e os demais de `horarios::mudar`.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn efeito_nos_horarios(
+    pedido: PedidoDeHorarios,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<EfeitoNosHorarios, String> {
+    let mut banco = travar("efeito_nos_horarios", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("efeito_nos_horarios", "ler o plano", &e))?;
+    // a recusa é da escolha em curso, não uma falha: não vai para o registro
+    horarios::mudar(plano, &pedido, agora)
+        .map(|(_, efeito)| efeito)
+        .map_err(|e| e.tipo().to_owned())
+}
+
+/// Grava a mudança num lote da pessoa, montado com o plano relido na mesma transação.
+///
+/// # Errors
+/// Os códigos de `efeito_nos_horarios`, ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn mudar_horarios(
+    pedido: PedidoDeHorarios,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<(), String> {
+    travar("mudar_horarios", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            horarios::mudar(p, &pedido, agora).map(|(ops, _)| ops)
+        })
+        .map_err(|e| registrar_codigo("mudar_horarios", "mudar os blocos e dias", &e))?;
+    Ok(())
+}
+
+/// O que o cartão Plano mostra; `None` sem plano.
+///
+/// # Errors
+/// O banco não pôde ser lido.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn dados_do_plano(
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<Option<DadosDoPlano>, String> {
+    let mut banco = travar("dados_do_plano", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("dados_do_plano", "ler o plano", &e))?;
+    Ok(datas::ler(plano, agora))
+}
+
+/// O efeito que o nome ou as datas teriam; não grava.
+///
+/// # Errors
+/// O código (`Erro::tipo`) que a tela traduz: `lote_vazio` quando nada mudaria,
+/// `nome_do_plano_invalido`, `plano_ja_comecou`, `sem_tempo_antes_da_reta_final`,
+/// `reta_final_invalida`, `ontem_sem_resposta` e os demais de `datas::mudar`.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn efeito_no_plano(
+    mudanca: MudancaNoPlano,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<EfeitoNoPlano, String> {
+    let mut banco = travar("efeito_no_plano", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("efeito_no_plano", "ler o plano", &e))?;
+    // a recusa é da escolha em curso, não uma falha: não vai para o registro
+    datas::mudar(plano, &mudanca, agora)
+        .map(|(_, efeito)| efeito)
+        .map_err(|e| e.tipo().to_owned())
+}
+
+/// Grava a mudança num lote da pessoa, montado com o plano relido na mesma transação.
+///
+/// # Errors
+/// Os códigos de `efeito_no_plano`, ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn mudar_plano(
+    mudanca: MudancaNoPlano,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<(), String> {
+    travar("mudar_plano", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            datas::mudar(p, &mudanca, agora).map(|(ops, _)| ops)
+        })
+        .map_err(|e| registrar_codigo("mudar_plano", "mudar o nome ou as datas", &e))?;
+    Ok(())
+}
+
 /// As `quantas` linhas mais novas do Histórico.
 ///
 /// # Errors
@@ -652,6 +780,12 @@ pub fn construtor<R: Runtime>() -> tauri_specta::Builder<R> {
         rotina,
         efeito_na_rotina,
         mudar_rotina,
+        horarios,
+        efeito_nos_horarios,
+        mudar_horarios,
+        dados_do_plano,
+        efeito_no_plano,
+        mudar_plano,
         historico,
         desfazer_lote,
         desfazer,

@@ -4,7 +4,7 @@ import { Alert, ScrollArea } from '@mantine/core';
 import { InfoIcon, WarningIcon } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 
-import { commands, type Configuracao_Serialize, type EfeitoNaFila_Serialize, type MateriaId, type MudancaNaFila_Deserialize, type MudancaNaRotina_Deserialize } from '../../bindings';
+import { commands, type Configuracao_Serialize, type EfeitoNaFila_Serialize, type MateriaId, type MudancaNaFila_Deserialize, type MudancaNaRotina_Deserialize, type MudancaNoPlano, type PedidoDeHorarios_Deserialize } from '../../bindings';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { frasesDaFila, recusaDaFila } from '../frases-do-efeito';
 import { agoraLocal, dataLocal } from '../hoje-do-banco';
@@ -97,10 +97,16 @@ async function gravar(comando: () => Promise<unknown>, aoGravado?: () => void | 
 
 export const gravarNaFila = (mudanca: MudancaNaFila_Deserialize, aoGravado?: () => void | Promise<void>) => gravar(() => commands.mudarFila(mudanca, agoraLocal()), aoGravado);
 
+/** O nome e as datas do plano. */
+export const gravarNoPlano = (mudanca: MudancaNoPlano, aoGravado?: () => void | Promise<void>) => gravar(() => commands.mudarPlano(mudanca, agoraLocal()), aoGravado);
+
 /** O perfil e as matérias (e, na grade, as células). `ouvir` vê a resposta do núcleo: o id da matéria
  *  criada, ou o `lote_vazio` que aqui não é recusa. */
 export const gravarNaRotina = (mudanca: MudancaNaRotina_Deserialize, aoGravado?: () => void | Promise<void>, ouvir: (resposta: Promise<MateriaId | null>) => Promise<unknown> = (r) => r) =>
   gravar(() => ouvir(commands.mudarRotina(mudanca, agoraLocal())), aoGravado);
+
+/** O cartão Blocos e dias. */
+export const gravarNosHorarios = (pedido: PedidoDeHorarios_Deserialize, aoGravado?: () => void | Promise<void>) => gravar(() => commands.mudarHorarios(pedido, agoraLocal()), aoGravado);
 
 export function Recusa({ codigo, falha, aoIrParaOHoje }: { codigo: string; falha?: string; aoIrParaOHoje?: () => void }) {
   return (

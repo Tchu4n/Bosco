@@ -494,6 +494,17 @@ describe('a edição da célula (D6, D7)', () => {
   });
 });
 
+describe('a célula de um dia com outros blocos', () => {
+  it('a janela "Aplicar a troca" leva o nome do bloco daquele dia', async () => {
+    const dias = semanaExemplo.dias.map((d) => (d.dia === '2027-01-14' ? { ...d, blocos: [d.blocos[0], d.blocos[2]], celulas: d.celulas.slice(0, 2) } : d));
+    const loja = criarSemana(falso([{ ...semanaExemplo, dias }]).c, relogio);
+    await loja.estaSemana();
+    loja.abrirMenu('2027-01-14', 1);
+    loja.escolher({ Materia: 2 });
+    expect(loja.estado().troca).toMatchObject({ troca: { Celula: { dia: '2027-01-14', bloco: 1 } }, bloco: 'Noite' });
+  });
+});
+
 describe('o tipo do dia e a troca de dias (D3, D4)', () => {
   const quimica: Efeito_Serialize = { materia: 3, nome: 'Química', dias: 7, blocos: 0, termina: '2027-09-01', passa_do_limite: false, passa_do_evento: false, apertada: true, perde: true };
   const montar = async () => {

@@ -17,6 +17,18 @@ fn erros_com_nome_so_entregam_o_tipo() {
         }
         assert_ne!(e.tipo(), "");
     }
+    // os do nome e das datas do plano também
+    for (e, tipo) in [
+        (Erro::NomeDoPlanoInvalido, "nome_do_plano_invalido"),
+        (Erro::PlanoJaComecou, "plano_ja_comecou"),
+        (
+            Erro::SemTempoAntesDaRetaFinal,
+            "sem_tempo_antes_da_reta_final",
+        ),
+        (Erro::RetaFinalInvalida, "reta_final_invalida"),
+    ] {
+        assert_eq!((e.tipo(), e.detalhe().as_str()), (tipo, tipo));
+    }
     assert_eq!(
         Erro::MateriaNaoEncontrada("x".into()).tipo(),
         "materia_nao_encontrada"

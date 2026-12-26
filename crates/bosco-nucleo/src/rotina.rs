@@ -175,7 +175,9 @@ pub fn mudar(
     }
     let mut depois = plano.clone();
     aplicar(&mut depois, &ops)?;
-    let desde = ops.iter().filter_map(|op| Some(celula(op)?.0)).min();
+    // gravada antes de o plano começar, vale do primeiro dia dela no plano
+    let no_plano = |d: Date| d.series(1.week()).find(|d| *d >= plano.inicio);
+    let desde = ops.iter().filter_map(|op| no_plano(celula(op)?.0)).min();
     let continuam = continuam(&depois, &ops, hoje);
     if matches!(
         mudanca,
@@ -410,7 +412,7 @@ fn apagar(plano: &Plano, id: MateriaId, agora: DateTime) -> Result<Vec<Operacao>
         .collect())
 }
 
-fn conta(n: usize) -> u32 {
+pub(crate) fn conta(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 
@@ -463,6 +465,14 @@ fn rotina(plano: &Plano) -> (Plano, Date) {
         .chain(apagadas)
         .fold(plano.limite, Date::max);
     (rotina, motor::segunda_de(fim.saturating_add(2.weeks())))
+}
+
+/// Os blocos da Grade semanal, na ordem dela, pela linha de cada um.
+pub(crate) fn linhas_da_grade(plano: &Plano) -> Vec<Linha> {
+    let (rotina, segunda) = rotina(plano);
+    (0..=u8::MAX)
+        .map_while(|bloco| motor::linha_em(&rotina, segunda, bloco))
+        .collect()
 }
 
 /// O que cada bloco recebe toda semana, sem data para acabar, de segunda a domingo e em ordem de
@@ -582,7 +592,7 @@ pub(crate) fn trocar_celula(
     let marca = Conteudo::AtividadeFixa(String::new());
     let (_, marcado) = com(desde, &marca)?;
     // desde a segunda: com dois dias trocados, ela aparece no outro
-    motor::segunda_de(desde)
+    let aparece = motor::segunda_de(desde)
         .max(agora.date())
         .series(1.day())
         .take_while(|dia| *dia <= plano.limite)
@@ -590,8 +600,17 @@ pub(crate) fn trocar_celula(
             motor::posicao_em(plano, dia, linha).is_some_and(|bloco| {
                 conteudo_em(&motor::grade_do_dia(&marcado, dia), dia, bloco) == marca
             })
-        })
-        .then_some(ops)
+        });
+    if !aparece {
+        return None;
+    }
+    // antes de o plano começar, grava desde já: o início adiantado não traz a grade de antes
+    let mut dias = agora.date().series(1.day());
+    let ja = dias.find(|d| d.weekday() == lugar.dia)?;
+    if ja < plano.inicio {
+        return com(ja, conteudo).map(|(ops, _)| ops);
+    }
+    Some(ops)
 }
 
 /// Quando `m` começa a valer na célula, se é sem fim e mexe nela. A troca de dias conta como se já
@@ -780,7 +799,14 @@ fn continuam(depois: &Plano, ops: &[Operacao], hoje: Date) -> Vec<TrocaQueContin
                 continuam.push(TrocaQueContinua {
                     conteudo: conteudo.clone(),
                     materia: materia.map(|m| m.nome.clone()),
-                    ate: ate.clone(),
+                    // a fase pode ter mudado de fim depois da mudança
+                    ate: match ate {
+                        Ate::FimDaFase { inicio, .. } => Ate::FimDaFase {
+                            inicio: *inicio,
+                            fim,
+                        },
+                        ate => ate.clone(),
+                    },
                     desde,
                 });
             }

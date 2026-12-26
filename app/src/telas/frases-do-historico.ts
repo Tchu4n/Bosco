@@ -42,6 +42,9 @@ export function fraseDaAcao(acao: Acao, hoje: string): string {
   if (acao === 'CriouPlano') return 'Criou o plano';
   if (acao === 'RespondeuOntem') return 'Respondeu o que ficou de ontem';
   if (acao === 'MudouPerfil') return 'Mudou o perfil';
+  if (acao === 'MudouNomeDoPlano') return 'Mudou o nome do plano';
+  if (acao === 'MudouDatas') return 'Mudou as datas do plano';
+  if (acao === 'MudouBlocos') return 'Mudou os blocos e dias';
   if (acao === 'Outra') return 'Outra mudança';
   if (acao.CriouAssunto) return `Criou ${acao.CriouAssunto.nome} em ${acao.CriouAssunto.materia}`;
   if (acao.ImportouAssuntos) {
@@ -101,6 +104,9 @@ const IMPEDIMENTO: Record<Extract<Impedimento, string>, string> = {
   MateriaApagada: 'A matéria foi apagada',
   NomeDeMateriaRepetido: 'Já existe outra matéria com este nome',
   PerfilMudou: 'O perfil mudou depois',
+  PlanoMudou: 'O plano mudou depois',
+  BlocosMudaram: 'Os blocos mudaram depois',
+  JaValendo: 'Já começou a valer',
 };
 
 export function fraseDoImpedimento(i: Impedimento): string {

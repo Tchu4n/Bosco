@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::modelo::{Ate, Conteudo, Linha, MateriaId, MudancaNaGrade};
 use bosco_nucleo::operacoes::{Autor, Operacao};
-use bosco_nucleo::{motor, rotina};
+use bosco_nucleo::{datas, horarios, motor, rotina};
 use jiff::civil::{date, datetime};
 use serde_json::{Value, json};
 use tauri::http::HeaderMap;
@@ -1205,6 +1205,56 @@ fn rotina_le_mostra_o_efeito_e_so_grava_no_mudar() -> R {
         assert_eq!(fora.versao_dados()?, versao, "{mudanca}");
         assert_eq!(invocar(&janela, "mudar_rotina", args)?, criada, "{mudanca}");
         assert_ne!(fora.versao_dados()?, versao, "{mudanca}");
+    }
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+/// Os cartões Plano e Blocos e dias: ler, ver o efeito sem gravar, gravar e desfazer tudo.
+#[test]
+fn blocos_e_datas_mostram_o_efeito_e_so_gravam_no_mudar() -> R {
+    let (pasta, _app, janela) = app_da_semana("blocos-e-datas")?;
+    let caminho = pasta.join("bosco.db");
+    let fora = Banco::abrir(&caminho)?;
+    let inicio = fora.estado().clone();
+    let agora = datetime(2027, 1, 4, 5, 0, 0, 0);
+
+    let mut pedido = invocar(&janela, "horarios", json!({ "agora": INICIO }))?;
+    assert_eq!(pedido, serde_json::to_value(horarios::ler(&inicio, agora))?);
+    pedido["blocos"]
+        .as_array_mut()
+        .ok_or("sem blocos")?
+        .remove(1);
+    pedido["desde"] = json!("Amanha");
+    let (_, nos_horarios) =
+        horarios::mudar(&inicio, &serde_json::from_value(pedido.clone())?, agora)?;
+    let lido = invocar(&janela, "dados_do_plano", json!({ "agora": INICIO }))?;
+    assert_eq!(lido, serde_json::to_value(datas::ler(&inicio, agora))?);
+    let mudanca = json!({ "Datas": { "inicio": "2027-01-04", "limite": "2027-11-21", "reta_final": "Junto" } });
+    let (_, no_plano) = datas::mudar(&inicio, &serde_json::from_value(mudanca.clone())?, agora)?;
+
+    for (efeito, mudar, args, esperado) in [
+        (
+            "efeito_no_plano",
+            "mudar_plano",
+            json!({ "mudanca": mudanca, "agora": INICIO }),
+            serde_json::to_value(no_plano)?,
+        ),
+        (
+            "efeito_nos_horarios",
+            "mudar_horarios",
+            json!({ "pedido": pedido, "agora": INICIO }),
+            serde_json::to_value(nos_horarios)?,
+        ),
+    ] {
+        let versao = fora.versao_dados()?;
+        assert_eq!(invocar(&janela, efeito, args.clone())?, esperado);
+        assert_eq!(fora.versao_dados()?, versao, "{efeito}");
+        assert_eq!(invocar(&janela, mudar, args.clone())?, Value::Null);
+        assert_ne!(fora.versao_dados()?, versao, "{mudar}");
+        assert_eq!(recusa(&janela, efeito, args)?, json!("lote_vazio"));
+        assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
+        assert_eq!(Banco::abrir(&caminho)?.estado(), &inicio, "{mudar}");
     }
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())

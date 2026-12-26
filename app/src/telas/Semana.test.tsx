@@ -160,10 +160,23 @@ describe('Semana: os dias', () => {
       { nome: 'Fim de noite', inicio: '22:00:00', fim: '23:30:00' },
       { nome: 'Almoço', inicio: '12:00:00', fim: '13:00:00' },
     ];
-    const terca = regiao(tela({ ...semanaExemplo, blocos }), 'Terça, 12 de janeiro');
+    const dias = semanaExemplo.dias.map((d) => ({ ...d, blocos }));
+    const terca = regiao(tela({ ...semanaExemplo, dias }), 'Terça, 12 de janeiro');
     const cartoes = achar(terca, (e) => e.props['data-cartao'] === true);
     expect(cartoes.map((c) => achar(c, (e) => e.type === Selo)[0]?.props.Icone)).toEqual([SunIcon, MoonIcon, SunHorizonIcon]);
     expect(achar(cartoes[1], (e) => e.props['aria-label'] === 'Fim de noite')).toHaveLength(1);
+  });
+
+  it('com a rotina mudada numa quarta, cada dia usa os blocos dele: de quinta em diante, os novos', () => {
+    const novos = [
+      { nome: 'Cedo', inicio: '05:00:00', fim: '07:00:00' },
+      { nome: 'Fim de noite', inicio: '22:00:00', fim: '23:30:00' },
+    ];
+    const dias = semanaExemplo.dias.map((d) => (d.dia < '2027-01-14' ? d : { ...d, blocos: novos, celulas: d.celulas.slice(0, 2) }));
+    const arvore = tela({ ...semanaExemplo, dias }, { edicao: edicao() });
+    const nomes = (dia: string) => achar(regiao(arvore, dia), (e) => e.type === MenuDaCelula).map((m) => m.props.bloco);
+    expect(nomes('Quarta, 13 de janeiro')).toEqual(['Manhã', 'Tarde', 'Noite']);
+    expect(nomes('Quinta, 14 de janeiro')).toEqual(['Cedo', 'Fim de noite']);
   });
 
   it('a Revisão mostra "Revisão livre", tracejada', () => {

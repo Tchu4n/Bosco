@@ -1,6 +1,6 @@
 // A tela "Semana" do FigCraft (docs/design/telas/Semana.png) no formato do comando `semana`, para a
 // página de exemplo e os testes; o app lê o banco. Hoje é segunda, 11 de janeiro de 2027.
-import type { CelulaDaSemana, Conteudo, DiaDaSemana_Serialize, Semana_Serialize, TarefaDaSemana } from '../bindings';
+import type { CelulaDaSemana_Serialize, Conteudo, DiaDaSemana_Serialize, Semana_Serialize, TarefaDaSemana } from '../bindings';
 
 const MATERIAS = {
   Mat: { id: 1, nome: 'Matemática', cor: 'materia/mat', icone: 'sigma' },
@@ -14,17 +14,17 @@ type Sigla = keyof typeof MATERIAS;
 type Item = [Sigla, string] | 'Revisao' | { fixa: string } | null;
 
 let assunto = 0;
-function celula(dia: string, bloco: number, item: Item, passado: boolean): CelulaDaSemana {
+function celula(dia: string, bloco: number, item: Item, passado: boolean): CelulaDaSemana_Serialize {
   const editavel = !passado;
   // o dia que passou só tem as feitas, sem Revisão nem atividade fixa (o núcleo manda Livre, D2)
-  if (passado && !Array.isArray(item)) return { bloco, conteudo: 'Livre', editavel, tempo_livre: false, tarefas: [] };
-  if (item === null) return { bloco, conteudo: 'Livre', editavel, tempo_livre: false, tarefas: [] };
-  if (item === 'Revisao') return { bloco, conteudo: 'Revisao', editavel, tempo_livre: false, tarefas: [] };
-  if (!Array.isArray(item)) return { bloco, conteudo: { AtividadeFixa: item.fixa }, editavel, tempo_livre: false, tarefas: [] };
+  if (passado && !Array.isArray(item)) return { bloco, conteudo: 'Livre', editavel, tempo_livre: false, na_grade: bloco, tarefas: [] };
+  if (item === null) return { bloco, conteudo: 'Livre', editavel, tempo_livre: false, na_grade: bloco, tarefas: [] };
+  if (item === 'Revisao') return { bloco, conteudo: 'Revisao', editavel, tempo_livre: false, na_grade: bloco, tarefas: [] };
+  if (!Array.isArray(item)) return { bloco, conteudo: { AtividadeFixa: item.fixa }, editavel, tempo_livre: false, na_grade: bloco, tarefas: [] };
   const m = MATERIAS[item[0]];
   assunto += 1;
   const tarefa: TarefaDaSemana = { tarefa: { dia, bloco, assunto, parte: 1 }, nome: item[1], materia: m.nome, materia_cor: m.cor, materia_icone: m.icone, feita: passado, presa: false };
-  return { bloco, conteudo: passado ? 'Livre' : ({ Materia: m.id } satisfies Conteudo), editavel, tempo_livre: false, tarefas: [tarefa] };
+  return { bloco, conteudo: passado ? 'Livre' : ({ Materia: m.id } satisfies Conteudo), editavel, tempo_livre: false, na_grade: bloco, tarefas: [tarefa] };
 }
 
 const FASE = { nome: 'Base', inicio: '2027-01-04', fim: '2027-06-27' };
@@ -42,6 +42,11 @@ export function diaDeEstudo(dia: string, itens: Item[], marcas: Partial<DiaDaSem
     trocavel: !passado && !marcas.hoje,
     muda_tipo: !passado,
     fase: FASE,
+    blocos: [
+      { nome: 'Manhã', inicio: '06:00:00', fim: '10:50:00' },
+      { nome: 'Tarde', inicio: '14:00:00', fim: '16:30:00' },
+      { nome: 'Noite', inicio: '19:00:00', fim: '21:00:00' },
+    ],
     ...marcas,
     celulas: itens.map((item, bloco) => celula(dia, bloco, item, passado)),
   };
@@ -55,11 +60,6 @@ export const semanaExemplo: Semana_Serialize = {
   semanas_ate_evento: 33,
   anterior: true,
   seguinte: true,
-  blocos: [
-    { nome: 'Manhã', inicio: '06:00:00', fim: '10:50:00' },
-    { nome: 'Tarde', inicio: '14:00:00', fim: '16:30:00' },
-    { nome: 'Noite', inicio: '19:00:00', fim: '21:00:00' },
-  ],
   materias: Object.values(MATERIAS),
   atividades_fixas: ['Treinamento ENEM 3'],
   dias: [
@@ -80,7 +80,7 @@ export const semanaCheiaExemplo: Semana_Serialize = {
     if (d.dia !== '2027-01-12') return d;
     const cheio = diaDeEstudo(d.dia, [['Mat', 'Porcentagem — aula 1'], ['Qui', 'Mudanças de fase'], 'Revisao']);
     const [manha, tarde, noite] = cheio.celulas;
-    const mais = (c: CelulaDaSemana, nomes: string[]) => ({ ...c, tarefas: [...c.tarefas, ...nomes.map((nome, i) => ({ ...c.tarefas[0], tarefa: { ...c.tarefas[0].tarefa, assunto: 100 + c.bloco * 10 + i }, nome }))] });
+    const mais = (c: CelulaDaSemana_Serialize, nomes: string[]) => ({ ...c, tarefas: [...c.tarefas, ...nomes.map((nome, i) => ({ ...c.tarefas[0], tarefa: { ...c.tarefas[0].tarefa, assunto: 100 + c.bloco * 10 + i }, nome }))] });
     return { ...cheio, celulas: [mais(manha, ['Porcentagem — 10 questões', 'Caderno de erros']), mais(tarde, ['Gráficos de mudança de fase']), noite] };
   }),
 };

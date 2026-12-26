@@ -11,7 +11,7 @@ import { Selo } from '../../componentes/Selo';
 import { CampoData } from '../assistente/Campos';
 import { textoDaData, tituloDoDia } from '../assistente/formato-data';
 import { agoraLocal, dataLocal, duracao } from '../hoje-do-banco';
-import { diaCurto, ehRecusa, escolhaDoPadrao, fraseDaRecusa, linhaDoLimite, linhaFilaAnda, linhaTempoLivre, linhaUsoDoTempoLivre, nomeDoBloco, paraComando, passaDoTempoLivre, resolver, TITULO_SEM_TEMPO, tituloDoAviso, todasFilaAnda, type Escolha } from './ficou-de-ontem';
+import { diaCurto, ehRecusa, escolhaDoPadrao, fraseDaRecusa, linhaDoLimite, linhaFilaAnda, linhaTempoLivre, linhaUsoDoTempoLivre, mudarEscolha, nomeDoBloco, nomesEm, paraComando, passaDoTempoLivre, resolver, TITULO_SEM_TEMPO, tituloDoAviso, todasFilaAnda, type Escolha } from './ficou-de-ontem';
 import c from './Modais.module.css';
 
 type Tipo = Escolha['tipo'];
@@ -61,7 +61,6 @@ export function JanelaFicouDeOntem(p: Props) {
   const { dados, escolhas } = p;
   const unica = dados.tarefas.length === 1;
   const n = dados.tarefas.length;
-  const nomes = dados.blocos;
   const excede = p.efeitos !== undefined && passaDoTempoLivre(p.tempoLivre);
   const aviso = excede ? TITULO_SEM_TEMPO : tituloDoAviso(p.efeitos, p.recusa, dados.tarefas, p.hoje);
 
@@ -79,33 +78,39 @@ export function JanelaFicouDeOntem(p: Props) {
     );
   };
 
-  const camposDoDia = (i: number) => (
-    <div className={c.ontemDia}>
-      <div className={c.ontemDiaLinha}>
-        <CampoData id={`dia-${i}`} rotulo="Dia" placeholder="dia / mês / ano" valor={textoDaData(escolhas[i].dia)} marcar={p.marcar} aoLer={(dia) => dia && p.aoEscolher(i, { dia })} />
-        {p.carregarMes && p.hoje && <EscolherNoCalendario hoje={p.hoje} limite={dados.limite} carregar={p.carregarMes} aoEscolher={(dia) => p.aoEscolher(i, { dia })} />}
+  const camposDoDia = (i: number) => {
+    const nomes = nomesEm(dados.blocos, escolhas[i].dia);
+    return (
+      <div className={c.ontemDia}>
+        <div className={c.ontemDiaLinha}>
+          <CampoData id={`dia-${i}`} rotulo="Dia" placeholder="dia / mês / ano" valor={textoDaData(escolhas[i].dia)} marcar={p.marcar} aoLer={(dia) => dia && p.aoEscolher(i, { dia })} />
+          {p.carregarMes && p.hoje && <EscolherNoCalendario hoje={p.hoje} limite={dados.limite} carregar={p.carregarMes} aoEscolher={(dia) => p.aoEscolher(i, { dia })} />}
+        </div>
+        <div className={c.ontemBlocos} role="group" aria-label="Bloco">
+          {nomes.map((nome, b) => (
+            <BotaoAdesivo
+              key={b}
+              type="button"
+              tipo={escolhas[i].bloco === b ? 'ligado' : 'normal'}
+              aria-pressed={escolhas[i].bloco === b}
+              disabled={escolhas[i].dia !== undefined && escolhas[i].dia === p.hoje && dados.blocos_acabados.includes(b)}
+              onClick={() => p.aoEscolher(i, { bloco: b })}
+            >
+              {nome}
+            </BotaoAdesivo>
+          ))}
+        </div>
+        <Text role="status" className={c.ontemFalta}>
+          {escolhas[i].bloco === undefined ? 'Escolha o bloco deste dia.' : ''}
+        </Text>
+        {p.cheios[i] && escolhas[i].dia && escolhas[i].bloco !== undefined && (
+          <Alert className={c.ontemCheio} data-tipo="cheio" role="status" icon={<WarningIcon size={18} />} title={`${diaCurto(escolhas[i].dia)}, ${nomeDoBloco(nomes, escolhas[i].bloco).toLowerCase()}: o bloco já tem tarefa`}>
+            Dá para aplicar mesmo assim; se passar do tempo do bloco, o rodapé fica vermelho.
+          </Alert>
+        )}
       </div>
-      <div className={c.ontemBlocos} role="group" aria-label="Bloco">
-        {nomes.map((nome, b) => (
-          <BotaoAdesivo
-            key={nome}
-            type="button"
-            tipo={escolhas[i].bloco === b ? 'ligado' : 'normal'}
-            aria-pressed={escolhas[i].bloco === b}
-            disabled={escolhas[i].dia !== undefined && escolhas[i].dia === p.hoje && dados.blocos_acabados.includes(b)}
-            onClick={() => p.aoEscolher(i, { bloco: b })}
-          >
-            {nome}
-          </BotaoAdesivo>
-        ))}
-      </div>
-      {p.cheios[i] && escolhas[i].dia && (
-        <Alert className={c.ontemCheio} data-tipo="cheio" role="status" icon={<WarningIcon size={18} />} title={`${diaCurto(escolhas[i].dia)}, ${nomeDoBloco(nomes, escolhas[i].bloco).toLowerCase()}: o bloco já tem tarefa`}>
-          Dá para aplicar mesmo assim; se passar do tempo do bloco, o rodapé fica vermelho.
-        </Alert>
-      )}
-    </div>
-  );
+    );
+  };
 
   const botoesDeDestino = (marcado: Tipo | undefined, aoClicar: (tipo: Tipo) => void) =>
     DESTINOS.map(([tipo, rotulo, Icone]) => (
@@ -117,7 +122,7 @@ export function JanelaFicouDeOntem(p: Props) {
   const opcoesDeUma = () => {
     const t = dados.tarefas[0];
     const opcoes: [Tipo, string, string][] = [
-      ['TempoLivre', 'No próximo tempo livre', linhaTempoLivre(t.tempo_livre, t.materia, nomes)],
+      ['TempoLivre', 'No próximo tempo livre', linhaTempoLivre(t.tempo_livre, t.materia, nomesEm(dados.blocos, t.tempo_livre?.[0]))],
       ['Dia', 'Num dia que eu escolher', 'Você escolhe o dia e o bloco.'],
       ['FilaAnda', 'A fila anda', linhaFilaAnda(p.efeitoFila, t.materia, p.hoje)],
     ];
@@ -296,8 +301,12 @@ export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
   // o bloco escolhido já tem tarefa?
   useEffect(() => {
     let valido = true;
-    Promise.all(escolhas.map((e) => (e.tipo === 'Dia' && e.dia ? commands.blocoCheio(e.dia, e.bloco) : Promise.resolve(false)))).then(
-      (r) => valido && setCheios(r),
+    Promise.all(escolhas.map((e) => (e.tipo === 'Dia' && e.dia && e.bloco !== undefined ? commands.blocoCheio(e.dia, e.bloco) : Promise.resolve(false)))).then(
+      (r) => {
+        if (!valido) return;
+        setCheios(r);
+        setErro(undefined);
+      },
       (e) => valido && setErro(mensagem(e)),
     );
     return () => void (valido = false);
@@ -332,7 +341,7 @@ export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
       erro={erro}
       falha={falha}
       marcar={marcar}
-      aoEscolher={(i, parcial) => setEscolhas((es) => es.map((e, k) => (k === i ? { ...e, ...parcial } : e)))}
+      aoEscolher={(i, parcial) => setEscolhas((es) => es.map((e, k) => (k === i ? mudarEscolha(dados.blocos, e, parcial) : e)))}
       aoParaTodas={(tipo) => setEscolhas((es) => es.map((e) => ({ ...e, tipo })))}
       aoAplicar={() => void gravar(escolhas)}
       aoFechar={() => void gravar(todasFilaAnda(dados.tarefas))}

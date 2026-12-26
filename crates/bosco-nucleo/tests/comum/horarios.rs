@@ -33,18 +33,22 @@ macro_rules! confere {
 }
 
 /// Números sorteados (xorshift): a mesma semente dá sempre a mesma história.
-struct Sorte(u64);
+pub struct Sorte(u64);
 
 impl Sorte {
+    pub fn da_semente(semente: u64) -> Sorte {
+        Sorte(semente.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
+    }
+
     /// De 0 a `ate - 1`.
-    fn n(&mut self, ate: usize) -> usize {
+    pub fn n(&mut self, ate: usize) -> usize {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         usize::try_from((self.0 >> 33) % (ate.max(1) as u64)).unwrap_or(0)
     }
 
-    fn sim(&mut self, por_cento: usize) -> bool {
+    pub fn sim(&mut self, por_cento: usize) -> bool {
         self.n(100) < por_cento
     }
 
@@ -64,7 +68,7 @@ fn hora(dezenas: usize) -> R<Time> {
 }
 
 /// A rotina que vale em `dia`, contada aqui e não pelo motor.
-fn rotina_em(p: &Plano, dia: Date) -> R<RotinaDoPlano> {
+pub fn rotina_em(p: &Plano, dia: Date) -> R<RotinaDoPlano> {
     if p.rotinas.is_empty() {
         let blocos = (0..).zip(&p.blocos).map(|(i, b)| BlocoDaRotina {
             linha: Linha(i),
@@ -85,7 +89,7 @@ fn rotina_em(p: &Plano, dia: Date) -> R<RotinaDoPlano> {
         .ok_or("rotinas vazias")?)
 }
 
-fn linha(p: &Plano, dia: Date, posicao: u8) -> R<Linha> {
+pub fn linha(p: &Plano, dia: Date, posicao: u8) -> R<Linha> {
     let r = rotina_em(p, dia)?;
     let bloco = r.blocos.get(usize::from(posicao));
     Ok(bloco
@@ -196,15 +200,15 @@ fn pedido(p: &Plano, s: &mut Sorte, agora: DateTime) -> R<PedidoDeHorarios> {
 /// O que um dia mostra, bloco a bloco e fora o nome deles: a linha, o horário e o conteúdo; se é
 /// de estudo; e o que foi feito, na linha em que foi.
 #[derive(Debug, PartialEq)]
-struct Foto {
-    blocos: Vec<(Linha, Time, Time, Conteudo)>,
-    de_estudo: bool,
-    feitas: BTreeSet<(Linha, AssuntoId, u8, u16)>,
-    atividades: BTreeSet<(Linha, String, u16)>,
+pub struct Foto {
+    pub blocos: Vec<(Linha, Time, Time, Conteudo)>,
+    pub de_estudo: bool,
+    pub feitas: BTreeSet<(Linha, AssuntoId, u8, u16)>,
+    pub atividades: BTreeSet<(Linha, String, u16)>,
 }
 
 /// Uma foto por dia, da semana em que o plano começa até a de `ate`.
-fn fotos(p: &Plano, ate: Date) -> R<BTreeMap<Date, Foto>> {
+pub fn fotos(p: &Plano, ate: Date) -> R<BTreeMap<Date, Foto>> {
     let mut fotos = BTreeMap::new();
     // o conteúdo não depende da fila, e sem ela a semana sai bem mais rápido
     let mut so_a_grade = p.clone();
@@ -246,7 +250,7 @@ fn fotos(p: &Plano, ate: Date) -> R<BTreeMap<Date, Foto>> {
 }
 
 /// Nenhuma tarefa sem bloco, nenhum bloco sobre outro e as rotinas em ordem.
-fn vale(p: &Plano, hoje: Date) -> R {
+pub fn vale(p: &Plano, hoje: Date) -> R {
     for t in motor::encaixar(p, hoje).tarefas {
         linha(p, t.dia, t.bloco)?;
     }
@@ -446,8 +450,14 @@ fn conferir_abertas(
         let mesmo = linha(antes, hoje, t.bloco)? == linha(depois, hoje, x.bloco)?;
         let acabou = b1.fim <= hora;
         let outro = ficou.blocos.iter().any(|z| z.fim > hora);
-        if acabou && outro && t.origem.is_some() {
-            // a proteção da fila prendeu a Atrasada no bloco de onde veio
+        let destino = linha(antes, hoje, t.bloco)?;
+        let destino_fica = rotina_em(depois, hoje)?
+            .blocos
+            .iter()
+            .any(|b| b.linha == destino && b.bloco.fim > hora);
+        if acabou && outro && t.origem.is_some() && destino_fica {
+            // a proteção da fila prendeu a Atrasada no bloco de onde veio: no destino, que ficou,
+            // ela tomaria a vez da Atual
             confere!(presa(x), "{} voltou sem ser presa", t.nome);
         } else if (!acabou && !mesmo) || (acabou && b.fim > hora) {
             confere!(!acabou || !outro, "{} ficou no bloco cortado", t.nome);
@@ -568,6 +578,9 @@ fn conferir_efeito(
     let termina = |p: &Plano| {
         let mut previsao = motor::encaixar(p, hoje).previsao;
         previsao.retain(|m, _| {
+            if p.materias[m].apagada.is_some() {
+                return false;
+            }
             let partes = p.filas[m]
                 .iter()
                 .map(|a| usize::from(a.blocos))
@@ -629,16 +642,19 @@ fn conferir_efeito(
     Ok(())
 }
 
-/// O plano, as mudanças gravadas (o plano de antes e as inversas) e quantas de cada tipo.
-struct Historia {
-    plano: Plano,
-    agora: DateTime,
-    gravadas: Vec<(Plano, Vec<Operacao>)>,
-    conta: BTreeMap<&'static str, u32>,
+pub type Conta = BTreeMap<&'static str, u32>;
+
+/// O plano, as mudanças gravadas (o plano de antes, as operações e as inversas) e quantas de cada
+/// tipo.
+pub struct Historia {
+    pub plano: Plano,
+    pub agora: DateTime,
+    pub gravadas: Vec<(Plano, Vec<Operacao>, Vec<Operacao>)>,
+    pub conta: Conta,
 }
 
 impl Historia {
-    fn gravar(&mut self, tipo: &'static str, ops: &[Operacao]) -> R {
+    pub fn gravar(&mut self, tipo: &'static str, ops: &[Operacao]) -> R {
         let antes = self.plano.clone();
         let mut inversas = Vec::new();
         for op in ops {
@@ -647,16 +663,16 @@ impl Historia {
             op.aplicar(&mut self.plano)?;
         }
         inversas.reverse();
-        self.gravadas.push((antes, inversas));
+        self.gravadas.push((antes, ops.to_vec(), inversas));
         self.contar(tipo);
         Ok(())
     }
 
-    fn contar(&mut self, tipo: &'static str) {
+    pub fn contar(&mut self, tipo: &'static str) {
         *self.conta.entry(tipo).or_default() += 1;
     }
 
-    fn passo(&mut self, s: &mut Sorte) -> R {
+    pub fn passo(&mut self, s: &mut Sorte) -> R {
         match s.n(10) {
             0..=3 => self.mudar_horarios(s)?,
             4 | 5 => self.marcar(s)?,
@@ -696,6 +712,8 @@ impl Historia {
                 self.contar("nada mudou");
                 return Ok(());
             }
+            // o Histórico também muda a data limite
+            Err(Erro::PlanoTerminou(_)) if self.agora.date() >= antes.limite => return Ok(()),
             Err(e) => return Err(format!("recusou {pedido:?}: {e}").into()),
         };
         let tipo = match efeito.desde {
@@ -842,6 +860,8 @@ impl Historia {
             let destino = match s.n(3) {
                 0 => Destino::FilaAnda,
                 1 => Destino::TempoLivre,
+                // o Histórico também muda a data limite
+                _ if dia > self.plano.limite => Destino::FilaAnda,
                 _ => Destino::Dia {
                     dia,
                     bloco: u8::try_from(s.n(rotina_em(&self.plano, dia)?.blocos.len()))?,
@@ -854,7 +874,7 @@ impl Historia {
     }
 
     fn desfazer_tudo(&mut self) -> R {
-        while let Some((antes, inversas)) = self.gravadas.pop() {
+        while let Some((antes, _, inversas)) = self.gravadas.pop() {
             for op in inversas {
                 op.aplicar(&mut self.plano)?;
             }
@@ -864,8 +884,8 @@ impl Historia {
     }
 }
 
-fn historia(semente: u64, conta: &mut BTreeMap<&'static str, u32>) -> R {
-    let s = &mut Sorte(semente.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+/// O plano curto de uma história, no primeiro dia dela.
+pub fn comecar(s: &mut Sorte) -> R<Historia> {
     // seis semanas, e não dez meses: a fila que não termina é procurada até a data limite
     let mut plano = comum::plano(8, None)?;
     let [base, semestre, reta_final] = &mut plano.fases[..] else {
@@ -883,12 +903,18 @@ fn historia(semente: u64, conta: &mut BTreeMap<&'static str, u32>) -> R {
     };
     let primeiro = plano.inicio.checked_add(depois.days())?;
     plano.dia_resolvido = Some(primeiro.max(plano.inicio).yesterday()?);
-    let mut historia = Historia {
+    Ok(Historia {
         agora: primeiro.at(7, 0, 0, 0),
         plano,
         gravadas: Vec::new(),
-        conta: std::mem::take(conta),
-    };
+        conta: BTreeMap::new(),
+    })
+}
+
+fn historia(semente: u64, conta: &mut Conta) -> R {
+    let s = &mut Sorte::da_semente(semente);
+    let mut historia = comecar(s)?;
+    historia.conta = std::mem::take(conta);
     let fim = (0..10)
         .try_for_each(|passo| {
             let r = historia.passo(s);
@@ -902,7 +928,35 @@ fn historia(semente: u64, conta: &mut BTreeMap<&'static str, u32>) -> R {
 
 /// `quantas` histórias, com as sementes depois de `base`; falha com as primeiras que quebraram.
 pub fn rodar(base: u64, quantas: u64) -> R {
+    // sem isto, uma mudança no sorteio poderia deixar de exercitar uma regra sem ninguém ver
+    let tipos = [
+        "mudou hoje",
+        "mudou amanhã",
+        "só o nome",
+        "antes de começar",
+        "hoje apagado",
+        "com pulo",
+        "com presa que volta",
+        "com bloco segurado",
+        "feita",
+        "atividade",
+        "grade",
+        "semana",
+        "troca de dias",
+        "ficou de ontem",
+    ];
     let fios = std::thread::available_parallelism().map_or(4, |n| n.get() as u64);
+    rodar_com(base, quantas, fios, historia, &tipos)
+}
+
+/// `rodar` com outra `historia`; cada um dos `tipos` tem de aparecer.
+pub fn rodar_com(
+    base: u64,
+    quantas: u64,
+    fios: u64,
+    historia: fn(u64, &mut Conta) -> R,
+    tipos: &[&str],
+) -> R {
     let feito: Vec<_> = std::thread::scope(|escopo| {
         let fios: Vec<_> = (0..fios)
             .map(|fio| {
@@ -934,23 +988,7 @@ pub fn rodar(base: u64, quantas: u64) -> R {
         println!("- {e}");
     }
     confere!(erros.is_empty(), "{} histórias com erro", erros.len());
-    // sem isto, uma mudança no sorteio poderia deixar de exercitar uma regra sem ninguém ver
-    for tipo in [
-        "mudou hoje",
-        "mudou amanhã",
-        "só o nome",
-        "antes de começar",
-        "hoje apagado",
-        "com pulo",
-        "com presa que volta",
-        "com bloco segurado",
-        "feita",
-        "atividade",
-        "grade",
-        "semana",
-        "troca de dias",
-        "ficou de ontem",
-    ] {
+    for tipo in tipos {
         confere!(conta.contains_key(tipo), "nenhuma história com \"{tipo}\"");
     }
     Ok(())

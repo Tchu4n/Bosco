@@ -66,25 +66,29 @@ export function esperarAntesDeFechar(descarregar: () => Promise<unknown>, limite
   return Promise.race([descarregar().then(() => undefined, () => undefined), new Promise<void>((r) => setTimeout(r, limiteMs))]);
 }
 
+// um ouvinte só para todos: com um por cartão, o primeiro a terminar destruiria a janela com o outro gravando
+const aoFechar = new Set<() => Promise<unknown>>();
+let ouvindo: Promise<() => void> | undefined;
+
 /** Fechar a janela espera `descarregar` terminar (no máximo 1,5 s); fora do Tauri não há janela para vigiar. Devolve como parar. */
 export function gravarAoFechar(descarregar: () => Promise<unknown>): () => void {
-  let soltar: (() => void) | undefined;
-  let vivo = true;
+  aoFechar.add(descarregar);
   try {
     const janela = getCurrentWindow();
-    void janela
+    ouvindo ??= janela
       .onCloseRequested(async (e) => {
         e.preventDefault();
-        await esperarAntesDeFechar(descarregar, 1500);
+        await esperarAntesDeFechar(() => Promise.allSettled([...aoFechar].map((d) => d())), 1500);
         await janela.destroy();
       })
-      .then((f) => (vivo ? (soltar = f) : f()))
-      .catch(() => undefined);
+      .catch(() => () => undefined);
   } catch {
     /* sem janela do Tauri */
   }
   return () => {
-    vivo = false;
-    soltar?.();
+    aoFechar.delete(descarregar);
+    if (aoFechar.size > 0) return;
+    void ouvindo?.then((soltar) => soltar());
+    ouvindo = undefined;
   };
 }

@@ -1,5 +1,6 @@
 pub mod banco;
 pub mod configuracao;
+pub mod datas;
 pub mod exemplo;
 pub mod fila;
 pub mod historico;

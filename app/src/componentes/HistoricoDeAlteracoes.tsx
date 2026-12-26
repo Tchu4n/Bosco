@@ -52,6 +52,9 @@ const ICONE: Record<Variante, Icon> = {
   ApagouMateria: TrashIcon,
   MudouRotina: CalendarBlankIcon,
   PosNaGrade: CalendarBlankIcon,
+  MudouNomeDoPlano: PencilSimpleIcon,
+  MudouDatas: CalendarBlankIcon,
+  MudouBlocos: CalendarBlankIcon,
   Desfez: ArrowUUpLeftIcon,
   Outra: ClockCounterClockwiseIcon,
 };

@@ -5,7 +5,9 @@ use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 
 use bosco_nucleo::banco::Banco;
-use bosco_nucleo::modelo::{Materia, MateriaId, Tarefa};
+use bosco_nucleo::modelo::{
+    BlocoDaRotina, Linha, Materia, MateriaId, Plano, RotinaDoPlano, Tarefa,
+};
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
 
 const PEDIDOS: [&str; 6] = [
@@ -223,6 +225,85 @@ fn listar_assuntos_por_stdio() -> Result<(), Box<dyn Error>> {
 
     // ler não grava lote
     assert_eq!(Banco::abrir(&caminho)?.historico()?, [1, 2, 3, 4]);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+const PEDIDOS_COM_ROTINAS: [&str; 5] = [
+    r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"teste","version":"0"}}}"#,
+    r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+    r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"listar_assuntos","arguments":{"materia":"Física"}}}"#,
+    r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"criar_assuntos","arguments":{"materia":"Física","nomes":["Ondas"],"blocos":1}}}"#,
+    r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"listar_assuntos","arguments":{"materia":"Física"}}}"#,
+];
+
+/// Um plano que mudou de blocos: o do começo e, de quinta em diante, sem a Tarde.
+#[test]
+fn le_e_grava_num_plano_com_rotinas() -> Result<(), Box<dyn Error>> {
+    let pasta = std::env::temp_dir().join(format!("bosco-mcp-rotinas-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    std::fs::create_dir_all(&pasta)?;
+    let caminho = pasta.join("bosco.db");
+    let plano: Plano = include_str!("../../bosco-nucleo/tests/fixtures/semana.json").parse()?;
+    let rotina = |desde, tirar: Option<u8>| RotinaDoPlano {
+        desde,
+        blocos: (0..)
+            .zip(&plano.blocos)
+            .filter(|(linha, _)| Some(*linha) != tirar)
+            .map(|(linha, b)| BlocoDaRotina {
+                linha: Linha(linha),
+                bloco: b.clone(),
+                cortado: None,
+            })
+            .collect(),
+        dias_ativos: plano.dias_ativos.clone(),
+        tempo_livre_minutos_semana: plano.tempo_livre_minutos_semana,
+    };
+    let rotinas = vec![
+        rotina(plano.inicio, None),
+        rotina(jiff::civil::date(2027, 1, 7), Some(1)),
+    ];
+    let mut banco = Banco::abrir(&caminho)?;
+    banco.importar(Autor::Pessoa, plano.clone())?;
+    banco.aplicar(Lote {
+        id: 0,
+        autor: Autor::Pessoa,
+        operacoes: vec![Operacao::DefinirRotinas(rotinas.clone())],
+    })?;
+    drop(banco);
+
+    let mut mcp = Command::new(env!("CARGO_BIN_EXE_bosco-mcp"))
+        .env("XDG_DATA_HOME", &pasta)
+        .env("LOCALAPPDATA", &pasta)
+        .env("HOME", &pasta)
+        .arg(&caminho)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let mut entrada = mcp.stdin.take().ok_or("sem stdin")?;
+    let mut saida = BufReader::new(mcp.stdout.take().ok_or("sem stdout")?).lines();
+    let mut respostas = Vec::new();
+    // um pedido por vez: a lista de depois tem de vir depois da gravação
+    for (i, pedido) in PEDIDOS_COM_ROTINAS.into_iter().enumerate() {
+        writeln!(entrada, "{pedido}")?;
+        // a notificação não tem resposta
+        if i != 1 {
+            respostas.push(saida.next().ok_or("o conector fechou")??);
+        }
+    }
+    drop(entrada);
+    assert!(mcp.wait()?.success());
+
+    let [_, antes, criou, depois] = respostas.as_slice() else {
+        return Err("faltam respostas".into());
+    };
+    for r in [antes, criou, depois] {
+        assert!(!r.contains(r#""isError":true"#), "{r}");
+    }
+    assert!(!antes.contains("Ondas"), "{antes}");
+    assert!(depois.contains("Ondas"), "{depois}");
+    // quem gravou não mexeu nos blocos
+    assert_eq!(Banco::abrir(&caminho)?.estado().rotinas, rotinas);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }

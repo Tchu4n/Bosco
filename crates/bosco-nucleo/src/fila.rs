@@ -1,18 +1,20 @@
 //! A fila de uma matéria: mudar a ordem, criar, editar, apagar e importar assuntos (Plano 5). O
 //! efeito mostrado e o lote gravado saem da mesma função, `mudar`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, Conteudo, MateriaId, Plano, Tarefa, TipoAssunto,
+    Agendada, Assunto, AssuntoId, Ate, Conteudo, Linha, MateriaId, MudancaNaGrade, Plano, Tarefa,
+    TipoAssunto,
 };
 use crate::motor::{self, EventoRelevante};
 use crate::ontem;
 use crate::operacoes::{self, Operacao};
+use crate::rotina;
 use crate::semana;
 
 /// Onde o assunto entra, entre os abertos da fila.
@@ -377,6 +379,116 @@ pub(crate) fn proteger(
     Ok(ops)
 }
 
+/// Como `proteger`, e impede outra tarefa de entrar num bloco de hoje já começado que tinha tarefa:
+/// ele vira Livre, só hoje (`segurar_livres`). É a proteção das mudanças de blocos e de datas, que
+/// mexem no tempo livre e soltam presas.
+///
+/// # Errors
+/// Como `proteger`.
+pub(crate) fn proteger_comecados(
+    antes: &Plano,
+    depois: &mut Plano,
+    agora: DateTime,
+) -> Result<Vec<Operacao>, Erro> {
+    // o banco do Plano 1 não tem blocos gravados, e a mudança na grade os exige
+    if !motor::tem_blocos(depois) {
+        return proteger(antes, depois, agora);
+    }
+    let mut ops = Vec::new();
+    // repete: o bloco segurado gasta tempo livre, que pode sair de outro já começado
+    loop {
+        let mut protegido = depois.clone();
+        let presas = proteger(antes, &mut protegido, agora);
+        // antes do erro: um bloco que ainda vai virar Livre muda o que ontem mostraria
+        let livres = segurar_livres(antes, &protegido, agora);
+        if livres.is_empty() {
+            ops.extend(presas?);
+            *depois = protegido;
+            return Ok(ops);
+        }
+        rotina::aplicar(depois, &livres)?;
+        ops.extend(livres);
+    }
+}
+
+/// O Livre, só hoje, do bloco que já começou com tarefa e em que outra entraria: o tempo livre da
+/// semana saiu dele, ou as presas soltas voltaram à fila. A feita dele que passaria a contar em
+/// outro bloco, e tomaria ali a vez da próxima, ou que perdeu a presa, é presa onde está, com os
+/// minutos que o Hoje mostrava.
+fn segurar_livres(antes: &Plano, depois: &Plano, agora: DateTime) -> Vec<Operacao> {
+    let hoje = agora.date();
+    let blocos = motor::blocos_em(antes, hoje);
+    let comecou = |bloco: u8| {
+        let bloco = blocos.get(usize::from(bloco));
+        bloco.is_some_and(|b| motor::bloco_de_hoje_comecou(hoje, b, agora))
+    };
+    let [eram, ficam] = [antes, depois].map(|p| {
+        let mut tarefas = motor::encaixar(p, hoje).tarefas;
+        tarefas.retain(|t| t.dia == hoje);
+        tarefas
+    });
+    // a planejada para ele e feita em outro bloco também o ocupava
+    let planejadas = motor::planejados(antes, hoje, &BTreeSet::new());
+    let ocupados: BTreeSet<u8> = eram
+        .iter()
+        .map(|t| t.bloco)
+        .chain(planejadas.into_values())
+        .collect();
+    let [grade_era, grade_fica] = [antes, depois].map(|p| motor::grade_do_dia(p, hoje));
+    let presas = motor::presas(depois);
+    let mut ops = Vec::new();
+    for bloco in ocupados.into_iter().filter(|b| comecou(*b)) {
+        // os blocos de hoje podem ter mudado de posição; o que já começou não sai
+        let (Some(linha), Some(novo)) = (
+            motor::linha_em(antes, hoje, bloco),
+            motor::mesma_linha(antes, depois, hoje, bloco),
+        ) else {
+            continue;
+        };
+        let entra = |t: &Tarefa| {
+            t.bloco == novo
+                && !presas.contains(&(t.assunto, t.parte))
+                && !eram.contains(&Tarefa { bloco, ..*t })
+        };
+        if ficam.iter().any(entra) {
+            ops.push(so_hoje(hoje, linha, Conteudo::Livre));
+        } else if semana::conteudo_em(&grade_fica, hoje, novo) == Conteudo::Livre
+            && semana::conteudo_em(&grade_era, hoje, bloco) != Conteudo::Livre
+        {
+            let [era_em, fica_em] = [antes, depois].map(|p| motor::planejados(p, hoje, &presas));
+            let feitas = antes.feitas.iter().map(|f| f.tarefa);
+            for t in feitas.filter(|t| (t.dia, t.bloco) == (hoje, bloco)) {
+                let parte = (t.assunto, t.parte);
+                let era_presa = antes
+                    .agendadas
+                    .iter()
+                    .any(|a| (a.assunto, a.parte) == parte);
+                let mudou = !era_em.contains_key(&parte) && fica_em.contains_key(&parte);
+                if !presas.contains(&parte) && (mudou || era_presa) {
+                    ops.push(Operacao::Agendar(Agendada {
+                        assunto: t.assunto,
+                        parte: t.parte,
+                        dia: hoje,
+                        bloco: novo,
+                        minutos: motor::minutos_no_hoje(antes, &t, agora.time()),
+                    }));
+                }
+            }
+        }
+    }
+    ops
+}
+
+/// O bloco com este conteúdo, só hoje.
+pub(crate) fn so_hoje(hoje: Date, bloco: Linha, conteudo: Conteudo) -> Operacao {
+    Operacao::MudarGrade(MudancaNaGrade::Celula {
+        desde: hoje,
+        ate: Ate::Dia(hoje),
+        bloco,
+        conteudo,
+    })
+}
+
 /// Prende as feitas de hoje para elas ocuparem em `depois` os mesmos blocos que em `antes`: a que
 /// perderia o bloco para o qual foi planejada fica nele; e a que não ocupava nenhum (adiantada de
 /// outro dia, ou de um bloco que a Semana trocou) e tomaria a vez de outra fica fora do caminho.
@@ -608,7 +720,8 @@ mod testes {
         let mut depois = com_blocos(&antes, blocos(), None);
         assert_eq!(proteger(&antes, &mut depois, agora)?, []);
         let mut depois = com_blocos(&antes, blocos(), Some(1));
-        assert_eq!(proteger(&antes, &mut depois, agora)?, [presa(1001, 0, 290)]);
+        // perderia o lugar: presa na Noite, e não na Manhã, que já acabou
+        assert_eq!(proteger(&antes, &mut depois, agora)?, [presa(1001, 1, 290)]);
         Ok(())
     }
 

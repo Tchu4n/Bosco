@@ -23,12 +23,22 @@ pub struct FicouDeOntem {
     pub tarefas: Vec<Aberta>,
     /// O "No próximo tempo livre"; `None` se não há nenhum até a data limite.
     pub tempo_livre: Option<(Date, u8)>,
-    /// Os nomes dos blocos do plano, na ordem do bloco (para escolher o bloco de um dia).
-    pub blocos: Vec<String>,
+    /// Os blocos de hoje em diante, para escolher o bloco de um dia: os de hoje e os de cada
+    /// rotina que ainda vai começar, em ordem de data.
+    pub blocos: Vec<BlocosDesde>,
     /// Os blocos de hoje que já tinham acabado em `agora`: não servem de destino para hoje.
     pub blocos_acabados: Vec<u8>,
     /// A data limite do plano (para o aviso de que uma matéria passa dela).
     pub limite: Date,
+}
+
+/// Os blocos que valem de `desde` até a entrada seguinte.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct BlocosDesde {
+    pub desde: Date,
+    /// Na ordem do bloco.
+    pub nomes: Vec<String>,
 }
 
 /// Uma tarefa que ficou aberta.
@@ -178,7 +188,18 @@ pub struct Efeitos {
 #[must_use]
 pub fn ficou_de_ontem(plano: &Plano, agora: DateTime) -> Option<FicouDeOntem> {
     let assuntos = motor::assuntos(plano);
-    let blocos = motor::blocos_em(plano, agora.date());
+    let hoje = agora.date();
+    let mais_tarde = plano.rotinas.iter().map(|r| r.desde).filter(|d| *d > hoje);
+    let blocos_desde = std::iter::once(hoje)
+        .chain(mais_tarde)
+        .map(|desde| BlocosDesde {
+            desde,
+            nomes: motor::blocos_em(plano, desde)
+                .iter()
+                .map(|b| b.nome.clone())
+                .collect(),
+        })
+        .collect();
     let abertas: Vec<Tarefa> = abertas(plano, agora.date())
         .into_iter()
         .filter(|t| assuntos.contains_key(&t.assunto))
@@ -210,10 +231,10 @@ pub fn ficou_de_ontem(plano: &Plano, agora: DateTime) -> Option<FicouDeOntem> {
         dia: tarefas.last()?.tarefa.dia,
         tarefas,
         tempo_livre: tempo_livre(plano, agora),
-        blocos: blocos.iter().map(|b| b.nome.clone()).collect(),
+        blocos: blocos_desde,
         blocos_acabados: (0..=u8::MAX)
-            .take(blocos.len())
-            .filter(|b| acabou(plano, agora, agora.date(), *b))
+            .take(motor::blocos_em(plano, hoje).len())
+            .filter(|b| acabou(plano, agora, hoje, *b))
             .collect(),
         limite: plano.limite,
     })
