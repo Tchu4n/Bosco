@@ -51,7 +51,7 @@ A ponte lê a cota antes de cada chamada e sai com um código:
 | 10 (ausente, sem login ou pausada) | seguir só com o Claude Code e avisar o dono uma vez |
 | 12 (tempo) ou 14 (vazio) | uma nova tentativa com pedido menor; depois, como 11 |
 
-Quando a cota da primeira opção fica abaixo de 30%, a ponte usa a coluna `agy_reserva` se a cota dela estiver mais cheia. **A revisão não tem reserva:** quem escreve é Claude, então Claude 5.5 não vale como outra família.
+Quando a cota da primeira opção fica abaixo de 30%, a ponte usa a coluna `agy_reserva` se a cota dela estiver mais cheia. Para trocar antes, com o Claude mais cheio: `AGY_COTA_TROCA=50` na frente do comando. **A revisão não tem reserva:** quem escreve é Claude, então Claude 5.5 não vale como outra família.
 
 ## O que fica sempre no Claude Code
 
