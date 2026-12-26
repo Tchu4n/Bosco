@@ -25,6 +25,7 @@ App de computador para planejar estudos, que se reorganiza sozinho quando a vida
 - [Spec: Configuração, parte A (filas e histórico)](specs/2026-12-24-configuracao-filas-design.md): desenho aprovado em 2026-12-24
 - [Spec: Configuração, parte B1 (perfil, matérias e grade)](specs/2026-12-24-configuracao-rotina-design.md): desenho aprovado em 2026-12-24
 - [Spec: Configuração, parte B2 (plano, blocos e dias)](specs/2026-12-25-configuracao-plano-e-blocos-design.md): aprovada em 2026-12-25
+- [Spec: estudar num dia livre](specs/2026-12-26-estudar-num-dia-livre-design.md): rascunho de 2026-12-26, à espera da aprovação do dono
 - [Spec: assistente inicial](specs/2026-12-13-assistente-configuracao-design.md) e [spec: assistente de IA](specs/2026-12-14-assistente-ia-design.md): detalhes dos dois assistentes que não estão em `sistema/`
 - [Presets](presets/INDEX.md): pedidos prontos para a IA configurar o plano
 

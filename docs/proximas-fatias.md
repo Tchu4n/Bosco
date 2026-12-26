@@ -37,7 +37,7 @@ flowchart LR
 
 ## Previsto, mas ainda sem fatia
 
-- **Estudar num dia livre** (sugestão do dono em 2026-12-26, a desenhar): no Calendário, transformar um dia livre em dia de estudo e escolher o que fazer nele, para adiantar o cronograma.
+- **Estudar num dia livre** (sugestão do dono em 2026-12-26, [desenho](specs/2026-12-26-estudar-num-dia-livre-design.md) à espera da aprovação): no Calendário, transformar um dia livre em dia de estudo e escolher o que fazer nele, para adiantar o cronograma.
 - Exportar o plano num arquivo de cópia ([ADR-003](stack/adr/ADR-003-dados-sqlite-oplog.md)).
 - O botão Ano da tela Calendário e a visão do ano.
 - A seção Temas da Configuração ([decisão](decisoes/2026-12-08-temas-futuros.md)).

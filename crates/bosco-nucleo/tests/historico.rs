@@ -3563,9 +3563,13 @@ fn caso_raro(ficou: &Vida, nunca: &Vida, qual: usize) -> bool {
     }) else {
         return false;
     };
+    // outro passo pediu a mesma mudança: ela também é uma das outras
+    let iguais = nunca.t.banco.estado().mudancas.iter();
+    let iguais = iguais.filter(|m| *m == tirada).count();
+    let repetida = iguais > usize::from(nunca.feitos.iter().any(|f| f.0 == qual));
     let [mut a, mut b] = [ficou, nunca].map(|v| {
         let mudancas = v.t.banco.estado().mudancas.iter();
-        let outras = mudancas.filter(|m| *m != tirada);
+        let outras = mudancas.filter(|m| repetida || *m != tirada);
         outras.map(|m| format!("{m:?}")).collect::<Vec<_>>()
     });
     let outra_ordem = a != b;
@@ -3615,6 +3619,20 @@ fn comparar_vidas(passos: &[Passo], qual: usize, quando: usize) -> Result<bool, 
         }
     }
     Ok(comparou)
+}
+
+/// O caso raro com a mesma mudança pedida duas vezes, na Semana e na Grade semanal (sorteio do CI).
+#[test]
+fn caso_raro_com_a_mudanca_repetida() -> R {
+    let passos = [
+        Passo::Adiante(0, 1),
+        Passo::Adiante(152, 16),
+        Passo::Adiante(154, 7),
+        Passo::Tempo(9),
+        Passo::Grade(0, 16, 2),
+    ];
+    comparar_vidas(&passos, 1, 0)?;
+    Ok(())
 }
 
 proptest! {
