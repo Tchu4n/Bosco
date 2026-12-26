@@ -7,6 +7,8 @@ const dia = (page: Page, nome: string) => page.getByRole('region', { name: nome 
 const alca = (page: Page, nome: string) => page.getByRole('button', { name: `Trocar ${nome} com…` });
 const janela = (page: Page) => page.getByRole('dialog', { name: 'Aplicar a troca' });
 const toast = (page: Page) => page.locator('[aria-live="polite"][role="status"]').filter({ has: page.getByRole('button', { name: 'Desfazer' }) });
+// o nome do dia também tem `data-celula` (recebe o foco quando "Estudar neste dia" fecha), e não é célula
+const CELULA = '[data-celula]:not([data-celula$=":tipo"])';
 
 // a cena se passa em 11/01/2027: o ano das datas só aparece quando não é o de hoje
 test.beforeEach(({ page }) => page.clock.setFixedTime(new Date(2027, 0, 11, 9)));
@@ -161,7 +163,7 @@ test('os menus do dia, da troca e da célula nunca ficam abertos juntos', async 
 test('em 1280 × 720 o menu da célula cabe inteiro na janela, em qualquer bloco', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/exemplo-semana.html');
-  const celulas = dia(page, 'Terça, 12 de janeiro').locator('[data-celula][aria-label*=": "]');
+  const celulas = dia(page, 'Terça, 12 de janeiro').locator(`${CELULA}[aria-label*=": "]`);
   await expect(celulas).toHaveCount(3);
   for (const celula of await celulas.all()) {
     await celula.click();
@@ -185,7 +187,7 @@ test('em 1280 × 720 a Semana cabe na largura, e nenhum cartão sai da sua colun
     const c = await caixa(coluna);
     // o nome do dia fica numa linha só
     expect(await coluna.getByRole('button').first().evaluate((b) => b.scrollHeight <= b.clientHeight)).toBe(true);
-    for (const dentro of await coluna.locator('[data-cartao], [data-simulado], [data-tracejado], [data-celula]').all()) {
+    for (const dentro of await coluna.locator(`[data-cartao], [data-simulado], [data-tracejado], ${CELULA}`).all()) {
       const d = await caixa(dentro);
       expect(d.x).toBeGreaterThanOrEqual(c.x);
       expect(d.x + d.width).toBeLessThanOrEqual(c.x + c.width);
@@ -236,4 +238,198 @@ test('com movimento reduzido, a semana troca na hora', async ({ page }) => {
   await page.goto('/exemplo-semana.html?semanas');
   await page.getByRole('button', { name: 'Semana seguinte' }).click();
   await expect(page.locator('[data-dias][data-sentido="depois"]')).toHaveCSS('animation-name', 'none');
+});
+
+// Plano 8, tarefa 4: "Estudar neste dia", no domingo livre.
+const domingo = (page: Page) => page.getByRole('button', { name: 'Dom 17: domingo, 17 de janeiro, dia livre' });
+const estudar = (page: Page) => page.getByRole('dialog', { name: 'Estudar no domingo, 17 de janeiro' });
+const seletor = (page: Page, bloco: string) => estudar(page).getByRole('combobox', { name: bloco });
+const chamadas = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as { __chamadas: Chamada[] }).__chamadas.filter((x) => x.cmd === c).map((x) => x.args.escolhas), cmd);
+
+async function abrirPeloTeclado(page: Page) {
+  await domingo(page).focus();
+  await page.keyboard.press('Enter');
+  const item = page.getByRole('button', { name: 'Estudar neste dia…' });
+  await expect(page.getByRole('dialog').locator(':focus')).toBeVisible();
+  while (!(await item.evaluate((el) => el === document.activeElement))) await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(seletor(page, 'Noite')).toBeVisible();
+}
+
+test('estudar num dia livre pelo teclado: abrir pelo menu, escolher, aplicar; o foco volta ao nome do dia', async ({ page }) => {
+  await page.goto('/exemplo-semana.html');
+  await abrirPeloTeclado(page);
+  await expect(estudar(page).getByRole('button', { name: 'Aplicar' })).toBeDisabled();
+
+  await seletor(page, 'Manhã').focus();
+  await expect(page.getByRole('option')).toHaveCount(0); // o foco sozinho não abre a lista
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('option')).toHaveCount(13); // 10 de Física (D4) e 3 de Matemática
+  await expect(page.getByRole('group', { name: 'Física · termina 18 nov, depois da reta final' })).toBeVisible();
+  // só o grupo atrasado é vermelho
+  const cor = (nome: string) => page.getByRole('group', { name: nome }).locator('> div').first().evaluate((el) => getComputedStyle(el).color);
+  const alerta = await page.evaluate(() => {
+    const e = document.body.appendChild(document.createElement('i'));
+    e.style.color = 'var(--alerta-cor)';
+    const c = getComputedStyle(e).color;
+    e.remove();
+    return c;
+  });
+  expect(await cor('Física · termina 18 nov, depois da reta final')).toBe(alerta);
+  expect(await cor('Matemática')).not.toBe(alerta);
+  // o Esc fecha a lista, e não a janela
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('option')).toHaveCount(0);
+  await expect(estudar(page)).toBeVisible();
+  // a busca procura em todos
+  await page.keyboard.type('ondulat');
+  await expect(page.getByRole('option')).toHaveText([/^Ondulatória/]);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(seletor(page, 'Manhã')).toHaveValue('Física: Ondulatória');
+  await expect(estudar(page)).toContainText('Física termina 5 dias antes (13 nov)');
+
+  // esvaziar pelo teclado, e o foco fica no seletor
+  await page.keyboard.press('Tab');
+  await expect(estudar(page).getByRole('button', { name: 'Esvaziar Manhã' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(seletor(page, 'Manhã')).toHaveValue('');
+  await expect(seletor(page, 'Manhã')).toBeFocused();
+  await expect(estudar(page).getByRole('button', { name: 'Aplicar' })).toBeDisabled();
+
+  await page.keyboard.type('leis');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(seletor(page, 'Manhã')).toHaveValue(/^Física: Leis de Newton/);
+  const aplicar = estudar(page).getByRole('button', { name: 'Aplicar' });
+  await expect(aplicar).toBeEnabled();
+  await aplicar.focus();
+  await page.keyboard.press('Enter');
+  await expect(estudar(page)).toBeHidden();
+  await expect(domingo(page)).toBeFocused();
+  expect(await chamadas(page, 'planejar_dia')).toEqual([[{ bloco: 0, assunto: 2001 }]]);
+  await expect(page.getByText('Física termina 5 dias antes (13 nov).')).toBeVisible();
+  await expect(toast(page)).toContainText('1 tarefa no domingo 17');
+  await expect(dia(page, 'Domingo, 17 de janeiro')).not.toContainText('Livre');
+  await toast(page).getByRole('button', { name: 'Desfazer' }).click();
+  await expect(dia(page, 'Domingo, 17 de janeiro')).toContainText('Livre');
+});
+
+test('estudar num dia livre: Esc fecha sem gravar e devolve o foco ao nome do dia', async ({ page }) => {
+  await page.goto('/exemplo-semana.html');
+  await abrirPeloTeclado(page);
+  await page.keyboard.press('Escape');
+  await expect(estudar(page)).toBeHidden();
+  await expect(domingo(page)).toBeFocused();
+  expect(await chamadas(page, 'planejar_dia')).toEqual([]);
+});
+
+test('com os blocos de hoje acabados, "Estudar neste dia…" fica apagado, alcançável pelo teclado e não abre', async ({ page }) => {
+  await page.goto('/exemplo-semana.html?fim');
+  await domingo(page).focus();
+  await page.keyboard.press('Enter');
+  const item = page.getByRole('button', { name: 'Estudar neste dia…' });
+  await expect(page.getByRole('dialog').locator(':focus')).toBeVisible();
+  while (!(await item.evaluate((el) => el === document.activeElement))) await page.keyboard.press('Tab');
+  await expect(item).toBeDisabled(); // aria-disabled
+  await expect(item).toHaveAccessibleDescription('Os blocos de hoje já acabaram.');
+  await page.keyboard.press('Enter');
+  await expect(estudar(page)).toHaveCount(0);
+  expect(await chamadas(page, 'dia_livre')).toEqual([]);
+});
+
+test('com o "Ficou de ontem" sem resposta, a escolha fica na tela, o Aplicar apaga e o botão leva ao Hoje', async ({ page }) => {
+  await page.goto('/exemplo-semana.html?ontem');
+  await abrirPeloTeclado(page);
+  await seletor(page, 'Tarde').focus();
+  await page.keyboard.type('porcen');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(estudar(page).getByRole('alert')).toHaveText('Primeiro responda o que ficou de ontem.');
+  await expect(seletor(page, 'Tarde')).toHaveValue('Matemática: Porcentagem');
+  await expect(estudar(page).getByRole('button', { name: 'Aplicar' })).toBeDisabled();
+  await estudar(page).getByRole('button', { name: 'Ir para o Hoje' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(estudar(page)).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { __chamadas: Chamada[] }).__chamadas.filter((c) => c.cmd === 'navegar').map((c) => c.args.item))).toEqual(['Hoje']);
+});
+
+/** Escolhe no bloco, pelo teclado, o primeiro assunto que a busca achar. */
+async function escolherPeloTeclado(page: Page, bloco: string, busca: string) {
+  await seletor(page, bloco).focus();
+  await seletor(page, bloco).selectText();
+  await page.keyboard.type(busca);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+}
+
+test('reescolher o assunto que já está no bloco devolve o rótulo ao campo na hora', async ({ page }) => {
+  await page.goto('/exemplo-semana.html');
+  await abrirPeloTeclado(page);
+  await escolherPeloTeclado(page, 'Tarde', 'porcen');
+  await expect(seletor(page, 'Tarde')).toHaveValue('Matemática: Porcentagem');
+  await escolherPeloTeclado(page, 'Tarde', 'porcen');
+  await expect(seletor(page, 'Tarde')).toHaveValue('Matemática: Porcentagem');
+  await expect(seletor(page, 'Tarde')).toBeFocused();
+  // e com o mouse
+  await seletor(page, 'Tarde').fill('porc');
+  await page.getByRole('option').first().click();
+  await expect(seletor(page, 'Tarde')).toHaveValue('Matemática: Porcentagem');
+});
+
+test('na opção realçada, a data tem a cor do nome', async ({ page }) => {
+  await page.goto('/exemplo-semana.html');
+  await abrirPeloTeclado(page);
+  await seletor(page, 'Manhã').focus();
+  await page.keyboard.press('ArrowDown');
+  const opcao = page.locator('[role="option"][data-combobox-selected]');
+  await expect(opcao).toContainText('18 jan');
+  const cor = (e: Element) => getComputedStyle(e).color;
+  expect(await opcao.getByText('18 jan').evaluate(cor)).toBe(await opcao.evaluate(cor));
+});
+
+test('clicar no campo preenchido e digitar troca a busca, sem entrar no meio do nome', async ({ page }) => {
+  await page.goto('/exemplo-semana.html');
+  await abrirPeloTeclado(page);
+  await escolherPeloTeclado(page, 'Tarde', 'porcen');
+  // o campo já está com o foco, como na janela que acabou de abrir: o clique só moveria o cursor
+  await seletor(page, 'Tarde').click({ position: { x: 60, y: 12 } });
+  await page.keyboard.type('calorim');
+  await expect(seletor(page, 'Tarde')).toHaveValue('calorim');
+  await page.getByRole('option').first().click();
+  await expect(seletor(page, 'Tarde')).toHaveValue('Física: Calorimetria');
+});
+
+test('a leitura que falha tira o efeito, e "Tentar de novo" lê outra vez', async ({ page }) => {
+  await page.goto('/exemplo-semana.html?falha');
+  await abrirPeloTeclado(page);
+  await escolherPeloTeclado(page, 'Tarde', 'porcen');
+  await expect(estudar(page).getByRole('alert')).toHaveText('Não deu para ler o dia. Tente de novo.');
+  await expect(estudar(page)).not.toContainText('termina 3 dias antes');
+  await expect(estudar(page).getByRole('button', { name: 'Aplicar' })).toBeDisabled();
+  await estudar(page).getByRole('button', { name: 'Tentar de novo' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(estudar(page).getByRole('alert')).toHaveCount(0);
+  await expect(estudar(page)).toContainText('Matemática termina 3 dias antes');
+  await expect(estudar(page).getByRole('button', { name: 'Aplicar' })).toBeEnabled();
+  // o botão saiu da tela: o foco não se perde
+  await expect(seletor(page, 'Manhã')).toBeFocused();
+});
+
+test('D5: a escolha que caiu sai do campo, com o motivo escrito', async ({ page }) => {
+  await page.goto('/exemplo-semana.html?cai');
+  await abrirPeloTeclado(page);
+  await escolherPeloTeclado(page, 'Tarde', 'porcen');
+  await escolherPeloTeclado(page, 'Noite', 'calorim');
+  await expect(estudar(page).getByRole('alert')).toHaveText('Porcentagem saiu: agora está planejado para antes deste dia.');
+  await expect(seletor(page, 'Tarde')).toHaveValue('');
+  await expect(seletor(page, 'Noite')).toHaveValue('Física: Calorimetria');
+});
+
+test('o bloco travado mostra as tarefas dele, sem seletor', async ({ page }) => {
+  await page.goto('/exemplo-semana.html?travado');
+  await abrirPeloTeclado(page);
+  await expect(estudar(page)).toContainText('Física: Gases ideais');
+  await expect(estudar(page)).toContainText('Física: Termodinâmica');
+  await expect(estudar(page).getByRole('combobox')).toHaveCount(2);
 });

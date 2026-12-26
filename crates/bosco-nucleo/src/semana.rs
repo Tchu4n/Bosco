@@ -9,6 +9,7 @@ use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
+use crate::dia_livre;
 use crate::fila;
 use crate::modelo::{
     Agendada, Assunto, AssuntoId, Ate, Bloco, Celula, Conteudo, Fase, Linha, MateriaId,
@@ -67,12 +68,23 @@ pub struct DiaDaSemana {
     pub trocavel: bool,
     /// Pode virar simulado ou folga: de hoje em diante, dentro do plano e fora da reta final.
     pub muda_tipo: bool,
+    /// Se o dia abre em "Estudar neste dia".
+    pub estudar: Estudar,
     pub fase: Option<FaseDoDia>,
     /// Os blocos (nome e horário) deste dia, em ordem de bloco: a tela tira do início o selo do
     /// bloco.
     pub blocos: Vec<Bloco>,
     /// Uma por bloco, em ordem de bloco.
     pub celulas: Vec<CelulaDaSemana>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum Estudar {
+    Nao,
+    Sim,
+    /// Abriria, mas é hoje e todos os blocos já terminaram.
+    JaAcabou,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -87,7 +99,7 @@ pub struct FaseDoDia {
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct CelulaDaSemana {
     pub bloco: u8,
-    /// `Livre` no bloco sem célula.
+    /// `Livre` no bloco sem célula e no dia que não é de estudo.
     pub conteudo: Conteudo,
     pub editavel: bool,
     /// O tempo livre planejado deixou o bloco sem assunto (`motor::livres_da_semana`); `false`
@@ -237,8 +249,8 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
         let celulas = (0..=u8::MAX)
             .take(blocos.len())
             .map(|bloco| {
-                // sem Revisão, atividade fixa ou simulado
-                let conteudo = if so_feitas {
+                // sem Revisão, atividade fixa ou simulado; a grade de um dia livre não vale
+                let conteudo = if so_feitas || !de_estudo {
                     Conteudo::Livre
                 } else {
                     conteudo_em(&grade, d, bloco)
@@ -274,6 +286,7 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
             hoje: d == hoje,
             trocavel: conferir_troca(plano, d, hoje).is_ok(),
             muda_tipo: conferir_tipo(plano, d, hoje).is_ok(),
+            estudar: estudar(plano, d, &blocos, agora),
             fase: fase.map(|f| FaseDoDia {
                 nome: f.nome.clone(),
                 inicio: f.inicio,
@@ -296,6 +309,16 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
         materias,
         atividades_fixas,
         dias,
+    }
+}
+
+fn estudar(plano: &Plano, d: Date, blocos: &[Bloco], agora: DateTime) -> Estudar {
+    if dia_livre::conferir(plano, d, agora.date()).is_err() {
+        Estudar::Nao
+    } else if d == agora.date() && blocos.iter().all(|b| b.fim <= agora.time()) {
+        Estudar::JaAcabou
+    } else {
+        Estudar::Sim
     }
 }
 

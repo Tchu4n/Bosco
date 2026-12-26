@@ -206,7 +206,7 @@ if (consulta.has('historico') || consulta.has('muitas')) {
   gravarLote({ Concluiu: { nome: 'Substâncias e misturas' } }, 'Pessoa', undefined);
   gravarLote({ ReordenouFila: { materia: 'Química' } }, 'Pessoa', undefined);
   gravarLote({ CriouAssunto: { nome: 'Estequiometria', materia: 'Química' } }, 'Pessoa', undefined);
-  gravarLote({ MudouDia: { dia: '2027-01-09', tipo: 'Folga' } }, 'Pessoa', undefined);
+  gravarLote({ MudouDia: { dia: '2027-01-09', tipo: 'Folga', livre: false } }, 'Pessoa', undefined);
 }
 
 let proximo = 9000;

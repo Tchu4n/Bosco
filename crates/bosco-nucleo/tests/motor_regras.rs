@@ -390,8 +390,8 @@ mod semana {
     use std::error::Error;
 
     use bosco_nucleo::modelo::{
-        AssuntoId, Ate, Conteudo, DiaEspecial, Linha, MateriaId, MudancaNaGrade, Plano, Tarefa,
-        TipoDia,
+        Agendada, AssuntoId, Ate, Conteudo, DiaEspecial, Linha, MateriaId, MudancaNaGrade, Plano,
+        Tarefa, TipoDia,
     };
     use bosco_nucleo::motor::{
         Aviso, Encaixe, EventoRelevante, encaixar, livres_da_semana, proximo_evento,
@@ -460,6 +460,59 @@ mod semana {
             .filter(|t| t.dia == dia)
             .map(|t| (t.bloco, t.assunto, t.parte))
             .collect()
+    }
+
+    /// Quando termina a Química, em 04/01, com os 4 primeiros assuntos dela e estes presos à tarde.
+    fn quimica_com_presas(presas: &[(u32, Date)]) -> Result<Option<Date>, Box<dyn Error>> {
+        let mut plano = semana()?;
+        plano.filas.get_mut(&QUI).ok_or("sem fila")?.truncate(4);
+        plano.agendadas = presas
+            .iter()
+            .map(|&(assunto, dia)| Agendada {
+                assunto: AssuntoId(assunto),
+                parte: 1,
+                dia,
+                bloco: TARDE,
+                minutos: 150,
+            })
+            .collect();
+        let enc = encaixar(&plano, d(2027, 1, 4));
+        Ok(enc.previsao.get(&QUI).copied())
+    }
+
+    #[test]
+    fn presa_depois_do_fim_da_fila() -> R {
+        let domingo = d(2027, 1, 17);
+        // a fila, com 3001 e 3002, acaba na terça 12
+        let termina = quimica_com_presas(&[(3003, domingo), (3004, domingo)])?;
+        assert_eq!(termina, Some(domingo));
+        Ok(())
+    }
+
+    #[test]
+    fn presa_antes_do_fim_da_fila() -> R {
+        let termina = quimica_com_presas(&[(3001, d(2027, 1, 5))])?;
+        assert_eq!(termina, Some(d(2027, 1, 26)));
+        Ok(())
+    }
+
+    #[test]
+    fn presa_nao_da_fim_a_quem_nao_termina() -> R {
+        // sem a terça à tarde, a Química não tem mais bloco nenhum
+        let mut plano = com(vec![tarde_vira_fisica(Ate::Sempre)])?;
+        let presa = Agendada {
+            assunto: AssuntoId(3001),
+            parte: 1,
+            dia: d(2027, 1, 17),
+            bloco: TARDE,
+            minutos: 150,
+        };
+        plano.agendadas = vec![presa];
+        let enc = encaixar(&plano, HOJE);
+        let marcada = tarefa_em(&enc, presa.dia, TARDE).map(|t| t.assunto);
+        assert_eq!(marcada, Some(presa.assunto));
+        assert_eq!(enc.previsao.get(&QUI), None);
+        Ok(())
     }
 
     #[test]

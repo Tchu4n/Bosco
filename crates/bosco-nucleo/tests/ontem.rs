@@ -199,15 +199,19 @@ fn efeitos() -> R {
     assert_eq!(e[0].nome, "Física");
     assert_eq!(e[0].dias, 1);
     assert_eq!(e[0].termina, Some(SEX));
-    for destino in [
-        Destino::TempoLivre,
+    for (destino, dias, termina) in [
+        // o tempo livre é no sábado, depois do fim da fila, na quinta
+        (Destino::TempoLivre, 2, SAB),
         // o bloco de Matemática na quinta: tarefa a mais, a fila de Física não muda
-        Destino::Dia { dia: QUI, bloco: 0 },
+        (Destino::Dia { dia: QUI, bloco: 0 }, 0, QUI),
     ] {
         let e = ontem::efeito(&p, &[(fisica, destino)], TER.at(7, 0, 0, 0))?.efeitos;
         assert_eq!(e.len(), 1);
-        assert_eq!(e[0].dias, 0, "{destino:?}");
-        assert_eq!(e[0].termina, Some(QUI));
+        assert_eq!(
+            (e[0].dias, e[0].termina),
+            (dias, Some(termina)),
+            "{destino:?}"
+        );
     }
     Ok(())
 }

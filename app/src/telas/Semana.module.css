@@ -327,6 +327,13 @@
     background: var(--ligado-claro);
   }
 
+  /* "Estudar neste dia…" com os blocos de hoje acabados; o motivo vem escrito embaixo */
+  &[aria-disabled='true'] {
+    color: var(--texto-secundario);
+    background: none;
+    cursor: default;
+  }
+
   &[aria-pressed='true'] {
     box-shadow: inset 0 0 0 1.5px var(--contorno);
     background: var(--agora-etiqueta);
@@ -340,6 +347,12 @@
   font-weight: 600;
   line-height: 16px;
   color: var(--texto-secundario);
+}
+
+/* depois de "Estudar neste dia…": fora do anel de foco dele, e o motivo separado da frase de baixo */
+.tipoDoDia[data-estudar] + .menuDoDiaRodape,
+.menuDoDiaMotivo + .menuDoDiaRodape {
+  margin-top: 6px;
 }
 
 /* O menu da alça: os outros dias trocáveis. */

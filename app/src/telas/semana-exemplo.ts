@@ -14,8 +14,7 @@ type Sigla = keyof typeof MATERIAS;
 type Item = [Sigla, string] | 'Revisao' | { fixa: string } | null;
 
 let assunto = 0;
-function celula(dia: string, bloco: number, item: Item, passado: boolean): CelulaDaSemana_Serialize {
-  const editavel = !passado;
+function celula(dia: string, bloco: number, item: Item, passado: boolean, editavel: boolean): CelulaDaSemana_Serialize {
   // o dia que passou só tem as feitas, sem Revisão nem atividade fixa (o núcleo manda Livre, D2)
   if (passado && !Array.isArray(item)) return { bloco, conteudo: 'Livre', editavel, tempo_livre: false, na_grade: bloco, tarefas: [] };
   if (item === null) return { bloco, conteudo: 'Livre', editavel, tempo_livre: false, na_grade: bloco, tarefas: [] };
@@ -41,6 +40,7 @@ export function diaDeEstudo(dia: string, itens: Item[], marcas: Partial<DiaDaSem
     hoje: false,
     trocavel: !passado && !marcas.hoje,
     muda_tipo: !passado,
+    estudar: 'Nao',
     fase: FASE,
     blocos: [
       { nome: 'Manhã', inicio: '06:00:00', fim: '10:50:00' },
@@ -48,7 +48,7 @@ export function diaDeEstudo(dia: string, itens: Item[], marcas: Partial<DiaDaSem
       { nome: 'Noite', inicio: '19:00:00', fim: '21:00:00' },
     ],
     ...marcas,
-    celulas: itens.map((item, bloco) => celula(dia, bloco, item, passado)),
+    celulas: itens.map((item, bloco) => celula(dia, bloco, item, passado, !passado && marcas.de_estudo !== false)),
   };
 }
 
@@ -69,7 +69,7 @@ export const semanaExemplo: Semana_Serialize = {
     diaDeEstudo('2027-01-14', [['Mat', 'Geometria plana'], ['Bio', 'Fermentação'], ['Qui', 'Substâncias']]),
     diaDeEstudo('2027-01-15', [['Mat', 'Isolada ENCCEJA'], ['Hum', 'Isolada de humanas'], null]),
     { ...diaDeEstudo('2027-01-16', [null, null, null]), tipo: 'Simulado' },
-    { ...diaDeEstudo('2027-01-17', [null, null, null]), de_estudo: false },
+    diaDeEstudo('2027-01-17', [null, null, null], { de_estudo: false, estudar: 'Sim' }),
   ],
 };
 

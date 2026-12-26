@@ -172,6 +172,7 @@ const telaDaSemana = cenaSemana && (
         aoAbrirDoDia: nada,
         aoEscolherTipo: nada,
         aoTrocar: nada,
+        aoEstudar: nada,
       }}
     />
     {cena === 'semana-trocados' && <Aviso aviso={{ texto: 'Terça e quinta trocaram de lugar', aoDesfazer: nada }} aoFechar={nada} />}
@@ -195,7 +196,7 @@ const telaDaSemana = cenaSemana && (
 // existem nos dados, D8). `&vivo` responde aos botões, para o teste de teclado: a 3ª linha não desfaz e há mais uma.
 const linha = (lote: number, autor: LinhaDoHistorico['autor'], dia: number, hora: number, minuto: number, acao: Acao): LinhaDoHistorico => ({ lote, autor, quando: new Date(2027, 0, dia, hora, minuto).toISOString(), acao, impedimento: null });
 const linhasDoHistorico: [LinhaDoHistorico, string][] = [
-  [linha(5, 'Pessoa', 9, 8, 12, { MudouDia: { dia: '2027-01-09', tipo: 'Folga' } }), 'Sábado 9 virou folga · Química foi adiada 1 semana'],
+  [linha(5, 'Pessoa', 9, 8, 12, { MudouDia: { dia: '2027-01-09', tipo: 'Folga', livre: false } }), 'Sábado 9 virou folga · Química foi adiada 1 semana'],
   [linha(4, 'IaMcp', 8, 21, 40, { ImportouAssuntos: { quantos: 44, materia: 'Física' } }), 'Importou 44 semanas do cronograma Ferretto (Física)'],
   [linha(3, 'Pessoa', 8, 21, 55, { ReordenouFila: { materia: 'Química' } }), 'Reordenou fila de Química'],
   [linha(2, 'Pessoa', 11, 8, 1, { Concluiu: { nome: 'Razão e proporção — aulas 1 a 4' } }), 'Concluiu "Razão e proporção — aulas 1 a 4"'],

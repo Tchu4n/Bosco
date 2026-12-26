@@ -1209,7 +1209,9 @@ mod sorteado {
     }
 
     /// O dia como era para ser: fase, blocos, o que cada um recebe, se é de estudo e o que foi feito.
-    /// Visto de antes do plano, para os dias passados aparecerem inteiros.
+    /// Visto de antes do plano, para os dias passados aparecerem inteiros. O que cada bloco recebe é o
+    /// que está na grade, também no dia livre, onde a Semana mostra Livre: numa troca de dias que para,
+    /// hoje pode ficar livre, e esse Livre não é o da proteção.
     #[derive(Debug, PartialEq)]
     struct Foto {
         fase: Option<(String, Date, TipoFase)>,
@@ -1226,10 +1228,18 @@ mod sorteado {
         so_a_grade.filas.clear();
         so_a_grade.agendadas.clear();
         so_a_grade.feitas.clear();
+        // sem dias de estudo escolhidos, todo dia mostra a grade
+        let mut todo_dia = so_a_grade.clone();
+        todo_dia.dias_ativos.clear();
+        for r in &mut todo_dia.rotinas {
+            r.dias_ativos.clear();
+        }
         let mut segunda = segunda_de(p.inicio);
         let cedo = segunda.at(0, 0, 0, 0);
         while segunda <= hoje.min(p.limite) {
-            for d in semana::semana(&so_a_grade, segunda, cedo).dias {
+            let [dias, na_grade] =
+                [&so_a_grade, &todo_dia].map(|p| semana::semana(p, segunda, cedo).dias);
+            for (d, grade) in dias.into_iter().zip(na_grade) {
                 if !(p.inicio..=hoje.min(p.limite)).contains(&d.dia) {
                     continue;
                 }
@@ -1242,7 +1252,7 @@ mod sorteado {
                         fase: fase.map(|f| (f.nome.clone(), f.inicio, f.tipo)),
                         de_estudo: d.de_estudo,
                         tipo: d.tipo,
-                        conteudos: d.celulas.into_iter().map(|c| c.conteudo).collect(),
+                        conteudos: grade.celulas.into_iter().map(|c| c.conteudo).collect(),
                         feitas: feitas.collect(),
                     },
                 );

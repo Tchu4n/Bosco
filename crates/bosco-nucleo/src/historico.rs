@@ -70,8 +70,14 @@ pub enum Acao {
     MudouDia {
         dia: Date,
         tipo: TipoDia,
+        /// Sem tipo, o dia não é de estudo: "voltou a ser dia livre".
+        livre: bool,
     },
     RespondeuOntem,
+    /// "Estudar neste dia", num dia livre.
+    PlanejouDia {
+        dia: Date,
+    },
     PrendeuTarefa {
         nome: String,
         dia: Date,
@@ -2054,9 +2060,14 @@ impl<'a> Registro<'a> {
                     dia = Some(Acao::MudouDia {
                         dia: *d,
                         tipo: *tipo,
+                        livre: !motor::dia_de_estudo(self.plano, *d),
                     });
                 }
                 Operacao::DefinirDiaResolvido(_) => respondeu = Some(Acao::RespondeuOntem),
+                // a marca de `dia_livre::Montagem::lote`: nos outros lotes, o dia respondido vem no fim
+                Operacao::Agendar(a) | Operacao::Desagendar(a) if respondeu.is_some() => {
+                    return Some(Acao::PlanejouDia { dia: a.dia });
+                }
                 Operacao::Agendar(a) => presa = Some(a),
                 _ => {}
             }

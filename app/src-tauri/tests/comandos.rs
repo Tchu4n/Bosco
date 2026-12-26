@@ -1321,3 +1321,67 @@ fn recusa_da_rotina_volta_como_codigo_sem_gravar() -> R {
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }
+
+#[test]
+fn dia_livre_nao_grava_e_planejar_dia_faz_o_que_ele_mostrou() -> R {
+    let (pasta, _app, janela) = app_da_semana("dia-livre")?;
+    let fora = Banco::abrir(&pasta.join("bosco.db"))?;
+    let dom = "2027-01-10";
+    let pedido = |escolhas: Value| json!({ "dia": dom, "escolhas": escolhas, "agora": INICIO });
+    let antes = dia_da_semana(&janela, dom, INICIO)?;
+    assert_eq!(antes["estudar"], "Sim");
+
+    let vazio = invocar(&janela, "dia_livre", pedido(json!([])))?;
+    let matematica = vazio["materias"]
+        .as_array()
+        .and_then(|ms| ms.iter().find(|m| m["materia"] == 1))
+        .ok_or("sem Matemática")?;
+    let escolhas = json!([
+        { "bloco": 0, "assunto": matematica["assuntos"][0]["assunto"] },
+        { "bloco": 1, "assunto": matematica["assuntos"][1]["assunto"] },
+    ]);
+
+    let versao = fora.versao_dados()?;
+    let mostrado = invocar(&janela, "dia_livre", pedido(escolhas.clone()))?;
+    assert_eq!(mostrado["muda"], json!(true));
+    assert_ne!(mostrado["efeitos"], json!([]));
+    // ler não grava
+    assert_eq!(dia_da_semana(&janela, dom, INICIO)?, antes);
+    assert_eq!(fora.versao_dados()?, versao);
+
+    let gravado = invocar(&janela, "planejar_dia", pedido(escolhas.clone()))?;
+    assert_eq!(gravado, mostrado["efeitos"]);
+    assert_ne!(fora.versao_dados()?, versao);
+    let depois = dia_da_semana(&janela, dom, INICIO)?;
+    for (bloco, escolha) in escolhas
+        .as_array()
+        .ok_or("sem escolhas")?
+        .iter()
+        .enumerate()
+    {
+        assert_eq!(
+            depois["celulas"][bloco]["tarefas"][0]["tarefa"]["assunto"],
+            escolha["assunto"]
+        );
+    }
+
+    // as recusas voltam como código, sem gravar
+    let versao = fora.versao_dados()?;
+    let sumido = pedido(json!([{ "bloco": 2, "assunto": 9999 }]));
+    assert_eq!(
+        recusa(&janela, "planejar_dia", sumido.clone())?,
+        json!("escolha_nao_vale")
+    );
+    // a leitura tolera a escolha que caiu e diz qual foi
+    assert_eq!(invocar(&janela, "dia_livre", sumido)?["cairam"], json!([2]));
+    let segunda = json!({ "dia": "2027-01-11", "escolhas": [], "agora": INICIO });
+    for cmd in ["dia_livre", "planejar_dia"] {
+        assert_eq!(
+            recusa(&janela, cmd, segunda.clone())?,
+            json!("dia_nao_trocavel")
+        );
+    }
+    assert_eq!(fora.versao_dados()?, versao);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}

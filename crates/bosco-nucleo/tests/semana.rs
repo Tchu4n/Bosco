@@ -11,7 +11,7 @@ use bosco_nucleo::motor::{self, EstadoTarefa, EventoRelevante};
 use bosco_nucleo::ontem;
 use bosco_nucleo::operacoes::Operacao;
 use bosco_nucleo::semana::{
-    Alcance, CelulaDaSemana, DiaDaSemana, MudancaNaSemana, Troca, alcances, efeito, mudar,
+    Alcance, CelulaDaSemana, DiaDaSemana, Estudar, MudancaNaSemana, Troca, alcances, efeito, mudar,
     operacoes, semana,
 };
 use jiff::civil::{Date, DateTime, Weekday, date, time};
@@ -252,6 +252,50 @@ fn presa_aparece() -> R {
     let c = cel(x, 1)?;
     assert_eq!(nomes(c), ["Matemática 50"]);
     assert!(c.tarefas.iter().all(|t| t.presa && !t.feita));
+    Ok(())
+}
+
+/// Num dia livre a grade não vale, como no Hoje: a célula vem Livre, e só a tarefa presa aparece.
+#[test]
+fn grade_do_dia_livre_nao_vale() -> R {
+    let mut p = plano()?;
+    let (sab, dom) = (date(2027, 1, 16), date(2027, 1, 17));
+    let atividade = Conteudo::AtividadeFixa("Treino".into());
+    for (bloco, conteudo) in [(0, Conteudo::Revisao), (2, atividade.clone())] {
+        p.mudancas.push(MudancaNaGrade::Celula {
+            desde: dom,
+            ate: Ate::Sempre,
+            bloco: Linha(bloco),
+            conteudo,
+        });
+    }
+    p.agendadas = vec![preso(1050, dom, 1, 150)];
+    let conteudos = |p: &Plano, d: Date| -> Result<Vec<Conteudo>, Box<dyn Error>> {
+        let s = semana(p, d, agora());
+        Ok(dia(&s, d)?
+            .celulas
+            .iter()
+            .map(|c| c.conteudo.clone())
+            .collect())
+    };
+    assert_eq!(conteudos(&p, dom)?, [const { Conteudo::Livre }; 3]);
+    let s = semana(&p, dom, agora());
+    let domingo = dia(&s, dom)?;
+    let tarefas: Vec<_> = domingo.celulas.iter().map(nomes).collect();
+    assert_eq!(tarefas, [vec![], vec!["Matemática 50"], vec![]]);
+    assert!(domingo.celulas.iter().all(|c| !c.editavel));
+    // a atividade continua no menu das outras células
+    assert!(s.atividades_fixas.contains(&"Treino".into()));
+
+    // trocado com o sábado, a grade do domingo volta a valer, no dia em que foi parar
+    let ops = operacoes(&p, &dias(sab, dom, Alcance::SoEstaSemana), agora())?;
+    aplicar(&mut p, &ops)?;
+    assert_eq!(
+        conteudos(&p, sab)?,
+        [const { Conteudo::Livre }; 3],
+        "o sábado ficou livre"
+    );
+    assert_eq!(conteudos(&p, dom)?[0], Conteudo::Materia(MateriaId(1)));
     Ok(())
 }
 
@@ -1575,6 +1619,39 @@ fn atrasada_fica_quando_o_bloco_dela_e_segurado() -> R {
             estado != EstadoTarefa::Atrasada || fica.iter().any(|t| t.1 == assunto),
             "{assunto:?} saiu de hoje: {fica:?}"
         );
+    }
+    Ok(())
+}
+
+/// Plano 8: o dia que a tela deixa abrir em "Estudar neste dia".
+#[test]
+fn dia_que_recebe_estudo() -> R {
+    let mut p = plano()?;
+    let (seg, sab, dom) = (date(2027, 1, 11), date(2027, 1, 16), date(2027, 1, 17));
+    let estudar = |p: &Plano, d: Date, agora: DateTime| -> Result<Estudar, Box<dyn Error>> {
+        Ok(dia(&semana(p, d, agora), d)?.estudar)
+    };
+    // o último bloco do dia acaba às 21:00
+    assert_eq!(estudar(&p, dom, dom.at(20, 59, 0, 0))?, Estudar::Sim);
+    assert_eq!(estudar(&p, dom, dom.at(21, 0, 0, 0))?, Estudar::JaAcabou);
+    // o que ainda não chegou abre a qualquer hora
+    assert_eq!(estudar(&p, dom, seg.at(22, 0, 0, 0))?, Estudar::Sim);
+    assert_eq!(estudar(&p, seg, agora())?, Estudar::Nao);
+    assert_eq!(estudar(&p, date(2027, 1, 10), agora())?, Estudar::Nao);
+
+    // o dia que ficou livre por uma troca de dias abre; o que recebeu o estudo, não
+    let mut trocado = p.clone();
+    let troca = dias(sab, dom, Alcance::SoEstaSemana);
+    let ops = operacoes(&trocado, &troca, agora())?;
+    aplicar(&mut trocado, &ops)?;
+    assert_eq!(estudar(&trocado, sab, agora())?, Estudar::Sim);
+    assert_eq!(estudar(&trocado, dom, agora())?, Estudar::Nao);
+
+    // folga ou simulado por cima: não abre, nem hoje à noite
+    for tipo in [TipoDia::Folga, TipoDia::Simulado] {
+        p.dias_especiais = vec![DiaEspecial { dia: dom, tipo }];
+        assert_eq!(estudar(&p, dom, dom.at(20, 59, 0, 0))?, Estudar::Nao);
+        assert_eq!(estudar(&p, dom, dom.at(21, 0, 0, 0))?, Estudar::Nao);
     }
     Ok(())
 }

@@ -121,11 +121,12 @@ export function cartaoDaTroca(troca: Troca, o: OpcaoDeAlcance_Serialize, r: Rotu
   return `${oQueMudou(troca, o, r)}: ${efeitoNoCartao(o.efeitos, o.evento, r.hoje)}`;
 }
 
-export const virouTipo = (tipo: TipoDia) => (tipo === 'Normal' ? 'voltou a ser dia normal' : `virou ${tipo.toLowerCase()}`);
+/** `livre`: sem tipo, o dia não é de estudo. */
+export const virouTipo = (tipo: TipoDia, livre = false) => (tipo === 'Normal' ? `voltou a ser dia ${livre ? 'livre' : 'normal'}` : `virou ${tipo.toLowerCase()}`);
 
 /** O cartão e o toast do dia que mudou de tipo (D8), com o número da semana mostrada. */
-export function cartaoDoTipo(dia: string, tipo: TipoDia, s: Pick<Semana_Serialize, 'numero' | 'evento'>, efeitos: Efeito_Serialize[], hoje?: string): { cartao: string; toast: string } {
-  const toast = `${semana(dia)} ${virouTipo(tipo)}`;
+export function cartaoDoTipo(dia: string, tipo: TipoDia, s: Pick<Semana_Serialize, 'numero' | 'evento'> & { dias: { dia: string; de_estudo: boolean }[] }, efeitos: Efeito_Serialize[], hoje?: string): { cartao: string; toast: string } {
+  const toast = `${semana(dia)} ${virouTipo(tipo, s.dias.some((d) => d.dia === dia && !d.de_estudo))}`;
   // `mudar_semana` não diz o evento do efeito (o de hoje), e o da semana mostrada pode já ser a data
   // limite; quem passa do evento sem passar do limite mostra que ele é a reta final
   const evento = efeitos.some((e) => e.termina && e.passa_do_evento && !e.passa_do_limite) ? 'RetaFinal' : s.evento;

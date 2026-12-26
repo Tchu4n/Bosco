@@ -1,6 +1,7 @@
 pub mod banco;
 pub mod configuracao;
 pub mod datas;
+pub mod dia_livre;
 pub mod exemplo;
 pub mod fila;
 pub mod historico;

@@ -120,7 +120,11 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
             _ => break,
         }
     }
-    previsao.extend(fim_da_fila);
+    for (m, fim) in fim_da_fila {
+        // a presa pode estar depois do fim da fila
+        let dia = previsao.entry(m).or_insert(fim);
+        *dia = (*dia).max(fim);
+    }
     tarefas.sort_unstable();
     let avisos = avisos(plano, &filas, &mut previsao);
     Encaixe {
@@ -996,8 +1000,8 @@ fn situacao_do_dia(plano: &Plano, data: Date) -> Situacao {
 
 /// O dia de `agora`: a situação e, num dia de estudo, os blocos com as tarefas e o estado de cada
 /// uma. Fase Só simulados tem situação própria, sem blocos nem tarefas de assunto. Sem blocos
-/// gravados no plano, valem os padrão. Um dia livre com agendada (o "Ficou de ontem" pôs ali)
-/// ou com atividade marcada aparece como dia de estudo, só com os blocos que têm uma delas. Um dia
+/// gravados no plano, valem os padrão. Um dia livre com agendada (o
+/// "Estudar neste dia" ou o "Ficou de ontem" pôs ali) ou com atividade marcada aparece como dia de estudo, só com os blocos que têm uma delas. Um dia
 /// de folga ou de simulado fica com a sua situação e só os blocos com feitas, presas (D3) ou
 /// atividade marcada.
 #[must_use]

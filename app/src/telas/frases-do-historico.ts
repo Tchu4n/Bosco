@@ -77,8 +77,12 @@ export function fraseDaAcao(acao: Acao, hoje: string): string {
     return `Pôs ${nomeDo(conteudo, materia)} na grade em ${dias} ${dias === 1 ? 'dia' : 'dias'}`;
   }
   if (acao.MudouDia) {
-    const { dia, tipo } = acao.MudouDia;
-    return `${comData(diaDaSemana(dia), dia, hoje)} ${virouTipo(tipo)}`;
+    const { dia, tipo, livre } = acao.MudouDia;
+    return `${comData(diaDaSemana(dia), dia, hoje)} ${virouTipo(tipo, livre)}`;
+  }
+  if (acao.PlanejouDia) {
+    const { dia } = acao.PlanejouDia;
+    return `Planejou ${comData(diaDaSemana(dia).toLowerCase(), dia, hoje)}`;
   }
   if (acao.PrendeuTarefa) {
     const { nome, dia } = acao.PrendeuTarefa;

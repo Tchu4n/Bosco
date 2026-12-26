@@ -13,10 +13,11 @@ import { DiaDaSemana, type AcoesDaSemana } from '../componentes/DiaDaSemana';
 import { Selo } from '../componentes/Selo';
 import { Casca, type ItemDoMenu } from './Casca';
 import type { Pedido } from './configuracao-do-banco';
-import { dataLocal } from './hoje-do-banco';
+import { agoraLocal, chaveDeLeitura, dataLocal } from './hoje-do-banco';
 import v from './HojeVazio.module.css';
 import { toastDaTroca } from './modais/aplicar-a-troca';
 import { AplicarATroca } from './modais/AplicarATroca';
+import { EstudarNoDia } from './modais/EstudarNoDia';
 import c from './Semana.module.css';
 import { alvoDoFoco, pilulasDaSemana, usarSemana, type LojaDaSemana } from './semana-do-banco';
 
@@ -154,7 +155,7 @@ type PropsDoBanco = Pick<Props, 'semPlano' | 'aoMontarGrade' | 'aoEscolherDia'> 
 
 /** A Semana de verdade: lida do núcleo, relida quando os dados mudam, com Desfazer e Refazer. */
 export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGrade, aoNavegar, aoEscolherDia, aviso }: PropsDoBanco) {
-  const { semana, sentido, cartao, toast, erro, focar, versao, menu, troca, focarCelula } = usarSemana(loja);
+  const { semana, sentido, cartao, toast, erro, focar, versao, menu, troca, estudando, focarCelula } = usarSemana(loja);
   const titulo = useRef<HTMLHeadingElement>(null);
   // a semana do dia escolhido no Mês chegou: o foco vai para o título "Semana N"
   useEffect(() => {
@@ -209,6 +210,8 @@ export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGr
           aoAbrirDoDia: loja.abrirMenuDoDia,
           aoEscolherTipo: mudarTipo,
           aoTrocar: loja.trocarDias,
+          estudando,
+          aoEstudar: loja.abrirEstudar,
         }}
       />
       <Aviso aviso={dadosDoToast} aoFechar={loja.fecharToast} />
@@ -222,6 +225,19 @@ export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGr
           versao={versao ?? ''}
           aoFechar={loja.fecharTroca}
           aoAplicado={(_efeitos, _alcance, texto) => void reorganizada(texto, toastDaTroca(troca.troca))}
+        />
+      )}
+      {estudando && (
+        <EstudarNoDia
+          dia={estudando}
+          materias={semana?.materias ?? []}
+          versao={chaveDeLeitura(versao ?? '', agoraLocal())}
+          aoFechar={loja.fecharEstudar}
+          aoIrParaOHoje={() => {
+            loja.fecharEstudar(); // na volta, a Semana não reabre com ela
+            aoNavegar('Hoje');
+          }}
+          aoAplicado={(texto, aviso) => void reorganizada(texto, aviso)}
         />
       )}
     </>

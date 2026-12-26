@@ -875,6 +875,40 @@ fn termina_antes_e_depois() -> R {
     Ok(())
 }
 
+/// Química com 4 assuntos: a fila acaba antes do dia das presas, e vale o dia delas.
+#[test]
+fn grade_mostra_a_presa() -> R {
+    let com_presas = |ids: &[u32], dia| -> Result<Rotina, Box<dyn Error>> {
+        let mut p = com_quimica(4)?;
+        p.agendadas = ids
+            .iter()
+            .map(|&id| Agendada {
+                assunto: AssuntoId(id),
+                parte: 1,
+                dia,
+                bloco: 1,
+                minutos: 150,
+            })
+            .collect();
+        Ok(lido(&p, SEG.at(5, 0, 0, 0))?)
+    };
+    let domingo = date(2027, 1, 17);
+    let r = com_presas(&[3003, 3004], domingo)?;
+    let quimica = da_materia(&r, QUI)?;
+    assert_eq!((quimica.termina, quimica.passa), (Some(domingo), false));
+
+    let na_reta_final = date(2027, 9, 5);
+    let r = com_presas(&[3004], na_reta_final)?;
+    let quimica = da_materia(&r, QUI)?;
+    assert_eq!(
+        (quimica.termina, quimica.passa),
+        (Some(na_reta_final), true)
+    );
+    assert_eq!(r.fim.termina, Some(na_reta_final));
+    assert_eq!(r.fim.passam, ["Química"]);
+    Ok(())
+}
+
 #[test]
 fn sem_bloco_nao_termina() -> R {
     let mut p = com_quimica(200)?;

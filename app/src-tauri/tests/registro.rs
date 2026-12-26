@@ -93,7 +93,13 @@ fn recusar_lote_vazio(janela: &WebviewWindow<MockRuntime>) -> Result<(), Box<dyn
 
 /// Recusa do dia a dia não é falha: desses comandos, só o assunto que não existe deixa erro.
 fn sem_erro_de_recusa(linhas: &[Value], texto: &str) {
-    let recusam = ["mudar_semana", "mudar_fila", "desfazer_lote"];
+    let recusam = [
+        "mudar_semana",
+        "mudar_fila",
+        "desfazer_lote",
+        "dia_livre",
+        "planejar_dia",
+    ];
     let erro = linhas.iter().find(|v| {
         v["level"] == "ERROR"
             && v["tipo"] != "assunto_inexistente"
@@ -151,6 +157,18 @@ fn recusar_na_fila(pasta: &Path) -> Result<(), Box<dyn Error>> {
     let apagar = serde_json::json!({ "Apagar": { "assunto": 1001 } });
     recusada(mudar(apagar, agora), "assunto_com_parte_feita");
     recusada(mudar(editar(1), agora), "blocos_abaixo_do_feito");
+    // "Estudar neste dia": a escolha que deixou de valer com a janela aberta
+    let dia = |dia: &str| {
+        serde_json::json!({
+            "dia": dia, "agora": agora, "escolhas": [{ "bloco": 0, "assunto": 9999 }],
+        })
+    };
+    let planejar = chamar(&janela, "planejar_dia", dia("2027-01-10"));
+    recusada(planejar, "escolha_nao_vale");
+    let abrir = chamar(&janela, "dia_livre", dia("2027-01-11"));
+    recusada(abrir, "dia_nao_trocavel");
+    let planejar = chamar(&janela, "planejar_dia", dia("2027-01-11"));
+    recusada(planejar, "dia_nao_trocavel");
     // falha de verdade continua no registro (conferida no fim)
     let sumido = serde_json::json!({ "Apagar": { "assunto": 9999 } });
     recusada(mudar(sumido, agora), "assunto_inexistente");

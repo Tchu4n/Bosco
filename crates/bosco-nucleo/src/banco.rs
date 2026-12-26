@@ -203,8 +203,10 @@ pub enum Erro {
     BlocoInexistente(u8),
     /// Dia antes do início ou depois da data limite do plano.
     DiaForaDoPlano(Date),
-    /// Um bloco de hoje que já acabou, escolhido como destino no "Ficou de ontem".
+    /// Um bloco de hoje que já acabou, escolhido no "Ficou de ontem" ou em "Estudar neste dia".
     BlocoJaAcabou(u8),
+    /// A escolha para o bloco de um dia livre não vale: o plano mudou com a janela aberta.
+    EscolhaNaoVale(u8),
     DiaCompletoJaExiste(Date),
     DiaCompletoInexistente(Date),
     /// `DesfazerMudancaNaGrade` de uma mudança que não está na lista.
@@ -299,6 +301,7 @@ impl fmt::Display for Erro {
             Erro::BlocoInexistente(b) => write!(f, "o plano não tem o bloco {b}"),
             Erro::DiaForaDoPlano(d) => write!(f, "o dia {d} está fora do plano"),
             Erro::BlocoJaAcabou(b) => write!(f, "o bloco {b} de hoje já acabou"),
+            Erro::EscolhaNaoVale(b) => write!(f, "a escolha para o bloco {b} não vale mais"),
             Erro::DiaCompletoJaExiste(d) => write!(f, "o dia {d} já está completo"),
             Erro::DiaCompletoInexistente(d) => write!(f, "o dia {d} não está completo"),
             Erro::MudancaInexistente => write!(f, "essa mudança na grade não existe"),
@@ -393,6 +396,7 @@ impl Erro {
             Erro::BlocoInexistente(_) => "bloco_inexistente",
             Erro::DiaForaDoPlano(_) => "dia_fora_do_plano",
             Erro::BlocoJaAcabou(_) => "bloco_ja_acabou",
+            Erro::EscolhaNaoVale(_) => "escolha_nao_vale",
             Erro::DiaCompletoJaExiste(_) => "dia_completo_ja_existe",
             Erro::DiaCompletoInexistente(_) => "dia_completo_inexistente",
             Erro::MudancaInexistente => "mudanca_inexistente",
@@ -472,6 +476,7 @@ impl Erro {
             | Erro::BlocoInexistente(_)
             | Erro::DiaForaDoPlano(_)
             | Erro::BlocoJaAcabou(_)
+            | Erro::EscolhaNaoVale(_)
             | Erro::DiaCompletoJaExiste(_)
             | Erro::DiaCompletoInexistente(_)
             | Erro::MudancaInexistente

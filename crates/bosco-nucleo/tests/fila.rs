@@ -896,13 +896,7 @@ proptest! {
             prop_assert_eq!(comecadas(&q, agora), comecadas(&p, agora));
             let mut antes = motor::encaixar(&p, agora.date()).previsao;
             let mut fica = motor::encaixar(&q, agora.date()).previsao;
-            // a previsão só conta a presa adiante quando a fila não tem mais nada: se tudo o que
-            // resta fica preso nos blocos de agora, ela passa de hoje para o dia da presa
-            let adiante = p.agendadas.iter().any(|a| {
-                a.dia > agora.date() && materia_de(&p, a.assunto) == Some(materia)
-            });
-            let so_hoje = adiante && antes.get(&materia) == Some(&agora.date());
-            if so_hoje || sem_bloco_para_a_adiantada(&p, materia, agora) {
+            if sem_bloco_para_a_adiantada(&p, materia, agora) {
                 // na exceção a data pode passar para depois, nunca para antes
                 prop_assert!(fica.remove(&materia) >= antes.remove(&materia));
             }

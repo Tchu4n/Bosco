@@ -636,3 +636,64 @@
 .trocaRodape :global(.mantine-Button-root) {
   font-weight: 900;
 }
+
+/* "Estudar neste dia": o bloco à esquerda, o seletor ou as tarefas à direita. */
+.estudarBloco {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-height: 36px;
+}
+
+.estudarNome .rotulo {
+  overflow-wrap: anywhere;
+}
+
+/* apagado pela cor do texto; o "já acabou" está escrito */
+.estudarBloco[data-acabou] .rotulo,
+.estudarBloco[data-acabou] .estudarTarefa {
+  color: var(--texto-secundario);
+}
+
+.estudarTarefa {
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 700;
+  color: var(--texto-primario);
+  overflow-wrap: anywhere;
+}
+
+/* o X e a seta ocupam mais que o espaço que o Mantine reserva para um ícone: o nome não passa por baixo */
+.estudarBloco .estudarCampo {
+  padding-inline-end: 58px;
+  text-overflow: ellipsis;
+}
+
+.estudarOpcao {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+
+.estudarMarca {
+  flex: none;
+  width: 16px;
+}
+
+.estudarDetalhe {
+  display: block;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--texto-secundario);
+}
+
+/* sobre o fundo escuro da opção realçada, o cinza não se lê */
+.estudarLista [data-combobox-selected] .estudarDetalhe {
+  color: inherit;
+}
+
+/* o grupo que não termina a tempo: vermelho, e a frase dele diz o porquê */
+.estudarLista [role='group']:has([data-atrasada]) > div:first-child {
+  color: var(--alerta-cor);
+  font-weight: 800;
+}

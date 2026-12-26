@@ -6,6 +6,7 @@ use std::sync::{Mutex, MutexGuard};
 use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::configuracao::{self, Configuracao};
 use bosco_nucleo::datas::{self, DadosDoPlano, EfeitoNoPlano, MudancaNoPlano};
+use bosco_nucleo::dia_livre::{self, DiaLivre, Escolha};
 use bosco_nucleo::fila::{self, EfeitoNaFila, MudancaNaFila};
 use bosco_nucleo::historico::Historico;
 use bosco_nucleo::horarios::{self, EfeitoNosHorarios, Horarios, PedidoDeHorarios};
@@ -75,6 +76,8 @@ fn registrar_codigo(comando: &str, o_que: &str, e: &Erro) -> String {
             | Erro::AssuntoComParteFeita(_)
             | Erro::BlocosAbaixoDoFeito(_)
             | Erro::OntemSemResposta
+            | Erro::BlocoJaAcabou(_)
+            | Erro::EscolhaNaoVale(_)
             | Erro::NaoDesfaz(_)
             | Erro::UltimaMateria
             | Erro::NomeDeMateriaInvalido(_)
@@ -85,6 +88,7 @@ fn registrar_codigo(comando: &str, o_que: &str, e: &Erro) -> String {
             | Erro::HojeNaoDa(_)
             | Erro::PlanoTerminou(_)
             | Erro::DiaPassado(_)
+            | Erro::DiaNaoTrocavel(_)
             | Erro::SemBloco
             | Erro::SemDia
             | Erro::BlocoInvalido
@@ -516,6 +520,51 @@ fn mudar_fila(
     Ok(efeitos)
 }
 
+/// O que a janela "Estudar neste dia" mostra com as `escolhas`; não grava.
+///
+/// # Errors
+/// O código (`Erro::tipo`): `dia_passado` ou `dia_nao_trocavel`; ou o banco não pôde ser lido.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn dia_livre(
+    dia: Date,
+    escolhas: Vec<Escolha>,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<DiaLivre, String> {
+    let mut banco = travar("dia_livre", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("dia_livre", "ler o plano", &e))?;
+    // a recusa é do dia em curso, não uma falha: não vai para o registro
+    dia_livre::ler(plano, dia, &escolhas, agora).map_err(|e| e.tipo().to_owned())
+}
+
+/// Grava as `escolhas` do dia num lote da pessoa, montado com o plano relido na mesma transação,
+/// e devolve o efeito desse lote.
+///
+/// # Errors
+/// Os códigos de `dia_livre`, mais `lote_vazio`, `bloco_inexistente`, `bloco_ja_acabou`,
+/// `escolha_nao_vale` e `ontem_sem_resposta`; ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn planejar_dia(
+    dia: Date,
+    escolhas: Vec<Escolha>,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<Vec<EfeitoNaFila>, String> {
+    let mut efeitos = Vec::new();
+    travar("planejar_dia", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            let (ops, e) = dia_livre::mudar(p, dia, &escolhas, agora)?;
+            efeitos = e;
+            Ok(ops)
+        })
+        .map_err(|e| registrar_codigo("planejar_dia", "planejar o dia", &e))?;
+    Ok(efeitos)
+}
+
 /// Os cartões de perfil, matérias e grade da Configuração; `None` sem plano.
 ///
 /// # Errors
@@ -777,6 +826,8 @@ pub fn construtor<R: Runtime>() -> tauri_specta::Builder<R> {
         configuracao,
         efeito_na_fila,
         mudar_fila,
+        dia_livre,
+        planejar_dia,
         rotina,
         efeito_na_rotina,
         mudar_rotina,
