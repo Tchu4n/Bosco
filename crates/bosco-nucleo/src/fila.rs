@@ -345,7 +345,8 @@ pub(crate) fn efeitos(
 
 /// Mantém em `depois` os blocos de hoje que já começaram e tinham tarefa, e devolve o que
 /// prendeu: a feita que perderia o bloco para o qual foi planejada, para ele não ganhar outra, e
-/// a aberta que sairia (`semana::manter_no_bloco`).
+/// a aberta que sairia (`semana::manter_no_bloco`). O bloco que já acabou também não ganha tarefa,
+/// nem vazio (`segurar_acabados`).
 ///
 /// Se nenhum dia passado ficou aberto em `antes`, não há o que perguntar e nada é recusado: quem
 /// grava põe `ontem::dias_sem_aberta(antes)` no mesmo lote, para a nova ordem não abrir ontem.
@@ -366,6 +367,7 @@ pub(crate) fn proteger(
             let presas = ops.len();
             ops.extend(prender_feitas(antes, depois, hoje)?);
             ops.extend(semana::manter_no_bloco(antes, depois, agora, true)?);
+            ops.extend(segurar_acabados(antes, depois, agora)?);
             if ops.len() == presas {
                 break;
             }
@@ -477,6 +479,48 @@ fn segurar_livres(antes: &Plano, depois: &Plano, agora: DateTime) -> Vec<Operaca
         }
     }
     ops
+}
+
+/// Põe em `depois`, e devolve, o Livre, só hoje, do bloco que já acabou e ganharia tarefa: ela já
+/// nasceria Atrasada (decisão do dono em 2026-12-26). De folga para normal, ou o contrário, os
+/// blocos de hoje mudam mesmo.
+pub(crate) fn segurar_acabados(
+    antes: &Plano,
+    depois: &mut Plano,
+    agora: DateTime,
+) -> Result<Vec<Operacao>, Erro> {
+    let hoje = agora.date();
+    if !motor::tem_blocos(depois)
+        || !(depois.inicio..=depois.limite).contains(&hoje)
+        || motor::dia_especial(antes, hoje) != motor::dia_especial(depois, hoje)
+    {
+        return Ok(Vec::new());
+    }
+    let eram = motor::encaixar(antes, hoje).tarefas;
+    let blocos = motor::blocos_em(depois, hoje).into_owned();
+    let mut ops = Vec::new();
+    // repete: o Livre gasta tempo livre, que pode sair de outro bloco que já acabou
+    loop {
+        let presas = motor::presas(depois);
+        let entrou = motor::encaixar(depois, hoje).tarefas.into_iter().find(|t| {
+            t.dia == hoje
+                && blocos
+                    .get(usize::from(t.bloco))
+                    .is_some_and(|b| b.fim <= agora.time())
+                && !depois.esta_feita(t)
+                && !presas.contains(&(t.assunto, t.parte))
+                && motor::mesma_linha(depois, antes, hoje, t.bloco)
+                    .is_none_or(|bloco| !eram.contains(&Tarefa { bloco, ..*t }))
+        });
+        let Some(linha) = entrou.and_then(|t| motor::linha_em(depois, hoje, t.bloco)) else {
+            return Ok(ops);
+        };
+        let livre = so_hoje(hoje, linha, Conteudo::Livre);
+        rotina::aplicar(depois, std::slice::from_ref(&livre))?;
+        ops.push(livre);
+        // a que ia para ele anda, e não pode tomar o bloco de uma feita
+        ops.extend(prender_feitas(antes, depois, hoje)?);
+    }
 }
 
 /// O bloco com este conteúdo, só hoje.
@@ -711,6 +755,10 @@ mod testes {
         })
     }
 
+    fn livre_hoje(linha: u8) -> Operacao {
+        so_hoje(SEG, Linha(linha), Conteudo::Livre)
+    }
+
     /// Às 11:30, a tarefa da Manhã está Atrasada na Tarde, que sai (D8 do plano 7).
     #[test]
     fn atrasada_cujo_destino_sai_e_protegida() -> R {
@@ -720,8 +768,11 @@ mod testes {
         let mut depois = com_blocos(&antes, blocos(), None);
         assert_eq!(proteger(&antes, &mut depois, agora)?, []);
         let mut depois = com_blocos(&antes, blocos(), Some(1));
-        // perderia o lugar: presa na Noite, e não na Manhã, que já acabou
-        assert_eq!(proteger(&antes, &mut depois, agora)?, [presa(1001, 1, 290)]);
+        // perderia o lugar: presa na Noite, e não na Manhã, que já acabou e não recebe outra
+        assert_eq!(
+            proteger(&antes, &mut depois, agora)?,
+            [presa(1001, 1, 290), livre_hoje(0)]
+        );
         Ok(())
     }
 
@@ -744,7 +795,10 @@ mod testes {
         let noite = &motor::hoje(&depois, agora).blocos[2].tarefas;
         assert_eq!((noite[0].assunto, noite[0].minutos), (AssuntoId(2001), 150));
         let mut depois = com_blocos(&antes, blocos(), Some(2));
-        assert_eq!(proteger(&antes, &mut depois, agora)?, [presa(2001, 2, 150)]);
+        assert_eq!(
+            proteger(&antes, &mut depois, agora)?,
+            [presa(2001, 2, 150), livre_hoje(1)]
+        );
         Ok(())
     }
 

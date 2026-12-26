@@ -3304,6 +3304,30 @@ fn desfazer_e_conferir(t: &mut Teste, lote: u64, agora: DateTime) -> R {
     Ok(())
 }
 
+/// Nenhuma tarefa entra num bloco de hoje que já acabou, a não ser a presa e quando o tipo de hoje
+/// muda.
+fn acabados_nao_recebem(antes: &Plano, depois: &Plano, agora: DateTime) {
+    let hoje = agora.date();
+    let tipo = |p: &Plano| {
+        p.dias_especiais
+            .iter()
+            .find(|e| e.dia == hoje)
+            .map(|e| e.tipo)
+    };
+    if tipo(antes) != tipo(depois) {
+        return;
+    }
+    let eram = motor::encaixar(antes, hoje).tarefas;
+    for t in motor::encaixar(depois, hoje).tarefas {
+        let acabou = t.dia == hoje && depois.blocos[usize::from(t.bloco)].fim <= agora.time();
+        let presa = |a: &Agendada| (a.assunto, a.parte) == (t.assunto, t.parte);
+        assert!(
+            !acabou || eram.contains(&t) || depois.agendadas.iter().any(presa),
+            "{t:?} entrou num bloco acabado"
+        );
+    }
+}
+
 fn sortear(passos: &[Passo], hora: i8) -> R {
     // nas horas ímpares, com as 4 h livres por semana do modelo do ENEM
     let mut t = com_tempo_livre(if hora % 2 == 0 { 0 } else { 240 })?;
@@ -3350,6 +3374,12 @@ fn sortear(passos: &[Passo], hora: i8) -> R {
                 if let Some(ops) = operacoes_do_passo(&antes, outro, agora) {
                     // um passo que não cabe na hora (dia fora do plano) é recusado, e tudo bem
                     let _ = t.gravar(ops);
+                    if !matches!(
+                        outro,
+                        Passo::Marcar | Passo::Desmarcar(_) | Passo::Prender(..)
+                    ) {
+                        acabados_nao_recebem(&antes, t.banco.estado(), agora);
+                    }
                 }
             }
         }
@@ -4777,5 +4807,62 @@ fn concluiu_antes_de_mudar_os_blocos() -> R {
             .collect();
         assert_eq!(minutos, [150]);
     }
+    Ok(())
+}
+
+// ---------- bloco de hoje que já acabou (decisão do dono, 2026-12-26) ----------
+
+/// As abertas que o Hoje mostra em `agora`.
+fn abertas_no_hoje(t: &Teste, agora: DateTime) -> usize {
+    let hoje = motor::hoje(t.banco.estado(), agora);
+    let tarefas = hoje.blocos.iter().flat_map(|b| &b.tarefas);
+    tarefas.filter(|t| !t.feita).count()
+}
+
+/// Sábado às 15h, com a Manhã acabada e vazia: marcar o domingo como dia de estudo tira o tempo
+/// livre dela, e ela não ganha tarefa.
+#[test]
+fn acabado_nao_recebe_ao_mudar_os_dias() -> R {
+    let mut t = com_tempo_livre(250)?;
+    let seg = segunda();
+    t.nos_blocos(ValeDesde::Amanha, seg, |p| {
+        p.dias_ativos.push(Weekday::Sunday);
+    })?;
+    let celulas = [0, 1, 2].map(|b| (Weekday::Sunday, b));
+    t.na_rotina(&grade(&celulas, Conteudo::Materia(MAT)), seg)?;
+    t.nos_blocos(ValeDesde::Amanha, seg, |p| {
+        p.dias_ativos.retain(|d| *d != Weekday::Sunday);
+    })?;
+    let agora = as_h(SABADO, 15);
+    t.responder(agora)?;
+    assert_eq!(abertas_no_hoje(&t, agora), 0);
+    let antes = t.banco.estado().clone();
+    t.nos_blocos(ValeDesde::Amanha, agora, |p| {
+        p.dias_ativos.push(Weekday::Sunday);
+    })?;
+    let manha = motor::encaixar(t.banco.estado(), SABADO).tarefas;
+    assert!(!manha.iter().any(|t| (t.dia, t.bloco) == (SABADO, 0)));
+    t.banco.desfazer()?;
+    assert_eq!(t.banco.estado(), &antes);
+    Ok(())
+}
+
+/// Sexta à noite, com o tempo livre da semana nela porque o sábado é de simulado: o sábado volta a
+/// ser normal e leva o tempo livre. A sexta, que já acabou, fica como Livre, e a linha continua
+/// dizendo o que a pessoa fez.
+#[test]
+fn linha_do_dia_com_bloco_acabado() -> R {
+    let mut t = com_tempo_livre(250)?;
+    t.tipo_do_dia(SABADO, TipoDia::Simulado, segunda())?;
+    let agora = as_h(SABADO.yesterday()?, 23);
+    t.responder(agora)?;
+    let antes = t.banco.estado().clone();
+    let lote = t.tipo_do_dia(SABADO, TipoDia::Normal, agora)?;
+    assert_ne!(t.banco.estado().mudancas, antes.mudancas);
+    acabados_nao_recebem(&antes, t.banco.estado(), agora);
+    let (dia, tipo) = (SABADO, TipoDia::Normal);
+    assert_eq!(t.linha(lote, agora)?.acao, Acao::MudouDia { dia, tipo });
+    t.banco.desfazer()?;
+    assert_eq!(t.banco.estado(), &antes);
     Ok(())
 }

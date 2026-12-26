@@ -114,8 +114,9 @@ Decisão de 2026-12-24. Vale para reordenar, criar, editar, apagar, importar, mu
 
 - **Nos blocos de hoje que já começaram e tinham tarefa, nenhuma tarefa sai e nenhuma entra.** A tarefa aberta que sairia é presa ali no mesmo lote, como a Semana faz.
 - **Bloco com tarefa já feita continua ocupado.** O motor calcula em que bloco a feita estava pela ordem atual da fila (regra 8). Por isso, a tarefa feita hoje que perderia o bloco para o qual foi planejada é presa nele no mesmo lote, e o bloco não ganha outra no lugar. Nada novo é guardado no banco.
-- **Bloco vazio pode receber.** O bloco que já começou e estava sem assunto recebe o assunto novo na hora, como no Hoje. **A decidir com o dono:** hoje isso vale também para o bloco que já acabou (a tarefa nova aparece ali já Atrasada) e para o que só mostra uma Atrasada de outro bloco.
-- **O que a pessoa tira, sai.** Se ela apaga o assunto do bloco, o muda de matéria ou tira a parte que estava ali, o próximo da fila entra no lugar. O que já foi feito nunca sai.
+- **Bloco vazio em andamento pode receber.** O bloco que já começou, ainda não acabou e estava sem assunto recebe o assunto novo na hora, como no Hoje.
+- **Bloco que já acabou não recebe tarefa nova,** nem vazio: ela já nasceria Atrasada. Ele vira Livre, só hoje, no mesmo lote, e a tarefa vai para o próximo bloco da matéria. Vale também para mudar as datas, os dias de estudo e a Semana (decisão do dono em 2026-12-26). As exceções são quando o tipo de hoje muda (folga ou simulado para dia normal, ou o contrário), em que os blocos de hoje mudam mesmo, e quando o início do plano é adiantado para hoje. Como todo Livre, gasta o tempo livre da semana.
+- **O que a pessoa tira, sai.** Se ela apaga o assunto do bloco, o muda de matéria ou tira a parte que estava ali, o próximo da fila entra no lugar, se o bloco ainda não acabou. O que já foi feito nunca sai.
 - Os dias passados sem pendência são marcados como respondidos no mesmo lote, para a nova ordem não inventar tarefa aberta em ontem. Com o "Ficou de ontem" por responder, ver [Dia e tarefas](dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta).
 - O que não muda nada não é gravado.
 

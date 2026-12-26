@@ -1443,10 +1443,10 @@ fn presa_nao_tira_outra_do_bloco() -> R {
     Ok(())
 }
 
-/// A Atrasada da Manhã que passa a ser a da Tarde, onde já aparecia, não é presa: a Semana olha o
-/// bloco em que ela aparece.
+/// A folga de quinta não traz tarefa para hoje: nem para a Manhã, que já acabou, nem para a Tarde,
+/// que tem uma feita. A Atrasada fica presa no bloco de onde veio.
 #[test]
-fn atrasada_que_continua_onde_aparecia_nao_e_presa() -> R {
+fn folga_de_amanha_nao_traz_outra_atrasada() -> R {
     let mut p = plano()?;
     // a quarta recebe o sábado, com Matemática na Manhã e na Tarde, e encaixa depois da sexta
     p.mudancas = vec![
@@ -1481,20 +1481,10 @@ fn atrasada_que_continua_onde_aparecia_nao_e_presa() -> R {
     };
     assert_eq!(na_tarde(&p), [(1, AssuntoId(1004), EstadoTarefa::Atrasada)]);
     let ops = operacoes(&p, &tipo(QUI, TipoDia::Folga), agora)?;
-    assert_eq!(
-        ops,
-        [Operacao::DefinirTipoDia {
-            dia: QUI,
-            tipo: TipoDia::Folga
-        }]
-    );
     aplicar(&mut p, &ops)?;
     assert_eq!(
-        na_tarde(&p),
-        [
-            (1, AssuntoId(1003), EstadoTarefa::Atrasada),
-            (1, AssuntoId(1004), EstadoTarefa::Atual)
-        ]
+        abertas_no_hoje(&p, agora),
+        [(0, AssuntoId(1004), EstadoTarefa::Pendente)]
     );
     Ok(())
 }
@@ -1522,5 +1512,69 @@ fn nao_prende_bloco_que_nao_comecou_nem_hoje_que_vira_folga() -> R {
             tipo: TipoDia::Folga
         }]
     );
+    Ok(())
+}
+
+/// O bloco de hoje que já acabou não ganha tarefa quando o tempo livre sai dele (decisão do dono em
+/// 2026-12-26): a Revisão de quarta vira Química, que é tempo livre, e libera um bloco da terça.
+#[test]
+fn acabado_nao_recebe_na_semana() -> R {
+    let agora = TER.at(23, 0, 0, 0);
+    let mut seguros = 0;
+    for livre in (0..=2000).step_by(60) {
+        let mut p = plano()?;
+        p.tempo_livre_minutos_semana = livre;
+        let m = celula(QUA, 1, Conteudo::Materia(QUIMICA), Alcance::SoEstaSemana);
+        let ops = operacoes(&p, &m, agora)?;
+        let mut q = p.clone();
+        for op in &ops {
+            op.aplicar(&mut q)?;
+        }
+        assert_eq!(
+            abertas_no_hoje(&q, agora),
+            abertas_no_hoje(&p, agora),
+            "{livre}"
+        );
+        let de_hoje = |op: &&Operacao| {
+            matches!(op, Operacao::MudarGrade(MudancaNaGrade::Celula { ate, conteudo, .. })
+                if *ate == Ate::Dia(TER) && *conteudo == Conteudo::Livre)
+        };
+        seguros += ops.iter().filter(de_hoje).count();
+    }
+    assert!(seguros > 0);
+    Ok(())
+}
+
+/// O mesmo dia trocado, às 11:00, entre a Manhã e a Tarde: a folga de quinta poria outra tarefa na
+/// Manhã, que já acabou. A Atrasada que a Tarde mostrava não pode sair de hoje.
+#[test]
+fn atrasada_fica_quando_o_bloco_dela_e_segurado() -> R {
+    let mut p = plano()?;
+    p.mudancas = vec![
+        MudancaNaGrade::Celula {
+            desde: SAB,
+            ate: Ate::Sempre,
+            bloco: Linha(1),
+            conteudo: Conteudo::Materia(MateriaId(1)),
+        },
+        MudancaNaGrade::Troca {
+            desde: QUA,
+            ate: Ate::Dia(SAB),
+            a: Weekday::Wednesday,
+            b: Weekday::Saturday,
+        },
+    ];
+    let agora = QUA.at(11, 0, 0, 0);
+    let era = abertas_no_hoje(&p, agora);
+    assert!(era.iter().any(|t| t.2 == EstadoTarefa::Atrasada));
+    let ops = operacoes(&p, &tipo(QUI, TipoDia::Folga), agora)?;
+    aplicar(&mut p, &ops)?;
+    let fica = abertas_no_hoje(&p, agora);
+    for (_, assunto, estado) in era {
+        assert!(
+            estado != EstadoTarefa::Atrasada || fica.iter().any(|t| t.1 == assunto),
+            "{assunto:?} saiu de hoje: {fica:?}"
+        );
+    }
     Ok(())
 }

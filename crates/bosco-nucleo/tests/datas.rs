@@ -1400,6 +1400,16 @@ mod sorteado {
         Ok(mudou_troca)
     }
 
+    /// Os blocos de hoje que não ganham tarefa: o que já começou com uma e o que já acabou.
+    fn seguraveis<T>(blocos: &[Bloco], tinham: &BTreeMap<u8, T>, agora: DateTime) -> BTreeSet<u8> {
+        let blocos = (0..=u8::MAX).zip(blocos);
+        let acabados = blocos.filter(|(_, b)| b.fim <= agora.time());
+        acabados
+            .map(|(i, _)| i)
+            .chain(tinham.keys().copied())
+            .collect()
+    }
+
     /// A mudança de datas gravada: o que ela não pode mexer, e se o efeito disse o que aconteceu.
     /// Toda feita de hoje fica no bloco e com os minutos que o Hoje mostrava.
     fn conferir_feitas(antes: &Plano, depois: &Plano, agora: DateTime) -> Falha {
@@ -1432,10 +1442,10 @@ mod sorteado {
         let blocos = blocos_de(antes, hoje);
         let encaixes = [antes, depois].map(|p| motor::encaixar(p, hoje));
         let tinham = comecadas(antes, &encaixes[0], agora);
-        // o bloco de hoje já começado com tarefa que virou Livre: sem isso, outra entraria nele
+        // os que viraram Livre: sem isso, outra entraria neles
         let mut viraram = Vec::new();
         if let (Some(foto), Some(outra)) = (era.get_mut(&hoje), fica.get(&hoje)) {
-            for i in tinham.keys() {
+            for i in &seguraveis(&blocos, &tinham, agora) {
                 let onde = usize::from(*i);
                 if foto.conteudos[onde] != Conteudo::Livre
                     && outra.conteudos[onde] == Conteudo::Livre
@@ -1447,7 +1457,7 @@ mod sorteado {
                         let mut posicao = 0;
                         sem.mudancas.retain(|m| {
                             posicao += 1;
-                            let dele = matches!(m, MudancaNaGrade::Celula { bloco, .. } if Some(*bloco) == linha);
+                            let dele = matches!(m, MudancaNaGrade::Celula { bloco, conteudo: Conteudo::Livre, .. } if Some(*bloco) == linha);
                             posicao <= antes.mudancas.len() || (so_o_dele && !dele)
                         });
                         let tarefas = motor::encaixar(&sem, hoje).tarefas;

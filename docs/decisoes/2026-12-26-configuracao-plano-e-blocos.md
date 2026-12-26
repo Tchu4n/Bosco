@@ -8,13 +8,14 @@ tags: [decisao, configuracao, plano, blocos, datas, historico, dados]
 
 Decisões que surgiram ao construir o [Plano 7](../planos/2026-12-25-configuracao-plano-e-blocos.md). O desenho aprovado pelo dono está na [spec](../specs/2026-12-25-configuracao-plano-e-blocos-design.md), e as decisões D1 a D18, no plano.
 
-**Decisão do dono (2026-12-25)**
-- **Ao mudar os blocos, a pessoa escolhe se vale de hoje ou de amanhã.** Com "Hoje", a tarefa do bloco que sai pula para o próximo bloco do dia.
+**Decisões do dono**
+- **Ao mudar os blocos, a pessoa escolhe se vale de hoje ou de amanhã.** Com "Hoje", a tarefa do bloco que sai pula para o próximo bloco do dia (2026-12-25).
+- **Um bloco de hoje que já acabou não recebe tarefa nova** (2026-12-26). Antes, marcar o domingo como dia de estudo num sábado às 15h punha na Manhã uma tarefa já Atrasada. Vale para fila, grade, blocos, datas, Semana e Histórico; a regra e as exceções estão no [Motor](../sistema/motor.md#mexer-na-fila-com-o-dia-em-andamento). O bloco segurado gasta o tempo livre da semana, como todo Livre.
 
 **Decisões da execução: o dia em andamento**
 - **Um bloco de hoje já começado com tarefa não ganha outra no lugar,** nem quando a mudança mexe no tempo livre da semana: ele vira Livre só hoje. A semana pode ficar com menos tempo livre.
 - **A Atrasada cujo bloco de destino sai vai para o próximo bloco que não acabou.** Se o destino fica e ela só perderia a vaga, vale a regra de [2026-12-23](2026-12-23-fatia-3-a-semana.md): fica presa no bloco de onde veio.
-- **Adiantar o início para hoje enche os blocos que já começaram,** como num plano que já começava hoje: antes, eles estavam vazios.
+- **Adiantar o início para hoje enche os blocos que já começaram,** como num plano que já começava hoje: antes, eles estavam vazios. É a exceção à regra do bloco que já acabou.
 - **A duração guardada na feita e na presa é sempre a que o Hoje mostrava,** também na que foi gravada antes de os minutos existirem.
 - **A atividade fixa num bloco cortado grava o tempo do pedaço,** porque o bloco ficou mais curto. A tarefa guarda a duração de antes do corte.
 

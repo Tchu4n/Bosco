@@ -9,6 +9,7 @@ mod comum;
 #[path = "comum/horarios.rs"]
 mod sorteado;
 
+use std::collections::BTreeSet;
 use std::error::Error;
 
 use bosco_nucleo::banco::Erro;
@@ -840,7 +841,7 @@ fn segurar_um_bloco_pode_pedir_o_outro() -> R {
         tarefas.map(|t| (t.0, t.1)).collect()
     };
     assert_eq!(so_as_partes(&q), so_as_partes(&p));
-    let segurados: Vec<Linha> = q
+    let segurados: BTreeSet<Linha> = q
         .mudancas
         .iter()
         .filter_map(|m| match m {
@@ -848,7 +849,7 @@ fn segurar_um_bloco_pode_pedir_o_outro() -> R {
             MudancaNaGrade::Troca { .. } => None,
         })
         .collect();
-    assert_eq!(segurados, [Linha(0), Linha(1)]);
+    assert_eq!(segurados, BTreeSet::from([Linha(0), Linha(1)]));
     Ok(())
 }
 

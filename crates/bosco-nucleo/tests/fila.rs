@@ -450,6 +450,41 @@ fn bloco_vazio_recebe() -> R {
     Ok(())
 }
 
+/// O bloco de hoje que já acabou não recebe (decisão do dono em 2026-12-26): o assunto novo vai
+/// para o próximo bloco da matéria, e o que estava aberto nele fica.
+#[test]
+fn bloco_acabado_nao_recebe() -> R {
+    let mut p = plano(5, Some(SEG))?;
+    p.filas.remove(&QUI);
+    let agora = TER.at(23, 0, 0, 0);
+    let q = depois(&p, &criar(QUI, Lugar::Fim), agora)?;
+    let novo = q.filas[&QUI][0].id;
+    let do_novo: Vec<Date> = motor::encaixar(&q, TER)
+        .tarefas
+        .iter()
+        .filter(|t| t.assunto == novo)
+        .map(|t| t.dia)
+        .collect();
+    assert!(
+        !do_novo.is_empty() && do_novo.iter().all(|d| *d > TER),
+        "{do_novo:?}"
+    );
+    assert_eq!(comecadas(&q, agora), comecadas(&p, agora));
+    Ok(())
+}
+
+/// Apagado o assunto de um bloco que já acabou, o próximo não entra no lugar.
+#[test]
+fn apagar_o_do_bloco_acabado_nao_chama_o_proximo() -> R {
+    let p = plano(5, Some(date(2027, 1, 3)))?;
+    let agora = SEG.at(23, 0, 0, 0);
+    let q = depois(&p, &apagar(1001), agora)?;
+    let mut fica = comecadas(&p, agora);
+    fica.retain(|(_, a, _)| *a != AssuntoId(1001));
+    assert_eq!(comecadas(&q, agora), fica);
+    Ok(())
+}
+
 /// O que a pessoa tira do bloco em andamento sai, e o próximo da fila entra.
 #[test]
 fn apagar_o_de_agora_chama_o_proximo() -> R {
@@ -831,6 +866,18 @@ fn conferir(p: &Plano, m: &MudancaNaFila, agora: DateTime) -> Result<Option<Plan
         );
     } else {
         prop_assert_eq!(ontem::ficou_de_ontem(&q, agora), None);
+    }
+    let era = comecadas(p, agora);
+    for t in comecadas(&q, agora).difference(&era) {
+        let acabou = q.blocos[usize::from(t.0)].fim <= agora.time();
+        prop_assert!(
+            !acabou
+                || q.agendadas
+                    .iter()
+                    .any(|a| (a.assunto, a.parte) == (t.1, t.2)),
+            "{:?} entrou num bloco acabado",
+            t
+        );
     }
     Ok(Some(q))
 }

@@ -2047,8 +2047,9 @@ impl<'a> Registro<'a> {
                     let nome = a.nome.clone();
                     return Some(Acao::DesmarcouAtividade { nome });
                 }
-                // a grade abre o lote da troca de dias, antes das presas e dos tipos
-                Operacao::MudarGrade(m) => return Some(self.mudou_grade(m, i)),
+                // a grade abre o lote da troca de dias, antes das presas e dos tipos; depois do tipo,
+                // é o Livre de `fila::segurar_acabados`
+                Operacao::MudarGrade(m) if dia.is_none() => return Some(self.mudou_grade(m, i)),
                 Operacao::DefinirTipoDia { dia: d, tipo } if dia.is_none() => {
                     dia = Some(Acao::MudouDia {
                         dia: *d,

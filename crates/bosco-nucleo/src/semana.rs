@@ -9,6 +9,7 @@ use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
+use crate::fila;
 use crate::modelo::{
     Agendada, Assunto, AssuntoId, Ate, Bloco, Celula, Conteudo, Fase, Linha, MateriaId,
     MudancaNaGrade, Plano, Tarefa, TipoDia, TipoFase,
@@ -493,6 +494,16 @@ fn lote(
     // "hoje vai ser folga" solta as abertas (D3)
     if !matches!(mudanca, MudancaNaSemana::TipoDoDia { dia, .. } if *dia == agora.date()) {
         ops.extend(manter_no_bloco(plano, &mut depois, agora, false)?);
+        // repete: o Livre do bloco que acabou muda o tempo livre e solta a Atrasada que vinha dele,
+        // que fica presa na origem mesmo no intervalo entre dois blocos
+        loop {
+            let livres = fila::segurar_acabados(plano, &mut depois, agora)?;
+            if livres.is_empty() {
+                break;
+            }
+            ops.extend(livres);
+            ops.extend(manter_no_bloco(plano, &mut depois, agora, true)?);
+        }
     }
     Ok((ops, depois))
 }
