@@ -206,6 +206,7 @@ Ordem: 0 e 1 juntas; depois 2, 3, 4 e 5, uma por vez.
 - **A célula do dia livre sai `Livre` do núcleo,** e não da tela.
 - **Sem recusa por mudança de fora no último meio segundo:** o que ainda vale é gravado, e o cartão mostra o efeito real.
 - **Achados só no app compilado:** clicar num campo preenchido e digitar enfiava a busca no meio do nome; e a data não se lia na opção realçada. O primeiro conserto do clique passava no Chromium e falhava no app: o WebKitGTK põe o cursor depois do evento de clique, e por isso a seleção espera a vez dela.
+- **Aprovado pelo dono em 2026-12-26:** a tarefa marcada num dia livre vale só para aquele dia, e continua lá se a pessoa depois ligar aquele dia da semana na Configuração ([Estudar num dia livre](../sistema/dia-e-tarefas.md#estudar-num-dia-livre)).
 - A recusa do "Ficou de ontem" não apareceu no teste do app, porque nele a escolha não mexia nas tarefas de ontem. Ela é provada pelos testes do núcleo e do navegador.
 
 Related: [Spec](../specs/2026-12-26-estudar-num-dia-livre-design.md) · [Planos](INDEX.md) · [Motor](../sistema/motor.md) · [Dia e tarefas](../sistema/dia-e-tarefas.md)
