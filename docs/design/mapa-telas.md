@@ -77,6 +77,19 @@ Tela: "Semana — editar, aplicar mudança".
 - Os dias que já passaram não mudam, e tudo pode ser desfeito.
 - O modal encosta à direita (`sobreposicao(direita=True)`) para a célula alterada continuar à vista.
 
+## Estudar num dia livre
+Regras em [Dia e tarefas](../sistema/dia-e-tarefas.md#estudar-num-dia-livre). (≠) O desenho não tem imagem do item nem da janela.
+
+- **Onde abre:** em Calendário, visão Semana, no menu do nome do dia ("Sáb 26"). Num dia livre, o menu mostra **Dia livre** no lugar de "Dia normal" e ganha **Estudar neste dia…** no fim. O item só aparece de hoje até a data limite, em fase de Conteúdo, num dia sem folga nem simulado. Ele só fica apagado com os blocos de hoje todos acabados, com "Os blocos de hoje já acabaram.". Com um bloco ainda em andamento ele abre, mesmo que nenhum possa mudar, e a janela diz "Nenhum bloco deste dia pode mudar agora.".
+- **A janela:** "Estudar no sábado, 26 de dezembro" ("Estudar na segunda-feira, 28 de dezembro"). Uma linha por bloco, com o nome, o horário e "Escolher assunto". O bloco de hoje que já acabou fica apagado, com "já acabou". O travado mostra as tarefas, sem seletor. O **X** do campo ("Esvaziar Manhã") tira a tarefa do bloco. Embaixo, o efeito e **Cancelar | Aplicar**.
+- **A lista:** busca pelo nome e grupos por matéria. A que não termina a tempo vem em vermelho, com a data no texto ("Física · termina 18 nov, depois da reta final", ou "Física · não termina: faltam blocos na grade"). Cada opção leva a data, se houver, e, se o assunto tem mais de uma parte, "parte 2 de 2".
+  - Sem busca, aparecem os 10 primeiros de cada matéria, com o aviso "A lista mostra os 10 próximos de cada matéria. Para os outros, busque pelo nome.". O assunto do próprio bloco aparece sempre e não entra nessa conta. A busca procura em todos, pela matéria e pelo nome, sem ligar para acento. Sem resultado: "Nenhum assunto com esse nome".
+- **O efeito** muda a cada escolha, com as frases da Grade semanal, que trazem a data. Se nenhuma previsão muda: "Nenhuma matéria muda de data".
+- **Aplicar** fica apagado enquanto nada mudou. Sem nada para oferecer: "Todos os assuntos já estão planejados para antes deste dia.".
+- **Falhas:** "Não deu para ler o dia. Tente de novo.", com **Tentar de novo** e sem o efeito; e "Não deu para gravar. Tente de novo.". Em nenhuma as escolhas se perdem.
+- **"Ficou de ontem" sem resposta:** a janela abre. Só a escolha que mexeria nele mostra "Primeiro responda o que ficou de ontem.", com o botão **Ir para o Hoje**, e apaga o Aplicar. As escolhas continuam na tela, mas ir para o Hoje fecha a janela sem gravá-las.
+- **Depois de aplicar:** a janela fecha, o foco volta ao nome do dia e o aviso diz "3 tarefas no sábado 26" ("1 tarefa…", ou "Nenhuma tarefa…" se o dia ficou vazio), com Desfazer. O cartão "Semana reorganizada" repete o efeito. Na coluna, o "Livre" tracejado sai enquanto o dia tiver tarefa.
+
 ## Configuração
 Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "… nova matéria" (modal), "… filas e histórico" e "… revisão".
 

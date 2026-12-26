@@ -108,4 +108,16 @@ A mudança de grade feita na Configuração aparece no Histórico separada da fe
 - A mudança de blocos com "Hoje" só se desfaz enquanto é a última: depois de outra mudança, o Histórico diz "Já começou a valer" ou, se a outra também foi de blocos, "Os blocos mudaram depois". A mudança só do tempo livre se desfaz até a véspera da segunda em que ele passa a valer.
 - Desfazer as datas recusa com "A grade mudou depois" quando uma troca feita depois, "Até o fim da fase", segue uma fase que não existia antes delas.
 
+## Estudar num dia livre
+
+Aplicar em [Estudar num dia livre](dia-e-tarefas.md#estudar-num-dia-livre) grava um lote só: um passo do Desfazer. O aviso diz quantas tarefas o dia ficou tendo ("3 tarefas no sábado 26") e traz Desfazer. A linha no Histórico é "Planejou sábado 26", com o ano quando for outro. Ela se desfaz pelas regras acima.
+
+O Histórico reconhece esse lote pela **ordem das operações**, sem nada novo no banco:
+
+- todo lote de Estudar neste dia leva `DefinirDiaResolvido` **logo antes** das operações do dia. Sem dia a responder, leva o valor que já estava gravado;
+- nas outras mudanças da pessoa, as antigas inclusive, `DefinirDiaResolvido` vem no fim. É assim que o "Ficou de ontem" continua "Respondeu o que ficou de ontem";
+- a linha desfeita pelo Histórico pode ter `DefinirDiaResolvido` no meio (depois das inversas dela, antes do que a proteção prende, e só se havia dia a responder), mas é reconhecida primeiro, por `DesfezLote`.
+
+A linha de tirar a folga ou o simulado de um dia livre diz "Domingo 10 voltou a ser dia livre" (num dia de estudo, "dia normal"). Se o dia é livre, quem diz é o plano de agora, não o da época da mudança.
+
 Related: [Sistema](INDEX.md) · [Motor](motor.md) · [Decisão: IA via MCP](../decisoes/2026-12-08-ia-via-mcp.md)

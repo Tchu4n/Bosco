@@ -63,7 +63,7 @@ Dias de **simulado** e de **folga**, fases do tipo **Só simulados** e **Folga**
 Folga que a pessoa reserva por período (ex.: 4 h por semana), configurada no passo 4 do assistente e em Configuração → Blocos e dias (a [rotina](#rotina-blocos-dias-e-tempo-livre) diz desde quando o novo vale). Pedido do dono em 2026-12-14.
 
 - Guardado em minutos por semana (decisão D2 do Plano 2, 2026-12-18). O motor deixa sem assunto novo os últimos blocos de matéria da semana, do fim para o começo, até somar pelo menos esses minutos, em blocos inteiros. "Por mês" e "por fase" ainda não existem.
-- Dias fora dos dias de estudo não recebem assunto, **depois das trocas**: um dia livre que recebeu a troca com outro dia vira dia de estudo, e o outro fica livre. Uma função só diz isso para todo o núcleo: o dia de onde ele veio, depois das trocas que valem na semana dele, está nos dias de estudo.
+- Dias fora dos dias de estudo não recebem assunto, **depois das trocas**: um dia livre que recebeu a troca com outro dia vira dia de estudo, e o outro fica livre. Uma função só diz isso para todo o núcleo: o dia de onde ele veio, depois das trocas que valem na semana dele, está nos dias de estudo. A pessoa pode pôr tarefas num desses dias com [Estudar neste dia](dia-e-tarefas.md#estudar-num-dia-livre).
 - **A folga gasta o tempo livre da semana; o simulado não.** Contam os minutos dos blocos de matéria do dia de folga que não têm feita, pela duração de cada bloco. O motor deixa livres nos outros dias só os minutos que faltarem. Se a folga passa do tempo livre da semana, nenhum outro bloco fica livre, e o que sobra não passa para a semana seguinte. Escolher **Livre** num bloco de matéria faz a mesma conta (decisão do dono em 2026-12-22).
 
 - O motor **não encaixa assunto novo** nesse tempo: a previsão das matérias é calculada com a capacidade menos o tempo livre.
@@ -71,7 +71,7 @@ Folga que a pessoa reserva por período (ex.: 4 h por semana), configurada no pa
 - Fica nos **últimos blocos de matéria do período** (a pessoa move escolhendo "Livre" num bloco, ou marcando uma folga, na [edição em níveis](edicao-em-niveis.md)).
 - **Um bloco de matéria que a pessoa trocou por Livre** na Semana também é próximo tempo livre (ver [Dia e tarefas](dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta)). Treino ou Revisão trocados por Livre, e o bloco que já nasceu livre na grade, não (decisão do dono em 2026-12-24).
 - Planejado: cada fase poder mudar o tempo livre, como muda o resto (ver [Plano, fases e eventos](plano-fases-eventos.md)).
-- Diferente da fase **Folga** (trecho inteiro sem estudo) e dos **dias livres** (dias sem bloco).
+- Diferente da fase **Folga** (trecho inteiro sem estudo) e dos **dias livres** (fora dos dias de estudo: os blocos existem, mas a grade não vale neles).
 - Limite que já existe: o tempo livre é contado do fim da semana para o começo, então uma mudança na quinta (também de blocos), ou apagar uma matéria, pode deslocar o tempo livre de um dia que já passou na mesma semana. As semanas anteriores não mudam.
 
 ## Como reage
@@ -85,15 +85,17 @@ flowchart TD
     E -->|dois dias trocados| A4[Os dois dias trocam de lugar,<br/>com os assuntos na semana arrastada]
     E -->|edição em níveis| A5[A grade muda no<br/>alcance escolhido]
     E -->|assunto novo,<br/>importação, data| A6[A fila ou o plano muda]
+    E -->|estudo marcado<br/>num dia livre| A7[Os assuntos escolhidos<br/>ficam presos no dia; os<br/>seguintes ocupam a vaga]
     A1 --> R
     A2 --> R
     A3 --> R
     A4 --> R
     A5 --> R
     A6 --> R
+    A7 --> R
     R[Reencaixa só as filas<br/>das matérias afetadas,<br/>de hoje em diante] --> P[Atualiza previsões,<br/>metas e eventos]
     P --> N{Alguma matéria<br/>mudou?}
-    N -->|sim| NT[Cartão 'Semana reorganizada';<br/>toast com Desfazer na troca de dias<br/>e no tipo do dia. Notificação:<br/>com os lembretes]
+    N -->|sim| NT[Cartão 'Semana reorganizada';<br/>toast com Desfazer na troca de dias,<br/>no tipo do dia e no dia livre. Notificação:<br/>com os lembretes]
 ```
 
 ## Regras
@@ -110,7 +112,7 @@ flowchart TD
 
 ## Mexer na fila com o dia em andamento
 
-Decisão de 2026-12-24. Vale para reordenar, criar, editar, apagar, importar, mudar os blocos com "Hoje" e para desfazer uma linha do Histórico.
+Decisão de 2026-12-24. Vale para reordenar, criar, editar, apagar, importar, mudar os blocos com "Hoje", [estudar num dia livre](dia-e-tarefas.md#estudar-num-dia-livre) e para desfazer uma linha do Histórico.
 
 - **Nos blocos de hoje que já começaram e tinham tarefa, nenhuma tarefa sai e nenhuma entra.** A tarefa aberta que sairia é presa ali no mesmo lote, como a Semana faz.
 - **Bloco com tarefa já feita continua ocupado.** O motor calcula em que bloco a feita estava pela ordem atual da fila (regra 8). Por isso, a tarefa feita hoje que perderia o bloco para o qual foi planejada é presa nele no mesmo lote, e o bloco não ganha outra no lugar. Nada novo é guardado no banco.
@@ -147,6 +149,8 @@ O que a tabela mostra está em [Edição em níveis](edicao-em-niveis.md#configu
 ## Quando termina
 
 A mesma previsão das outras telas, matéria por matéria.
+
+- **Data de término de uma matéria:** o dia mais tarde entre o do último assunto da fila e o da última tarefa marcada (presa) dela. A marcada só muda a data quando está para depois do último assunto. Vale em todo lugar que mostra a data ou o efeito: fila, Grade semanal, blocos, datas, "Aplicar a troca", "Ficou de ontem" e [Estudar num dia livre](dia-e-tarefas.md#estudar-num-dia-livre). Uma tarefa marcada na reta final faz a matéria passar do último dia.
 
 - **Último dia que recebe assunto:** a véspera da reta final; sem reta final, a data limite.
 - **O plano termina** na maior data de término entre as matérias com assunto aberto. Se passa do último dia, a tela diz quem passa.

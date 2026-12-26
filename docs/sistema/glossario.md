@@ -44,7 +44,7 @@ Inclui os nomes das partes que ainda não existem no código; a [tabela do Siste
 | **Dias trocados** | Dois dias da mesma semana que trocam de lugar inteiros, com as matérias e os assuntos, com um dos três alcances. |
 | **Dia de folga** | Um dia marcado na Semana como folga: sem assunto, e gasta o tempo livre da semana. |
 | **Fase Folga** | Um trecho inteiro do plano sem estudo. Diferente do dia de folga. |
-| **Dia livre** | Dia fora dos dias de estudo: sem bloco de matéria. Pode receber matérias numa troca de dias. |
+| **Dia livre** | Dia fora dos dias de estudo: sem bloco de matéria. Pode receber matérias numa troca de dias, ou tarefas por [Estudar neste dia](dia-e-tarefas.md#estudar-num-dia-livre). |
 | **Tempo livre** | Os minutos por semana sem assunto novo (o tempo livre planejado). Folga e "Livre" num bloco gastam esse tempo. |
 | **Operação** | Cada mudança registrada no histórico; tudo pode ser desfeito. |
 | **Lote** | As operações de uma ação só: gravam todas ou nenhuma, e se desfazem num passo. |

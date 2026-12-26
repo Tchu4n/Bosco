@@ -2,7 +2,7 @@
 title: "Spec: estudar num dia livre"
 date: 2026-12-26
 tags: [spec, calendario, semana, motor]
-status: rascunho, à espera da aprovação do dono
+status: aprovada em 2026-12-26
 ---
 
 # Estudar num dia livre
@@ -63,7 +63,7 @@ Em **Calendário, visão Semana**, no menu que já abre ao clicar no nome do dia
 - **Hoje:** se o dia é hoje, a página passa a mostrar os blocos escolhidos, como já faz com um dia livre que tem tarefa marcada.
 - **Aviso** com Desfazer: "3 tarefas no sábado 26".
 - **Histórico:** "Planejou sábado 26".
-- **Abrir de novo** mostra o que está marcado. Trocar um assunto ou deixar o bloco vazio devolve o anterior à fila. Tarefa já feita aparece travada. A lista é montada como se as tarefas abertas do dia tivessem voltado para a fila, e a que já está no dia sempre continua disponível para ele.
+- **Abrir de novo** mostra o que está marcado. Trocar um assunto ou deixar o bloco vazio devolve o anterior à fila. Tarefa já feita aparece travada. (Mudou na D10 do [plano](../planos/2026-12-26-estudar-num-dia-livre.md): na lista, só a tarefa tirada volta para a fila.) A lista é montada como se as tarefas abertas do dia tivessem voltado para a fila, e a que já está no dia sempre continua disponível para ele.
 - **Tarefa não feita no bloco dela** fica onde está e não pula para o bloco seguinte, como toda [tarefa presa](../sistema/dia-e-tarefas.md#arrasto-entre-blocos).
 - Uma tarefa que ficou aberta no fim do dia aparece no "Ficou de ontem" do dia seguinte, como qualquer outra.
 

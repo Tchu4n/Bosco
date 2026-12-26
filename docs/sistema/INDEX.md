@@ -59,7 +59,7 @@ A ordem do que falta está em [Próximas fatias](../proximas-fatias.md).
 - [Plano, fases e eventos](plano-fases-eventos.md): estrutura do plano, herança entre fases, data limite
 - [Motor de reorganização](motor.md): como o plano se reencaixa a cada evento
 - [Edição em níveis](edicao-em-niveis.md): grade, dia, semana e o alcance de cada mudança
-- [Dia e tarefas](dia-e-tarefas.md): estados da tarefa, arrasto entre blocos, dia completo
+- [Dia e tarefas](dia-e-tarefas.md): estados da tarefa, arrasto entre blocos, estudar num dia livre, dia completo
 - [Revisão](revisao.md): bloco de revisão, sugestões, confirmação, assunto adiado
 - [Metas](metas.md): tipos, estados e saídas quando estoura
 - [Pendências e notificações](pendencias-notificacoes.md): lembretes, insistência, sino

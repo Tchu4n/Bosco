@@ -31,13 +31,16 @@ flowchart LR
 
 ## Antes de o instalador ir para a cliente
 
-- [ ] Testar no Windows o que entrou desde a fatia 3 (Semana, filas, Histórico, perfil, matérias, grade, plano, blocos e dias), por cima da versão que ela tem. Com o mouse: arrastar um dia na Semana, arrastar um assunto na fila, soltar um arquivo do Explorador na janela (nada deve acontecer) e arrastar a janela pela barra do topo.
+- [ ] Testar no Windows o que entrou desde a fatia 3 (Semana, filas, Histórico, perfil, matérias, grade, plano, blocos e dias, estudar num dia livre), por cima da versão que ela tem. Com o mouse: arrastar um dia na Semana, arrastar um assunto na fila, soltar um arquivo do Explorador na janela (nada deve acontecer) e arrastar a janela pela barra do topo.
 - [ ] Trocar o app e o `bosco-mcp.exe` juntos: o banco está na versão 8.
 - [ ] Soma de memória de todos os processos abaixo de 250 MB.
 
 ## Previsto, mas ainda sem fatia
 
-- **Estudar num dia livre** (sugestão do dono em 2026-12-26, [desenho](specs/2026-12-26-estudar-num-dia-livre-design.md) à espera da aprovação): no Calendário, transformar um dia livre em dia de estudo e escolher o que fazer nele, para adiantar o cronograma.
+- Corrigir três casos raros, achados nos sorteios e na revisão do [Plano 8](planos/2026-12-26-estudar-num-dia-livre.md) e que já existiam antes dele:
+  - em Configuração > Plano, mudar as datas pode fazer uma troca de dias voltar e deixar hoje livre; a tarefa já feita hoje some da tela Hoje, mas continua gravada (`datas.rs`, `motor::hoje`);
+  - ao mudar as datas antes de o plano começar, ou ao encurtá-lo, a contagem de trocas que param (`trocas_que_param`) difere da que o teste calcula, e falta ver qual das duas está certa;
+  - [Hipótese] uma linha do Histórico que levou um Livre de proteção de hoje deixaria de poder ser desfeita no dia seguinte (`historico.rs`, `venceu`).
 - Exportar o plano num arquivo de cópia ([ADR-003](stack/adr/ADR-003-dados-sqlite-oplog.md)).
 - O botão Ano da tela Calendário e a visão do ano.
 - A seção Temas da Configuração ([decisão](decisoes/2026-12-08-temas-futuros.md)).

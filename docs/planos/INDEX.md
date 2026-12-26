@@ -16,5 +16,6 @@ Um plano por fatia de trabalho, na ordem em que foram feitos. Cada um tem tarefa
 - [Plano 5: Configuração, parte A](2026-12-24-configuracao-filas.md): filas e histórico; construído e testado no Linux em 2026-12-24; falta o teste no Windows
 - [Plano 6: Configuração, parte B1](2026-12-24-configuracao-rotina.md): perfil, matérias e grade semanal; construído e testado no Linux em 2026-12-25; falta o teste no Windows
 - [Plano 7: Configuração, parte B2](2026-12-25-configuracao-plano-e-blocos.md): nome e datas do plano, blocos, dias e tempo livre; construído e testado no Linux em 2026-12-26; falta o teste no Windows
+- [Plano 8: estudar num dia livre](2026-12-26-estudar-num-dia-livre.md): escolher o que estudar num dia livre, pelo Calendário; construído e testado no Linux em 2026-12-26; falta o teste no Windows
 
 Related: [Índice](../INDEX.md) · [Workflow](../workflow.md)

@@ -16,7 +16,7 @@ Mudar a grade tem quatro portas, cada uma com um alcance. Blocos, dias de estudo
 | Configuração → Grade semanal | o que uma célula recebe (matéria, atividade fixa, revisão, simulado, livre) | toda semana (sem fim), respeitando as mudanças que têm fim |
 | Calendário → Semana, trocar uma célula | a matéria de um bloco (uma **mudança de célula**) | a pessoa escolhe (abaixo) |
 | Calendário → Semana, arrastar um dia sobre outro | os dois dias trocam de lugar, com as matérias e os assuntos (**dias trocados**) | a pessoa escolhe (abaixo) |
-| Calendário → Semana, clique num dia | dia normal, simulado ou folga | só aquele dia |
+| Calendário → Semana, clique num dia | dia normal (ou dia livre), simulado ou folga | só aquele dia |
 
 ## Configuração → Grade semanal
 
@@ -30,6 +30,12 @@ Mudar a grade tem quatro portas, cada uma com um alcance. Blocos, dias de estudo
 - **Atividade fixa:** ocupa o bloco inteiro, com nome de até 24 caracteres. Para tirar, a pessoa escolhe outra coisa na célula; fora da tabela e de toda mudança daqui em diante, ela some do menu.
 - Uma troca sem fim passa por cima da grade de todas as fases seguintes. Hoje nenhuma tela cria fase com grade própria; a fatia das fases terá de decidir isso.
 - Caso raro aceito: depois de trocar um bloco só numa semana, depois trocar aqueles dias "Daqui pra frente" e depois mudar a mesma célula na grade, a troca daquela semana se perde, sem aviso.
+
+## O menu do dia livre
+
+Num dia livre (fora dos dias de estudo), o menu do nome do dia mostra **Dia livre** no lugar de "Dia normal" e ganha **Estudar neste dia…** no fim da lista. Tirar a folga ou o simulado de um dia livre diz que ele "voltou a ser dia livre".
+
+Estudar neste dia não muda a grade nem os dias de estudo: só prende tarefas naquele dia. O item só aparece de hoje até a data limite, em fase de Conteúdo, num dia sem folga nem simulado. Ele só fica apagado quando o dia é hoje e todos os blocos já acabaram. O que vale na janela está em [Estudar num dia livre](dia-e-tarefas.md#estudar-num-dia-livre).
 
 ## Os três alcances
 
