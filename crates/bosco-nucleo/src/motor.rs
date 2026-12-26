@@ -4,12 +4,12 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use jiff::ToSpan;
-use jiff::civil::{Date, DateTime, Weekday};
+use jiff::civil::{Date, DateTime, Time, Weekday};
 use serde::Serialize;
 
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, Bloco, Celula, Conteudo, Fase, Linha, MateriaId, MudancaNaGrade,
-    Plano, RotinaDoPlano, Tarefa, TipoAssunto, TipoDia, TipoFase,
+    Agendada, Assunto, AssuntoId, Bloco, Celula, Conteudo, Fase, Feita, Linha, MateriaId,
+    MudancaNaGrade, Plano, RotinaDoPlano, Tarefa, TipoAssunto, TipoDia, TipoFase,
 };
 use crate::modelos;
 
@@ -67,7 +67,7 @@ pub fn encaixar(plano: &Plano, hoje: Date) -> Encaixe {
         })
         .collect();
 
-    let mut tarefas = plano.feitas.clone();
+    let mut tarefas: Vec<Tarefa> = plano.feitas.iter().map(|f| f.tarefa).collect();
     tarefas.extend(
         agendadas
             .iter()
@@ -501,7 +501,8 @@ pub(crate) fn tem_parte(plano: &Plano, assunto: AssuntoId, parte: u8) -> bool {
 
 /// As partes feitas, como (assunto, parte).
 pub(crate) fn feitas(plano: &Plano) -> BTreeSet<(AssuntoId, u8)> {
-    plano.feitas.iter().map(|t| (t.assunto, t.parte)).collect()
+    let tarefas = plano.feitas.iter().map(|f| f.tarefa);
+    tarefas.map(|t| (t.assunto, t.parte)).collect()
 }
 
 /// As partes presas (agendadas), como (assunto, parte).
@@ -521,6 +522,30 @@ pub(crate) fn minutos_da_agendada(plano: &Plano, a: &Agendada) -> u16 {
     } else {
         minutos_em(plano, a.dia, a.bloco)
     }
+}
+
+/// Os minutos de uma feita: os guardados; 0, das gravadas antes de eles existirem, vale a duração do
+/// bloco dela naquele dia.
+#[must_use]
+pub fn minutos_da_feita(plano: &Plano, f: &Feita) -> u16 {
+    if f.minutos > 0 {
+        f.minutos
+    } else {
+        minutos_em(plano, f.tarefa.dia, f.tarefa.bloco)
+    }
+}
+
+/// Os minutos que o Hoje do dia da `tarefa` mostra nela às `hora`; se ele não a mostra (a fila mudou
+/// antes do clique), a duração do bloco.
+pub(crate) fn minutos_no_hoje(plano: &Plano, tarefa: &Tarefa, hora: Time) -> u16 {
+    let blocos = hoje(plano, tarefa.dia.to_datetime(hora)).blocos;
+    let mut tarefas = blocos.iter().flat_map(|b| &b.tarefas);
+    tarefas
+        .find(|t| (t.assunto, t.parte) == (tarefa.assunto, tarefa.parte))
+        .map_or_else(
+            || minutos_em(plano, tarefa.dia, tarefa.bloco),
+            |t| t.minutos,
+        )
 }
 
 /// As agendadas como tarefas, ignorando a de assunto (ou parte) que não existe mais.
@@ -558,7 +583,7 @@ fn ocupadas(
     let dias: BTreeSet<Date> = plano
         .feitas
         .iter()
-        .map(|t| t.dia)
+        .map(|f| f.tarefa.dia)
         .filter(|d| *d >= inicio)
         .collect();
     for dia in dias {
@@ -584,6 +609,7 @@ pub(crate) fn planejados(
     let feitas_no_dia: BTreeSet<(AssuntoId, u8)> = plano
         .feitas
         .iter()
+        .map(|f| f.tarefa)
         .filter(|t| t.dia == dia)
         .map(|t| (t.assunto, t.parte))
         .filter(|parte| !presas.contains(parte))
@@ -592,7 +618,7 @@ pub(crate) fn planejados(
         return BTreeMap::new();
     }
     let mut comeco = plano.clone();
-    comeco.feitas.retain(|t| t.dia < dia);
+    comeco.feitas.retain(|f| f.tarefa.dia < dia);
     // a matéria apagada no próprio dia ainda estava no plano quando ele começou
     for m in comeco.materias.values_mut() {
         m.apagada = m.apagada.filter(|desde| *desde != dia);
@@ -636,7 +662,10 @@ fn celulas_da_semana(
                 gasto += materias
                     .map(|(b, _)| b)
                     .chain(montado.livres.iter().copied())
-                    .filter(|b| !plano.feitas.iter().any(|t| t.dia == dia && t.bloco == *b))
+                    .filter(|b| {
+                        let mut feitas = plano.feitas.iter().map(|f| f.tarefa);
+                        !feitas.any(|t| t.dia == dia && t.bloco == *b)
+                    })
                     .map(|b| minutos(dia, b))
                     .sum::<u32>();
             }
@@ -826,7 +855,8 @@ pub struct TarefaDeHoje {
     /// O nome do bloco de onde a Atrasada veio; `None` nas outras.
     pub origem: Option<String>,
     /// A duração do bloco para o qual a tarefa foi planejada. A feita marcada fora de um bloco
-    /// da sua matéria (a Atrasada feita) conta o último bloco da matéria antes dele, no dia.
+    /// da sua matéria (a Atrasada feita) conta o último bloco da matéria antes dele, no dia. A que
+    /// guardou os minutos ao ser marcada fica com eles.
     pub minutos: u16,
 }
 
@@ -1116,7 +1146,9 @@ fn tarefas_de_hoje(
         let Some(a) = assuntos.get(&t.assunto) else {
             continue;
         };
-        let feita = plano.feitas.contains(t);
+        let feita = plano.feitas.iter().find(|f| f.tarefa == *t);
+        let guardados = feita.map(|f| f.minutos).filter(|m| *m > 0);
+        let feita = feita.is_some();
         let minutos_da_presa = presas.get(&(t.assunto, t.parte)).copied();
         let presa = minutos_da_presa.is_some();
         let onde = if feita || presa {
@@ -1163,7 +1195,9 @@ fn tarefas_de_hoje(
                 feita,
                 estado,
                 origem,
-                minutos: minutos_da_presa.unwrap_or_else(|| minutos_em(plano, data, planejado)),
+                minutos: guardados
+                    .or(minutos_da_presa)
+                    .unwrap_or_else(|| minutos_em(plano, data, planejado)),
             });
         }
     }

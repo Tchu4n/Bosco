@@ -138,12 +138,15 @@ fn feita_fica_feita() -> R {
     let mut plano = exemplo_pronto()?;
     let antes = motor::hoje(&plano, datetime(2026, 12, 14, 7, 0, 0, 0));
     let t = &antes.blocos[0].tarefas[0];
-    Operacao::MarcarFeita(Tarefa {
-        dia: date(2026, 12, 14),
-        bloco: t.bloco,
-        assunto: t.assunto,
-        parte: t.parte,
-    })
+    Operacao::MarcarFeita(
+        Tarefa {
+            dia: date(2026, 12, 14),
+            bloco: t.bloco,
+            assunto: t.assunto,
+            parte: t.parte,
+        }
+        .into(),
+    )
     .aplicar(&mut plano)?;
     let h = motor::hoje(&plano, datetime(2026, 12, 14, 7, 0, 0, 0));
     let manha = &h.blocos[0];
@@ -243,12 +246,15 @@ const MANHA: u8 = 0;
 const TARDE: u8 = 1;
 
 fn marcar(plano: &mut Plano, bloco: u8, assunto: u32) -> R {
-    Operacao::MarcarFeita(Tarefa {
-        dia: date(2026, 12, 14),
-        bloco,
-        assunto: AssuntoId(assunto),
-        parte: 1,
-    })
+    Operacao::MarcarFeita(
+        Tarefa {
+            dia: date(2026, 12, 14),
+            bloco,
+            assunto: AssuntoId(assunto),
+            parte: 1,
+        }
+        .into(),
+    )
     .aplicar(plano)?;
     Ok(())
 }
@@ -744,12 +750,15 @@ mod semana {
             .map(|t| (t.assunto, t.parte))
             .ok_or("sem tarefa na manhã")?;
         let marcar = |plano: &mut Plano, bloco: u8, (assunto, parte): (AssuntoId, u8)| {
-            Operacao::MarcarFeita(Tarefa {
-                dia: terca,
-                bloco,
-                assunto,
-                parte,
-            })
+            Operacao::MarcarFeita(
+                Tarefa {
+                    dia: terca,
+                    bloco,
+                    assunto,
+                    parte,
+                }
+                .into(),
+            )
             .aplicar(plano)
         };
         marcar(&mut plano, 0, manha)?;
@@ -784,12 +793,15 @@ mod semana {
         let mut plano = semana()?;
         let agora = segunda.at(20, 0, 0, 0);
         let fisica = plano.filas[&MateriaId(2)][0].id;
-        plano.feitas = vec![Tarefa {
-            dia: segunda,
-            bloco: 2,
-            assunto: fisica,
-            parte: 1,
-        }];
+        plano.feitas = vec![
+            Tarefa {
+                dia: segunda,
+                bloco: 2,
+                assunto: fisica,
+                parte: 1,
+            }
+            .into(),
+        ];
         let minutos = |p: &Plano| -> Vec<u16> {
             let hoje = motor::hoje(p, agora);
             let tarefas = hoje.blocos.iter().flat_map(|b| &b.tarefas);
@@ -888,12 +900,15 @@ mod semana {
             .and_then(|b| b.tarefas.first())
             .map(|t| (t.assunto, t.parte))
             .ok_or("sem tarefa na manhã")?;
-        Operacao::MarcarFeita(Tarefa {
-            dia: SABADO,
-            bloco: 0,
-            assunto: manha.0,
-            parte: manha.1,
-        })
+        Operacao::MarcarFeita(
+            Tarefa {
+                dia: SABADO,
+                bloco: 0,
+                assunto: manha.0,
+                parte: manha.1,
+            }
+            .into(),
+        )
         .aplicar(&mut plano)?;
         especial(&mut plano, SABADO, TipoDia::Folga)?;
         let dia = motor::hoje(&plano, SABADO.to_datetime(time(14, 5, 0, 0)));

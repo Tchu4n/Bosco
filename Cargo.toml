@@ -10,3 +10,8 @@ unsafe_code = "forbid"
 pedantic = { level = "warn", priority = -1 }
 unwrap_used = "deny"
 expect_used = "deny"
+
+# os sorteios do núcleo rodam a cada portão: otimizado, levam uma fração do tempo. Só nos testes e no
+# `tauri dev`; as conferências de conta e o app entregue não mudam
+[profile.dev.package.bosco-nucleo]
+opt-level = 1

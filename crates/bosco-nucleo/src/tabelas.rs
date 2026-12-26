@@ -9,9 +9,9 @@ use rusqlite::{OptionalExtension, Transaction, params};
 
 use crate::banco::Erro;
 use crate::modelo::{
-    Agendada, Aniversario, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, Celula, Conteudo,
-    DiaEspecial, Fase, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa,
-    TipoAssunto, TipoDia, TipoFase,
+    Agendada, Aniversario, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, BlocoDaRotina, Celula,
+    Conteudo, DiaEspecial, Fase, Feita, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano,
+    RotinaDoPlano, Tarefa, TipoAssunto, TipoDia, TipoFase,
 };
 
 /// Troca tudo o que as tabelas guardam por `plano`.
@@ -23,6 +23,9 @@ use crate::modelo::{
 /// Falha do SQLite.
 pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
     for tabela in [
+        "dia_da_rotina",
+        "bloco_da_rotina",
+        "rotina",
         "atividade_feita",
         "dia_especial",
         "mudanca_na_grade",
@@ -35,7 +38,7 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
         "celula",
         "fase",
         "dia_ativo",
-        "bloco",
+        "bloco_inicial",
         "perfil",
         "plano",
     ] {
@@ -59,8 +62,9 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
             plano.perfil.aniversario.map(|a| a.mes)
         ],
     )?;
-    let mut bloco = tx
-        .prepare_cached("INSERT INTO bloco (posicao, nome, inicio, fim) VALUES (?1, ?2, ?3, ?4)")?;
+    let mut bloco = tx.prepare_cached(
+        "INSERT INTO bloco_inicial (posicao, nome, inicio, fim) VALUES (?1, ?2, ?3, ?4)",
+    )?;
     for (posicao, b) in (0_u32..).zip(&plano.blocos) {
         bloco.execute(params![
             posicao,
@@ -104,21 +108,79 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
             ])?;
         }
     }
-    let mut feita = tx.prepare_cached(
-        "INSERT INTO feita (ordem, dia, bloco, assunto, parte) VALUES (?1, ?2, ?3, ?4, ?5)",
-    )?;
-    for (ordem, t) in (0_u32..).zip(&plano.feitas) {
-        feita.execute(params![
-            ordem,
-            t.dia.to_string(),
-            t.bloco,
-            t.assunto.0,
-            t.parte
-        ])?;
-    }
     gravar_agenda(tx, plano)?;
     gravar_grade(tx, plano)?;
+    gravar_rotinas(tx, &plano.rotinas)?;
     Ok(())
+}
+
+fn gravar_rotinas(tx: &Transaction<'_>, rotinas: &[RotinaDoPlano]) -> Result<(), Erro> {
+    let mut rotina = tx.prepare_cached(
+        "INSERT INTO rotina (ordem, desde, tempo_livre_minutos_semana) VALUES (?1, ?2, ?3)",
+    )?;
+    let mut bloco = tx.prepare_cached(
+        "INSERT INTO bloco_da_rotina (rotina, posicao, linha, nome, inicio, fim, cortado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+    )?;
+    let mut dia = tx.prepare_cached(
+        "INSERT INTO dia_da_rotina (rotina, ordem, dia_semana) VALUES (?1, ?2, ?3)",
+    )?;
+    for (numero, r) in (0_u32..).zip(rotinas) {
+        rotina.execute(params![
+            numero,
+            r.desde.to_string(),
+            r.tempo_livre_minutos_semana
+        ])?;
+        for (posicao, b) in (0_u32..).zip(&r.blocos) {
+            bloco.execute(params![
+                numero,
+                posicao,
+                b.linha.0,
+                b.bloco.nome,
+                b.bloco.inicio.to_string(),
+                b.bloco.fim.to_string(),
+                b.cortado
+            ])?;
+        }
+        for (ordem, d) in (0_u32..).zip(&r.dias_ativos) {
+            dia.execute(params![numero, ordem, d.to_monday_one_offset()])?;
+        }
+    }
+    Ok(())
+}
+
+fn ler_rotinas(tx: &Transaction<'_>) -> Result<Vec<RotinaDoPlano>, Erro> {
+    let mut consulta = tx.prepare_cached(
+        "SELECT ordem, desde, tempo_livre_minutos_semana FROM rotina ORDER BY ordem",
+    )?;
+    let mut blocos = tx.prepare_cached(
+        "SELECT linha, nome, inicio, fim, cortado FROM bloco_da_rotina WHERE rotina = ?1 ORDER BY posicao",
+    )?;
+    let mut dias =
+        tx.prepare_cached("SELECT dia_semana FROM dia_da_rotina WHERE rotina = ?1 ORDER BY ordem")?;
+    let rotinas = consulta
+        .query_map([], |l| {
+            let numero: u32 = l.get(0)?;
+            let blocos = blocos.query_map([numero], |b| {
+                Ok(BlocoDaRotina {
+                    linha: Linha(b.get(0)?),
+                    bloco: Bloco {
+                        nome: b.get(1)?,
+                        inicio: hora(b, 2)?,
+                        fim: hora(b, 3)?,
+                    },
+                    cortado: b.get(4)?,
+                })
+            })?;
+            let dias = dias.query_map([numero], |d| dia_da_semana(d.get(0)?))?;
+            Ok(RotinaDoPlano {
+                desde: data(l, 1)?,
+                blocos: blocos.collect::<Result<_, _>>()?,
+                dias_ativos: dias.collect::<Result<_, _>>()?,
+                tempo_livre_minutos_semana: l.get(2)?,
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(rotinas)
 }
 
 /// As colunas `tipo`, `materia` e `texto` de um conteúdo, como na `celula`.
@@ -254,8 +316,22 @@ fn ler_grade(tx: &Transaction<'_>) -> Result<(Vec<MudancaNaGrade>, Vec<DiaEspeci
     Ok((mudancas, especiais))
 }
 
-/// As partes agendadas, os dias completos e as atividades feitas.
+/// As feitas, as partes agendadas, os dias completos e as atividades feitas.
 fn gravar_agenda(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
+    let mut feita = tx.prepare_cached(
+        "INSERT INTO feita (ordem, dia, bloco, assunto, parte, minutos) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+    )?;
+    for (ordem, f) in (0_u32..).zip(&plano.feitas) {
+        let t = f.tarefa;
+        feita.execute(params![
+            ordem,
+            t.dia.to_string(),
+            t.bloco,
+            t.assunto.0,
+            t.parte,
+            f.minutos
+        ])?;
+    }
     let mut agendada = tx.prepare_cached(
         "INSERT INTO agendada (ordem, assunto, parte, dia, bloco, minutos) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
     )?;
@@ -378,14 +454,17 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
         filas.entry(a.materia).or_default().push(a);
     }
     let mut consulta =
-        tx.prepare_cached("SELECT dia, bloco, assunto, parte FROM feita ORDER BY ordem")?;
+        tx.prepare_cached("SELECT dia, bloco, assunto, parte, minutos FROM feita ORDER BY ordem")?;
     let feitas = consulta
         .query_map([], |l| {
-            Ok(Tarefa {
-                dia: data(l, 0)?,
-                bloco: l.get(1)?,
-                assunto: AssuntoId(l.get(2)?),
-                parte: l.get(3)?,
+            Ok(Feita {
+                tarefa: Tarefa {
+                    dia: data(l, 0)?,
+                    bloco: l.get(1)?,
+                    assunto: AssuntoId(l.get(2)?),
+                    parte: l.get(3)?,
+                },
+                minutos: l.get(4)?,
             })
         })?
         .collect::<Result<_, _>>()?;
@@ -409,8 +488,7 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
         mudancas,
         dias_especiais,
         atividades_feitas: ler_atividades(tx)?,
-        // as tabelas das rotinas vêm com a versão 8 do banco; até lá, nada as grava
-        rotinas: Vec::new(),
+        rotinas: ler_rotinas(tx)?,
     })
 }
 
@@ -472,7 +550,8 @@ fn ler_perfil(tx: &Transaction<'_>) -> Result<Perfil, Erro> {
 }
 
 fn ler_blocos(tx: &Transaction<'_>) -> Result<Vec<Bloco>, Erro> {
-    let mut consulta = tx.prepare_cached("SELECT nome, inicio, fim FROM bloco ORDER BY posicao")?;
+    let mut consulta =
+        tx.prepare_cached("SELECT nome, inicio, fim FROM bloco_inicial ORDER BY posicao")?;
     let blocos = consulta
         .query_map([], |l| {
             Ok(Bloco {

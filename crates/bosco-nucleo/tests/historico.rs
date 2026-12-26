@@ -9,8 +9,8 @@ use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::fila::{self, DadosDoAssunto, Lugar, MudancaNaFila};
 use bosco_nucleo::historico::{Acao, Impedimento, LinhaDoHistorico};
 use bosco_nucleo::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, Conteudo, Estado, Linha, MateriaId, MudancaNaGrade, Perfil,
-    Plano, Tarefa, TipoAssunto, TipoDia,
+    Agendada, Assunto, AssuntoId, Ate, Conteudo, Estado, Feita, Linha, MateriaId, MudancaNaGrade,
+    Perfil, Plano, Tarefa, TipoAssunto, TipoDia,
 };
 use bosco_nucleo::modelos::Modelo;
 use bosco_nucleo::motor;
@@ -223,7 +223,7 @@ fn aberta(p: &Plano, agora: DateTime) -> Option<Tarefa> {
     motor::encaixar(p, agora.date())
         .tarefas
         .into_iter()
-        .find(|t| t.dia == agora.date() && !p.feitas.contains(t))
+        .find(|t| t.dia == agora.date() && !p.esta_feita(t))
 }
 
 #[test]
@@ -354,8 +354,8 @@ fn numero_reusado_na_tarefa() -> R {
         parte: 1,
     };
     t.gravar(vec![inserir(9000, MAT, "X", None)])?;
-    let concluiu = t.gravar(vec![Operacao::MarcarFeita(feita)])?;
-    let desmarcou = t.gravar(vec![Operacao::DesmarcarFeita(feita)])?;
+    let concluiu = t.gravar(vec![Operacao::MarcarFeita(feita.into())])?;
+    let desmarcou = t.gravar(vec![Operacao::DesmarcarFeita(feita.into())])?;
     let prendeu = t.gravar(vec![Operacao::Agendar(presa(9000, SABADO, 0))])?;
     t.gravar(vec![
         Operacao::Desagendar(presa(9000, SABADO, 0)),
@@ -364,7 +364,7 @@ fn numero_reusado_na_tarefa() -> R {
     t.recusa(desmarcou, segunda(), Impedimento::TarefaMudou)?;
     t.gravar(vec![inserir(9000, MAT, "Y", None)])?;
     t.recusa(desmarcou, segunda(), Impedimento::TarefaMudou)?;
-    t.gravar(vec![Operacao::MarcarFeita(feita)])?;
+    t.gravar(vec![Operacao::MarcarFeita(feita.into())])?;
     t.gravar(vec![mover(3001, None)])?;
     t.recusa(concluiu, segunda(), Impedimento::TarefaMudou)?;
     t.recusa(prendeu, segunda(), Impedimento::TarefaMudou)?;
@@ -439,12 +439,15 @@ fn reordenar_com_o_vizinho_fora_do_lugar() -> R {
         blocos: 2,
         ..novo_assunto(3002, QUI, "outro nome")
     })])?;
-    t.gravar(vec![Operacao::MarcarFeita(Tarefa {
-        dia: agora.date(),
-        bloco: 0,
-        assunto: AssuntoId(3002),
-        parte: 1,
-    })])?;
+    t.gravar(vec![Operacao::MarcarFeita(
+        Tarefa {
+            dia: agora.date(),
+            bloco: 0,
+            assunto: AssuntoId(3002),
+            parte: 1,
+        }
+        .into(),
+    )])?;
     t.gravar(vec![mover(3004, Some(3002))])?;
     t.desfazer(moveu, agora)?;
     assert_eq!(t.fila(QUI), [3004, 3001, 3002, 3003]);
@@ -540,12 +543,15 @@ fn parte_feita() -> R {
             .collect(),
     )?;
     for n in 1..=3 {
-        t.gravar(vec![Operacao::MarcarFeita(Tarefa {
-            dia: segunda().date(),
-            bloco: 0,
-            assunto: AssuntoId(9000 + n),
-            parte: 1,
-        })])?;
+        t.gravar(vec![Operacao::MarcarFeita(
+            Tarefa {
+                dia: segunda().date(),
+                bloco: 0,
+                assunto: AssuntoId(9000 + n),
+                parte: 1,
+            }
+            .into(),
+        )])?;
     }
     t.recusa(
         importou,
@@ -569,12 +575,15 @@ fn edicao_desfeita_solta_a_parte() -> R {
     assert_eq!(t.banco.estado().agendadas, []);
     assert_eq!(t.banco.estado().filas[&QUI][0].blocos, 1);
     t.banco.desfazer()?;
-    t.gravar(vec![Operacao::MarcarFeita(Tarefa {
-        dia: segunda().date(),
-        bloco: 0,
-        assunto: AssuntoId(3001),
-        parte: 2,
-    })])?;
+    t.gravar(vec![Operacao::MarcarFeita(
+        Tarefa {
+            dia: segunda().date(),
+            bloco: 0,
+            assunto: AssuntoId(3001),
+            parte: 2,
+        }
+        .into(),
+    )])?;
     t.recusa(
         editou,
         segunda(),
@@ -713,6 +722,8 @@ fn desmarcada_volta_a_feita() -> R {
     let (_, x) = t.concluir(agora)?;
     let (_, y) = t.concluir(agora)?;
     assert_eq!(t.banco.estado().dias_completos, [agora.date()]);
+    let feitas = t.banco.estado().feitas.clone();
+    assert!(feitas.iter().all(|f| f.minutos > 0));
     let desmarcar = |t: &mut Teste, qual| {
         t.banco.aplicar_montando(Autor::Pessoa, |p| {
             Ok(operacoes::desmarcar_feita(p, qual, agora))
@@ -722,7 +733,8 @@ fn desmarcada_volta_a_feita() -> R {
     t.gravar(vec![mover(3001, None)])?;
     t.desfazer(desmarcou, agora)?;
     assert_eq!(t.banco.estado().dias_completos, [agora.date()]);
-    assert!(t.banco.estado().feitas.contains(&x));
+    // com os minutos que tinha
+    assert_eq!(t.banco.estado().feitas, feitas);
     // com outra do dia reaberta depois, o dourado não volta
     t.banco.desfazer()?;
     desmarcar(&mut t, y)?;
@@ -756,7 +768,7 @@ fn desmarcada_volta_sem_dourado_com_outra_aberta() -> R {
     };
     t.na_fila(&m, agora)?;
     t.desfazer(desmarcou, agora)?;
-    assert!(t.banco.estado().feitas.contains(&feita));
+    assert!(t.banco.estado().esta_feita(&feita));
     assert!(!tudo_feito(&t));
     assert_eq!(t.banco.estado().dias_completos, []);
     Ok(())
@@ -801,7 +813,7 @@ fn dourado_de_ontem_volta_com_a_fila_mudada() -> R {
         };
         t.na_fila(&m, terca)?;
         t.desfazer(desmarcou, terca)?;
-        assert!(t.banco.estado().feitas.contains(&x));
+        assert!(t.banco.estado().esta_feita(&x));
         assert_eq!(t.banco.estado().dias_completos, [ontem], "caso {caso}");
     }
     Ok(())
@@ -938,12 +950,15 @@ fn prendeu_tarefa() -> R {
     t.desfazer(prendeu, segunda())?;
     assert_eq!(t.banco.estado().agendadas, []);
     t.banco.desfazer()?;
-    t.gravar(vec![Operacao::MarcarFeita(Tarefa {
-        dia: segunda().date(),
-        bloco: 1,
-        assunto: AssuntoId(3002),
-        parte: 1,
-    })])?;
+    t.gravar(vec![Operacao::MarcarFeita(
+        Tarefa {
+            dia: segunda().date(),
+            bloco: 1,
+            assunto: AssuntoId(3002),
+            parte: 1,
+        }
+        .into(),
+    )])?;
     t.recusa(prendeu, segunda(), Impedimento::TarefaMudou)
 }
 
@@ -952,7 +967,7 @@ fn prendeu_tarefa() -> R {
 fn desmarcada_de_ontem_sem_resposta() -> R {
     let mut t = novo()?;
     let (_, feita) = t.concluir(segunda())?;
-    let desmarcou = t.gravar(vec![Operacao::DesmarcarFeita(feita)])?;
+    let desmarcou = t.gravar(vec![Operacao::DesmarcarFeita(feita.into())])?;
     t.gravar(vec![mover(3001, None)])?;
     let terca = segunda().tomorrow()?;
     let antes = t.banco.estado().clone();
@@ -1250,7 +1265,7 @@ fn grade_volta_sem_mexer_no_bloco_comecado() -> R {
             assunto: AssuntoId(3001),
             parte: 1,
         };
-        t.gravar(vec![Operacao::MarcarFeita(feita)])?;
+        t.gravar(vec![Operacao::MarcarFeita(feita.into())])?;
         t.recusa(so_hoje, agora, Impedimento::BlocoComecou)?;
         t.banco.desfazer()?;
     }
@@ -1413,7 +1428,7 @@ fn remarcar_ontem_nao_mexe_no_bloco_comecado() -> R {
         inserir(9001, MAT, "Polinômios", None),
     ])?;
     let (_, feita) = t.concluir(segunda())?;
-    let desmarcou = t.gravar(vec![Operacao::DesmarcarFeita(feita)])?;
+    let desmarcou = t.gravar(vec![Operacao::DesmarcarFeita(feita.into())])?;
     let manha = segunda().date().tomorrow()?.at(8, 0, 0, 0);
     // terça e quinta trocadas: a terça vem depois na fila
     t.banco.aplicar_montando(Autor::Pessoa, |p| {
@@ -1442,7 +1457,8 @@ fn remarcar_ontem_nao_mexe_no_bloco_comecado() -> R {
 
     // sem blocos gravados (banco do plano 1) não há o que segurar, e a lista não promete à toa
     t.banco.desfazer()?;
-    rusqlite::Connection::open(t.pasta.join("bosco.db"))?.execute("DELETE FROM bloco", [])?;
+    rusqlite::Connection::open(t.pasta.join("bosco.db"))?
+        .execute("DELETE FROM bloco_inicial", [])?;
     t.banco.recarregar()?;
     t.desfazer(desmarcou, manha)?;
     Ok(())
@@ -1857,6 +1873,11 @@ fn desfaz_a_exclusao_antiga() -> R {
     assert_eq!(p.filas, antes.filas);
     assert_eq!(p.agendadas, antes.agendadas);
     assert_eq!(p.mudancas, antes.mudancas);
+    // com os minutos da Tarde, que o Hoje mostrava
+    let feita = Feita {
+        tarefa: feita,
+        minutos: 150,
+    };
     assert_eq!(p.feitas, [feita]);
     assert_eq!(
         t.na_tabela(Weekday::Monday, 1),
@@ -1963,7 +1984,7 @@ fn materia_volta_sem_gastar_o_tempo_livre() -> R {
     )?;
     t.concluir(agora)?;
     let antes = t.banco.estado().clone();
-    assert_eq!(antes.feitas[0].assunto, AssuntoId(2001));
+    assert_eq!(antes.feitas[0].tarefa.assunto, AssuntoId(2001));
     let apagou = t.na_rotina(&APAGAR_FIS, agora)?;
     t.outra()?;
     t.desfazer(apagou, agora)?;
@@ -2181,7 +2202,7 @@ fn linha_de_materia_apagada() -> R {
         assunto: AssuntoId(2001),
         parte: 1,
     };
-    let concluiu = t.gravar(vec![Operacao::MarcarFeita(feita)])?;
+    let concluiu = t.gravar(vec![Operacao::MarcarFeita(feita.into())])?;
     let de_outra = t.gravar(vec![mover(3001, None)])?;
     let apagou = t.na_rotina(&APAGAR_FIS, agora)?;
     t.outra()?;
@@ -2554,7 +2575,7 @@ fn sem_apagada_aberta(p: &Plano, hoje: Date) -> bool {
     };
     let feita = |t: &Tarefa| {
         let mut feitas = p.feitas.iter();
-        feitas.any(|f| (f.assunto, f.parte) == (t.assunto, t.parte))
+        feitas.any(|f| (f.tarefa.assunto, f.tarefa.parte) == (t.assunto, t.parte))
     };
     let tarefas = motor::encaixar(p, hoje).tarefas;
     !tarefas.iter().any(|t| apagada(t) && !feita(t))
@@ -2636,7 +2657,7 @@ fn ativas(p: &Plano) -> Vec<MateriaId> {
 
 /// Os assuntos sem parte feita das matérias que a pessoa ainda vê.
 fn soltos(p: &Plano) -> Vec<Assunto> {
-    let com_feita = |id: AssuntoId| p.feitas.iter().any(|t| t.assunto == id);
+    let com_feita = |id: AssuntoId| p.feitas.iter().any(|f| f.tarefa.assunto == id);
     let ativas = ativas(p);
     let todos = p.filas.values().flatten();
     todos
@@ -2818,7 +2839,12 @@ fn operacoes_do_passo(p: &Plano, passo: &Passo, agora: DateTime) -> Option<Vec<O
             Some(operacoes::marcar_feita(p, t, agora))
         }
         Passo::Desmarcar(n) => {
-            let de_hoje: Vec<Tarefa> = p.feitas.iter().filter(|t| t.dia == hoje).copied().collect();
+            let de_hoje: Vec<Tarefa> = p
+                .feitas
+                .iter()
+                .map(|f| f.tarefa)
+                .filter(|t| t.dia == hoje)
+                .collect();
             Some(operacoes::desmarcar_feita(p, escolher(&de_hoje, n)?, agora))
         }
         Passo::Prender(a, n) => {
@@ -2849,7 +2875,7 @@ fn nos_comecados(p: &Plano, agora: DateTime) -> Vec<(u8, AssuntoId, u8)> {
     motor::encaixar(p, agora.date())
         .tarefas
         .into_iter()
-        .filter(|t| t.dia == agora.date() && !p.feitas.contains(t))
+        .filter(|t| t.dia == agora.date() && !p.esta_feita(t))
         .filter(|t| p.blocos[usize::from(t.bloco)].inicio <= agora.time())
         .map(|t| (t.bloco, t.assunto, t.parte))
         .collect()
@@ -2872,7 +2898,7 @@ fn coerente(p: &Plano) -> R {
             return Err(format!("presa órfã: {a:?}").into());
         }
     }
-    for t in &p.feitas {
+    for t in p.feitas.iter().map(|f| f.tarefa) {
         if assunto(t.assunto).is_none_or(|x| t.parte > x.blocos) {
             return Err(format!("feita órfã: {t:?}").into());
         }
@@ -2897,11 +2923,16 @@ fn mexe(ops: &[Operacao], id: AssuntoId) -> bool {
 fn so_ela_mudou(ops: &[Operacao], antes: &Plano, depois: &Plano, hoje: Date) {
     let da_linha = |t: &Tarefa| {
         ops.iter().any(
-            |op| matches!(op, Operacao::MarcarFeita(x) | Operacao::DesmarcarFeita(x) if x == t),
+            |op| matches!(op, Operacao::MarcarFeita(x) | Operacao::DesmarcarFeita(x) if x.tarefa == *t),
         )
     };
-    let feitas =
-        |p: &Plano| -> Vec<Tarefa> { p.feitas.iter().filter(|t| !da_linha(t)).copied().collect() };
+    let feitas = |p: &Plano| -> Vec<Feita> {
+        p.feitas
+            .iter()
+            .filter(|f| !da_linha(&f.tarefa))
+            .copied()
+            .collect()
+    };
     assert_eq!(feitas(depois), feitas(antes), "as outras feitas");
     let outros = |p: &Plano, de: &Plano| -> Vec<Assunto> {
         let existe = |id| de.filas.values().flatten().any(|a| a.id == id);
@@ -2997,8 +3028,8 @@ fn blocos_comecados_ficam(ops: &[Operacao], antes: &Plano, depois: &Plano, agora
                     (a.assunto, a.parte, a.dia) == (id, parte, agora.date())
                 }))
             || ops.iter().any(|op| match op {
-                Operacao::MarcarFeita(t) | Operacao::DesmarcarFeita(t) => {
-                    (t.assunto, t.parte) == (id, parte)
+                Operacao::MarcarFeita(f) | Operacao::DesmarcarFeita(f) => {
+                    (f.tarefa.assunto, f.tarefa.parte) == (id, parte)
                 }
                 Operacao::Agendar(a) | Operacao::Desagendar(a) => {
                     so_presas && (a.assunto, a.parte) == (id, parte)
@@ -3040,10 +3071,10 @@ fn tipo_do_dia(p: &Plano, dia: Date) -> Option<TipoDia> {
 /// planejada.
 fn ocupadas(p: &Plano, hoje: Date) -> Vec<(u8, MateriaId)> {
     let mut comeco = p.clone();
-    comeco.feitas.retain(|t| t.dia < hoje);
+    comeco.feitas.retain(|f| f.tarefa.dia < hoje);
     let feita = |t: &Tarefa| {
         let mut feitas = p.feitas.iter();
-        feitas.any(|f| (f.assunto, f.parte) == (t.assunto, t.parte))
+        feitas.any(|f| (f.tarefa.assunto, f.tarefa.parte) == (t.assunto, t.parte))
     };
     let mut tarefas = motor::encaixar(&comeco, hoje).tarefas;
     tarefas.retain(&feita);
@@ -3121,7 +3152,7 @@ fn desfazer_e_conferir(t: &mut Teste, lote: u64, agora: DateTime) -> R {
         let especial = |a: &Agendada| p.dias_especiais.iter().any(|e| e.dia == a.dia);
         let feita = |a: &Agendada| {
             let mut feitas = p.feitas.iter();
-            feitas.any(|t| (t.assunto, t.parte) == (a.assunto, a.parte))
+            feitas.any(|f| (f.tarefa.assunto, f.tarefa.parte) == (a.assunto, a.parte))
         };
         let mut presas = p.agendadas.clone();
         presas.retain(|a| a.dia >= agora.date() && especial(a) && !feita(a));
@@ -3131,7 +3162,7 @@ fn desfazer_e_conferir(t: &mut Teste, lote: u64, agora: DateTime) -> R {
     for a in em_folga(&depois) {
         // a que a linha reabriu fica onde estava, como ao desmarcar no Hoje
         let reaberta = ops.iter().any(|op| {
-            matches!(op, Operacao::MarcarFeita(t) if (t.assunto, t.parte) == (a.assunto, a.parte))
+            matches!(op, Operacao::MarcarFeita(f) if (f.tarefa.assunto, f.tarefa.parte) == (a.assunto, a.parte))
         });
         assert!(
             era.contains(&a) || reaberta,

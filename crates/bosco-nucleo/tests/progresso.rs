@@ -28,12 +28,14 @@ fn assunto(id: u32, blocos: u8) -> Assunto {
 fn conta_partes_distintas_por_assunto() {
     let mut estado = Estado::default();
     assert_eq!(partes_feitas(&estado, &assunto(1, 2)), 0);
-    estado.feitas = vec![
+    estado.feitas = [
         feita(1, 1, 1),
         feita(2, 1, 1),
         feita(2, 1, 2),
         feita(3, 2, 1),
-    ];
+    ]
+    .map(Into::into)
+    .to_vec();
     // a parte 1 marcada em dois dias conta uma vez; o assunto 2 não entra
     assert_eq!(partes_feitas(&estado, &assunto(1, 2)), 2);
     assert_eq!(partes_feitas(&estado, &assunto(2, 2)), 1);
@@ -43,7 +45,7 @@ fn conta_partes_distintas_por_assunto() {
 #[test]
 fn todas_as_partes_feitas() {
     let estado = Estado {
-        feitas: vec![feita(1, 1, 1), feita(2, 1, 2)],
+        feitas: [feita(1, 1, 1), feita(2, 1, 2)].map(Into::into).to_vec(),
         ..Estado::default()
     };
     assert_eq!(partes_feitas(&estado, &assunto(1, 2)), 2);
@@ -53,12 +55,12 @@ fn todas_as_partes_feitas() {
 fn parte_fora_da_faixa_nao_conta() {
     // os blocos do assunto diminuíram de 3 para 2: a parte 3 sobrou nas feitas
     let estado = Estado {
-        feitas: vec![feita(1, 1, 1), feita(2, 1, 3)],
+        feitas: [feita(1, 1, 1), feita(2, 1, 3)].map(Into::into).to_vec(),
         ..Estado::default()
     };
     assert_eq!(partes_feitas(&estado, &assunto(1, 2)), 1);
     let so_fora = Estado {
-        feitas: vec![feita(1, 1, 3)],
+        feitas: vec![feita(1, 1, 3).into()],
         ..Estado::default()
     };
     assert_eq!(partes_feitas(&so_fora, &assunto(1, 2)), 0);

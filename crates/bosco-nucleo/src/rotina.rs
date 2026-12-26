@@ -365,7 +365,7 @@ fn montar(
 }
 
 /// Como `Banco::aplicar_montando`: cada operação valida no estado deixado pela anterior.
-fn aplicar(plano: &mut Plano, ops: &[Operacao]) -> Result<(), Erro> {
+pub(crate) fn aplicar(plano: &mut Plano, ops: &[Operacao]) -> Result<(), Erro> {
     for op in ops {
         op.validar(plano)?;
         op.aplicar(plano)?;
@@ -421,7 +421,7 @@ fn o_que_sai(plano: &Plano, id: MateriaId) -> OQueSai {
     OQueSai {
         assuntos: conta(fila::abertos(plano, id).len()),
         blocos: conta(tabela(plano).iter().filter(da_grade).count()),
-        feitas: conta(plano.feitas.iter().filter(dela).count()),
+        feitas: conta(plano.feitas.iter().filter(|f| dela(&&f.tarefa)).count()),
     }
 }
 
@@ -693,7 +693,7 @@ fn respeita_o_dia(antes: &Plano, depois: &Plano, agora: DateTime) -> bool {
     let era = nos_comecados(antes);
     // a presa feita em outro bloco deixa vazio o dela, que também não pode ganhar tarefa
     let mut comeco = antes.clone();
-    comeco.feitas.retain(|t| t.dia < hoje);
+    comeco.feitas.retain(|f| f.tarefa.dia < hoje);
     let com_tarefa: BTreeSet<u8> = nos_comecados(&comeco)
         .iter()
         .chain(&era)

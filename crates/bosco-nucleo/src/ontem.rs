@@ -8,7 +8,7 @@ use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
-use crate::modelo::{Agendada, AssuntoId, MateriaId, Plano, Tarefa, TipoFase};
+use crate::modelo::{Agendada, AssuntoId, Feita, MateriaId, Plano, Tarefa, TipoFase};
 use crate::motor;
 use crate::operacoes::Operacao;
 use crate::semana;
@@ -250,7 +250,7 @@ pub(crate) fn abertas(plano: &Plano, hoje: Date) -> Vec<Tarefa> {
         naquele_dia.feitas = plano
             .feitas
             .iter()
-            .filter(|t| t.dia <= dia)
+            .filter(|f| f.tarefa.dia <= dia)
             .copied()
             .collect();
         naquele_dia.agendadas.clone_from(&plano.agendadas);
@@ -498,7 +498,9 @@ pub fn efeito(
 ) -> Result<Efeitos, Erro> {
     let hoje = agora.date();
     let mut feito = plano.clone();
-    feito.feitas.extend(escolhas.iter().map(|(t, _)| *t));
+    feito
+        .feitas
+        .extend(escolhas.iter().map(|(t, _)| Feita::from(*t)));
     let mut escolhido = plano.clone();
     for op in resolver(plano, escolhas, agora)? {
         op.aplicar(&mut escolhido)?;

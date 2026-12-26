@@ -127,7 +127,7 @@ fn tarefa_da_semana(
         materia: m.map_or_else(String::new, |m| m.nome.clone()),
         materia_cor: m.map_or_else(String::new, |m| m.cor.clone()),
         materia_icone: m.map_or_else(String::new, |m| m.icone.clone()),
-        feita: plano.feitas.contains(t),
+        feita: plano.esta_feita(t),
         presa: presas.contains(&(t.assunto, t.parte)),
     })
 }
@@ -236,7 +236,7 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
                     .tarefas
                     .iter()
                     .filter(|t| t.dia == d && t.bloco == bloco)
-                    .filter(|t| !so_feitas || plano.feitas.contains(t))
+                    .filter(|t| !so_feitas || plano.esta_feita(t))
                     .filter_map(|t| tarefa_da_semana(plano, &assuntos, &presas, t))
                     .collect();
                 CelulaDaSemana {
@@ -410,7 +410,16 @@ fn trocar_dias(
     for x in plano.agendadas.iter().filter(|x| x.dia == a || x.dia == b) {
         let outra = if x.dia == a { b } else { a };
         ops.push(Operacao::Desagendar(*x));
-        ops.push(Operacao::Agendar(Agendada { dia: outra, ..*x }));
+        // o mesmo bloco, na posição que ele tem no outro dia; se lá ele não existe, volta à fila
+        let la = motor::linha_em(plano, x.dia, x.bloco)
+            .and_then(|linha| motor::posicao_em(plano, outra, linha));
+        ops.extend(la.map(|bloco| {
+            Operacao::Agendar(Agendada {
+                dia: outra,
+                bloco,
+                ..*x
+            })
+        }));
     }
     let tipo = |d| motor::dia_especial(plano, d).unwrap_or(TipoDia::Normal);
     let (ta, tb) = (tipo(a), tipo(b));

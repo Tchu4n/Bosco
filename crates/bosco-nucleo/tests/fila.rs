@@ -107,7 +107,7 @@ fn comecadas(p: &Plano, agora: DateTime) -> BTreeSet<(u8, AssuntoId, u8)> {
     motor::encaixar(p, agora.date())
         .tarefas
         .into_iter()
-        .filter(|t| t.dia == agora.date() && !p.feitas.contains(t))
+        .filter(|t| t.dia == agora.date() && !p.esta_feita(t))
         .filter(|t| p.blocos[usize::from(t.bloco)].inicio <= agora.time())
         .map(|t| (t.bloco, t.assunto, t.parte))
         .collect()
@@ -128,7 +128,9 @@ fn sem_presa_orfa(p: &Plano) -> bool {
 fn lugares_entre_os_abertos() -> R {
     let mut p = plano(5, Some(date(2027, 1, 3)))?;
     // 1001 e 1003 concluídos
-    p.feitas = vec![feita(SEG, 0, 1001, 1), feita(SEG, 1, 1003, 1)];
+    p.feitas = [feita(SEG, 0, 1001, 1), feita(SEG, 1, 1003, 1)]
+        .map(Into::into)
+        .to_vec();
     let agora = SEG.at(5, 0, 0, 0);
     let ordem = |m: &MudancaNaFila| depois(&p, m, agora).map(|q| ids(&q, MAT));
     assert_eq!(
@@ -217,7 +219,9 @@ fn importar_e_criar_gravam_os_dados() -> R {
 #[test]
 fn nada_muda() -> R {
     let mut p = plano(5, Some(date(2027, 1, 3)))?;
-    p.feitas = vec![feita(SEG, 0, 1001, 1), feita(SEG, 1, 1003, 1)];
+    p.feitas = [feita(SEG, 0, 1001, 1), feita(SEG, 1, 1003, 1)]
+        .map(Into::into)
+        .to_vec();
     let agora = SEG.at(5, 0, 0, 0);
     let igual = DadosDoAssunto {
         nome: "Matemática 2".into(),
@@ -250,11 +254,13 @@ fn parte_feita_limita() -> R {
     let mut p = plano(5, Some(date(2027, 1, 3)))?;
     p.filas.get_mut(&MAT).ok_or("sem fila")?[1].blocos = 3;
     p.filas.get_mut(&MAT).ok_or("sem fila")?[1].adiamentos = 2;
-    p.feitas = vec![
+    p.feitas = [
         feita(SEG, 0, 1001, 1),
         feita(SEG, 1, 1002, 1),
         feita(SEG, 2, 1002, 2),
-    ];
+    ]
+    .map(Into::into)
+    .to_vec();
     let agora = SEG.at(22, 0, 0, 0);
     for m in [
         mover(1002, Lugar::Fim),
@@ -390,7 +396,7 @@ fn bloco_feito_nao_ganha_tarefa() -> R {
     for blocos in [1, 2] {
         let mut p = plano(5, Some(date(2027, 1, 3)))?;
         p.filas.get_mut(&MAT).ok_or("sem fila")?[0].blocos = blocos;
-        p.feitas = vec![feita(SEG, 0, 1001, 1)];
+        p.feitas = vec![feita(SEG, 0, 1001, 1).into()];
         for m in [mover(1005, Lugar::Comeco), criar(MAT, Lugar::Comeco)] {
             let q = depois(&p, &m, agora)?;
             assert_eq!(comecadas(&q, agora), BTreeSet::new(), "{blocos} {m:?}");
@@ -420,7 +426,7 @@ fn intervalo_entre_blocos() -> R {
 #[test]
 fn feita_sem_bloco_nao_toma_o_de_outra() -> R {
     let mut p = plano(5, Some(date(2027, 1, 3)))?;
-    p.feitas = vec![feita(SEG, 0, 1002, 1)];
+    p.feitas = vec![feita(SEG, 0, 1002, 1).into()];
     let agora = SEG.at(5, 0, 0, 0);
     let q = depois(&p, &mover(1001, Lugar::Fim), agora)?;
     let previsao = |p: &Plano| motor::encaixar(p, SEG).previsao.get(&MAT).copied();
@@ -489,7 +495,9 @@ fn ontem_sem_resposta() -> R {
 fn ontem_sem_pendencia_fica_respondido() -> R {
     let mut p = plano(5, None)?;
     p.filas.get_mut(&MAT).ok_or("sem fila")?[0].blocos = 2;
-    p.feitas = vec![feita(SEG, 0, 1001, 1), feita(SEG, 1, 2001, 1)];
+    p.feitas = [feita(SEG, 0, 1001, 1), feita(SEG, 1, 2001, 1)]
+        .map(Into::into)
+        .to_vec();
     let agora = TER.at(5, 0, 0, 0);
     assert_eq!(ontem::ficou_de_ontem(&p, agora), None);
     let q = depois(&p, &mover(1005, Lugar::Comeco), agora)?;
@@ -530,7 +538,7 @@ fn efeitos() -> R {
     // o último aberto sai; a feita continua, e não vale como data em que termina
     let mut um = p.clone();
     um.filas.get_mut(&QUI).ok_or("sem fila")?.truncate(2);
-    um.feitas = vec![feita(SEG, 1, 3001, 1)];
+    um.feitas = vec![feita(SEG, 1, 3001, 1).into()];
     assert_eq!(
         efeito(&um, &apagar(3002))?,
         [EfeitoNaFila {
@@ -620,13 +628,17 @@ fn escolha() -> impl Strategy<Value = Escolha> {
 
 /// Os abertos de `m`, na ordem da fila, e se cada um está sem parte feita.
 fn abertos(p: &Plano, m: MateriaId) -> Vec<(AssuntoId, bool)> {
-    let feita = |id, parte| p.feitas.iter().any(|t| (t.assunto, t.parte) == (id, parte));
+    let feita = |id, parte| {
+        p.feitas
+            .iter()
+            .any(|f| (f.tarefa.assunto, f.tarefa.parte) == (id, parte))
+    };
     p.filas
         .get(&m)
         .into_iter()
         .flatten()
         .filter(|a| (1..=a.blocos).any(|parte| !feita(a.id, parte)))
-        .map(|a| (a.id, !p.feitas.iter().any(|t| t.assunto == a.id)))
+        .map(|a| (a.id, !p.feitas.iter().any(|f| f.tarefa.assunto == a.id)))
         .collect()
 }
 
@@ -701,7 +713,7 @@ fn outra_mudanca(
 /// punha hoje fica de fora.
 fn feitas_planejadas(p: &Plano, hoje: Date) -> Vec<Tarefa> {
     let mut comeco = p.clone();
-    comeco.feitas.retain(|t| t.dia < hoje);
+    comeco.feitas.retain(|f| f.tarefa.dia < hoje);
     let mut tarefas = motor::encaixar(&comeco, hoje).tarefas;
     tarefas.retain(|t| t.dia == hoje && feita_em_algum_dia(p, t));
     tarefas
@@ -710,7 +722,7 @@ fn feitas_planejadas(p: &Plano, hoje: Date) -> Vec<Tarefa> {
 fn feita_em_algum_dia(p: &Plano, t: &Tarefa) -> bool {
     p.feitas
         .iter()
-        .any(|f| (f.assunto, f.parte) == (t.assunto, t.parte))
+        .any(|f| (f.tarefa.assunto, f.tarefa.parte) == (t.assunto, t.parte))
 }
 
 /// As células (bloco, matéria) de hoje que tinham tarefa: a aberta e a feita, esta no bloco para
@@ -741,7 +753,7 @@ fn sem_bloco_para_a_adiantada(p: &Plano, m: MateriaId, agora: DateTime) -> bool 
     o_dia_todo
         && p.feitas
             .iter()
-            .any(|t| t.dia == hoje && da_materia(t.assunto))
+            .any(|f| f.tarefa.dia == hoje && da_materia(f.tarefa.assunto))
         && !feitas_planejadas(p, hoje)
             .iter()
             .any(|t| da_materia(t.assunto))
@@ -797,8 +809,8 @@ fn conferir(p: &Plano, m: &MudancaNaFila, agora: DateTime) -> Result<Option<Plan
             let ultima = p
                 .feitas
                 .iter()
-                .filter(|t| t.assunto == *assunto)
-                .map(|t| t.parte)
+                .filter(|f| f.tarefa.assunto == *assunto)
+                .map(|f| f.tarefa.parte)
                 .max();
             prop_assert_eq!(ultima, Some(n));
             prop_assert!(dados.blocos < n);

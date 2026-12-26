@@ -140,8 +140,8 @@ fn linhas(plano: &Plano, fila: &[Assunto], atual: Option<AssuntoId>) -> Vec<Linh
         let feitas: BTreeMap<u8, Date> = plano
             .feitas
             .iter()
-            .filter(|t| t.assunto == a.id)
-            .map(|t| (t.parte, t.dia))
+            .filter(|f| f.tarefa.assunto == a.id)
+            .map(|f| (f.tarefa.parte, f.tarefa.dia))
             .collect();
         // o dia em que cada parte que falta está presa, se está
         let faltam: Vec<Option<Date>> = (1..=a.blocos)

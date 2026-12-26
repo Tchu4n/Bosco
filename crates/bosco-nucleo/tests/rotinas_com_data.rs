@@ -459,3 +459,42 @@ fn bloco_que_nao_existe_e_recusado() -> R {
     assert!(matches!(trocar(3), Err(Erro::BlocoInexistente(3))));
     Ok(())
 }
+
+/// Quarta e quinta trocadas, com um bloco antes da Manhã só de quinta em diante: cada tarefa
+/// presa fica no bloco de mesmo nome do outro dia, e a do bloco que o outro dia não tem volta
+/// para a fila. As matérias trocam de dia junto com o bloco delas.
+#[test]
+fn trocar_dias_de_rotinas_diferentes() -> R {
+    let madrugada = bloco(3, "Madrugada", time(3, 0, 0, 0), time(5, 0, 0, 0));
+    let mut p = com_rotina(&plano()?, QUI, vec![madrugada, manha(), tarde(), noite()])?;
+    let presa = |dia, bloco, assunto| Agendada {
+        dia,
+        bloco,
+        assunto: AssuntoId(assunto),
+        parte: 1,
+        minutos: 120,
+    };
+    p.agendadas = vec![
+        presa(QUA, 2, 1001),
+        presa(QUI, 3, 1002),
+        presa(QUI, 0, 1003),
+    ];
+    let troca = MudancaNaSemana::Troca {
+        troca: Troca::Dias { a: QUA, b: QUI },
+        alcance: Alcance::SoEstaSemana,
+    };
+    let (ops, _) = mudar(&p, &troca, SEG.at(5, 0, 0, 0))?;
+    let mut q = p.clone();
+    for op in &ops {
+        op.validar(&q)?;
+        op.aplicar(&mut q)?;
+    }
+    assert_eq!(q.agendadas, [presa(QUI, 3, 1001), presa(QUA, 2, 1002)]);
+    let materias = |p: &Plano, dia, de: usize| -> Result<Vec<Conteudo>, Box<dyn Error>> {
+        let c = celulas(p, dia)?;
+        Ok(c.iter().skip(de).map(|c| c.conteudo.clone()).collect())
+    };
+    assert_eq!(materias(&q, QUA, 0)?, materias(&p, QUI, 1)?);
+    assert_eq!(materias(&q, QUI, 1)?, materias(&p, QUA, 0)?);
+    Ok(())
+}

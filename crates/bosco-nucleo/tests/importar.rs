@@ -4,8 +4,8 @@ use std::error::Error;
 
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::modelo::{
-    Aniversario, AssuntoId, Ate, Conteudo, Linha, MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa,
-    TipoDia,
+    Aniversario, AssuntoId, Ate, BlocoDaRotina, Conteudo, Linha, MateriaId, MudancaNaGrade, Perfil,
+    Plano, RotinaDoPlano, Tarefa, TipoDia,
 };
 use bosco_nucleo::modelos;
 use bosco_nucleo::motor::encaixar;
@@ -23,12 +23,15 @@ fn importar_enem_por_cima_do_exemplo_e_desfazer() -> Result<(), Box<dyn Error>> 
     banco.aplicar(Lote {
         id: 0,
         autor: Autor::Pessoa,
-        operacoes: vec![Operacao::MarcarFeita(Tarefa {
-            dia: date(2026, 12, 14),
-            bloco: 0,
-            assunto: AssuntoId(1),
-            parte: 1,
-        })],
+        operacoes: vec![Operacao::MarcarFeita(
+            Tarefa {
+                dia: date(2026, 12, 14),
+                bloco: 0,
+                assunto: AssuntoId(1),
+                parte: 1,
+            }
+            .into(),
+        )],
     })?;
     let antes = banco.estado().clone();
 
@@ -199,6 +202,63 @@ fn importar_mantem_a_ordem() -> Result<(), Box<dyn Error>> {
     assert_eq!(Banco::abrir(&pasta.join("bosco.db"))?.estado(), &plano);
     banco.desfazer()?;
     assert_eq!(banco.estado(), &antes);
+    drop(banco);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+/// Importar por cima de um plano com rotinas as tira (os blocos são os do plano novo), e desfazer as
+/// devolve no mesmo passo.
+#[test]
+fn importar_com_rotinas() -> Result<(), Box<dyn Error>> {
+    let pasta = std::env::temp_dir().join(format!("bosco-importar-rotinas-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    std::fs::create_dir_all(&pasta)?;
+    let mut banco = Banco::abrir(&pasta.join("bosco.db"))?;
+    banco.semear_exemplo()?;
+    // só a Noite, na linha 5, com uma mudança na grade: ela não existe nos blocos do começo
+    let noite = BlocoDaRotina {
+        linha: Linha(5),
+        bloco: modelos::blocos_padrao().pop().ok_or("sem blocos")?,
+        cortado: None,
+    };
+    let rotina = RotinaDoPlano {
+        desde: date(2026, 12, 16),
+        blocos: vec![noite],
+        dias_ativos: vec![Weekday::Sunday],
+        tempo_livre_minutos_semana: 60,
+    };
+    banco.aplicar(Lote {
+        id: 0,
+        autor: Autor::Pessoa,
+        operacoes: vec![
+            Operacao::DefinirRotinas(vec![rotina.clone()]),
+            Operacao::MudarGrade(MudancaNaGrade::Celula {
+                desde: date(2026, 12, 20),
+                ate: Ate::Sempre,
+                bloco: Linha(5),
+                conteudo: Conteudo::Revisao,
+            }),
+        ],
+    })?;
+    let antes = banco.estado().clone();
+    assert_eq!(antes.rotinas, std::slice::from_ref(&rotina));
+
+    let plano: Plano = include_str!("fixtures/enem_medicina.json").parse()?;
+    let lote = banco.importar(Autor::Pessoa, plano.clone())?;
+    assert_eq!(banco.recarregar()?, &plano);
+    assert_eq!(plano.rotinas, []);
+
+    assert_eq!(banco.desfazer()?, Some(lote));
+    assert_eq!(banco.recarregar()?, &antes);
+    assert_eq!(banco.refazer()?, Some(lote));
+    assert_eq!(banco.recarregar()?, &plano);
+
+    // as que vêm no JSON entram com ele
+    let mut com = plano;
+    com.rotinas = vec![rotina];
+    banco.importar(Autor::Pessoa, com.clone())?;
+    assert_eq!(banco.recarregar()?, &com);
     drop(banco);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())

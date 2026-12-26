@@ -9,8 +9,8 @@ use serde::Serialize;
 use crate::banco::Erro;
 use crate::fila;
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, Conteudo, Linha, Materia, MateriaId, MudancaNaGrade, Plano,
-    Tarefa, TipoDia,
+    Agendada, Assunto, AssuntoId, Ate, Conteudo, Feita, Linha, Materia, MateriaId, MudancaNaGrade,
+    Plano, Tarefa, TipoDia,
 };
 use crate::motor;
 use crate::ontem;
@@ -475,7 +475,7 @@ impl<'a> Registro<'a> {
         for op in &volta.ops {
             match op {
                 Operacao::MarcarFeita(_) => op.aplicar(&mut antes)?,
-                Operacao::DesmarcarFeita(t) if t.dia == hoje => op.aplicar(&mut antes)?,
+                Operacao::DesmarcarFeita(f) if f.tarefa.dia == hoje => op.aplicar(&mut antes)?,
                 _ => {}
             }
         }
@@ -518,7 +518,7 @@ impl<'a> Registro<'a> {
             let ficaram = motor::encaixar(antes, hoje).tarefas;
             let aberta = self.comecadas().iter().find(|t| {
                 let parte = (t.assunto, t.parte);
-                !self.plano.feitas.contains(t)
+                !self.plano.esta_feita(t)
                     && !ficaram.contains(t)
                     && !feitas.contains(&parte)
                     && !presas.contains(&parte)
@@ -635,8 +635,8 @@ impl<'a> Registro<'a> {
                     volta.soltar(a.id, |x| x.parte > a.blocos)?;
                     volta.por(inversa.clone())?;
                 }
-                Operacao::DesmarcarFeita(t) => self.reabrir(&mut volta, i, *t)?,
-                Operacao::MarcarFeita(t) => self.marcar(&mut volta, i, l, *t)?,
+                Operacao::DesmarcarFeita(f) => self.reabrir(&mut volta, i, *f)?,
+                Operacao::MarcarFeita(f) => self.marcar(&mut volta, i, l, *f)?,
                 Operacao::DefinirTipoDia { dia, .. } => {
                     if self.dia_pode_voltar(l, *dia, op)? {
                         volta.por(inversa.clone())?;
@@ -703,7 +703,7 @@ impl<'a> Registro<'a> {
         let dela = |id: AssuntoId| self.assunto(id, i).is_some_and(|a| apagada(a.materia));
         let mut ops = l.passos.iter().flat_map(|(op, inversa)| [op, inversa]);
         ops.any(|op| match op {
-            Operacao::MarcarFeita(t) | Operacao::DesmarcarFeita(t) => dela(t.assunto),
+            Operacao::MarcarFeita(f) | Operacao::DesmarcarFeita(f) => dela(f.tarefa.assunto),
             Operacao::RemoverAssunto(id) | Operacao::MoverAssunto { assunto: id, .. } => dela(*id),
             op => assunto_da(op).is_some_and(|a| apagada(a.materia) || dela(a.id)),
         }) || self.presas_da_linha(i, l).iter().any(|parte| dela(parte.0))
@@ -812,8 +812,9 @@ impl<'a> Registro<'a> {
             if !como_deixou || self.mexidos.get(id).is_some_and(|j| *j > i) {
                 return Err(Impedimento::AssuntoMudou);
             }
-            let feitas = self.plano.feitas.iter().filter(|t| t.assunto == *id);
-            let ultima = feitas.map(|t| t.parte).max().unwrap_or(0);
+            let feitas = self.plano.feitas.iter().map(|f| f.tarefa);
+            let dele = feitas.filter(|t| t.assunto == *id);
+            let ultima = dele.map(|t| t.parte).max().unwrap_or(0);
             let trava = m.posto || m.movido || m.blocos_antes.is_some_and(|b| b < ultima);
             if ultima > 0 && trava {
                 com_parte_feita += 1;
@@ -904,11 +905,12 @@ impl<'a> Registro<'a> {
     }
 
     /// Desfaz uma conclusão: a tarefa volta a ficar aberta e o dia dela perde o dourado.
-    fn reabrir(&self, volta: &mut Volta, i: usize, t: Tarefa) -> Result<(), Impedimento> {
+    fn reabrir(&self, volta: &mut Volta, i: usize, f: Feita) -> Result<(), Impedimento> {
+        let t = f.tarefa;
         if self.reusado(t.assunto, i) {
             return Err(Impedimento::TarefaMudou);
         }
-        volta.por(Operacao::DesmarcarFeita(t))?;
+        volta.por(Operacao::DesmarcarFeita(f))?;
         if volta.depois.dias_completos.contains(&t.dia) {
             volta.por(Operacao::DesmarcarDiaCompleto(t.dia))?;
         }
@@ -923,8 +925,9 @@ impl<'a> Registro<'a> {
         volta: &mut Volta,
         i: usize,
         l: &Gravado,
-        t: Tarefa,
+        feita: Feita,
     ) -> Result<(), Impedimento> {
+        let t = feita.tarefa;
         let parte = (t.assunto, t.parte);
         let existe = no_plano(&volta.depois, t.assunto).is_some_and(|a| t.parte <= a.blocos);
         if !existe
@@ -934,14 +937,14 @@ impl<'a> Registro<'a> {
         {
             return Err(Impedimento::TarefaMudou);
         }
-        volta.por(Operacao::MarcarFeita(t))?;
+        volta.por(Operacao::MarcarFeita(feita))?;
         let era_dourado = l
             .ops()
             .any(|op| *op == Operacao::DesmarcarDiaCompleto(t.dia));
         // outra tarefa do dia reaberta depois: ele já não está completo
         let outra_aberta = self
             .ops_depois_de(i)
-            .any(|op| matches!(op, Operacao::DesmarcarFeita(x) if x.dia == t.dia));
+            .any(|op| matches!(op, Operacao::DesmarcarFeita(x) if x.tarefa.dia == t.dia));
         if era_dourado && !outra_aberta && !volta.depois.dias_completos.contains(&t.dia) {
             volta.dourado = Some(t.dia);
         }
@@ -1553,12 +1556,12 @@ impl<'a> Registro<'a> {
         let mut presa = None;
         for op in l.ops() {
             match op {
-                Operacao::MarcarFeita(t) => {
-                    let nome = self.nome(t.assunto, i);
+                Operacao::MarcarFeita(f) => {
+                    let nome = self.nome(f.tarefa.assunto, i);
                     return Some(Acao::Concluiu { nome });
                 }
-                Operacao::DesmarcarFeita(t) => {
-                    let nome = self.nome(t.assunto, i);
+                Operacao::DesmarcarFeita(f) => {
+                    let nome = self.nome(f.tarefa.assunto, i);
                     return Some(Acao::Desmarcou { nome });
                 }
                 Operacao::MarcarAtividade(a) => {

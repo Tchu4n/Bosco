@@ -181,7 +181,7 @@ impl Sorteio {
                 });
             }
             for t in motor::encaixar(&p, dia).tarefas {
-                if t.dia != dia || p.feitas.contains(&t) {
+                if t.dia != dia || p.esta_feita(&t) {
                     continue;
                 }
                 let marca = self.marcas[k % self.marcas.len()];
@@ -189,11 +189,14 @@ impl Sorteio {
                 // 0 a 2: aberta; 3 a 5: feita no bloco dela; 6 e 7: feita em outro bloco
                 match marca {
                     0..=2 => {}
-                    3..=5 => p.feitas.push(t),
-                    _ => p.feitas.push(Tarefa {
-                        bloco: (t.bloco + marca - 5) % 3,
-                        ..t
-                    }),
+                    3..=5 => p.feitas.push(t.into()),
+                    _ => p.feitas.push(
+                        Tarefa {
+                            bloco: (t.bloco + marca - 5) % 3,
+                            ..t
+                        }
+                        .into(),
+                    ),
                 }
             }
             p.feitas.sort_unstable();
@@ -202,17 +205,20 @@ impl Sorteio {
             motor::encaixar(p, hoje)
                 .tarefas
                 .into_iter()
-                .filter(|t| !p.feitas.contains(t))
+                .filter(|t| !p.esta_feita(t))
                 .collect()
         };
         for (i, bloco) in &self.adiantadas {
             let abertas = abertas(&p);
             if let Some(t) = abertas.get(i % abertas.len().max(1)) {
-                p.feitas.push(Tarefa {
-                    dia: hoje,
-                    bloco: *bloco,
-                    ..*t
-                });
+                p.feitas.push(
+                    Tarefa {
+                        dia: hoje,
+                        bloco: *bloco,
+                        ..*t
+                    }
+                    .into(),
+                );
                 p.feitas.sort_unstable();
             }
         }

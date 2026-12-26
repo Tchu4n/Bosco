@@ -9,8 +9,8 @@ use jiff::civil::{Date, DateTime, Weekday};
 
 use crate::modelo::{
     Agendada, Assunto, AssuntoId, AtividadeFeita, Bloco, Conteudo, DiaEspecial, Estado, Fase,
-    Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, RotinaDoPlano, Tarefa, TipoAssunto,
-    TipoDia,
+    Feita, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, RotinaDoPlano, Tarefa,
+    TipoAssunto, TipoDia,
 };
 use crate::modelos;
 use crate::motor;
@@ -35,9 +35,11 @@ pub enum Operacao {
     },
     /// Troca nome, blocos e tipo do assunto com esse id, na mesma matéria; a inversa é o de antes.
     DefinirAssunto(Assunto),
-    MarcarFeita(Tarefa),
-    /// A inversa de `MarcarFeita`.
-    DesmarcarFeita(Tarefa),
+    /// Recusada se a tarefa já está feita, com quaisquer minutos.
+    MarcarFeita(Feita),
+    /// A inversa de `MarcarFeita`. Acha a feita só pela tarefa; a inversa dela leva os minutos que
+    /// estavam guardados.
+    DesmarcarFeita(Feita),
     CriarMateria(MateriaId, Materia),
     /// Troca o nome, o ícone, a cor e a data em que foi apagada; a inversa é a matéria de antes.
     /// Serve para editar e para apagar.
@@ -146,8 +148,12 @@ impl Operacao {
                 || self.clone(),
                 |(a, _)| Operacao::DefinirAssunto(a.clone()),
             ),
-            Operacao::MarcarFeita(t) => Operacao::DesmarcarFeita(*t),
-            Operacao::DesmarcarFeita(t) => Operacao::MarcarFeita(*t),
+            Operacao::MarcarFeita(f) => Operacao::DesmarcarFeita(*f),
+            Operacao::DesmarcarFeita(f) => {
+                let mut feitas = antes.feitas.iter();
+                let guardada = feitas.find(|x| x.tarefa == f.tarefa);
+                Operacao::MarcarFeita(*guardada.unwrap_or(f))
+            }
             Operacao::CriarMateria(id, _) => Operacao::RemoverMateria(*id),
             Operacao::DefinirMateria(id, _) => antes.materias.get(id).map_or_else(
                 || self.clone(),
@@ -472,19 +478,19 @@ impl Operacao {
             | Operacao::RemoverAssunto(_)
             | Operacao::MoverAssunto { .. }
             | Operacao::DefinirAssunto(_) => self.aplicar_fila(estado)?,
-            Operacao::MarcarFeita(t) => {
-                let i = estado.feitas.partition_point(|f| f < t);
-                if estado.feitas.get(i) == Some(t) {
-                    return Err(Erro::TarefaJaFeita(*t));
+            Operacao::MarcarFeita(nova) => {
+                if estado.esta_feita(&nova.tarefa) {
+                    return Err(Erro::TarefaJaFeita(nova.tarefa));
                 }
-                estado.feitas.insert(i, *t);
+                let i = estado.feitas.partition_point(|f| f < nova);
+                estado.feitas.insert(i, *nova);
             }
-            Operacao::DesmarcarFeita(t) => {
+            Operacao::DesmarcarFeita(feita) => {
                 let i = estado
                     .feitas
                     .iter()
-                    .position(|f| f == t)
-                    .ok_or(Erro::TarefaNaoFeita(*t))?;
+                    .position(|f| f.tarefa == feita.tarefa)
+                    .ok_or(Erro::TarefaNaoFeita(feita.tarefa))?;
                 estado.feitas.remove(i);
             }
             Operacao::CriarMateria(id, m) => {
@@ -668,12 +674,14 @@ fn conferir_rotinas(rotinas: &[RotinaDoPlano]) -> Result<(), Erro> {
     Ok(())
 }
 
-/// O lote de marcar `tarefa` como feita: a marcação, o `MarcarDiaCompleto` se ela fecha todas as
-/// tarefas do dia de `agora` (decisão D6 do plano 3) e o `DefinirDiaResolvido` se nenhum dia
-/// passado ficou aberto (`ontem::dias_sem_aberta`).
+/// O lote de marcar `tarefa` como feita: a marcação, com os minutos que o Hoje mostra nela; o
+/// `MarcarDiaCompleto`, se ela fecha todas as tarefas do dia de `agora` (decisão D6 do plano 3); e o
+/// `DefinirDiaResolvido`, se nenhum dia passado ficou aberto (`ontem::dias_sem_aberta`).
 #[must_use]
 pub fn marcar_feita(plano: &Plano, tarefa: Tarefa, agora: DateTime) -> Vec<Operacao> {
-    let marcar = Operacao::MarcarFeita(tarefa);
+    // o Hoje do dia da tarefa: a tela pode ter passado da meia-noite com ele aberto
+    let minutos = motor::minutos_no_hoje(plano, &tarefa, agora.time());
+    let marcar = Operacao::MarcarFeita(Feita { tarefa, minutos });
     let dia = agora.date();
     let mut depois = plano.clone();
     let fecha = marcar.aplicar(&mut depois).is_ok()
@@ -713,7 +721,7 @@ pub fn prender_no_bloco(plano: &Plano, origem: Tarefa) -> Vec<Operacao> {
 #[must_use]
 pub fn desmarcar_feita(plano: &Plano, tarefa: Tarefa, agora: DateTime) -> Vec<Operacao> {
     let dia = agora.date();
-    let mut ops = vec![Operacao::DesmarcarFeita(tarefa)];
+    let mut ops = vec![Operacao::DesmarcarFeita(tarefa.into())];
     if tarefa.dia == dia && plano.dias_completos.contains(&dia) {
         ops.push(Operacao::DesmarcarDiaCompleto(dia));
     }
@@ -778,7 +786,7 @@ fn tirar(estado: &Estado) -> impl Iterator<Item = Operacao> + '_ {
     estado
         .feitas
         .iter()
-        .map(|t| Operacao::DesmarcarFeita(*t))
+        .map(|f| Operacao::DesmarcarFeita(*f))
         .chain(
             estado
                 .atividades_feitas
@@ -898,7 +906,8 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
                 }),
         );
     tirar(estado)
-        .chain([definir])
+        // as do plano novo; sem elas, os blocos dele valem desde o começo
+        .chain([Operacao::DefinirRotinas(plano.rotinas), definir])
         .chain(perfil)
         .chain(por)
         .collect()
@@ -910,7 +919,7 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
 pub fn proximo_assunto(estado: &Estado) -> AssuntoId {
     let filas = estado.filas.values().flatten().map(|a| a.id.0);
     let maior = filas
-        .chain(estado.feitas.iter().map(|t| t.assunto.0))
+        .chain(estado.feitas.iter().map(|f| f.tarefa.assunto.0))
         .chain(estado.agendadas.iter().map(|a| a.assunto.0))
         .max();
     // no teto do u32, repete o id e `InserirAssunto` recusa, em vez de estourar
@@ -941,6 +950,7 @@ pub fn partes_feitas(estado: &Estado, assunto: &Assunto) -> usize {
     estado
         .feitas
         .iter()
+        .map(|f| f.tarefa)
         .filter(|t| t.assunto == assunto.id && (1..=assunto.blocos).contains(&t.parte))
         .map(|t| t.parte)
         .collect::<BTreeSet<_>>()

@@ -13,7 +13,7 @@ use std::process::{Child, Command, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use bosco_nucleo::banco::Banco;
+use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::modelo::{Assunto, AssuntoId, Materia, MateriaId, TipoAssunto};
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
 
@@ -298,5 +298,44 @@ fn versao_muda_com_escrita_externa() -> R {
     assert_ne!(banco.versao_dados()?, antes);
     // e reler traz o que o outro processo gravou
     assert_eq!(banco.recarregar()?.filas.values().flatten().count(), 1);
+    Ok(())
+}
+
+/// Com o banco aberto aqui, um app mais novo o migra: nenhuma gravação entra por cima.
+#[test]
+fn versao_subiu_no_meio() -> R {
+    let pasta = Pasta::nova("versao-nova")?;
+    let agora = jiff::civil::date(2027, 1, 11).at(7, 0, 0, 0);
+    let mut banco = Banco::abrir(&pasta.banco())?;
+    for id in 1..=3 {
+        banco.aplicar(criar(id))?;
+    }
+    // sobra um lote para refazer
+    banco.desfazer()?;
+    let antes = banco.estado().clone();
+    let outra = rusqlite::Connection::open(pasta.banco())?;
+    let gravado = || -> Result<(i64, i64, i64), rusqlite::Error> {
+        outra.query_row(
+            "SELECT COUNT(*), SUM(desfeita), (SELECT COUNT(*) FROM assunto) FROM operacao",
+            [],
+            |l| Ok((l.get(0)?, l.get(1)?, l.get(2)?)),
+        )
+    };
+    assert_eq!(gravado()?, (3, 1, 2));
+    outra.pragma_update(None, "user_version", 9)?;
+
+    let recusado = |r: Result<Option<u64>, Erro>| matches!(r, Err(Erro::VersaoNova(9)));
+    assert!(recusado(banco.aplicar(criar(4)).map(Some)));
+    // a linha mais nova e uma do meio
+    assert!(recusado(banco.desfazer_lote(2, agora).map(Some)));
+    assert!(recusado(banco.desfazer_lote(1, agora).map(Some)));
+    assert!(recusado(banco.desfazer()));
+    assert!(recusado(banco.refazer()));
+    assert_eq!(gravado()?, (3, 1, 2));
+    assert_eq!(banco.estado(), &antes);
+
+    // a recusa não deixa a transação aberta: de volta à versão daqui, grava
+    outra.pragma_update(None, "user_version", 8)?;
+    assert_eq!(banco.refazer()?, Some(3));
     Ok(())
 }

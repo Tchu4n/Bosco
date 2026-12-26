@@ -163,7 +163,7 @@ fn listar_assuntos_por_stdio() -> Result<(), Box<dyn Error>> {
         let t: Tarefa = serde_json::from_value(serde_json::json!(
             {"dia": dia, "bloco": 1, "assunto": assunto, "parte": parte}
         ))?;
-        Ok(Operacao::MarcarFeita(t))
+        Ok(Operacao::MarcarFeita(t.into()))
     };
     banco.aplicar(Lote {
         id: 0,

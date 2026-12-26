@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { MateriaDoRascunho_Serialize as MateriaDoRascunho, Rascunho_Serialize } from '../../bindings';
-import { acrescentarAssuntos, acrescentarMateria, alternarDia, limparAssuntos, mudarBloco, tirarBloco } from './edicao';
+import { acrescentarAssuntos, acrescentarBloco, acrescentarMateria, alternarDia, limparAssuntos, mudarBloco, tirarBloco } from './edicao';
 
 const mat = (nome: string): MateriaDoRascunho => ({ nome, icone: 'atom', cor: 'materia/fis', marcada: true, modelo: null, assuntos: [] });
 const base: Rascunho_Serialize = {
@@ -47,4 +47,11 @@ describe('edição do rascunho', () => {
     expect(mudarBloco(base, 1, { nome: 'Almoço' }).blocos[1]).toMatchObject({ nome: 'Almoço', inicio: '14:00:00' });
   });
 
+  // o cartão da Configuração usa os mesmos campos, e lá cada bloco leva a linha dele na grade
+  it('o que o bloco tem a mais (a linha) acompanha o bloco', () => {
+    const v = { blocos: base.blocos.map((b, i) => ({ ...b, linha: i as number | null })), dias_ativos: [1], tempo_livre_minutos_semana: 0 };
+    const novo = { nome: 'Noite', inicio: '19:00:00', fim: '21:00:00', linha: null };
+    const fim = mudarBloco(acrescentarBloco(tirarBloco(v, 0), novo), 0, { nome: 'Almoço' });
+    expect(fim.blocos.map((b) => [b.nome, b.linha])).toEqual([['Almoço', 1], ['Noite', null]]);
+  });
 });

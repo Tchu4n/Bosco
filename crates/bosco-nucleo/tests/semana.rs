@@ -4,8 +4,8 @@ use std::error::Error;
 
 use bosco_nucleo::banco::Erro;
 use bosco_nucleo::modelo::{
-    Agendada, AssuntoId, Ate, Conteudo, DiaEspecial, Linha, Materia, MateriaId, MudancaNaGrade,
-    Plano, Tarefa, TipoDia,
+    Agendada, AssuntoId, Ate, Conteudo, DiaEspecial, Feita, Linha, Materia, MateriaId,
+    MudancaNaGrade, Plano, Tarefa, TipoDia,
 };
 use bosco_nucleo::motor::{self, EstadoTarefa, EventoRelevante};
 use bosco_nucleo::ontem;
@@ -123,7 +123,7 @@ fn celulas_do_dia() -> R {
 #[test]
 fn passado_so_feitas() -> R {
     let mut p = plano()?;
-    p.feitas = vec![
+    p.feitas = [
         Tarefa {
             dia: date(2027, 1, 11),
             bloco: 0,
@@ -136,7 +136,9 @@ fn passado_so_feitas() -> R {
             assunto: AssuntoId(3001),
             parte: 1,
         },
-    ];
+    ]
+    .map(Into::into)
+    .to_vec();
     // presa aberta que ficou na terça: não aparece no passado
     p.agendadas = vec![Agendada {
         assunto: AssuntoId(1050),
@@ -502,12 +504,15 @@ fn folga_solta_presa() -> R {
         minutos: 290,
     };
     p.agendadas = vec![aberta, feita];
-    p.feitas = vec![Tarefa {
-        dia: SEG,
-        bloco: 0,
-        assunto: AssuntoId(1051),
-        parte: 1,
-    }];
+    p.feitas = vec![
+        Tarefa {
+            dia: SEG,
+            bloco: 0,
+            assunto: AssuntoId(1051),
+            parte: 1,
+        }
+        .into(),
+    ];
     let antes = p.clone();
     let ops = operacoes(&p, &tipo(SEG, TipoDia::Folga), SEG.at(12, 0, 0, 0))?;
     assert_eq!(
@@ -543,11 +548,11 @@ fn folga_hoje_mantem_feitas() -> R {
         tarde_e_noite.extend(cel(terca, b)?.tarefas.iter().map(|t| t.tarefa.assunto));
     }
     assert_eq!(tarde_e_noite.len(), 2);
-    p.feitas = vec![manha];
+    p.feitas = vec![manha.into()];
 
     let ops = operacoes(&p, &tipo(TER, TipoDia::Folga), agora)?;
     aplicar(&mut p, &ops)?;
-    assert_eq!(p.feitas, [manha]);
+    assert_eq!(p.feitas, [manha.into()]);
     let s = semana(&p, TER, agora);
     let terca = dia(&s, TER)?;
     let todas: Vec<Tarefa> = terca
@@ -656,7 +661,8 @@ fn desfazer_depois_da_meia_noite() -> R {
     // na quinta a pessoa fez o dia trocado e respondeu o "Ficou de ontem"
     let s = semana(&p, QUI, QUI.at(8, 0, 0, 0));
     for c in &dia(&s, QUI)?.celulas {
-        p.feitas.extend(c.tarefas.iter().map(|t| t.tarefa));
+        p.feitas
+            .extend(c.tarefas.iter().map(|t| Feita::from(t.tarefa)));
     }
     p.feitas.sort();
     p.dia_resolvido = Some(QUI);
@@ -1231,12 +1237,15 @@ fn semana_do_limite_para_na_data_limite() -> R {
     }
     // a feita depois do limite continua à vista
     let sexta = date(2027, 1, 22);
-    p.feitas = vec![Tarefa {
-        dia: sexta,
-        bloco: 0,
-        assunto: AssuntoId(1001),
-        parte: 1,
-    }];
+    p.feitas = vec![
+        Tarefa {
+            dia: sexta,
+            bloco: 0,
+            assunto: AssuntoId(1001),
+            parte: 1,
+        }
+        .into(),
+    ];
     let s = semana(&p, p.limite, sexta.at(12, 0, 0, 0));
     assert_eq!(nomes(cel(dia(&s, sexta)?, 0)?), ["Matemática 1"]);
     Ok(())
@@ -1269,12 +1278,15 @@ fn atual_fica_no_bloco_quando_o_tempo_livre_muda_de_lugar() -> R {
         let mut p = plano()?;
         p.tempo_livre_minutos_semana = livre;
         // a manhã está feita: a Tarde só tem a Atual
-        p.feitas = vec![Tarefa {
-            dia: SEX,
-            bloco: 0,
-            assunto: AssuntoId(1001),
-            parte: 1,
-        }];
+        p.feitas = vec![
+            Tarefa {
+                dia: SEX,
+                bloco: 0,
+                assunto: AssuntoId(1001),
+                parte: 1,
+            }
+            .into(),
+        ];
         assert_eq!(atual(&p, agora), Some((1, AssuntoId(5001))), "{livre}");
         let antes = p.clone();
         let (ops, _) = mudar(&p, &tipo(SAB, TipoDia::Simulado), agora)?;
@@ -1451,12 +1463,15 @@ fn atrasada_que_continua_onde_aparecia_nao_e_presa() -> R {
             b: Weekday::Saturday,
         },
     ];
-    p.feitas = vec![Tarefa {
-        dia: QUA,
-        bloco: 1,
-        assunto: AssuntoId(1005),
-        parte: 1,
-    }];
+    p.feitas = vec![
+        Tarefa {
+            dia: QUA,
+            bloco: 1,
+            assunto: AssuntoId(1005),
+            parte: 1,
+        }
+        .into(),
+    ];
     let agora = QUA.at(15, 52, 0, 0);
     let na_tarde = |p: &Plano| -> Vec<_> {
         abertas_no_hoje(p, agora)

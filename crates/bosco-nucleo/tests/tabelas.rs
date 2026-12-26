@@ -1,5 +1,6 @@
 //! O plano em tabelas (migração 3): ida e volta, banco antigo do Plano 1 e tempo do lote.
 
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -7,12 +8,14 @@ use std::time::Instant;
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::exemplo;
 use bosco_nucleo::modelo::{
-    Agendada, Aniversario, AssuntoId, Ate, AtividadeFeita, Conteudo, DiaEspecial, Estado, Linha,
-    MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa, TipoAssunto, TipoDia,
+    Agendada, Aniversario, AssuntoId, Ate, AtividadeFeita, Bloco, BlocoDaRotina, Conteudo,
+    DiaEspecial, Estado, Linha, MateriaId, MudancaNaGrade, Perfil, Plano, RotinaDoPlano, Tarefa,
+    TipoAssunto, TipoDia,
 };
+use bosco_nucleo::motor;
 use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
 use bosco_nucleo::tabelas;
-use jiff::civil::{Weekday, date};
+use jiff::civil::{Date, Weekday, date, time};
 use rusqlite::{Connection, TransactionBehavior};
 
 type R = Result<(), Box<dyn Error>>;
@@ -79,12 +82,15 @@ fn gravar_e_ler_volta_igual() -> R {
     }
     // fila vazia e matéria sem fila têm de sobreviver, e a atividade fixa leva o texto
     assert_eq!(ida_e_volta("exemplo", &exemplo)?, exemplo);
-    exemplo.feitas.push(Tarefa {
-        dia: date(2026, 12, 14),
-        bloco: 0,
-        assunto: AssuntoId(1),
-        parte: 1,
-    });
+    exemplo.feitas.push(
+        Tarefa {
+            dia: date(2026, 12, 14),
+            bloco: 0,
+            assunto: AssuntoId(1),
+            parte: 1,
+        }
+        .into(),
+    );
     assert_eq!(ida_e_volta("exemplo-feita", &exemplo)?, exemplo);
     assert_eq!(ida_e_volta("vazio", &Estado::default())?, Estado::default());
     let enem = enem()?;
@@ -241,7 +247,7 @@ fn banco_v1_migra() -> R {
     {
         let conexao = Connection::open(&caminho)?;
         let versao: u32 = conexao.pragma_query_value(None, "user_version", |l| l.get(0))?;
-        assert_eq!(versao, 7);
+        assert_eq!(versao, 8);
         let sobrou: bool = conexao.query_row(
             "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'estado')",
             [],
@@ -276,19 +282,22 @@ fn banco_novo_nasce_vazio_e_sem_estado() -> R {
         .collect::<Result<_, _>>()?;
     for esperada in [
         "assunto",
-        "bloco",
+        "bloco_da_rotina",
+        "bloco_inicial",
         "celula",
         "dia_ativo",
+        "dia_da_rotina",
         "fase",
         "feita",
         "fila",
         "materia",
         "perfil",
         "plano",
+        "rotina",
     ] {
         assert!(tabelas.iter().any(|t| t == esperada), "falta {esperada}");
     }
-    assert!(!tabelas.iter().any(|t| t == "estado"));
+    assert!(!tabelas.iter().any(|t| t == "estado" || t == "bloco"));
     let _ = std::fs::remove_dir_all(&p);
     Ok(())
 }
@@ -318,7 +327,7 @@ fn lote_enem_mede_o_tempo() -> R {
         banco.aplicar(Lote {
             id: 0,
             autor: Autor::Pessoa,
-            operacoes: vec![Operacao::MarcarFeita(t)],
+            operacoes: vec![Operacao::MarcarFeita(t.into())],
         })?;
         medidas.push(comeco.elapsed());
     }
@@ -463,7 +472,7 @@ fn banco_v3_migra() -> R {
         igual.aplicar(Lote {
             id: 0,
             autor: Autor::Pessoa,
-            operacoes: vec![Operacao::MarcarFeita(t)],
+            operacoes: vec![Operacao::MarcarFeita(t.into())],
         })?;
     }
     assert_eq!(banco.estado(), igual.estado());
@@ -478,7 +487,7 @@ fn banco_v3_migra() -> R {
     assert_eq!(banco.historico()?, vec![1, 2, 3, 4]);
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 7);
+    assert_eq!(versao, 8);
     // o último lote antigo desfaz, e o novo vive junto do antigo
     assert_eq!(banco.desfazer()?, Some(4));
     assert_eq!(banco.estado().feitas.len(), 2);
@@ -512,12 +521,15 @@ fn banco_v4_migra() -> R {
     };
     lote(exemplo::operacoes())?;
     for (dia, a) in [(14, 1), (14, 2), (15, 3)] {
-        lote(vec![Operacao::MarcarFeita(Tarefa {
-            dia: date(2026, 12, dia),
-            bloco: 0,
-            assunto: AssuntoId(a),
-            parte: 1,
-        })])?;
+        lote(vec![Operacao::MarcarFeita(
+            Tarefa {
+                dia: date(2026, 12, dia),
+                bloco: 0,
+                assunto: AssuntoId(a),
+                parte: 1,
+            }
+            .into(),
+        )])?;
     }
     let presa = Agendada {
         assunto: AssuntoId(4),
@@ -542,7 +554,7 @@ fn banco_v4_migra() -> R {
     assert_eq!(banco.historico()?, vec![1, 2, 3, 4, 5, 6]);
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 7);
+    assert_eq!(versao, 8);
     // o último lote antigo desfaz, e as tabelas novas vivem junto do histórico antigo
     assert_eq!(banco.desfazer()?, Some(6));
     assert_eq!(banco.estado().dias_completos.len(), 0);
@@ -586,7 +598,7 @@ fn banco_v5_migra() -> R {
     let mut banco = Banco::abrir(&caminho)?;
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 7);
+    assert_eq!(versao, 8);
     assert_eq!(banco.historico()?, (1..=11).collect::<Vec<_>>());
     assert_eq!(Some(banco.estado()), passos.next());
     while let Some(lote) = banco.desfazer()? {
@@ -630,7 +642,7 @@ fn banco_da_versao_6() -> R {
     let mut banco = Banco::abrir(&caminho)?;
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 7);
+    assert_eq!(versao, 8);
     assert_eq!(banco.historico()?, (1..=20).collect::<Vec<_>>());
     assert_eq!(Some(banco.estado()), passos.next());
     assert_eq!(banco.estado().materias.len(), 4);
@@ -650,6 +662,211 @@ fn banco_da_versao_6() -> R {
         assert_eq!(Some(banco.estado()), passos.next(), "refazer {lote}");
     }
     assert_eq!(passos.next(), None);
+    drop(banco);
+    let _ = std::fs::remove_dir_all(&p);
+    Ok(())
+}
+
+/// O que a versão 7 deixou em `banco_v7_passos.json`.
+#[derive(serde::Deserialize)]
+struct PassosDaV7 {
+    hoje: Date,
+    previsao: BTreeMap<MateriaId, Date>,
+    /// O estado do banco e, em ordem, o de cada desfazer até o vazio e de cada refazer até o fim.
+    passos: Vec<Estado>,
+}
+
+fn passos_da_v7() -> Result<PassosDaV7, Box<dyn Error>> {
+    Ok(serde_json::from_str(include_str!(
+        "fixtures/banco_v7_passos.json"
+    ))?)
+}
+
+#[test]
+fn banco_da_versao_7() -> R {
+    // fixtures/banco_v7.db: criado pelo código da versão 7, com o plano de exemplo e 29 lotes:
+    // feitas (uma Atrasada), uma desmarcada, atividade feita, presas com e sem minutos, trocas de
+    // célula e de dias nos três alcances, matéria apagada, simulado, folga desfeita pelo Histórico
+    // e, no fim, um lote por refazer.
+    let p = pasta("v7")?;
+    let caminho = p.join("bosco.db");
+    std::fs::copy("tests/fixtures/banco_v7.db", &caminho)?;
+    let v7 = passos_da_v7()?;
+    let mut passos = v7.passos.iter();
+    let mut banco = Banco::abrir(&caminho)?;
+    let versao: i64 =
+        Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
+    assert_eq!(versao, 8);
+    assert_eq!(banco.historico()?, (1..=28).collect::<Vec<_>>());
+    let estado = banco.estado();
+    assert_eq!(Some(estado), passos.next());
+    assert_eq!(motor::encaixar(estado, v7.hoje).previsao, v7.previsao);
+    assert_eq!(estado.rotinas, []);
+    assert_eq!(estado.feitas.len(), 5);
+    assert!(estado.feitas.iter().all(|f| f.minutos == 0));
+    assert_eq!(estado.agendadas.len(), 2);
+    assert_eq!(estado.mudancas.len(), 8);
+    assert_eq!(estado.atividades_feitas.len(), 1);
+    while let Some(lote) = banco.desfazer()? {
+        assert_eq!(Some(banco.estado()), passos.next(), "desfazer {lote}");
+    }
+    assert_eq!(banco.estado(), &Estado::default());
+    while let Some(lote) = banco.refazer()? {
+        assert_eq!(Some(banco.estado()), passos.next(), "refazer {lote}");
+    }
+    assert_eq!(passos.next(), None);
+    assert_eq!(banco.historico()?, (1..=29).collect::<Vec<_>>());
+    assert_eq!(Banco::abrir(&caminho)?.estado(), banco.estado());
+    drop(banco);
+    let _ = std::fs::remove_dir_all(&p);
+    Ok(())
+}
+
+/// A migração é tudo ou nada: uma falha no último comando dela deixa o banco na versão 7, inteiro, e
+/// ele abre quando a causa sai.
+#[test]
+fn migracao_que_falha_nao_deixa_pela_metade() -> R {
+    fn tudo(caminho: &std::path::Path) -> Result<Vec<String>, Box<dyn Error>> {
+        let conexao = Connection::open(caminho)?;
+        let versao: i64 = conexao.pragma_query_value(None, "user_version", |l| l.get(0))?;
+        let mut tudo = vec![versao.to_string()];
+        let tabelas: Vec<(String, String)> = conexao
+            .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' ORDER BY name")?
+            .query_map([], |l| Ok((l.get(0)?, l.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        for (nome, sql) in tabelas {
+            tudo.push(sql);
+            let mut consulta = conexao.prepare(&format!("SELECT * FROM {nome}"))?;
+            let colunas = consulta.column_count();
+            let mut linhas = consulta.query([])?;
+            while let Some(l) = linhas.next()? {
+                let valores = (0..colunas).map(|i| l.get::<_, rusqlite::types::Value>(i));
+                tudo.push(format!("{:?}", valores.collect::<Result<Vec<_>, _>>()?));
+            }
+        }
+        Ok(tudo)
+    }
+
+    let p = pasta("v7-falha")?;
+    let caminho = p.join("bosco.db");
+    std::fs::copy("tests/fixtures/banco_v7.db", &caminho)?;
+    // a última tabela que a migração cria já existe
+    Connection::open(&caminho)?.execute_batch("CREATE TABLE dia_da_rotina (x INTEGER);")?;
+    let antes = tudo(&caminho)?;
+    assert_eq!(antes[0], "7");
+    assert!(Banco::abrir(&caminho).is_err());
+    assert_eq!(tudo(&caminho)?, antes);
+    Connection::open(&caminho)?.execute_batch("DROP TABLE dia_da_rotina;")?;
+    let banco = Banco::abrir(&caminho)?;
+    assert_eq!(Some(banco.estado()), passos_da_v7()?.passos.first());
+    drop(banco);
+    let _ = std::fs::remove_dir_all(&p);
+    Ok(())
+}
+
+/// O `bosco-mcp` da versão 7, aberto antes da migração, não confere a versão; mas lê e apaga a
+/// tabela `bloco` antes de gravar, e ela mudou de nome.
+#[test]
+fn conector_da_versao_7() -> R {
+    /// As três consultas à tabela, como no código da versão 7: guardadas na conexão entre um lote
+    /// e outro, e numa transação, que aqui não grava.
+    fn usar(conector: &mut Connection) -> Result<Vec<rusqlite::Result<()>>, Box<dyn Error>> {
+        let tx = conector.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let rodar = |sql: &str, valores: &[&str]| {
+            let mut consulta = tx.prepare_cached(sql)?;
+            let mut linhas = consulta.query(rusqlite::params_from_iter(valores))?;
+            while linhas.next()?.is_some() {}
+            Ok(())
+        };
+        Ok(vec![
+            rodar("SELECT nome, inicio, fim FROM bloco ORDER BY posicao", &[]),
+            rodar("DELETE FROM bloco", &[]),
+            rodar(
+                "INSERT INTO bloco (posicao, nome, inicio, fim) VALUES (?1, ?2, ?3, ?4)",
+                &["0", "Manhã", "06:00:00", "10:50:00"],
+            ),
+        ])
+    }
+
+    let p = pasta("conector-v7")?;
+    let caminho = p.join("bosco.db");
+    std::fs::copy("tests/fixtures/banco_v7.db", &caminho)?;
+    let mut conector = Connection::open(&caminho)?;
+    for r in usar(&mut conector)? {
+        r?;
+    }
+    drop(Banco::abrir(&caminho)?);
+    for r in usar(&mut conector)? {
+        let erro = r.err().ok_or("a consulta da versão 7 ainda roda")?;
+        assert!(erro.to_string().contains("no such table: bloco"), "{erro}");
+    }
+    drop(conector);
+    let _ = std::fs::remove_dir_all(&p);
+    Ok(())
+}
+
+/// Os blocos `(linha, nome, início, fim, cortado)`, em ordem de horário.
+fn rotina(desde: Date, blocos: &[(u8, &str, i8, i8, Option<u16>)]) -> RotinaDoPlano {
+    RotinaDoPlano {
+        desde,
+        blocos: blocos
+            .iter()
+            .map(|(linha, nome, inicio, fim, cortado)| BlocoDaRotina {
+                linha: Linha(*linha),
+                bloco: Bloco {
+                    nome: (*nome).into(),
+                    inicio: time(*inicio, 0, 0, 0),
+                    fim: time(*fim, 30, 0, 0),
+                },
+                cortado: *cortado,
+            })
+            .collect(),
+        dias_ativos: vec![Weekday::Sunday, Weekday::Monday, Weekday::Thursday],
+        tempo_livre_minutos_semana: 135,
+    }
+}
+
+#[test]
+fn rotina_vai_e_volta() -> R {
+    let p = pasta("rotina")?;
+    let caminho = p.join("bosco.db");
+    let mut banco = Banco::abrir(&caminho)?;
+    banco.semear_exemplo()?;
+    let inicial = banco.estado().clone();
+    // a linha não segue a posição, e o bloco de hoje foi cortado
+    let hoje = rotina(
+        date(2026, 12, 15),
+        &[
+            (3, "Madrugada", 4, 5, None),
+            (0, "Manhã", 6, 9, Some(290)),
+            (2, "Noite", 19, 20, None),
+        ],
+    );
+    let amanha = rotina(date(2026, 12, 16), &[(2, "Noite", 18, 21, None)]);
+    let mut gravar = |rotinas: Vec<RotinaDoPlano>| {
+        banco.aplicar(Lote {
+            id: 0,
+            autor: Autor::Pessoa,
+            operacoes: vec![Operacao::DefinirRotinas(rotinas)],
+        })
+    };
+    gravar(vec![hoje.clone()])?;
+    gravar(vec![hoje.clone(), amanha.clone()])?;
+    assert_eq!(banco.estado().rotinas, [hoje.clone(), amanha]);
+    let com_duas = banco.estado().clone();
+    drop(banco);
+
+    let mut banco = Banco::abrir(&caminho)?;
+    assert_eq!(banco.estado(), &com_duas);
+    banco.desfazer()?;
+    assert_eq!(banco.estado().rotinas, [hoje]);
+    assert_eq!(Banco::abrir(&caminho)?.estado(), banco.estado());
+    banco.desfazer()?;
+    assert_eq!(banco.estado(), &inicial);
+    assert_eq!(Banco::abrir(&caminho)?.estado(), &inicial);
+    banco.refazer()?;
+    banco.refazer()?;
+    assert_eq!(Banco::abrir(&caminho)?.estado(), &com_duas);
     drop(banco);
     let _ = std::fs::remove_dir_all(&p);
     Ok(())

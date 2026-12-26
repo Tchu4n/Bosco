@@ -136,12 +136,15 @@ fn r1_so_a_fila_afetada_se_move() {
 #[test]
 fn r2_passado_nao_muda() {
     let mut plano = plano_base();
-    plano.feitas.push(Tarefa {
-        dia: d(2027, 1, 4),
-        bloco: MANHA,
-        assunto: AssuntoId(1),
-        parte: 1,
-    });
+    plano.feitas.push(
+        Tarefa {
+            dia: d(2027, 1, 4),
+            bloco: MANHA,
+            assunto: AssuntoId(1),
+            parte: 1,
+        }
+        .into(),
+    );
     let enc = encaixar(&plano, d(2027, 1, 6));
     assert_eq!(onde(&enc, 1, 1), Some((d(2027, 1, 4), MANHA)));
     assert_eq!(tarefas_de(&enc, &[1]).len(), 1);
@@ -818,12 +821,15 @@ mod semana {
 
         // decidida às 14:05 de 16/01, com a manhã de sábado feita: contam só os 150 min da tarde
         let mut com_feita = plano.clone();
-        com_feita.feitas.push(Tarefa {
-            dia: sab,
-            bloco: MANHA,
-            assunto: AssuntoId(1010),
-            parte: 1,
-        });
+        com_feita.feitas.push(
+            Tarefa {
+                dia: sab,
+                bloco: MANHA,
+                assunto: AssuntoId(1010),
+                parte: 1,
+            }
+            .into(),
+        );
         assert_eq!(
             livres(&com_feita),
             [(qui, NOITE), (sex, MANHA), (sex, TARDE)]
@@ -863,8 +869,8 @@ mod semana {
             assunto: AssuntoId(1010),
             parte: 1,
         };
-        so_folga.feitas.push(feita);
-        livre_e_folga.feitas.push(feita);
+        so_folga.feitas.push(feita.into());
+        livre_e_folga.feitas.push(feita.into());
         assert_eq!(livres(&livre_e_folga), livres(&so_folga));
         Ok(())
     }
@@ -925,8 +931,11 @@ mod apagada {
 
     /// O lote mínimo: a matéria com a data e as presas abertas dela soltas.
     fn apagar(p: &Plano, m: MateriaId, dia: Date) -> Vec<Operacao> {
-        let feita =
-            |a: AssuntoId, parte| p.feitas.iter().any(|t| (t.assunto, t.parte) == (a, parte));
+        let feita = |a: AssuntoId, parte| {
+            p.feitas
+                .iter()
+                .any(|f| (f.tarefa.assunto, f.tarefa.parte) == (a, parte))
+        };
         let presas = p
             .agendadas
             .iter()
@@ -967,12 +976,15 @@ mod apagada {
         let mut p = plano(200, None)?;
         let hoje = d(2027, 1, 13);
         p.filas.get_mut(&FIS).ok_or("sem Física")?[5].adiamentos = 3;
-        p.feitas = vec![Tarefa {
-            dia: d(2027, 1, 11),
-            bloco: 1,
-            assunto: AssuntoId(2001),
-            parte: 1,
-        }];
+        p.feitas = vec![
+            Tarefa {
+                dia: d(2027, 1, 11),
+                bloco: 1,
+                assunto: AssuntoId(2001),
+                parte: 1,
+            }
+            .into(),
+        ];
         let da_fisica = |a: &Aviso| match a {
             Aviso::PassaDoLimite { materia, .. } => *materia == FIS,
             Aviso::AssuntoAdiado { assunto } => materia_de(&p, *assunto) == Some(FIS),
@@ -989,7 +1001,7 @@ mod apagada {
             .iter()
             .filter(|t| materia_de(&q, t.assunto) == Some(FIS))
             .collect();
-        assert_eq!(dela, p.feitas.iter().collect::<Vec<_>>());
+        assert_eq!(dela, p.feitas.iter().map(|f| &f.tarefa).collect::<Vec<_>>());
         // as outras matérias não mudam
         for (m, dia) in antes.previsao.iter().filter(|(m, _)| **m != FIS) {
             assert_eq!(depois.previsao.get(m), Some(dia));
@@ -1098,7 +1110,7 @@ mod apagada {
 
             // da data em diante, nada dela além das feitas
             let e = encaixar(&q, hoje);
-            prop_assert!(e.tarefas.iter().all(|t| q.feitas.contains(t) || !da_materia(t.assunto)));
+            prop_assert!(e.tarefas.iter().all(|t| q.esta_feita(t) || !da_materia(t.assunto)));
             prop_assert!(e.previsao.get(&m).is_none_or(|dia| *dia <= hoje));
             let avisa = |a: &Aviso| matches!(a, Aviso::PassaDoLimite { materia, .. } if *materia == m);
             prop_assert!(!e.avisos.iter().any(avisa));
@@ -1112,7 +1124,7 @@ mod apagada {
             let no_hoje = motor::hoje(&q, agora);
             if !no_hoje.blocos.is_empty() {
                 let feitas = no_hoje.blocos.iter().flat_map(|b| &b.tarefas).filter(|t| t.feita);
-                prop_assert_eq!(feitas.count(), p.feitas.iter().filter(|t| t.dia == hoje).count());
+                prop_assert_eq!(feitas.count(), p.feitas.iter().filter(|f| f.tarefa.dia == hoje).count());
             }
         }
     }

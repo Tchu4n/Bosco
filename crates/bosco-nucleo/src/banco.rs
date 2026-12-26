@@ -11,6 +11,7 @@ use jiff::civil::{Date, DateTime};
 
 use crate::exemplo;
 use crate::historico::{Gravado, Historico, Impedimento, Registro};
+use crate::horarios::HojeNaoDa;
 use crate::modelo::{Agendada, AssuntoId, Estado, MateriaId, Plano, Tarefa, TipoAssunto};
 use crate::motor::{self, Hoje};
 use crate::ontem;
@@ -19,7 +20,7 @@ use crate::rascunho::Rascunho;
 use crate::tabelas;
 
 /// Versão do esquema que este código usa (`PRAGMA user_version`).
-const VERSAO: u32 = 7;
+const VERSAO: u32 = 8;
 
 /// Índice, em `MIGRACOES`, da migração que leva o plano do JSON de `estado` para as tabelas:
 /// depois de todo o SQL, `tabelas::copiar_estado_antigo` converte o que o banco já tinha (só
@@ -149,6 +150,32 @@ const MIGRACOES: [&str; VERSAO as usize] = [
          minutos INTEGER NOT NULL,
          PRIMARY KEY (dia, bloco)
      );",
+    // 8: o que o plano 7 guarda de novo: as rotinas e os minutos da feita. `bloco` troca de nome
+    // para um `bosco-mcp` da versão 7 ainda aberto falhar antes de gravar, em vez de regravar o
+    // plano sem o que não conhece.
+    "ALTER TABLE bloco RENAME TO bloco_inicial;
+     ALTER TABLE feita ADD COLUMN minutos INTEGER NOT NULL DEFAULT 0;
+     CREATE TABLE rotina (
+         ordem INTEGER PRIMARY KEY,
+         desde TEXT NOT NULL,
+         tempo_livre_minutos_semana INTEGER NOT NULL
+     );
+     CREATE TABLE bloco_da_rotina (
+         rotina INTEGER NOT NULL,
+         posicao INTEGER NOT NULL,
+         linha INTEGER NOT NULL,
+         nome TEXT NOT NULL,
+         inicio TEXT NOT NULL,
+         fim TEXT NOT NULL,
+         cortado INTEGER,
+         PRIMARY KEY (rotina, posicao)
+     );
+     CREATE TABLE dia_da_rotina (
+         rotina INTEGER NOT NULL,
+         ordem INTEGER NOT NULL,
+         dia_semana INTEGER NOT NULL,
+         PRIMARY KEY (rotina, ordem)
+     );",
 ];
 
 #[derive(Debug)]
@@ -225,6 +252,10 @@ pub enum Erro {
     BlocoInvalido,
     /// Rotinas fora de ordem de data ou com a data repetida, ou dois blocos na mesma linha.
     RotinasInvalidas,
+    /// Mudar os blocos a partir de hoje, quando hoje não dá.
+    HojeNaoDa(HojeNaoDa),
+    /// Mudar os blocos no dia da data limite, que vai aqui, ou depois dele.
+    PlanoTerminou(Date),
     /// Aniversário com dia ou mês que não existe.
     AniversarioInvalido,
     /// A data limite é o dia do início ou antes dele.
@@ -305,6 +336,11 @@ impl fmt::Display for Erro {
                 f,
                 "as rotinas precisam estar em ordem de data, cada bloco com a sua linha"
             ),
+            Erro::HojeNaoDa(HojeNaoDa::ComFeito(b)) => {
+                write!(f, "o bloco \"{b}\" de hoje já tem algo feito")
+            }
+            Erro::HojeNaoDa(HojeNaoDa::SemBloco) => write!(f, "hoje ficaria sem nenhum bloco"),
+            Erro::PlanoTerminou(d) => write!(f, "o plano terminou em {d}"),
             Erro::AniversarioInvalido => write!(f, "o aniversário precisa ser um dia que existe"),
             Erro::LimiteAntesDoInicio => {
                 write!(f, "a data limite precisa ser depois do início do plano")
@@ -365,6 +401,8 @@ impl Erro {
             Erro::SemDia => "sem_dia",
             Erro::BlocoInvalido => "bloco_invalido",
             Erro::RotinasInvalidas => "rotinas_invalidas",
+            Erro::HojeNaoDa(_) => "hoje_nao_da",
+            Erro::PlanoTerminou(_) => "plano_terminou",
             Erro::AniversarioInvalido => "aniversario_invalido",
             Erro::LimiteAntesDoInicio => "limite_antes_do_inicio",
             Erro::SemDataLimite => "sem_data_limite",
@@ -385,6 +423,7 @@ impl Erro {
             | Erro::NomeDeMateriaInvalido(_)
             | Erro::NomeDeMateriaRepetido(_)
             | Erro::NomeDeAtividadeInvalido(_)
+            | Erro::HojeNaoDa(_)
             | Erro::MateriaNaoEncontrada(_) => self.tipo().to_owned(),
             // o texto do SQLite cita o caminho do banco (com o nome do usuário): só o código
             Erro::Sqlite(e) => match e.sqlite_error() {
@@ -428,6 +467,7 @@ impl Erro {
             | Erro::SemDia
             | Erro::BlocoInvalido
             | Erro::RotinasInvalidas
+            | Erro::PlanoTerminou(_)
             | Erro::AniversarioInvalido
             | Erro::LimiteAntesDoInicio
             | Erro::SemDataLimite
@@ -501,10 +541,7 @@ impl Banco {
         conexao.busy_timeout(Duration::from_secs(5))?;
         conexao.pragma_update_and_check(None, "journal_mode", "WAL", |l| l.get::<_, String>(0))?;
         let tx = conexao.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let versao: u32 = tx.pragma_query_value(None, "user_version", |l| l.get(0))?;
-        if versao > VERSAO {
-            return Err(Erro::VersaoNova(versao));
-        }
+        let versao = conferir_versao(&tx)?;
         for sql in MIGRACOES.iter().skip(versao as usize) {
             tx.execute_batch(sql)?;
         }
@@ -681,6 +718,7 @@ impl Banco {
         let tx = self
             .conexao
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        conferir_versao(&tx)?;
         if so_virgem && tx.query_row("SELECT EXISTS (SELECT 1 FROM operacao)", [], |l| l.get(0))? {
             return Err(Erro::LoteVazio);
         }
@@ -765,6 +803,7 @@ impl Banco {
         let tx = self
             .conexao
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        conferir_versao(&tx)?;
         let mut estado = tabelas::ler(&tx)?;
         let lotes = ler_lotes(&tx)?;
         let feito = if lotes.last().is_some_and(|l| l.lote == lote) {
@@ -782,6 +821,7 @@ impl Banco {
         let tx = self
             .conexao
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        conferir_versao(&tx)?;
         // outra conexão (o app ou o bosco-mcp) pode ter gravado: a base é o banco, não o cache
         let mut estado = tabelas::ler(&tx)?;
         let lote = voltar_lote(&tx, &mut estado, desfazer)?;
@@ -789,6 +829,16 @@ impl Banco {
         self.estado = estado;
         Ok(lote)
     }
+}
+
+/// A versão do banco; `VersaoNova` se passou da deste código. Na mesma transação da gravação: um app
+/// mais novo pode ter migrado o banco com este aberto, e regravar o plano perderia o que é dele.
+fn conferir_versao(tx: &Transaction<'_>) -> Result<u32, Erro> {
+    let versao = tx.pragma_query_value(None, "user_version", |l| l.get(0))?;
+    if versao > VERSAO {
+        return Err(Erro::VersaoNova(versao));
+    }
+    Ok(versao)
 }
 
 /// Grava `operacoes` como um lote novo na transação `tx` e as aplica em `estado`, que foi lido

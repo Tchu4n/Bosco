@@ -91,7 +91,11 @@ fn na_tabela(p: &Plano, dia: Weekday, bloco: u8) -> Option<Conteudo> {
 /// Quando termina cada matéria ativa com assunto aberto; `None` na que não termina.
 fn terminam(p: &Plano, hoje: Date) -> BTreeMap<MateriaId, Option<Date>> {
     let previsao = motor::encaixar(p, hoje).previsao;
-    let feita = |id, parte| p.feitas.iter().any(|t| (t.assunto, t.parte) == (id, parte));
+    let feita = |id, parte| {
+        p.feitas
+            .iter()
+            .any(|f| (f.tarefa.assunto, f.tarefa.parte) == (id, parte))
+    };
     p.materias_ativas()
         .map(|(m, _)| m)
         .filter(|m| {
@@ -136,7 +140,7 @@ fn efeito_errado(p: &Plano, q: &Plano, e: &EfeitoNaRotina, hoje: Date) -> Option
 fn apagar_guarda_o_feito() -> R {
     let mut p = plano(5, Some(SEG))?;
     // Física: a de segunda no bloco dela e uma adiantada, na manhã de hoje
-    p.feitas = vec![
+    p.feitas = [
         Tarefa {
             dia: SEG,
             bloco: 1,
@@ -149,7 +153,9 @@ fn apagar_guarda_o_feito() -> R {
             assunto: AssuntoId(2002),
             parte: 1,
         },
-    ];
+    ]
+    .map(Into::into)
+    .to_vec();
     p.agendadas = vec![Agendada {
         assunto: AssuntoId(2003),
         parte: 1,
@@ -192,7 +198,7 @@ fn apagar_guarda_o_feito() -> R {
     );
     // a presa sai junto, e nada aberto dela sobra
     let tarefas = motor::encaixar(&q, TER).tarefas;
-    let abertas = tarefas.iter().filter(|t| !q.feitas.contains(t));
+    let abertas = tarefas.iter().filter(|t| !q.esta_feita(t));
     assert_eq!(
         abertas
             .filter(|t| materia_de(&q, t.assunto) == Some(FIS))
@@ -236,11 +242,11 @@ fn desmarcar_a_feita_da_apagada() -> R {
     };
     for agendadas in [vec![], vec![presa]] {
         let mut p = plano(5, Some(DOM))?;
-        p.feitas = vec![fisica_1];
+        p.feitas = vec![fisica_1.into()];
         p.agendadas.clone_from(&agendadas);
         let (ops, _) = mudar(&p, &MudancaNaRotina::ApagarMateria { id: FIS }, agora)?;
         let q = aplicar(&p, &ops)?;
-        let mut q = aplicar(&q, &[Operacao::DesmarcarFeita(fisica_1)])?;
+        let mut q = aplicar(&q, &[Operacao::DesmarcarFeita(fisica_1.into())])?;
         let de_fisica = |p: &Plano| {
             let hoje = no_hoje(p, agora);
             hoje.iter().any(|t| t.3 == "Física")
@@ -436,13 +442,15 @@ fn grade_nao_abre_vaga_na_manha_feita() -> R {
     };
     let mut p = plano(6, Some(sexta.yesterday()?))?;
     p.filas.get_mut(&MAT).ok_or("Matemática")?[5].blocos = 2;
-    p.feitas = vec![
+    p.feitas = [
         feita(date(2027, 1, 11), 1001),
         feita(date(2027, 1, 12), 1002),
         feita(date(2027, 1, 13), 1003),
         feita(date(2027, 1, 14), 1004),
         feita(sexta, 1006),
-    ];
+    ]
+    .map(Into::into)
+    .to_vec();
     p.mudancas = vec![
         celula(sexta, Ate::Dia(sexta), 1, MAT),
         troca(sexta, sabado, Ate::Dia(sabado)),
@@ -612,12 +620,15 @@ fn manha_vazia_que_ja_teve_tarefa_nao_ganha_outra() -> R {
         bloco: 0,
         minutos: 290,
     }];
-    p.feitas = vec![Tarefa {
-        dia: sabado,
-        bloco: 1,
-        assunto: AssuntoId(2001),
-        parte: 1,
-    }];
+    p.feitas = vec![
+        Tarefa {
+            dia: sabado,
+            bloco: 1,
+            assunto: AssuntoId(2001),
+            parte: 1,
+        }
+        .into(),
+    ];
     let agora = sabado.at(15, 0, 0, 0);
     assert_eq!(abertas(&p, sabado), BTreeSet::new());
     let mudanca = grade(&[(Weekday::Saturday, 2)], Conteudo::Materia(FIS));
@@ -891,12 +902,15 @@ fn sem_bloco_nao_termina() -> R {
 fn apagada_nao_diz_quando_termina() -> R {
     let mut p = plano(2, Some(DOM))?;
     p.filas.retain(|m, _| *m == FIS);
-    p.feitas = vec![Tarefa {
-        dia: SEG,
-        bloco: 1,
-        assunto: AssuntoId(2001),
-        parte: 1,
-    }];
+    p.feitas = vec![
+        Tarefa {
+            dia: SEG,
+            bloco: 1,
+            assunto: AssuntoId(2001),
+            parte: 1,
+        }
+        .into(),
+    ];
     let agora = SEG.at(20, 0, 0, 0);
     assert!(lido(&p, agora)?.fim.termina.is_some());
     p.materias.get_mut(&FIS).ok_or("Física")?.apagada = Some(SEG);
@@ -1172,12 +1186,12 @@ fn no_hoje(p: &Plano, agora: DateTime) -> Vec<(Parte, bool, bool, String)> {
 fn comecados_com_tarefa(p: &Plano, agora: DateTime) -> BTreeSet<u8> {
     let hoje = agora.date();
     let mut comeco = p.clone();
-    comeco.feitas.retain(|t| t.dia < hoje);
+    comeco.feitas.retain(|f| f.tarefa.dia < hoje);
     let abertas = motor::encaixar(p, hoje).tarefas.into_iter();
     motor::encaixar(&comeco, hoje)
         .tarefas
         .into_iter()
-        .chain(abertas.filter(|t| !p.feitas.contains(t)))
+        .chain(abertas.filter(|t| !p.esta_feita(t)))
         .filter(|t| t.dia == hoje && p.blocos[usize::from(t.bloco)].inicio <= agora.time())
         .map(|t| t.bloco)
         .collect()
@@ -1187,7 +1201,7 @@ fn comecados_com_tarefa(p: &Plano, agora: DateTime) -> BTreeSet<u8> {
 fn abertas(p: &Plano, hoje: Date) -> BTreeSet<(u8, Parte)> {
     let tarefas = motor::encaixar(p, hoje).tarefas.into_iter();
     tarefas
-        .filter(|t| t.dia == hoje && !p.feitas.contains(t))
+        .filter(|t| t.dia == hoje && !p.esta_feita(t))
         .map(|t| (t.bloco, (t.assunto, t.parte)))
         .collect()
 }
@@ -1358,7 +1372,7 @@ proptest! {
         prop_assert_eq!(perguntas(&q, agora), pendentes);
         prop_assert!(tabela(&q).iter().all(|c| c.2 != Conteudo::Materia(m)));
         let tarefas = motor::encaixar(&q, hoje).tarefas;
-        prop_assert!(tarefas.iter().all(|t| q.feitas.contains(t) || !dela(t.assunto)));
+        prop_assert!(tarefas.iter().all(|t| q.esta_feita(t) || !dela(t.assunto)));
 
         // o dia em andamento: só o que é dela sai (as feitas ficam), e nenhum bloco ganha tarefa
         let (antes, fica) = (no_hoje(&p, agora), no_hoje(&q, agora));
@@ -1378,7 +1392,7 @@ proptest! {
         }
         prop_assert_eq!(efeito_errado(&p, &q, &efeito, hoje), None);
         let sai = efeito.saem.ok_or_else(|| falha("sem o que sai"))?;
-        let feitas = p.feitas.iter().filter(|t| dela(t.assunto)).count();
+        let feitas = p.feitas.iter().filter(|f| dela(f.tarefa.assunto)).count();
         prop_assert_eq!(usize::try_from(sai.feitas).map_err(falha)?, feitas);
     }
 }

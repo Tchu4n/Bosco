@@ -150,6 +150,25 @@ pub struct Tarefa {
     pub parte: u8,
 }
 
+/// Uma tarefa feita. No JSON, os campos da tarefa e os minutos ficam lado a lado, como antes de os
+/// minutos existirem.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct Feita {
+    #[serde(flatten)]
+    pub tarefa: Tarefa,
+    /// Os que o Hoje mostrava nela ao ser marcada; 0 (gravada antes de o campo existir) vale a
+    /// duração do bloco dela naquele dia (`motor::minutos_da_feita`).
+    #[serde(default)]
+    pub minutos: u16,
+}
+
+/// Sem os minutos: como as gravadas antes de eles existirem.
+impl From<Tarefa> for Feita {
+    fn from(tarefa: Tarefa) -> Feita {
+        Feita { tarefa, minutos: 0 }
+    }
+}
+
 /// Uma atividade fixa feita, com o nome e a duração que o bloco tinha naquele dia: a grade e os
 /// horários podem mudar depois (D11 do plano 6).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -302,7 +321,7 @@ pub struct Plano {
     pub materias: BTreeMap<MateriaId, Materia>,
     pub filas: BTreeMap<MateriaId, Vec<Assunto>>,
     /// Tarefas feitas; ficam na data em que foram feitas (regra 2).
-    pub feitas: Vec<Tarefa>,
+    pub feitas: Vec<Feita>,
     /// Tempo livre planejado, em minutos por semana: o motor deixa sem assunto os últimos
     /// blocos de matéria da semana até somar esse tempo. O JSON do Plano 1 tinha
     /// `tempo_livre_blocos_semana`, que é ignorado: vira 0 (decisão D2 do plano 2).
@@ -339,6 +358,12 @@ impl Plano {
             .iter()
             .filter(|(_, m)| m.apagada.is_none())
             .map(|(id, m)| (*id, m))
+    }
+
+    /// Esta tarefa, neste dia e bloco, está feita.
+    #[must_use]
+    pub fn esta_feita(&self, tarefa: &Tarefa) -> bool {
+        self.feitas.iter().any(|f| f.tarefa == *tarefa)
     }
 }
 

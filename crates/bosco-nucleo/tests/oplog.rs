@@ -6,13 +6,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::modelo::{
-    Agendada, Aniversario, Assunto, AssuntoId, Ate, AtividadeFeita, Celula, Conteudo, Estado, Fase,
-    Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Tarefa, TipoAssunto, TipoDia, TipoFase,
+    Agendada, Aniversario, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, BlocoDaRotina, Celula,
+    Conteudo, Estado, Fase, Feita, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano,
+    RotinaDoPlano, Tarefa, TipoAssunto, TipoDia, TipoFase,
 };
 use bosco_nucleo::modelos;
-use bosco_nucleo::motor::encaixar;
-use bosco_nucleo::operacoes::{Autor, Lote, Operacao};
-use jiff::civil::{Weekday, date as d};
+use bosco_nucleo::motor::{self, encaixar};
+use bosco_nucleo::operacoes::{self, Autor, Lote, Operacao};
+use jiff::civil::{Weekday, date as d, time};
 use proptest::prelude::*;
 
 type R = Result<(), Box<dyn Error>>;
@@ -133,7 +134,7 @@ fn mil_operacoes() -> R {
 fn recalculo_nao_e_passo() -> R {
     let pasta = Pasta::nova("recalculo");
     let mut banco = abrir(&pasta.banco())?;
-    banco.aplicar(lote(vec![Operacao::MarcarFeita(tarefa(1))]))?;
+    banco.aplicar(lote(vec![Operacao::MarcarFeita(tarefa(1).into())]))?;
     // o recálculo do motor lê o estado e não grava nada
     let _ = encaixar(banco.estado(), d(2027, 2, 2));
     assert_eq!(banco.historico()?.len(), 1);
@@ -447,7 +448,7 @@ fn id_de_assunto_apagado_nao_volta() -> R {
         1,
         jiff::civil::date(2027, 1, 11).at(7, 0, 0, 0),
     )?;
-    banco.aplicar(lote(vec![Operacao::MarcarFeita(tarefa(1))]))?;
+    banco.aplicar(lote(vec![Operacao::MarcarFeita(tarefa(1).into())]))?;
     // a feita fica na data em que foi feita (regra 2), mesmo com o assunto removido
     banco.aplicar(lote(vec![Operacao::RemoverAssunto(AssuntoId(1))]))?;
     banco.criar_assuntos(
@@ -480,7 +481,7 @@ fn id_de_assunto_apagado_nao_volta() -> R {
         encaixe
             .tarefas
             .iter()
-            .any(|t| t.assunto == novo && !plano.feitas.contains(t))
+            .any(|t| t.assunto == novo && !plano.esta_feita(t))
     );
     Ok(())
 }
@@ -632,7 +633,7 @@ fn migracao_v1_para_v2() -> R {
 
     let v2 = rusqlite::Connection::open(pasta.banco())?;
     let versao: i64 = v2.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 7);
+    assert_eq!(versao, 8);
     Ok(())
 }
 
@@ -1267,8 +1268,10 @@ fn operacao() -> impl Strategy<Value = Operacao> {
             })
         }),
         1 => (0..9u64).prop_map(Operacao::DesfezLote),
-        1 => (1..4u32).prop_map(|id| Operacao::MarcarFeita(tarefa(id))),
-        1 => (1..4u32).prop_map(|id| Operacao::DesmarcarFeita(tarefa(id))),
+        1 => (1..4u32, 0..3u16)
+            .prop_map(|(id, minutos)| Operacao::MarcarFeita(Feita { tarefa: tarefa(id), minutos })),
+        1 => (1..4u32, 0..3u16)
+            .prop_map(|(id, minutos)| Operacao::DesmarcarFeita(Feita { tarefa: tarefa(id), minutos })),
         1 => (1..4u32, prop::bool::ANY)
             .prop_map(|(id, fisica)| materia(id, if fisica { "Física" } else { "Química" })),
         1 => (1..4u32).prop_map(|id| Operacao::RemoverMateria(MateriaId(id))),
@@ -1381,4 +1384,161 @@ proptest! {
         }
         prop_assert_eq!(banco.refazer()?, None);
     }
+}
+
+/// A da Manhã (290 min), feita à noite, guarda os minutos que o Hoje mostrava, e não os do bloco em
+/// que foi marcada; trocar os horários depois não os muda.
+#[test]
+fn feita_atrasada_guarda_os_minutos() -> R {
+    let pasta = Pasta::nova("atrasada");
+    let mut banco = banco_com_plano(&pasta)?;
+    let seg = d(2026, 12, 14);
+    let noite = seg.at(20, 0, 0, 0);
+    let da_manha = Tarefa {
+        dia: seg,
+        bloco: 2,
+        assunto: AssuntoId(1),
+        parte: 1,
+    };
+    let feita = Feita {
+        tarefa: da_manha,
+        minutos: 290,
+    };
+    // marcada depois da meia-noite, com o Hoje de segunda ainda na tela, é igual
+    for agora in [seg.tomorrow()?.at(0, 10, 0, 0), noite] {
+        assert_eq!(
+            operacoes::marcar_feita(banco.estado(), da_manha, agora)[0],
+            Operacao::MarcarFeita(feita)
+        );
+    }
+    banco.aplicar_montando(Autor::Pessoa, |p| {
+        Ok(operacoes::marcar_feita(p, da_manha, noite))
+    })?;
+    assert_eq!(banco.estado().feitas, [feita]);
+    let marcada = banco.estado().clone();
+
+    // a desmarcada e desfeita volta com os minutos dela, também depois de reabrir
+    banco.aplicar_montando(Autor::Pessoa, |p| {
+        Ok(operacoes::desmarcar_feita(p, da_manha, noite))
+    })?;
+    assert_eq!(banco.estado().feitas, []);
+    drop(banco);
+    let mut banco = abrir(&pasta.banco())?;
+    banco.desfazer()?;
+    assert_eq!(banco.estado(), &marcada);
+    assert_eq!(abrir(&pasta.banco())?.estado(), &marcada);
+
+    // outros horários no mesmo dia: os guardados ficam, e a gravada sem minutos segue o bloco dela
+    let minutos_no_hoje = |p: &Plano| -> Vec<u16> {
+        let blocos = motor::hoje(p, noite).blocos;
+        let tarefas = blocos.iter().flat_map(|b| &b.tarefas);
+        tarefas.filter(|t| t.feita).map(|t| t.minutos).collect()
+    };
+    assert_eq!(minutos_no_hoje(banco.estado()), [290]);
+    assert_eq!(motor::minutos_da_feita(banco.estado(), &feita), 290);
+    assert_eq!(
+        motor::minutos_da_feita(banco.estado(), &da_manha.into()),
+        120
+    );
+    let bloco = |linha, nome: &str, inicio, fim| BlocoDaRotina {
+        linha: Linha(linha),
+        bloco: Bloco {
+            nome: nome.into(),
+            inicio: time(inicio, 0, 0, 0),
+            fim: time(fim, 0, 0, 0),
+        },
+        cortado: None,
+    };
+    let rotina = RotinaDoPlano {
+        desde: seg,
+        blocos: vec![
+            bloco(0, "Manhã", 6, 7),
+            bloco(1, "Tarde", 14, 18),
+            bloco(2, "Noite", 19, 22),
+        ],
+        dias_ativos: modelos::dias_padrao(),
+        tempo_livre_minutos_semana: 0,
+    };
+    banco.aplicar(lote(vec![Operacao::DefinirRotinas(vec![rotina])]))?;
+    assert_eq!(minutos_no_hoje(banco.estado()), [290]);
+    assert_eq!(motor::minutos_da_feita(banco.estado(), &feita), 290);
+    assert_eq!(
+        motor::minutos_da_feita(banco.estado(), &da_manha.into()),
+        180
+    );
+    Ok(())
+}
+
+/// O histórico gravado antes de a feita ter minutos, com o texto exato que está no banco.
+#[test]
+fn desmarcar_operacao_antiga() -> R {
+    const MARCAR: &str =
+        r#"{"MarcarFeita":{"dia":"2027-01-04","bloco":0,"assunto":1001,"parte":1}}"#;
+    const DESMARCAR: &str =
+        r#"{"DesmarcarFeita":{"dia":"2027-01-04","bloco":0,"assunto":1001,"parte":1}}"#;
+    let feita = Feita {
+        tarefa: Tarefa {
+            dia: d(2027, 1, 4),
+            bloco: 0,
+            assunto: AssuntoId(1001),
+            parte: 1,
+        },
+        minutos: 0,
+    };
+    assert_eq!(
+        serde_json::from_str::<Operacao>(MARCAR)?,
+        Operacao::MarcarFeita(feita)
+    );
+    assert_eq!(
+        serde_json::from_str::<Operacao>(DESMARCAR)?,
+        Operacao::DesmarcarFeita(feita)
+    );
+    // a de agora continua com os campos lado a lado
+    assert_eq!(
+        serde_json::to_string(&Operacao::MarcarFeita(Feita {
+            minutos: 290,
+            ..feita
+        }))?,
+        MARCAR.replace("}}", r#","minutos":290}}"#)
+    );
+
+    let pasta = Pasta::nova("feita-antiga");
+    let mut banco = abrir(&pasta.banco())?;
+    let plano: Plano = include_str!("fixtures/semana.json").parse()?;
+    banco.importar(Autor::Pessoa, plano)?;
+    let aberta = banco.estado().clone();
+    // lote 2: marcou; lote 3: desmarcou
+    let conexao = rusqlite::Connection::open(pasta.banco())?;
+    for (lote, dados, inversa) in [(2, MARCAR, DESMARCAR), (3, DESMARCAR, MARCAR)] {
+        conexao.execute(
+            "INSERT INTO operacao (lote, autor, quando, dados, inversa) VALUES (?1, 'Pessoa', '2027-01-04T12:00:00Z', ?2, ?3)",
+            rusqlite::params![lote, dados, inversa],
+        )?;
+    }
+    drop(conexao);
+    let mut marcada = aberta.clone();
+    marcada.feitas = vec![feita];
+    for _ in 0..2 {
+        assert_eq!(banco.desfazer()?, Some(3));
+        assert_eq!(banco.estado(), &marcada);
+        assert_eq!(banco.desfazer()?, Some(2));
+        assert_eq!(banco.estado(), &aberta);
+        assert_eq!(banco.refazer()?, Some(2));
+        assert_eq!(banco.estado(), &marcada);
+        assert_eq!(banco.refazer()?, Some(3));
+        assert_eq!(banco.estado(), &aberta);
+    }
+    // e a antiga, desmarcada agora e desfeita, volta sem minutos
+    banco.desfazer()?;
+    banco.aplicar_montando(Autor::Pessoa, |p| {
+        Ok(operacoes::desmarcar_feita(
+            p,
+            feita.tarefa,
+            d(2027, 1, 4).at(12, 0, 0, 0),
+        ))
+    })?;
+    assert_eq!(banco.estado(), &aberta);
+    banco.desfazer()?;
+    assert_eq!(banco.estado(), &marcada);
+    Ok(())
 }

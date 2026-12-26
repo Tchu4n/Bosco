@@ -1750,7 +1750,8 @@ export type TarefaDeHoje_Deserialize = {
 	origem?: string | null,
 	/**
 	 *  A duração do bloco para o qual a tarefa foi planejada. A feita marcada fora de um bloco
-	 *  da sua matéria (a Atrasada feita) conta o último bloco da matéria antes dele, no dia.
+	 *  da sua matéria (a Atrasada feita) conta o último bloco da matéria antes dele, no dia. A que
+	 *  guardou os minutos ao ser marcada fica com eles.
 	 */
 	minutos: number,
 };
@@ -1775,7 +1776,8 @@ export type TarefaDeHoje_Serialize = {
 	origem: string | null,
 	/**
 	 *  A duração do bloco para o qual a tarefa foi planejada. A feita marcada fora de um bloco
-	 *  da sua matéria (a Atrasada feita) conta o último bloco da matéria antes dele, no dia.
+	 *  da sua matéria (a Atrasada feita) conta o último bloco da matéria antes dele, no dia. A que
+	 *  guardou os minutos ao ser marcada fica com eles.
 	 */
 	minutos: number,
 };

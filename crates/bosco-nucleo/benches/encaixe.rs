@@ -71,6 +71,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .tarefas
         .into_iter()
         .filter(|t| t.dia == mudado.inicio)
+        .map(Into::into)
         .collect();
     let (m, tarefas) = media(&com_feitas);
     println!(

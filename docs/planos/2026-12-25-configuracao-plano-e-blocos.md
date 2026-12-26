@@ -33,7 +33,7 @@ Numa cópia do núcleo, em 2026-12-25: 10.800 histórias sorteadas, com mudança
 - **D6. Mudar só nomes** troca o nome em todas as rotinas, sem criar uma de hoje ou de amanhã e sem mexer em presas. Se ainda não há nenhuma, grava a do começo com o nome novo. No Histórico, dá para desfazer sempre que ninguém mudou os blocos depois.
 - **D7. Com o plano ainda não começado,** a lista fica só com a rotina nova. Sem isso, adiantar o início depois traria de volta os blocos de antes.
 - **D8. A tarefa Atrasada cujo bloco de destino sai** continua no Hoje, no próximo bloco que não acabou. Achado da prova: a proteção de `semana::manter_no_bloco` a esquecia.
-- **D9. Importar um plano** grava `DefinirRotinas` vazia antes do `DefinirPlano`. O Desfazer devolve as duas coisas.
+- **D9. Importar um plano** grava `DefinirRotinas` com as rotinas do arquivo (nenhuma, no formato de hoje) antes do `DefinirPlano`. O Desfazer devolve as duas coisas.
 - **D10. Testes visuais.** Automático, abaixo de 2%: só "Configuração — filas e histórico" e as telas do assistente, que já existem e não podem piorar. Os dois cartões novos: conferência a olho contra "Configuração — perfil e plano" e "… blocos, grade, matérias", com captura no relatório.
 - **D11. Quem faz** (tabela no fim desta seção). Opus 5.6 onde um erro estraga o plano da pessoa, Sonnet 5.6 onde o padrão é conhecido. A revisão tenta primeiro o Antigravity, pela ponte; sem login ou sem cota, um revisor do Claude Code.
 

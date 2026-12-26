@@ -10,8 +10,11 @@ export const trocarMateria = (r: R, i: number, patch: Partial<MateriaDoRascunho>
 export const acrescentarAssuntos = (r: R, i: number, nomes: string[]): R => trocarMateria(r, i, { assuntos: [...(r.materias[i]?.assuntos ?? []), ...nomes] });
 export const limparAssuntos = (r: R, i: number): R => trocarMateria(r, i, { assuntos: [] });
 
-export const alternarDia = (r: R, dia: number): R => ({ ...r, dias_ativos: (r.dias_ativos.includes(dia) ? r.dias_ativos.filter((d) => d !== dia) : [...r.dias_ativos, dia]).sort((a, b) => a - b) });
+// os campos do dia servem também à Configuração: cada um traz o seu tipo, e o que o bloco tem a mais fica
+type ComBlocos = { blocos: Bloco[] };
 
-export const tirarBloco = (r: R, i: number): R => ({ ...r, blocos: r.blocos.filter((_, j) => j !== i) });
-export const mudarBloco = (r: R, i: number, patch: Partial<Bloco>): R => ({ ...r, blocos: trocar(r.blocos, i, (b) => ({ ...b, ...patch })) });
-export const acrescentarBloco = (r: R, b: Bloco): R => ({ ...r, blocos: [...r.blocos, b] });
+export const alternarDia = <V extends { dias_ativos: number[] }>(r: V, dia: number): V => ({ ...r, dias_ativos: (r.dias_ativos.includes(dia) ? r.dias_ativos.filter((d) => d !== dia) : [...r.dias_ativos, dia]).sort((a, b) => a - b) });
+
+export const tirarBloco = <V extends ComBlocos>(r: V, i: number): V => ({ ...r, blocos: r.blocos.filter((_, j) => j !== i) });
+export const mudarBloco = <V extends ComBlocos>(r: V, i: number, patch: Partial<Bloco>): V => ({ ...r, blocos: trocar(r.blocos, i, (b) => ({ ...b, ...patch })) });
+export const acrescentarBloco = <V extends ComBlocos>(r: V, b: V['blocos'][number]): V => ({ ...r, blocos: [...r.blocos, b] });
