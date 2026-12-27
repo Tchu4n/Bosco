@@ -17,4 +17,5 @@ export const alternarDia = <V extends { dias_ativos: number[] }>(r: V, dia: numb
 
 export const tirarBloco = <V extends ComBlocos>(r: V, i: number): V => ({ ...r, blocos: r.blocos.filter((_, j) => j !== i) });
 export const mudarBloco = <V extends ComBlocos>(r: V, i: number, patch: Partial<Bloco>): V => ({ ...r, blocos: trocar(r.blocos, i, (b) => ({ ...b, ...patch })) });
+export const dividirEm = <V extends ComBlocos>(r: V, i: number, partes: V['blocos']): V => ({ ...r, blocos: r.blocos.flatMap((b, j) => (j === i ? partes : [b])) });
 export const acrescentarBloco = <V extends ComBlocos>(r: V, b: V['blocos'][number]): V => ({ ...r, blocos: [...r.blocos, b] });

@@ -14,7 +14,7 @@ import c from './Modais.module.css';
 const janelaDaFila = {
   overlayProps: { color: 'var(--sobreposicao)', backgroundOpacity: 1 },
   scrollAreaComponent: ScrollArea.Autosize,
-  classNames: { title: c.ontemTituloCaixa, content: c.ontemJanela, header: `${c.ontemTopo} ${c.topoFixo}`, body: c.ontemCorpoJanela, close: c.ontemFechar },
+  classNames: { title: c.ontemTituloCaixa, content: c.ontemJanela, header: c.ontemTopo, body: c.ontemCorpoJanela, close: c.ontemFechar },
 };
 
 /** Gravando, a janela não fecha: a recusa ainda pode chegar, e o que foi digitado fica. */

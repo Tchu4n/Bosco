@@ -200,6 +200,13 @@ test('com o Ficou de ontem aberto o toast do arrasto espera; depois da resposta,
   expect(await chamadas(page)).not.toContain('prender_no_bloco');
 });
 
+test('rolando o Ficou de ontem, as tarefas não aparecem por trás do título', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?ficou');
+  const topo = page.getByRole('dialog').locator('header');
+  await expect(topo).toHaveCSS('position', 'sticky');
+  await expect(topo).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});
+
 test('a falha do Ficou de ontem fica na tela, e o dia aparece mesmo assim', async ({ page }) => {
   await page.goto('/exemplo-hoje.html?ficoufalha');
   await expect(caixa(page, 'Porcentagem')).toBeVisible();

@@ -333,3 +333,302 @@ test('passo 4: o "?" dos blocos mostra a ajuda e Esc fecha', async ({ page }) =>
   await page.keyboard.press('Escape');
   await expect(texto).toHaveCount(0);
 });
+
+test.describe('Dividir um bloco (passo 4)', () => {
+  const campo = (page: Page, rotulo: 'Nome' | 'Início' | 'Fim', n: number) => page.getByRole('textbox', { name: `${rotulo} do bloco ${n}` });
+  const botao = (page: Page, n: number) => page.getByRole('button', { name: `Dividir bloco ${n}` });
+  async function dividir(page: Page, n: number, partes: 2 | 3) {
+    await botao(page, n).click();
+    await page.getByRole('menuitem', { name: `Em ${partes} blocos` }).click();
+  }
+  const blocos = async (page: Page) => {
+    const linhas = page.getByRole('group', { name: /^Bloco \d+$/ });
+    const saida: string[] = [];
+    for (let n = 1; n <= (await linhas.count()); n++) saida.push(`${await campo(page, 'Nome', n).inputValue()} ${await campo(page, 'Início', n).inputValue()}–${await campo(page, 'Fim', n).inputValue()}`);
+    return saida;
+  };
+  const TRES = ['Manhã 06:00–10:50', 'Tarde 14:00–18:00', 'Noite 19:00–21:00'];
+  const CINCO = ['Manhã 06:00–10:50', 'Tarde 1 14:00–15:20', 'Tarde 2 15:20–16:40', 'Tarde 3 16:40–18:00', 'Noite 19:00–21:00'];
+  const selo = (page: Page, n: number) => page.getByRole('group', { name: `Bloco ${n}` }).locator('.mantine-ThemeIcon-root');
+  const escolha = (page: Page) => page.getByRole('group', { name: 'Quando um período tem mais de um bloco' });
+
+  test('a Tarde em 3 vira cinco blocos, com a Noite no lugar e o foco na primeira parte', async ({ page }) => {
+    await abrir(page, 'passo=4');
+    await dividir(page, 2, 3);
+    await expect(campo(page, 'Nome', 5)).toHaveValue('Noite');
+    expect(await blocos(page)).toEqual(CINCO);
+    await expect(campo(page, 'Nome', 2)).toBeFocused();
+    expect((await chamadas(page, 'dividir_bloco')).map((c) => c.args)).toEqual([{ bloco: { nome: 'Tarde', inicio: '14:00:00', fim: '18:00:00' }, partes: 3 }]);
+    await expect.poll(async () => (await chamadas(page, 'salvar_rascunho')).at(-1)?.args.r?.blocos.length).toBe(5);
+  });
+
+  test('o selo segue a hora de início, e não a posição', async ({ page }) => {
+    await abrir(page, 'passo=4');
+    await dividir(page, 2, 3);
+    for (const [n, periodo] of ['manha', 'tarde', 'tarde', 'tarde', 'noite'].entries()) await expect(selo(page, n + 1)).toHaveAttribute('style', new RegExp(`--selo-${periodo}`));
+    await campo(page, 'Início', 2).fill('0700');
+    await expect(selo(page, 2)).toHaveAttribute('style', /--selo-manha/);
+  });
+
+  test('tudo pelo teclado: dividir e escolher o jeito', async ({ page }) => {
+    await abrir(page, 'passo=4');
+    await botao(page, 2).focus();
+    await page.keyboard.press('Enter');
+    const em2 = page.getByRole('menuitem', { name: 'Em 2 blocos' });
+    await expect(em2).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await expect(em2).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitem', { name: 'Em 3 blocos' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(campo(page, 'Nome', 2)).toBeFocused();
+    await expect(campo(page, 'Nome', 2)).toHaveValue('Tarde 1');
+    const uma = escolha(page).getByRole('button', { name: 'Uma matéria só' });
+    await uma.focus();
+    await page.keyboard.press('Space');
+    await expect(uma).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('a escolha só aparece depois da divisão e muda a prévia', async ({ page }) => {
+    await abrir(page, 'passo=4');
+    await expect(botao(page, 2)).toBeVisible();
+    await expect(escolha(page)).toHaveCount(0);
+    await dividir(page, 2, 3);
+    const variado = escolha(page).getByRole('button', { name: 'Matérias diferentes' });
+    await expect(variado).toHaveAttribute('aria-pressed', 'true');
+    // as três partes da tarde na terça, na prévia (cada dia é uma coluna: a letra e um traço por bloco)
+    const tarde = () => page.getByRole('img', { name: /^Sua semana/ }).locator(':scope > div').nth(1).locator('span').evaluateAll((s) => s.slice(2, 5).map((x) => (x as HTMLElement).style.background));
+    await expect.poll(async () => new Set(await tarde()).size).toBe(3);
+    await escolha(page).getByRole('button', { name: 'Uma matéria só' }).click();
+    await expect(variado).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(async () => new Set(await tarde()).size).toBe(1);
+    await expect.poll(async () => (await chamadas(page, 'salvar_rascunho')).at(-1)?.args.r).toMatchObject({ uso_do_periodo: 'UmaMateria' });
+    // enquanto a prévia nova não chega, a escolha não pisca
+    await page.evaluate(() => {
+      const w = window as unknown as { __sumiu: number };
+      w.__sumiu = 0;
+      new MutationObserver(() => !document.getElementById('rotulo-uso') && w.__sumiu++).observe(document.body, { childList: true, subtree: true });
+    });
+    await campo(page, 'Nome', 2).pressSequentially(' ab', { delay: 200 });
+    expect(await page.evaluate(() => (window as unknown as { __sumiu: number }).__sumiu)).toBe(0);
+    // com um bloco só em cada período ela some
+    await page.getByRole('button', { name: 'Tirar bloco 3' }).click();
+    await page.getByRole('button', { name: 'Tirar bloco 3' }).click();
+    await expect(escolha(page)).toHaveCount(0);
+  });
+
+  test('a escolha não aparece com duas manhãs nem no plano do zero', async ({ page }) => {
+    await abrir(page, 'passo=4');
+    await dividir(page, 1, 2);
+    await expect(campo(page, 'Nome', 4)).toHaveValue('Noite');
+    await page.waitForTimeout(500); // mais que o atraso da prévia
+    await expect(escolha(page)).toHaveCount(0);
+    await abrir(page, 'modelo=DoZero&passo=4');
+    await dividir(page, 2, 2);
+    await expect(campo(page, 'Nome', 4)).toHaveValue('Noite');
+    await page.waitForTimeout(500);
+    await expect(escolha(page)).toHaveCount(0);
+  });
+
+  test('com duas noites a escolha aparece', async ({ page }) => {
+    await abrir(page, 'passo=4');
+    await dividir(page, 3, 2);
+    await expect(campo(page, 'Nome', 4)).toHaveValue('Noite 2');
+    await expect(escolha(page)).toBeVisible();
+    // embaixo dos dias: aparecer ou sumir não os tira de baixo do mouse
+    const topo = (nome: string) => page.getByRole('group', { name: nome }).evaluate((e) => e.getBoundingClientRect().top);
+    expect(await topo('Dias de estudo')).toBeLessThan(await topo('Quando um período tem mais de um bloco'));
+  });
+
+  test('sem manhã e com duas tardes a grade não muda, e a escolha não aparece', async ({ page }) => {
+    await abrir(page, 'passo=4');
+    await page.getByRole('button', { name: 'Tirar bloco 1' }).click();
+    await dividir(page, 1, 2);
+    await expect(campo(page, 'Nome', 2)).toHaveValue('Tarde 2');
+    await page.waitForTimeout(500);
+    await expect(escolha(page)).toHaveCount(0);
+  });
+
+  test('se o comando falhar, os blocos ficam e a tela avisa', async ({ page }) => {
+    await abrir(page, 'passo=4&falha-comando');
+    await dividir(page, 2, 3);
+    await expect(page.getByRole('alert')).toContainText('Não deu para dividir o bloco. Confira o início e o fim.');
+    expect(await blocos(page)).toEqual(TRES);
+    // a falha não trava o botão
+    await dividir(page, 2, 3);
+    await expect.poll(async () => (await chamadas(page, 'dividir_bloco')).length).toBe(2);
+  });
+
+  test('com a hora pela metade nada é dividido nem apagado', async ({ page }) => {
+    await abrir(page, 'passo=4');
+    await campo(page, 'Início', 2).fill('1');
+    await dividir(page, 2, 2);
+    await expect(page.getByRole('alert')).toContainText('Não deu para dividir o bloco.');
+    await expect(campo(page, 'Início', 2)).toHaveValue('1');
+    await expect(campo(page, 'Nome', 2)).toHaveValue('Tarde');
+    expect(await chamadas(page, 'dividir_bloco')).toEqual([]);
+  });
+
+  test('o Fim pela metade também recusa, e o aviso some quando a divisão dá certo', async ({ page }) => {
+    await abrir(page, 'passo=4');
+    await campo(page, 'Fim', 2).fill('1');
+    await dividir(page, 2, 2);
+    await expect(page.getByRole('alert')).toContainText('Não deu para dividir o bloco.');
+    expect(await chamadas(page, 'dividir_bloco')).toEqual([]);
+    await campo(page, 'Fim', 2).fill('1800');
+    await dividir(page, 2, 2);
+    await expect(campo(page, 'Nome', 3)).toHaveValue('Tarde 2');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
+  const soltar = async (page: Page) => {
+    await page.evaluate(() => (window as unknown as { __soltar: () => void }).__soltar());
+    await page.waitForTimeout(100); // nada deve mudar: não há o que esperar na tela
+  };
+
+  for (const [rotulo, escrito, naTela] of [
+    ['Nome', 'Cursinho', 'Cursinho'],
+    ['Início', '1500', '15:00'],
+    ['Fim', '1700', '17:00'],
+    ['Início', '1', '1'],
+  ] as const) {
+    test(`resposta atrasada não passa por cima de ${rotulo} "${escrito}"`, async ({ page }) => {
+      await abrir(page, 'passo=4&segura-divisao');
+      await dividir(page, 2, 2);
+      await campo(page, rotulo, 2).fill(escrito);
+      await soltar(page);
+      await expect(campo(page, rotulo, 2)).toHaveValue(naTela);
+      await expect(campo(page, 'Nome', 3)).toHaveValue('Noite');
+      await expect(page.getByRole('group', { name: /^Bloco \d+$/ })).toHaveCount(3);
+      await expect(page.getByRole('alert')).toHaveCount(0);
+    });
+  }
+
+  for (const falha of ['', '&falha-comando']) {
+    test(`resposta que chega depois de sair do passo é ignorada${falha && ', falha também'}`, async ({ page }) => {
+      await abrir(page, `passo=4&segura-divisao${falha}`);
+      await dividir(page, 2, 2);
+      await continuar(page).click();
+      await expect(page.getByText('5 de 5', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Voltar' }).click();
+      await page.getByRole('button', { name: 'Tirar bloco 1' }).click();
+      await soltar(page);
+      expect(await blocos(page)).toEqual(TRES.slice(1));
+      await expect(page.getByRole('alert')).toHaveCount(0);
+    });
+  }
+
+  test('enquanto o núcleo não responde, outro clique não divide; tirar um bloco não troca o alvo', async ({ page }) => {
+    await abrir(page, 'passo=4&segura-divisao');
+    await dividir(page, 2, 2);
+    await dividir(page, 3, 2);
+    await page.getByRole('button', { name: 'Tirar bloco 1' }).click();
+    expect(await chamadas(page, 'dividir_bloco')).toHaveLength(1);
+    await page.evaluate(() => (window as unknown as { __soltar: () => void }).__soltar());
+    await expect(campo(page, 'Nome', 3)).toHaveValue('Noite');
+    await expect(campo(page, 'Nome', 1)).toBeFocused();
+    expect(await blocos(page)).toEqual(['Tarde 1 14:00–16:00', 'Tarde 2 16:00–18:00', 'Noite 19:00–21:00']);
+  });
+
+  test('a linha não estoura a coluna no tamanho mínimo da janela', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await abrir(page, 'passo=4');
+    await dividir(page, 2, 3);
+    await expect(campo(page, 'Nome', 5)).toBeVisible();
+    for (const n of [1, 5]) {
+      const lixeira = await page.getByRole('button', { name: `Tirar bloco ${n}` }).boundingBox();
+      const corta = await botao(page, n).boundingBox();
+      if (!lixeira || !corta) throw new Error(`os botões do bloco ${n} não estão na tela`);
+      expect(corta.x + corta.width).toBeLessThan(lixeira.x);
+      expect(lixeira.x + lixeira.width).toBeLessThanOrEqual(860 - 64);
+      expect([corta.width, corta.height]).toEqual([lixeira.width, lixeira.height]);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+  });
+});
+
+test.describe('Aviso de que não cabe', () => {
+  const previa = (page: Page) => page.getByRole('complementary', { name: 'Prévia do seu plano' });
+  const aviso = (page: Page) => previa(page).getByRole('status');
+  const PASSAM = 'Física e Química passam de 31 de agosto, véspera da reta final.';
+  const NAO = 'Humanas não termina: faltam blocos na grade.';
+  const carregada = (page: Page) => expect(page.getByText('6 matérias', { exact: true })).toBeVisible();
+
+  test('a prévia avisa nos passos 4 e 5, e não antes', async ({ page }) => {
+    await abrir(page, 'passo=3&fim=misto');
+    await carregada(page);
+    await expect(page.getByText(PASSAM)).toHaveCount(0);
+    await continuar(page).click();
+    await expect(aviso(page)).toContainText(PASSAM);
+    await expect(aviso(page)).toContainText(NAO);
+    await expect(aviso(page)).toContainText('Se ainda faltar, depois do Começar troque um bloco em Configuração > Grade semanal.');
+    // "plano que não cabe: aviso em vermelho" (docs/sistema/INDEX.md), na borda e no ícone
+    const vermelho = 'rgb(201, 42, 42)';
+    await expect(aviso(page).locator(':scope > div')).toHaveCSS('box-shadow', new RegExp(vermelho.replace(/[()]/g, '\\$&')));
+    await expect(aviso(page).locator('svg')).toHaveCSS('color', vermelho);
+    await continuar(page).click();
+    await expect(page.getByText('5 de 5', { exact: true })).toBeVisible();
+    await expect(aviso(page)).toContainText(PASSAM);
+    for (const passo of [1, 2]) {
+      await abrir(page, `passo=${passo}&fim=misto`);
+      await expect(previa(page).getByText('Saudação')).toBeVisible();
+      await expect(page.getByText(PASSAM)).toHaveCount(0);
+    }
+  });
+
+  test('o Resumo avisa uma vez, o Ajustar leva ao passo 4 e o Começar fica ativo', async ({ page }) => {
+    await abrir(page, 'passo=6&fim=misto');
+    await carregada(page);
+    await expect(page.getByText(PASSAM)).toHaveCount(1);
+    await expect(page.getByText(NAO)).toHaveCount(1);
+    await expect(previa(page).getByText(PASSAM)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Começar' })).toBeEnabled();
+    await page.getByRole('button', { name: `Ajustar: ${PASSAM}` }).click();
+    await expect(page.getByText('4 de 5', { exact: true })).toBeVisible();
+  });
+
+  test('com erro no rascunho, o Resumo mostra o erro e nenhum aviso', async ({ page }) => {
+    await abrir(page, 'passo=6&fim=passa');
+    await expect(page.getByRole('region', { name: 'Não cabe' })).toBeVisible();
+    await abrir(page, `passo=6&fim=passa&nome=${'x'.repeat(41)}`);
+    await carregada(page);
+    await expect(page.getByRole('region', { name: 'Falta acertar' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Não cabe' })).toHaveCount(0);
+  });
+
+  test('com tudo cabendo não há aviso', async ({ page }) => {
+    for (const passo of [4, 6]) {
+      await abrir(page, `passo=${passo}`);
+      await carregada(page);
+      await expect(page.getByText(/faltam blocos|véspera da reta final\.|a data limite\./)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Ajustar: / })).toHaveCount(0);
+    }
+  });
+
+  test('o aviso some quando a prévia seguinte vem sem ele', async ({ page }) => {
+    await abrir(page, 'passo=4&fim=passam');
+    await expect(aviso(page)).toContainText(PASSAM);
+    await page.evaluate(() => ((window as unknown as { __cabe: boolean }).__cabe = true));
+    await page.getByRole('button', { name: 'Tirar bloco 3' }).click();
+    await expect(aviso(page)).toBeEmpty();
+  });
+
+  test('sem reta final, a frase fala da data limite', async ({ page }) => {
+    await abrir(page, 'passo=4&fim=limite');
+    await expect(aviso(page)).toContainText('Física passa de 7 de novembro, a data limite.');
+  });
+
+  for (const [largura, altura] of [[1366, 768], [1280, 720]]) {
+    test(`nomes de 24 letras cabem na prévia e no Resumo em ${largura} × ${altura}`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: altura });
+      for (const passo of [4, 6]) {
+        await abrir(page, `passo=${passo}&fim=longo`);
+        const caixa = passo === 4 ? aviso(page) : page.getByRole('region', { name: 'Não cabe' });
+        await expect(caixa).toContainText('W'.repeat(24)); // sem espaço e larga: só cabe se quebrar no meio
+        // nenhum filho passa da borda da caixa, e a página não rola para o lado
+        expect(await caixa.evaluate((x) => [x, ...x.querySelectorAll('*')].filter((y) => y.getBoundingClientRect().right > x.getBoundingClientRect().right + 0.5 || y.scrollWidth > y.clientWidth + 1 && y.clientWidth > 0).length)).toBe(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(largura);
+      }
+    });
+  }
+});

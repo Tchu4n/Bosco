@@ -394,6 +394,8 @@ test('clicar no campo preenchido e digitar troca a busca, sem entrar no meio do 
   await escolherPeloTeclado(page, 'Tarde', 'porcen');
   // o campo já está com o foco, como na janela que acabou de abrir: o clique só moveria o cursor
   await seletor(page, 'Tarde').click({ position: { x: 60, y: 12 } });
+  // a seleção vem logo depois do clique (EstudarNoDia.tsx): digitar antes dela é mais rápido que uma pessoa
+  await expect.poll(() => seletor(page, 'Tarde').evaluate((e: HTMLInputElement) => e.selectionStart === 0 && e.selectionEnd === e.value.length)).toBe(true);
   await page.keyboard.type('calorim');
   await expect(seletor(page, 'Tarde')).toHaveValue('calorim');
   await page.getByRole('option').first().click();

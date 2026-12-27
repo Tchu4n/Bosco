@@ -5,7 +5,8 @@ import { Text } from '@mantine/core';
 import type { Previa_Serialize, Rascunho_Serialize } from '../../bindings';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import c from './Assistente.module.css';
-import { mensagemDoErro, passoDoErro } from './textos';
+import { AvisoDoFim } from './Previa';
+import { frasesDoFim, mensagemDoErro, passoDoErro } from './textos';
 import { resumoDaSemana, resumoDasFases, resumoDosBlocos } from './itens-do-resumo';
 
 type Props = { r: Rascunho_Serialize; previa?: Previa_Serialize; /** Os erros da conferência de todos os passos. */ erros: string[]; aoAjustar: (passo: number) => void };
@@ -19,6 +20,7 @@ export function Resumo({ r, previa, erros, aoAjustar }: Props) {
     { titulo: 'Fases', texto: previa ? resumoDasFases(previa) : '', Icone: FlagBannerIcon, passo: 2 },
     { titulo: 'Blocos', texto: resumoDosBlocos(r), Icone: SunIcon, passo: 4 },
   ];
+  const naoCabe = frasesDoFim(previa?.fim, r);
   return (
     <div className={c.lista}>
       {[...new Set(erros)].map((codigo) => {
@@ -34,6 +36,15 @@ export function Resumo({ r, previa, erros, aoAjustar }: Props) {
           </section>
         );
       })}
+      {naoCabe.length > 0 && (
+        <section aria-label="Não cabe">
+          <AvisoDoFim frases={naoCabe}>
+            <BotaoAdesivo type="button" tamanhoSelo={22} Icone={PencilSimpleIcon} aria-label={`Ajustar: ${naoCabe[0]}`} onClick={() => aoAjustar(4)}>
+              Ajustar
+            </BotaoAdesivo>
+          </AvisoDoFim>
+        </section>
+      )}
       {itens.map(({ titulo, texto, Icone, passo }) => (
         <section key={titulo} className={c.itemDoResumo} aria-label={titulo}>
           <Icone size={24} />

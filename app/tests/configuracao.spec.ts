@@ -2117,6 +2117,12 @@ const pedidosDeEfeito = async (page: Page) => (await chamadas(page, 'efeito_nos_
 const NAO_SALVO = 'Mudanças não salvas';
 const MUDARAM = 'Os blocos mudaram. Confira de novo.';
 
+test('em "Blocos e dias" não há Dividir', async ({ page }) => {
+  await abrirBlocos(page);
+  await expect(blocosEDias(page).getByRole('button', { name: 'Tirar bloco 1' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Dividir bloco/ })).toHaveCount(0);
+});
+
 test('"Blocos e dias" abre o grupo da Grade, com o cartão em cima dela', async ({ page }) => {
   await abrirBlocos(page);
   await expect(secoes(page).getByRole('button', { name: 'Blocos e dias' })).toHaveAttribute('aria-current', 'true');

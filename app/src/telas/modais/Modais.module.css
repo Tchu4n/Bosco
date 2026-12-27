@@ -55,11 +55,7 @@
   background: var(--fundo-app);
 }
 
-/* Em 1280 × 720 a janela rola: o título e o rodapé ficam, com fundo, por cima do que passa. */
-.ontemTopo.topoFixo {
-  background: var(--fundo-superficie);
-}
-
+/* Em 1280 × 720 a janela rola: o rodapé fica, como o título, com fundo, por cima do que passa. */
 .rodape.rodapeFixo {
   position: sticky;
   bottom: 0;
@@ -348,7 +344,7 @@
 
 .ontemTopo {
   padding: 26px 24px 17px;
-  background: transparent;
+  background: var(--fundo-superficie); /* o título é fixo: o que rola passa por trás */
 }
 
 .ontemCorpoJanela {

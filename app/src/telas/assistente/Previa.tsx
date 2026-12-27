@@ -1,4 +1,4 @@
-import { BookOpenIcon, ExamIcon, SparkleIcon } from '@phosphor-icons/react';
+import { BookOpenIcon, ExamIcon, SparkleIcon, WarningIcon } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
 import type { Fase_Serialize, Previa_Serialize, Rascunho_Serialize } from '../../bindings';
@@ -7,6 +7,7 @@ import { PilulaMateria } from '../../componentes/PilulaMateria';
 import c from './Previa.module.css';
 import { diasEntre, mesDoRotulo, rotuloCurto, tituloDoDia } from './formato-data';
 import { horas, idDaMateria, lista, rotuloDias } from './itens-do-resumo';
+import { frasesDoFim } from './textos';
 
 const INICIAIS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 
@@ -99,11 +100,27 @@ function Semana({ previa, r }: { previa: Previa_Serialize; r: Rascunho_Serialize
   );
 }
 
+/** A caixa vermelha do "não cabe" (avisa, não bloqueia), na prévia e no Resumo; `children` é o botão do Resumo. */
+export function AvisoDoFim({ frases, children }: { frases: string[]; children?: ReactNode }) {
+  return (
+    <div className={c.naoCabe}>
+      <WarningIcon size={18} weight="bold" className={c.iconeDoAviso} aria-hidden />
+      <div className={c.frasesDoAviso}>
+        {frases.map((f) => (
+          <p key={f}>{f}</p>
+        ))}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 type Props = { previa?: Previa_Serialize; r: Rascunho_Serialize; /** O passo atual (1 a 5; 6 = Resumo, sem destaque). */ passo: number; hora: number };
 
 /** A prévia do plano (coluna da direita): cresce a cada passo e destaca o trecho do passo atual.
  *  Nada nela é clicável. Tudo vem da resposta de `previa`; aqui só se desenha. */
 export function Previa({ previa, r, passo, hora }: Props) {
+  const naoCabe = frasesDoFim(previa?.fim, r);
   return (
     <aside className={c.previa} aria-label="Prévia do seu plano">
       <div className={c.cabeca}>
@@ -134,6 +151,10 @@ export function Previa({ previa, r, passo, hora }: Props) {
               <Semana previa={previa} r={r} />
             </Secao>
           )}
+          {/* a região fica montada mesmo vazia, para o leitor de tela anunciar o que entrar nela */}
+          <div role="status" className={c.status}>
+            {(passo === 4 || passo === 5) && naoCabe.length > 0 && <AvisoDoFim frases={naoCabe} />}
+          </div>
           {passo >= 5 && previa.assuntos_por_materia.length > 0 && (
             <Secao titulo="Assuntos" destaque={passo === 5}>
               <div className={c.assuntos}>

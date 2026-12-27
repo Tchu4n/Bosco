@@ -24,12 +24,22 @@ export const commands = {
 	rascunho: (options?: InvokeOptions) => __TAURI_INVOKE<Rascunho_Serialize | null>("rascunho", undefined, options),
 	/** O rascunho de quem acabou de escolher o `modelo`, com os padrões; não grava. */
 	novoRascunho: (modelo: Modelo, hoje: string, options?: InvokeOptions) => __TAURI_INVOKE<Rascunho_Serialize>("novo_rascunho", { modelo, hoje }, options),
-	/** O retrato do plano que o rascunho `r` daria; não grava. */
-	previa: (r: Rascunho_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Previa_Serialize>("previa", { r }, options),
+	/**
+	 * O retrato do plano que o rascunho `r` daria, visto em `agora`; não grava. É `async` para a conta
+	 * não segurar a janela enquanto a pessoa digita.
+	 */
+	previa: (r: Rascunho_Deserialize, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<Previa_Serialize>("previa", { r, agora }, options),
 	/** O ícone e a cor sugeridos para a matéria que entra na `posicao` da lista (a partir de 0). */
 	sugestaoDeMateria: (posicao: number, options?: InvokeOptions) => __TAURI_INVOKE<SugestaoDeMateria>("sugestao_de_materia", { posicao }, options),
 	/** O bloco que "+ Bloco" acrescenta depois dos `blocos` de agora. */
 	blocoNovo: (blocos: Bloco[], options?: InvokeOptions) => __TAURI_INVOKE<Bloco>("bloco_novo", { blocos }, options),
+	/**
+	 * O `bloco` dividido em `partes` iguais, para o botão Dividir do assistente.
+	 * 
+	 * # Errors
+	 * O código `bloco_invalido`: menos de duas partes ou menos de um minuto em cada uma.
+	 */
+	dividirBloco: (bloco: Bloco, partes: number, options?: InvokeOptions) => __TAURI_INVOKE<Bloco[]>("dividir_bloco", { bloco, partes }, options),
 	/** O dia em que a reta final começa se for `semanas` semanas antes da data `limite`. */
 	dataDaRetaFinal: (limite: string, semanas: number, options?: InvokeOptions) => __TAURI_INVOKE<string>("data_da_reta_final", { limite, semanas }, options),
 	/**
@@ -1984,6 +1994,16 @@ export type Previa_Deserialize = {
 	plano_longo: boolean,
 	/**  Semanas da reta final que vale até a data limite, se for um número exato. */
 	semanas_da_reta_final?: number | null,
+	/**
+	 *  Se os assuntos cabem, como a Configuração dirá logo depois do Começar; `None` enquanto o
+	 *  rascunho tem erro.
+	 */
+	fim?: FimDoPlano_Deserialize | null,
+	/**
+	 *  Se "Matérias diferentes" e "Uma matéria só" dão grades diferentes: só então há o que
+	 *  escolher.
+	 */
+	escolhe_uso: boolean,
 };
 
 /**
@@ -2010,6 +2030,16 @@ export type Previa_Serialize = {
 	plano_longo: boolean,
 	/**  Semanas da reta final que vale até a data limite, se for um número exato. */
 	semanas_da_reta_final: number | null,
+	/**
+	 *  Se os assuntos cabem, como a Configuração dirá logo depois do Começar; `None` enquanto o
+	 *  rascunho tem erro.
+	 */
+	fim: FimDoPlano_Serialize | null,
+	/**
+	 *  Se "Matérias diferentes" e "Uma matéria só" dão grades diferentes: só então há o que
+	 *  escolher.
+	 */
+	escolhe_uso: boolean,
 };
 
 /**  A tarefa aberta que sai do bloco em que o Hoje a mostrava. */
@@ -2062,6 +2092,8 @@ export type Rascunho_Deserialize = {
 	blocos: Bloco[],
 	dias_ativos: number[],
 	tempo_livre_minutos_semana: number,
+	/**  Só vale no modelo ENEM; ausente nos rascunhos gravados antes do plano 10. */
+	uso_do_periodo?: UsoDoPeriodo,
 };
 
 /**
@@ -2085,6 +2117,8 @@ export type Rascunho_Serialize = {
 	blocos: Bloco[],
 	dias_ativos: number[],
 	tempo_livre_minutos_semana: number,
+	/**  Só vale no modelo ENEM; ausente nos rascunhos gravados antes do plano 10. */
+	uso_do_periodo: UsoDoPeriodo,
 };
 
 /**  Para onde vai a reta final. */
@@ -2333,6 +2367,13 @@ export type TrocaQueContinua_Serialize = {
 	/**  O primeiro dia em que ela aparece no lugar da grade nova. */
 	desde: string,
 };
+
+/**  O que a grade do ENEM faz quando um período (manhã, tarde ou noite) tem mais de um bloco. */
+export type UsoDoPeriodo = 
+/**  Matérias diferentes no mesmo período. */
+"Variado" | 
+/**  Uma matéria só em cada período. */
+"UmaMateria";
 
 /**  O que as escolhas gastam do tempo livre da semana. */
 export type UsoDoTempoLivre = {

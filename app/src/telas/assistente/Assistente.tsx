@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { commands, type Conferencia_Serialize, type Previa_Serialize, type Rascunho_Serialize } from '../../bindings';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { BotoesDaJanela } from '../../componentes/BotoesDaJanela';
+import { agoraLocal } from '../hoje-do-banco';
 import c from './Assistente.module.css';
 import { Assuntos } from './Assuntos';
 import { Datas } from './Datas';
@@ -106,7 +107,7 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
     const atraso = primeiraPrevia.current ? 0 : 150;
     primeiraPrevia.current = false;
     const espera = setTimeout(() => {
-      commands.previa(r).then(
+      commands.previa(r, agoraLocal()).then(
         (p) => {
           if (!atual) return;
           setPrevia(p);

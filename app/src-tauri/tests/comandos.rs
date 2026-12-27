@@ -248,9 +248,14 @@ fn fluxo_do_assistente() -> R {
     assert_eq!(r["inicio"], "2026-12-21");
     assert_eq!(r["passo"], 1);
     // a prévia aceita o rascunho de volta e traz a semana com o dia como número
-    let previa = invocar(&janela, "previa", json!({ "r": r }))?;
+    let previa = invocar(
+        &janela,
+        "previa",
+        json!({ "r": r, "agora": "2026-12-18T09:00:00" }),
+    )?;
     assert!(previa["semana"][0]["dia_semana"].is_number());
     assert_eq!(previa["materias"].as_array().map(Vec::len), Some(6));
+    assert_eq!(previa["fim"]["nao_terminam"], json!([]));
 
     let c = invocar(&janela, "salvar_rascunho", json!({ "r": r }))?;
     assert_eq!(c["erros"], json!([]));
@@ -420,6 +425,28 @@ fn comandos_de_padroes_do_assistente() -> R {
     assert_eq!(
         b,
         json!({ "nome": "Bloco 2", "inicio": "10:50:00", "fim": "11:50:00" })
+    );
+    let tarde = json!({ "nome": "Tarde", "inicio": "14:00:00", "fim": "18:00:00" });
+    let partes = invocar(
+        &janela,
+        "dividir_bloco",
+        json!({ "bloco": tarde, "partes": 2 }),
+    )?;
+    assert_eq!(
+        partes,
+        json!([
+            { "nome": "Tarde 1", "inicio": "14:00:00", "fim": "16:00:00" },
+            { "nome": "Tarde 2", "inicio": "16:00:00", "fim": "18:00:00" },
+        ])
+    );
+    // o `invocar` devolve a recusa do comando como erro
+    assert!(
+        invocar(
+            &janela,
+            "dividir_bloco",
+            json!({ "bloco": tarde, "partes": 1 })
+        )
+        .is_err()
     );
     let d = invocar(
         &janela,

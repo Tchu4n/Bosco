@@ -20,6 +20,7 @@ const base: Rascunho_Serialize = {
   ],
   dias_ativos: [1, 2, 3],
   tempo_livre_minutos_semana: 0,
+  uso_do_periodo: 'Variado',
 };
 
 describe('edição do rascunho', () => {

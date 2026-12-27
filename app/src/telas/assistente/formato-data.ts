@@ -61,6 +61,12 @@ export function tituloDoDia(iso: string): string {
   return `${SEMANA[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]}, ${d} de ${MESES_POR_EXTENSO[m - 1]}`;
 }
 
+/** "4 de setembro" (o dia 1 é "1º"); com `comAno`, "4 de setembro de 2027". */
+export function diaPorExtenso(iso: string, comAno: boolean): string {
+  const [a, m, d] = partes(iso);
+  return `${d === 1 ? '1º' : d} de ${MESES_POR_EXTENSO[m - 1]}${comAno ? ` de ${a}` : ''}`;
+}
+
 export const mesDoRotulo = (m: number) => MESES[m - 1];
 
 /** Dias corridos entre duas datas. */

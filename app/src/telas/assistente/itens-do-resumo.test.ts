@@ -9,6 +9,7 @@ const blocos = [
 ];
 const m = (nome: string) => ({ nome, icone: 'atom', cor: 'materia/fis', marcada: true, modelo: null, assuntos: [] });
 const previa: Previa_Serialize = {
+  escolhe_uso: false,
   saudacao: 'Bom dia',
   fases: [
     { nome: '1º semestre', inicio: '2027-01-04', fim: '2027-06-30', tipo: 'Conteudo', grade: null },
@@ -27,6 +28,7 @@ const previa: Previa_Serialize = {
   meses: 10,
   plano_longo: true,
   semanas_da_reta_final: 9,
+  fim: null,
 };
 
 describe('textos do Resumo', () => {

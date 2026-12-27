@@ -11,14 +11,18 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use bosco_nucleo::banco::{Banco, Erro};
-use bosco_nucleo::modelo::{Conteudo, Plano, TipoFase};
-use bosco_nucleo::modelos::{Modelo, RetaFinal};
+use bosco_nucleo::modelo::{Bloco, Conteudo, MateriaId, Plano, TipoFase};
+use bosco_nucleo::modelos::{Modelo, RetaFinal, UsoDoPeriodo};
 use bosco_nucleo::operacoes::{self, Autor};
 use bosco_nucleo::rascunho::{self, AvisoRascunho, MateriaDoRascunho, Rascunho};
+use bosco_nucleo::rotina::{self, FimDoPlano};
 use jiff::ToSpan;
-use jiff::civil::{Weekday, date as d, time};
+use jiff::civil::{DateTime, Weekday, date as d, time};
 
 type R = Result<(), Box<dyn Error>>;
+
+/// O dia em que os rascunhos dos testes são feitos, antes do início do plano.
+const AGORA: DateTime = d(2026, 12, 30).at(9, 0, 0, 0);
 
 /// Pasta própria por teste, apagada no `Drop`.
 struct Pasta(PathBuf);
@@ -228,10 +232,44 @@ fn arquivo_corrompido_vira_none() -> R {
     Ok(())
 }
 
+/// Um arquivo gravado antes do plano 10 não tem `uso_do_periodo`.
+#[test]
+fn rascunho_sem_uso_do_periodo_abre_com_materias_diferentes() -> R {
+    let pasta = Pasta::nova("sem-uso")?;
+    let mut json = serde_json::to_value(enem())?;
+    let campos = json.as_object_mut().ok_or("não é um objeto")?;
+    assert!(campos.remove("uso_do_periodo").is_some());
+    std::fs::write(pasta.0.join("rascunho.json"), serde_json::to_string(&json)?)?;
+    let lido = rascunho::ler(&pasta.0)?.ok_or("não abriu")?;
+    assert_eq!(lido.uso_do_periodo, UsoDoPeriodo::Variado);
+    assert_eq!(lido, enem());
+    Ok(())
+}
+
+#[test]
+fn previa_segue_o_uso_do_periodo() {
+    let mut r = enem();
+    r.blocos[1].fim = time(16, 0, 0, 0);
+    let mut tarde_2 = r.blocos[1].clone();
+    tarde_2.inicio = time(16, 0, 0, 0);
+    tarde_2.fim = time(18, 0, 0, 0);
+    r.blocos.insert(2, tarde_2);
+    // a tarde de terça: duas matérias, ou a mesma nos dois blocos
+    let tarde = |r: &Rascunho| {
+        let grade = grade_por_nome(r);
+        (grade[5].clone(), grade[6].clone())
+    };
+    let (a, b) = tarde(&r);
+    assert_ne!(a, b);
+    r.uso_do_periodo = UsoDoPeriodo::UmaMateria;
+    let (a, b) = tarde(&r);
+    assert_eq!(a, b);
+}
+
 #[test]
 fn previa_cresce_com_o_rascunho() {
     let mut r = enem();
-    let p = r.previa();
+    let p = r.previa(AGORA);
     assert_eq!(p.saudacao, "Bom dia");
     assert_eq!(
         p.fases.iter().map(|f| f.nome.as_str()).collect::<Vec<_>>(),
@@ -246,7 +284,7 @@ fn previa_cresce_com_o_rascunho() {
     r.perfil.nome = "Ana".into();
     r.materias[1].marcada = false;
     r.materias[0].assuntos = vec!["a".into(), "  ".into(), " b ".into()];
-    let p = r.previa();
+    let p = r.previa(AGORA);
     assert_eq!(p.saudacao, "Bom dia, Ana");
     assert_eq!(p.materias.len(), 5);
     assert_eq!(p.assuntos_por_materia[0].1, 2);
@@ -255,9 +293,161 @@ fn previa_cresce_com_o_rascunho() {
 
     // sem data limite, a prévia não tem fases, e a semana continua
     r.limite = None;
-    let p = r.previa();
+    let p = r.previa(AGORA);
     assert_eq!(p.fases.len(), 0);
     assert_eq!(p.semana.len(), 18);
+}
+
+/// O rascunho ENEM com `blocos` (hora e minuto de início e de fim) e os 642 assuntos de 2026 nas
+/// seis matérias do modelo: 5, 6 e 7 do fixture são Humanas, e 8, Linguagens.
+fn caso_de_2026(blocos: &[[(i8, i8); 2]]) -> Result<Rascunho, Box<dyn Error>> {
+    let mut r = enem();
+    r.blocos = blocos
+        .iter()
+        .enumerate()
+        .map(|(i, [inicio, fim])| Bloco {
+            nome: format!("Bloco {}", i + 1),
+            inicio: time(inicio.0, inicio.1, 0, 0),
+            fim: time(fim.0, fim.1, 0, 0),
+        })
+        .collect();
+    let filas = plano_importado()?.filas;
+    let do_fixture: [&[u32]; 6] = [&[1], &[2], &[3], &[4], &[8], &[5, 6, 7]];
+    for (m, ids) in r.materias.iter_mut().zip(do_fixture) {
+        m.assuntos = ids
+            .iter()
+            .filter_map(|id| filas.get(&MateriaId(*id)))
+            .flatten()
+            .map(|a| a.nome.clone())
+            .collect();
+    }
+    assert_eq!(
+        r.materias.iter().map(|m| m.assuntos.len()).sum::<usize>(),
+        642
+    );
+    Ok(r)
+}
+
+const SEIS_BLOCOS: [[(i8, i8); 2]; 6] = [
+    [(6, 0), (8, 25)],
+    [(8, 25), (10, 50)],
+    [(14, 0), (15, 20)],
+    [(15, 20), (16, 40)],
+    [(16, 40), (18, 0)],
+    [(19, 0), (21, 0)],
+];
+const TRES_BLOCOS: [[(i8, i8); 2]; 3] =
+    [[(6, 0), (10, 50)], [(14, 0), (18, 0)], [(19, 0), (21, 0)]];
+
+#[test]
+fn previa_do_caso_de_2026_cabe_em_seis_blocos() -> R {
+    let mut r = caso_de_2026(&SEIS_BLOCOS)?;
+    for (uso, termina) in [
+        (UsoDoPeriodo::Variado, d(2027, 8, 16)),
+        (UsoDoPeriodo::UmaMateria, d(2027, 8, 19)),
+    ] {
+        r.uso_do_periodo = uso;
+        let fim = r.previa(AGORA).fim.ok_or("sem fim")?;
+        assert_eq!(fim.passam, Vec::<String>::new(), "{uso:?}");
+        assert_eq!(fim.nao_terminam, Vec::<String>::new(), "{uso:?}");
+        assert_eq!(fim.termina, Some(termina), "{uso:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn previa_do_caso_de_2026_nao_cabe_em_tres_blocos() -> R {
+    let r = caso_de_2026(&TRES_BLOCOS)?;
+    let fim = r.previa(AGORA).fim.ok_or("sem fim")?;
+    assert_eq!(fim.passam, ["Física", "Química", "Biologia", "Humanas"]);
+    assert_eq!(fim.nao_terminam, Vec::<String>::new());
+    assert_eq!(fim.ultimo_dia, d(2027, 9, 4));
+    Ok(())
+}
+
+/// O tempo livre tira os últimos blocos da semana, e com eles o único de cada uma destas.
+#[test]
+fn previa_diz_quem_fica_sem_bloco_em_duas_manhas_curtas() -> R {
+    let r = caso_de_2026(&[[(6, 0), (7, 0)], [(7, 0), (8, 0)]])?;
+    let fim = r.previa(AGORA).fim.ok_or("sem fim")?;
+    assert_eq!(fim.nao_terminam, ["Biologia", "Humanas"]);
+    Ok(())
+}
+
+/// Manhã dividida, uma tarde e a sexta desmarcada: com as 4 h livres do modelo, Biologia está na
+/// grade mas não recebe assunto; sem elas, recebe.
+#[test]
+fn previa_diz_quem_o_tempo_livre_deixa_sem_bloco_com_um_dia_a_menos() -> R {
+    let mut r = caso_de_2026(&[[(6, 0), (8, 0)], [(8, 0), (10, 0)], [(14, 0), (18, 0)]])?;
+    r.dias_ativos.retain(|dia| dia.to_monday_one_offset() != 5);
+    let fim = r.previa(AGORA).fim.ok_or("sem fim")?;
+    assert_eq!(fim.nao_terminam, ["Biologia"]);
+
+    r.tempo_livre_minutos_semana = 0;
+    let fim = r.previa(AGORA).fim.ok_or("sem fim")?;
+    assert_eq!(fim.nao_terminam, Vec::<String>::new());
+    Ok(())
+}
+
+#[test]
+fn previa_diz_que_materia_acrescentada_nao_termina() -> R {
+    let mut r = enem();
+    let mut latim = materia("Latim".into(), true);
+    latim.assuntos = vec!["Declinações".into()];
+    r.materias.push(latim);
+    let fim = r.previa(AGORA).fim.ok_or("sem fim")?;
+    assert_eq!(fim.nao_terminam, ["Latim"]);
+    assert_eq!(fim.passam, Vec::<String>::new());
+    Ok(())
+}
+
+#[test]
+fn previa_sem_assuntos_nao_avisa_e_com_erro_nao_tem_fim() -> R {
+    let mut r = enem();
+    let fim = r.previa(AGORA).fim.ok_or("sem fim")?;
+    assert!(fim.passam.is_empty() && fim.nao_terminam.is_empty());
+    assert_eq!(fim.termina, None);
+
+    r.limite = Some(r.inicio);
+    assert_eq!(r.previa(AGORA).fim, None);
+    r.limite = None;
+    assert_eq!(r.previa(AGORA).fim, None);
+    let mut r = enem();
+    r.blocos.clear();
+    assert_eq!(r.previa(AGORA).fim, None);
+    Ok(())
+}
+
+/// O que a Configuração diz logo depois do Começar.
+fn fim_depois_de_comecar(
+    nome: &str,
+    r: &Rascunho,
+    agora: DateTime,
+) -> Result<FimDoPlano, Box<dyn Error>> {
+    let pasta = Pasta::nova(nome)?;
+    let mut banco = Banco::abrir(&pasta.banco())?;
+    banco.criar_plano(r)?;
+    Ok(rotina::ler(banco.estado(), agora).ok_or("sem plano")?.fim)
+}
+
+#[test]
+fn previa_tem_o_mesmo_fim_que_a_configuracao() -> R {
+    let mut r = caso_de_2026(&SEIS_BLOCOS)?;
+    let antes = r.previa(AGORA).fim;
+    assert_eq!(antes, Some(fim_depois_de_comecar("fim-antes", &r, AGORA)?));
+
+    // começado há semanas: conta de hoje, e não do início
+    let tarde = d(2027, 3, 10).at(15, 30, 0, 0);
+    let fim = r.previa(tarde).fim;
+    assert_ne!(fim, antes);
+    assert_eq!(fim, Some(fim_depois_de_comecar("fim-tarde", &r, tarde)?));
+
+    // e com a data limite também no passado
+    r.inicio = d(2026, 1, 5);
+    r.limite = Some(d(2026, 11, 1));
+    let fim = r.previa(AGORA).fim;
+    assert_eq!(fim, Some(fim_depois_de_comecar("fim-vencido", &r, AGORA)?));
+    Ok(())
 }
 
 fn estado_do_plano(banco: &Banco) -> Plano {
@@ -290,7 +480,7 @@ fn criar_plano_um_lote() -> R {
     assert_eq!(p.fases.len(), 3);
     assert_eq!(p.fases[2].tipo, TipoFase::SoSimulados);
     // a grade da prévia é a que vai para o plano
-    assert_eq!(p.fases, r.previa().fases);
+    assert_eq!(p.fases, r.previa(AGORA).fases);
     let fila = p.filas.values().next().ok_or("sem fila")?;
     assert_eq!(
         fila.iter().map(|a| a.nome.as_str()).collect::<Vec<_>>(),
@@ -463,7 +653,7 @@ fn enem_curto_com_reta_final_padrao_vira_sem() -> R {
     // 5 semanas: o início da reta final padrão (63 dias antes) cairia antes do início
     let mut r = enem();
     r.limite = Some(r.inicio.saturating_add(35.days()));
-    let p = r.previa();
+    let p = r.previa(AGORA);
     assert_eq!(p.fases.len(), 1);
     assert_eq!(p.fases[0].tipo, TipoFase::Conteudo);
     let pasta = Pasta::nova("curto")?;
@@ -487,28 +677,28 @@ fn previa_traz_meses_e_semanas_da_reta_final() {
     let mut r = Rascunho::novo(Modelo::Enem, d(2026, 12, 18));
     r.inicio = d(2027, 1, 4);
     r.limite = Some(d(2027, 11, 7));
-    let p = r.previa();
+    let p = r.previa(AGORA);
     assert_eq!(p.meses, 10);
     assert!(p.plano_longo);
     assert_eq!(p.semanas_da_reta_final, Some(9));
     r.reta_final = RetaFinal::Personalizada(d(2027, 9, 12));
-    assert_eq!(r.previa().semanas_da_reta_final, Some(8));
+    assert_eq!(r.previa(AGORA).semanas_da_reta_final, Some(8));
     r.reta_final = RetaFinal::Personalizada(d(2027, 9, 13));
-    assert_eq!(r.previa().semanas_da_reta_final, None);
+    assert_eq!(r.previa(AGORA).semanas_da_reta_final, None);
     r.reta_final = RetaFinal::Sem;
-    assert_eq!(r.previa().semanas_da_reta_final, None);
+    assert_eq!(r.previa(AGORA).semanas_da_reta_final, None);
     // plano curto: o Padrão vira Sem e não há reta final para mostrar
     r.limite = Some(d(2027, 2, 1));
     r.reta_final = RetaFinal::Padrao;
-    let curto = r.previa();
+    let curto = r.previa(AGORA);
     assert_eq!((curto.meses, curto.semanas_da_reta_final), (0, None));
     assert!(!curto.plano_longo);
     r.limite = Some(d(2027, 6, 30));
-    assert!(!r.previa().plano_longo); // 5 meses
+    assert!(!r.previa(AGORA).plano_longo); // 5 meses
     r.limite = Some(d(2027, 7, 4));
-    assert!(r.previa().plano_longo); // 6 meses
+    assert!(r.previa(AGORA).plano_longo); // 6 meses
     r.limite = None;
-    assert_eq!(r.previa().meses, 0);
+    assert_eq!(r.previa(AGORA).meses, 0);
 }
 
 #[test]
@@ -544,7 +734,7 @@ fn grade_por_nome(r: &Rascunho) -> Vec<String> {
         .filter(|m| m.marcada)
         .map(|m| m.nome.clone())
         .collect();
-    r.previa()
+    r.previa(AGORA)
         .semana
         .iter()
         .map(|c| match &c.conteudo {
@@ -611,4 +801,42 @@ fn comecar_com_a_lista_colada_usa_os_nomes_limpos() -> R {
         ["Funções", "Logaritmos", "3 leis de Newton"]
     );
     Ok(())
+}
+
+/// O rascunho com tantos blocos de manhã (desde 06:00), à tarde (desde 12:00) e à noite (desde 18:00).
+fn por_periodo(mut r: Rascunho, manha: i8, tarde: i8, noite: i8) -> Rascunho {
+    r.blocos = [(6, manha), (12, tarde), (18, noite)]
+        .into_iter()
+        .flat_map(|(hora, quantos)| (0..quantos).map(move |n| hora + n))
+        .map(|hora| Bloco {
+            nome: "Bloco".into(),
+            inicio: time(hora, 0, 0, 0),
+            fim: time(hora, 30, 0, 0),
+        })
+        .collect();
+    r
+}
+
+#[test]
+fn previa_so_oferece_a_escolha_quando_ela_muda_a_grade() {
+    let escolhe = |r: Rascunho| r.previa(AGORA).escolhe_uso;
+    for (manha, tarde, noite, esperado) in [
+        (1, 1, 1, false),
+        (0, 2, 0, false),
+        (0, 0, 2, false),
+        (0, 2, 1, false),
+        (1, 3, 1, true),
+        (2, 3, 1, true),
+        (1, 1, 2, true),
+        (3, 0, 0, true),
+    ] {
+        assert_eq!(
+            escolhe(por_periodo(enem(), manha, tarde, noite)),
+            esperado,
+            "{manha}+{tarde}+{noite}"
+        );
+    }
+    let mut zero = do_zero();
+    zero.materias = vec![materia("A".into(), true), materia("B".into(), true)];
+    assert!(!escolhe(por_periodo(zero, 1, 3, 1)));
 }

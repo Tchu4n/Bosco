@@ -31,5 +31,6 @@ App de computador para planejar estudos, que se reorganiza sozinho quando a vida
 
 **Por quê**
 - [Decisões](decisoes/INDEX.md): as decisões que ainda valem, com o motivo
+- [Auditorias](auditorias/INDEX.md): o estado do projeto comparado com as regras e com o que a cliente pediu
 
 Fontes da cliente (fora do repositório, têm dados pessoais): `~/Documents/Figma/Bosco/fontes/`.

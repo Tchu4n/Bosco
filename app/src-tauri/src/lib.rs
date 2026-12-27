@@ -155,11 +155,12 @@ fn novo_rascunho(modelo: Modelo, hoje: Date) -> Rascunho {
     Rascunho::novo(modelo, hoje)
 }
 
-/// O retrato do plano que o rascunho `r` daria; não grava.
-#[tauri::command]
+/// O retrato do plano que o rascunho `r` daria, visto em `agora`; não grava. É `async` para a conta
+/// não segurar a janela enquanto a pessoa digita.
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)] // o Tauri entrega os argumentos por valor
-fn previa(r: Rascunho) -> Previa {
-    r.previa()
+fn previa(r: Rascunho, agora: DateTime) -> Previa {
+    r.previa(agora)
 }
 
 /// O ícone e a cor sugeridos para a matéria que entra na `posicao` da lista (a partir de 0).
@@ -173,6 +174,17 @@ fn sugestao_de_materia(posicao: u32) -> SugestaoDeMateria {
 #[allow(clippy::needless_pass_by_value)] // o Tauri entrega os argumentos por valor
 fn bloco_novo(blocos: Vec<Bloco>) -> Bloco {
     modelos::bloco_novo(&blocos)
+}
+
+/// O `bloco` dividido em `partes` iguais, para o botão Dividir do assistente.
+///
+/// # Errors
+/// O código `bloco_invalido`: menos de duas partes ou menos de um minuto em cada uma.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri entrega os argumentos por valor
+fn dividir_bloco(bloco: Bloco, partes: u8) -> Result<Vec<Bloco>, String> {
+    modelos::dividir_bloco(&bloco, partes)
+        .map_err(|e| registrar_codigo("dividir_bloco", "dividir o bloco", &e))
 }
 
 /// O dia em que a reta final começa se for `semanas` semanas antes da data `limite`.
@@ -805,6 +817,7 @@ pub fn construtor<R: Runtime>() -> tauri_specta::Builder<R> {
         previa,
         sugestao_de_materia,
         bloco_novo,
+        dividir_bloco,
         data_da_reta_final,
         salvar_rascunho,
         comecar,

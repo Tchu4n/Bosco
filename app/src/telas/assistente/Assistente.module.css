@@ -210,7 +210,8 @@
 }
 
 .lapis,
-.lixeira {
+.lixeira,
+.dividir {
   display: grid;
   place-items: center;
   flex: none;
@@ -231,14 +232,19 @@
   margin-left: auto;
 }
 
-.lixeira {
+.lixeira,
+.dividir {
   margin-top: 25px;
   border-radius: 99px;
+}
+
+.lixeira {
   background: var(--botao-cancelar);
 }
 
 .lapis:active,
-.lixeira:active {
+.lixeira:active,
+.dividir:active {
   transform: translate(2px, 2px);
   box-shadow: inset 0 0 0 1.5px var(--contorno);
 }
@@ -255,6 +261,10 @@
   grid-template-columns: 28px 1fr 1fr 1fr 34px;
   align-items: start; /* uma mensagem de erro embaixo de um campo não empurra os botões */
   gap: 10px;
+}
+
+.bloco[data-dividir] {
+  grid-template-columns: 28px 1fr 1fr 1fr 34px 34px;
 }
 
 .bloco > :first-child {

@@ -1,4 +1,7 @@
+import type { FimDoPlano_Serialize, Rascunho_Serialize } from '../../bindings';
 import { NOMES_DE_MATERIA } from '../frases-da-fila';
+import { diaPorExtenso } from './formato-data';
+import { lista } from './itens-do-resumo';
 
 // Apresentação, não regra: cada código fixo de `Conferencia.erros` (e de erro de comando) vira uma frase.
 const MENSAGENS: Record<string, string> = {
@@ -25,4 +28,20 @@ export function passoDoErro(codigo: string): number | undefined {
   if (['sem_materia', 'nome_de_materia_invalido', 'nome_de_materia_repetido'].includes(codigo)) return 3;
   if (['sem_bloco', 'sem_dia', 'bloco_invalido', 'blocos_sobrepostos'].includes(codigo)) return 4;
   return undefined;
+}
+
+/** O aviso de que o plano não cabe, uma frase por item e o conselho no fim; vazio se cabe. */
+export function frasesDoFim(fim: FimDoPlano_Serialize | null | undefined, r: Pick<Rascunho_Serialize, 'modelo' | 'inicio' | 'limite'>): string[] {
+  if (!fim || (fim.passam.length === 0 && fim.nao_terminam.length === 0)) return [];
+  const { passam, nao_terminam } = fim;
+  const frases: string[] = [];
+  if (passam.length > 0) {
+    const dia = diaPorExtenso(fim.ultimo_dia, r.inicio.slice(0, 4) !== r.limite?.slice(0, 4));
+    frases.push(`${lista(passam)} ${passam.length > 1 ? 'passam' : 'passa'} de ${dia}, ${fim.evento === 'RetaFinal' ? 'véspera da reta final' : 'a data limite'}.`);
+  }
+  if (nao_terminam.length > 0) frases.push(`${lista(nao_terminam)} não ${nao_terminam.length > 1 ? 'terminam' : 'termina'}: faltam blocos na grade.`);
+  // no ENEM só o domingo costuma sobrar, e a grade o deixa livre: mais dias não resolvem
+  const conselho = r.modelo === 'Enem' ? 'Divida os blocos ou diminua o tempo livre.' : 'Divida os blocos, estude em mais dias ou diminua o tempo livre.';
+  // quem não termina pode nem ter bloco: aí o caminho é trocar um na grade, depois do Começar
+  return [...frases, nao_terminam.length > 0 ? `${conselho} Se ainda faltar, depois do Começar troque um bloco em Configuração > Grade semanal.` : conselho];
 }

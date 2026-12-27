@@ -53,7 +53,7 @@ A ordem do que falta está em [Próximas fatias](../proximas-fatias.md).
 
 ## Notas
 
-- [Assistente inicial](assistente-inicial.md): primeiro uso, reta final, tempo livre, Mais detalhes
+- [Assistente inicial](assistente-inicial.md): primeiro uso, reta final, grade do modelo ENEM, aviso de que não cabe, Mais detalhes
 - [Glossário](glossario.md): o vocabulário do sistema
 - [Modelo de dados](modelo-de-dados.md): as peças do sistema e como se ligam
 - [Plano, fases e eventos](plano-fases-eventos.md): estrutura do plano, herança entre fases, data limite
