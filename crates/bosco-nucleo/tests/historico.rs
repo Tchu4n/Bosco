@@ -1289,6 +1289,31 @@ fn bloco_comecado_fica() -> R {
     Ok(())
 }
 
+/// Às 8:00, outro assunto vai para o começo da fila, e a tarefa da Manhã fica presa nela. Desfeito na
+/// hora, a presa de hoje sai junto: é apoio da linha, e não um pedido da pessoa.
+#[test]
+fn desfazer_na_hora_solta_a_de_apoio() -> R {
+    let mut t = novo()?;
+    let agora = segunda().date().at(8, 0, 0, 0);
+    let antes = nos_comecados(t.banco.estado(), agora);
+    let moveu = t.na_fila(
+        &MudancaNaFila::Mover {
+            assunto: AssuntoId(1002),
+            lugar: Lugar::Comeco,
+        },
+        agora,
+    )?;
+    let presas = t.banco.estado().agendadas.iter();
+    let presas: Vec<_> = presas.map(|a| (a.assunto.0, a.dia, a.bloco)).collect();
+    assert_eq!(presas, [(1001, agora.date(), 0)]);
+    t.outra()?;
+    t.desfazer(moveu, agora)?;
+    assert_eq!(t.banco.estado().agendadas, []);
+    assert_eq!(t.fila(MAT), [1001, 1002, 1003, 1004]);
+    assert_eq!(nos_comecados(t.banco.estado(), agora), antes);
+    Ok(())
+}
+
 /// Desfazer a troca de matéria depois que o bloco de hoje começou: hoje fica como está, os outros
 /// dias voltam, e a linha de desfazer ainda pode ser desfeita amanhã.
 #[test]

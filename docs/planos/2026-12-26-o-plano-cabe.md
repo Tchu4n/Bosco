@@ -144,7 +144,7 @@ Ordem: 0 e 1 juntas; depois 2, 3, 4 e 5, uma por vez.
 - [x] No app compilado, com dados separados dos do dono: montar o caso de 2026 pelo assistente, nos dois jeitos, a partir dos três blocos; ver o aviso aparecer e sumir; Começar; conferir Hoje, Calendário > Semana e Configuração > Grade semanal com seis blocos por dia, em 1366 × 768 e em 4K.
 - [x] Notas: regras "Dia" e "Resumo" de [Assistente inicial](../sistema/assistente-inicial.md); a tabela do modelo onde ela aparece; os três blocos no texto do [modelo de Medicina](../presets/enem-medicina.md), que passa a perguntar como a pessoa divide o dia; `design/mapa-telas.md`; índices e este plano.
 - [x] `scripts/portoes.sh` com código 0, `vault_lint` sem erros e `git add`.
-- [ ] Depois do push do dono: CI verde e instalador do Windows gerado.
+- [x] Depois do push do dono: CI verde e instalador do Windows gerado (2026-12-27, `334cb09`).
 
 ## Fora deste plano
 

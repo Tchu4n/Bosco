@@ -19,6 +19,14 @@ test('mostra "N de 5" e o título de cada passo', async ({ page }) => {
   }
 });
 
+test('o foco vai para o título ao mudar de passo, e não ao abrir', async ({ page }) => {
+  await abrir(page, 'passo=4');
+  await expect(page.getByRole('heading', { level: 1, name: 'Como é o seu dia de estudo?' })).toBeVisible();
+  await expect(page.locator('h1')).not.toBeFocused();
+  await pular(page).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'De onde vêm os assuntos?' })).toBeFocused();
+});
+
 test('Pular por enquanto existe só nos passos 1, 4 e 5', async ({ page }) => {
   const com: number[] = [];
   for (let passo = 1; passo <= 6; passo++) {

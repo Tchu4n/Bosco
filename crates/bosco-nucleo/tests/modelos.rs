@@ -18,6 +18,9 @@ fn data_limite_enem_e_o_primeiro_domingo_de_novembro_com_4_semanas() {
     assert_eq!(modelos::data_limite_enem(d(2027, 1, 4)), d(2027, 11, 7));
     // o domingo de novembro de 2027 (7/11) fica a menos de 4 semanas
     assert_eq!(modelos::data_limite_enem(d(2027, 10, 25)), d(2028, 11, 5));
+    // no limite: com 4 semanas exatas vale este ano; com um dia a menos, o ano que vem
+    assert_eq!(modelos::data_limite_enem(d(2027, 10, 10)), d(2027, 11, 7));
+    assert_eq!(modelos::data_limite_enem(d(2027, 10, 11)), d(2028, 11, 5));
 }
 
 fn resumo(f: &[bosco_nucleo::modelo::Fase]) -> Vec<(&str, Date, Date, TipoFase)> {

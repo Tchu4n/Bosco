@@ -42,7 +42,8 @@ flowchart LR
   - ao mudar as datas antes de o plano começar, ou ao encurtá-lo, a contagem de trocas que param (`trocas_que_param`) difere da que o teste calcula, e falta ver qual das duas está certa;
   - [Hipótese] uma linha do Histórico que levou um Livre de proteção de hoje deixaria de poder ser desfeita no dia seguinte (`historico.rs`, `venceu`).
 - Exportar o plano num arquivo de cópia ([ADR-003](stack/adr/ADR-003-dados-sqlite-oplog.md)).
-- **Dicas ao passar o mouse, que ensinam o app aos poucos** (pedido do dono em 2026-12-26): em vez de um tutorial com muita informação de uma vez, cada parte da tela explica a si mesma quando o mouse para nela, como nos jogos da Paradox (Hearts of Iron 4, Europa Universalis) e em alguns sites. Falta desenhar: quais partes ganham dica, o texto de cada uma (o [glossário](sistema/glossario.md) já define os termos), quanto tempo o mouse espera, como abrir pelo teclado e como desligar.
+- **Dicas que ensinam o app aos poucos** (pedido do dono em 2026-12-26): um "?" por tela diz o que dá para fazer ali, e as palavras marcadas explicam a fundo. Desenho: [Dicas](specs/2026-12-27-dicas-design.md).
+- **Testes do núcleo mais rápidos no Windows** (medido em 2026-12-27): `historico.rs` e `oplog.rs` levam 4 dos 12 minutos dos portões no CI do Windows, e segundos no Linux. [Hipótese] é a gravação em disco de cada passo. Não há teste repetido que valha tirar; o ganho está em gravar mais barato nos sorteios.
 - O botão Ano da tela Calendário e a visão do ano.
 - A seção Temas da Configuração ([decisão](decisoes/2026-12-08-temas-futuros.md)).
 - O "Mais detalhes" do assistente inicial.

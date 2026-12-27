@@ -15,6 +15,7 @@ use bosco_nucleo::modelo::{Agendada, AssuntoId, Bloco, Linha, MateriaId, Plano, 
 use bosco_nucleo::motor::{self, EstadoTarefa, EventoRelevante};
 use bosco_nucleo::operacoes::{self, Autor, Operacao};
 use bosco_nucleo::semana::{self, Alcance, MudancaNaSemana, Troca};
+use jiff::ToSpan;
 use jiff::civil::{Date, DateTime, date, time};
 
 use comum::{QUI, SEG, aplicar, plano};
@@ -184,6 +185,22 @@ fn bloco_acabado_recusa() -> R {
     let (p, agora) = domingo_a_tarde()?;
     let r = dia_livre::mudar(&p, DOM, &[poe(0, 1001)], agora);
     assert_eq!(erro(r), "BlocoJaAcabou(0)");
+    Ok(())
+}
+
+/// No minuto em que a Tarde acaba ela já não recebe; um minuto antes, ainda recebe.
+#[test]
+fn bloco_acaba_no_minuto_do_fim() -> R {
+    use EstadoDoBloco::{Aberto, JaAcabou};
+    let (p, agora) = domingo_a_tarde()?;
+    let fim = dia_livre::ler(&p, DOM, &[], agora)?.blocos[1].bloco.fim;
+    let no_fim = DOM.to_datetime(fim);
+    let antes = no_fim.checked_sub(1.minute())?;
+    let estado = |agora| Ok::<_, Erro>(estados(&dia_livre::ler(&p, DOM, &[], agora)?));
+    assert_eq!(estado(antes)?, [JaAcabou, Aberto, Aberto]);
+    assert_eq!(estado(no_fim)?, [JaAcabou, JaAcabou, Aberto]);
+    let r = dia_livre::mudar(&p, DOM, &[poe(1, 1001)], no_fim);
+    assert_eq!(erro(r), "BlocoJaAcabou(1)");
     Ok(())
 }
 

@@ -638,6 +638,56 @@ fn manha_vazia_que_ja_teve_tarefa_nao_ganha_outra() -> R {
     Ok(())
 }
 
+/// Segunda e sábado trocados: o tempo livre da semana cai na Manhã de hoje, trocada só hoje, e a
+/// mudança na terça a soltaria. Às 11:00 ela já acabou e vira Livre; às 8:00 ainda pode receber, e a
+/// troca continua. (Caso achado pelo sorteio em 2026-12-27.)
+#[test]
+fn troca_de_hoje_so_sai_do_bloco_que_acabou() -> R {
+    let sabado = date(2027, 1, 9);
+    for (hora, acabou) in [(8, false), (11, true)] {
+        let agora = SEG.at(hora, 0, 0, 0);
+        let mut soltas = 0;
+        for livre in (120..=300).step_by(20) {
+            let mut p = plano(60, Some(DOM))?;
+            p.tempo_livre_minutos_semana = livre;
+            p.mudancas = vec![
+                troca(SEG, sabado, Ate::Dia(sabado)),
+                celula(SEG, Ate::Dia(SEG), 0, MAT),
+            ];
+            let mudanca = grade(&[(Weekday::Tuesday, 0)], Conteudo::Livre);
+            let (ops, _) = mudar(&p, &mudanca, agora)?;
+            let na_manha = |p: &Plano| {
+                motor::encaixar(p, SEG)
+                    .tarefas
+                    .iter()
+                    .any(|t| (t.dia, t.bloco) == (SEG, 0))
+            };
+            let mut sem_protecao = p.clone();
+            for op in ops
+                .iter()
+                .filter(|op| matches!(op, Operacao::InserirMudancaNaGrade { .. }))
+            {
+                op.aplicar(&mut sem_protecao)?;
+            }
+            let solta = !na_manha(&p) && na_manha(&sem_protecao);
+            soltas += usize::from(solta);
+            let [antes, fica] = onde_aparece(&p, 1, &ops, SEG).ok_or("a troca tem fim")?;
+            assert_eq!(antes, [SEG]);
+            assert_eq!(
+                fica.is_empty(),
+                solta && acabou,
+                "{livre} às {hora}h: {ops:?}"
+            );
+            assert_eq!(
+                na_manha(&aplicar(&p, &ops)?),
+                na_manha(&p) || (solta && !acabou)
+            );
+        }
+        assert!(soltas > 0, "às {hora}h nenhum caso soltou a Manhã");
+    }
+    Ok(())
+}
+
 /// Terça e domingo trocados sem fim só a partir de fevereiro: o domingo só recebe algo dali em
 /// diante.
 #[test]
@@ -1276,6 +1326,26 @@ fn onde_aparece(p: &Plano, i: usize, ops: &[Operacao], hoje: Date) -> Option<[Ve
     }))
 }
 
+/// O bloco de `m` já acabou hoje e o lote o deixou Livre, só hoje, para não ganhar tarefa: ali a
+/// troca com fim deixa de aparecer (decisão do dono em 2026-12-26, posterior a este sorteio).
+fn virou_livre_hoje(p: &Plano, m: &MudancaNaGrade, ops: &[Operacao], agora: DateTime) -> bool {
+    let MudancaNaGrade::Celula { bloco, .. } = m else {
+        return false;
+    };
+    let hoje = agora.date();
+    let blocos = motor::hoje(p, agora).blocos;
+    let acabou = blocos
+        .get(usize::from(bloco.0))
+        .is_some_and(|b| b.fim <= agora.time());
+    acabou
+        && ops.contains(&Operacao::MudarGrade(MudancaNaGrade::Celula {
+            desde: hoje,
+            ate: Ate::Dia(hoje),
+            bloco: *bloco,
+            conteudo: Conteudo::Livre,
+        }))
+}
+
 fn sem_fim(p: &Plano) -> Plano {
     let mut p = p.clone();
     p.mudancas.retain(|m| {
@@ -1373,7 +1443,10 @@ proptest! {
         prop_assert_eq!(efeito_errado(&p, &q, &efeito, hoje), None);
         // as com fim continuam onde apareciam, e o aviso diz um dia em que uma aparece
         for i in 0..p.mudancas.len() {
-            if let Some([antes, fica]) = onde_aparece(&p, i, &ops, hoje) {
+            if let Some([mut antes, fica]) = onde_aparece(&p, i, &ops, hoje) {
+                if virou_livre_hoje(&p, &p.mudancas[i], &ops, agora) {
+                    antes.retain(|dia| *dia != hoje);
+                }
                 prop_assert_eq!(fica, antes, "{:?} com {:?}", p.mudancas[i], ops);
             }
         }

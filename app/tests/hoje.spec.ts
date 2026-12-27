@@ -347,6 +347,28 @@ test('no "Ficou de ontem", trocar para um dia sem o bloco marcado o limpa, e Apl
   await expect(janela.getByText('Escolha o bloco deste dia.')).toHaveCount(0);
 });
 
+test('no "Ficou de ontem", a data que não existe apaga o Aplicar até ser corrigida', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 21, 9));
+  await page.goto('/exemplo-hoje.html?ficou');
+  const janela = page.getByRole('dialog', { name: 'Ficou de ontem' });
+  await janela.getByRole('radio', { name: /dia/ }).first().check();
+  const dia = janela.getByRole('textbox', { name: 'Dia' });
+  const aplicar = janela.getByRole('button', { name: 'Aplicar' });
+  await dia.fill('22/12/2026');
+  await janela.getByRole('group', { name: 'Bloco' }).getByRole('button', { name: 'Noite' }).click();
+  await expect(aplicar).toBeEnabled();
+  await dia.fill('31/02/2027');
+  await expect(aplicar).toBeDisabled();
+  await dia.fill('22/12/2026');
+  await expect(aplicar).toBeEnabled();
+});
+
+test('no "Ficou de ontem", o aviso mostra o efeito que o núcleo calculou para a escolha', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?ficou');
+  const aviso = page.getByRole('dialog', { name: 'Ficou de ontem' }).locator('[data-tipo="info"][role="status"]');
+  await expect(aviso).toHaveText('Matemática não atrasaUsa 1h10 das 4h00 livres da semana. Sobram 2h50.');
+});
+
 test('no "Ficou de ontem", o erro de ler o bloco sai quando a leitura seguinte dá certo', async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 11, 21, 9));
   await page.goto('/exemplo-hoje.html?ficou');

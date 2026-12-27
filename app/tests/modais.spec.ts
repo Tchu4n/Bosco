@@ -114,6 +114,23 @@ test.describe('Colar lista', () => {
     expect(gravacoes).toEqual([{ cmd: 'mudar_fila', args: { mudanca: { Importar: { materia: 1, texto: lista, blocos: 1, lugar: 'Fim' } }, agora: expect.any(String) } }]);
   });
 
+  test('Blocos por assunto vai na gravação; vazio, Importar espera', async ({ page }) => {
+    await page.goto('/exemplo-modais.html');
+    await page.getByRole('button', { name: 'Abrir Colar lista' }).click();
+    const modal = page.getByRole('dialog', { name: 'Colar lista' });
+    const importar = modal.getByRole('button', { name: /^Importar/ });
+    const blocos = modal.getByRole('textbox', { name: 'Blocos por assunto' });
+    await modal.getByRole('textbox', { name: 'Lista de assuntos' }).fill(lista);
+    await expect(importar).toBeEnabled();
+    await blocos.fill('');
+    await expect(importar).toBeDisabled();
+    await blocos.fill('3');
+    await importar.click();
+    await expect(modal).toBeHidden();
+    const gravacoes = (await chamadas(page)).filter((c) => c.cmd === 'mudar_fila');
+    expect(gravacoes.map((c) => c.args)).toEqual([{ mudanca: { Importar: { materia: 1, texto: lista, blocos: 3, lugar: 'Fim' } }, agora: expect.any(String) }]);
+  });
+
   test('1 linha é "1 assunto"; lista de espaços deixa Importar desabilitado', async ({ page }) => {
     await page.goto('/exemplo-modais.html');
     await page.getByRole('button', { name: 'Abrir Colar lista' }).click();
