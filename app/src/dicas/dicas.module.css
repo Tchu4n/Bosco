@@ -1,0 +1,85 @@
+/* Um botão com cara de texto: a frase em volta não muda de lugar. */
+.palavra {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-align: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+/* A borda é sombra interna: ao prender, ela engrossa sem empurrar o texto. */
+.caixa {
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--fundo-superficie);
+  box-shadow: inset 0 0 0 1px var(--contorno);
+
+  &[data-presa] {
+    box-shadow: inset 0 0 0 2px var(--contorno);
+  }
+}
+
+.texto {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--texto-primario);
+  outline: none;
+}
+
+.interrogacao {
+  flex: none;
+}
+
+/* O título da tela com o "?" ao lado. Fora do fluxo, ele não muda o lugar de nada; `bottom` o centra
+   na linha de 46 do título, com ou sem margem em cima. */
+.comTitulo {
+  position: relative;
+  width: fit-content;
+
+  & > .interrogacao {
+    position: absolute;
+    bottom: 9px;
+    left: calc(100% + 8px);
+  }
+}
+
+.titulo {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.itens {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 16px;
+
+  & strong {
+    font-weight: 900;
+  }
+}
+
+.desfazer {
+  margin: 12px 0 0;
+  color: var(--texto-secundario);
+}
+
+.marcacao {
+  align-items: center;
+  margin-top: 12px;
+}
+
+.rotulo {
+  font-size: 13px;
+  cursor: pointer;
+}

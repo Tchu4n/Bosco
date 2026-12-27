@@ -629,6 +629,12 @@
   margin-top: 3px;
 }
 
+/* "Até quando vale cada opção?": à esquerda, na altura dos botões, sem esticar */
+.trocaRodape > .trocaNota {
+  align-self: center;
+  margin: 0 auto 0 0;
+}
+
 .trocaRodape :global(.mantine-Button-root) {
   font-weight: 900;
 }

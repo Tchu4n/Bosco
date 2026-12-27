@@ -147,6 +147,7 @@ sequenceDiagram
 | `telas/assistente/`, `telas/modais/` | o assistente inicial e as janelas |
 | `telas/frases-*.ts` | os textos montados a partir do que o núcleo calculou (`frases.ts`, sem hífen, é a lista de citações do dia) |
 | `componentes/` | peças reaproveitadas (bloco, tarefa, menus, botões, calendário) |
+| `dicas/` | as explicações: `textos.ts` (todos os textos), `Palavra.tsx` (a palavra marcada e a pilha de caixas do Esc) e `AjudaDaTela.tsx` (o "?" da tela). [Desenho](specs/2026-12-27-dicas-design.md) |
 | `tema/` | o tema, **gerado**: as cores vêm de `docs/design/tokens.dtcg.json`; raios e fontes, de `app/scripts/gerar-tema.ts` |
 | `exemplo*.tsx` | páginas com dados falsos, só para os testes no navegador |
 
@@ -160,6 +161,7 @@ sequenceDiagram
 | guardar um dado novo | uma migração **nova** em `banco.rs` | `modelo.rs`, `tabelas.rs`; nunca editar migração já entregue |
 | mudar uma tela | [Handoff](design/HANDOFF.md) e a imagem em `docs/design/telas/` | a loja `*-do-banco.ts` e o teste em `app/tests/` |
 | mudar uma cor | o gerador do design, fora do repositório | `pnpm tema` |
+| mudar uma explicação, ou uma regra que ela conta | `app/src/dicas/textos.ts` | a tabela do [desenho das dicas](specs/2026-12-27-dicas-design.md); `textos.test.ts` confere tamanho e se toda palavra é alcançável |
 | mudar uma medida | o `.module.css` da peça; raio e fonte, em `app/scripts/gerar-tema.ts` | o teste visual da tela |
 | criar uma tela ou um item de menu | `telas/Casca.tsx`, `escolher-tela.ts` e `navegacao.ts` | a loja da tela |
 | criar uma recusa ("não dá para fazer isso") | a variante em `Erro`, em `banco.rs` | a frase dela na tela |

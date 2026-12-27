@@ -1,8 +1,9 @@
-import { ActionIcon, Menu, NumberInput, Popover, Text, TextInput } from '@mantine/core';
+import { Menu, NumberInput, Text, TextInput } from '@mantine/core';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowsSplitIcon, MoonStarsIcon, PlusIcon, QuestionIcon, SunHorizonIcon, SunIcon, TrashIcon } from '@phosphor-icons/react';
+import { ArrowsSplitIcon, MoonStarsIcon, PlusIcon, SunHorizonIcon, SunIcon, TrashIcon } from '@phosphor-icons/react';
 
 import type { Bloco } from '../bindings';
+import { Palavra } from '../dicas/Palavra';
 import c from '../telas/assistente/Assistente.module.css';
 import { CampoHora } from '../telas/assistente/Campos';
 import { acrescentarBloco, alternarDia, dividirEm, mudarBloco, tirarBloco } from '../telas/assistente/edicao';
@@ -156,18 +157,6 @@ export function CamposDoDia<V extends Valores>({ valores, mudar, novoBloco, divi
         >
           Bloco
         </BotaoAdesivo>
-        <Popover width={300} trapFocus returnFocus position="bottom-start" withArrow>
-          <Popover.Target>
-            <ActionIcon className="foco" variant="default" radius="xl" aria-label="Ajuda sobre os blocos">
-              <QuestionIcon size={18} />
-            </ActionIcon>
-          </Popover.Target>
-          <Popover.Dropdown>
-            <Text size="sm">
-              Cada bloco recebe uma matéria por vez. Para estudar duas matérias no mesmo período, crie dois blocos menores — por exemplo, Tarde 1 (14:00–16:00) e Tarde 2 (16:00–18:00) — e cada um ganha a sua matéria na grade.
-            </Text>
-          </Popover.Dropdown>
-        </Popover>
       </div>
       {erroDosBlocos && <Text className={c.erro}>{mensagemDoErro(erroDosBlocos)}</Text>}
 
@@ -190,7 +179,9 @@ export function CamposDoDia<V extends Valores>({ valores, mudar, novoBloco, divi
       {depoisDosDias}
 
       <div>
-        <div className={c.rotuloDeCampo}>Tempo livre planejado</div>
+        <div className={c.rotuloDeCampo}>
+          <Palavra id="tempo-livre">Tempo livre planejado</Palavra>
+        </div>
         <div className={c.tempoLivre}>
           <NumberInput
             label="Quanto (horas)"

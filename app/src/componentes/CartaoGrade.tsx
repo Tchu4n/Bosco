@@ -3,6 +3,7 @@ import { CalendarBlankIcon, CheckIcon, PlusIcon, TimerIcon, WarningIcon, XIcon }
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type Ref } from 'react';
 
 import { commands, type Conteudo, type EfeitoNaRotina_Serialize, type MateriaId, type MudancaNaRotina_Deserialize, type Rotina_Serialize } from '../bindings';
+import { Palavra } from '../dicas/Palavra';
 import { lista } from '../telas/assistente/itens-do-resumo';
 import c from '../telas/Configuracao.module.css';
 import { data } from '../telas/modais/aplicar-a-troca';
@@ -269,7 +270,7 @@ export function CartaoGrade({ rotina, hoje, versao, aoTrocar, aoNovaMateria, aoN
     <section className={`${blocoCss.bloco} ${c.cartao} ${c.cartaoDaGrade} foco`} aria-labelledby="titulo-grade" ref={ref} tabIndex={-1}>
       <h2 className={blocoCss.etiqueta} id="titulo-grade">
         <Selo Icone={CalendarBlankIcon} cor="var(--selo-calendario)" />
-        Grade semanal
+        <Palavra id="grade">Grade semanal</Palavra>
       </h2>
       <div className={c.topoDaGrade}>
         <Text className={c.dica} id={`${id}topo`}>
@@ -370,7 +371,7 @@ export function CartaoGrade({ rotina, hoje, versao, aoTrocar, aoNovaMateria, aoN
             ? fim.passam.length > 0 && ` · ${quemPassa}`
             : fim.termina && (
                 <>
-                  {' · '}No ritmo atual, termina em {dataDoFim(fim.termina, passa)}, {quanto}
+                  {' · '}<Palavra id="ritmo">No ritmo atual</Palavra>, termina em {dataDoFim(fim.termina, passa)}, {quanto}
                   {passa && `. ${quemPassa}`}
                 </>
               )}

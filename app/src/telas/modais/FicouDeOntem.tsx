@@ -8,6 +8,7 @@ import a from '../../componentes/adesivo.module.css';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { PilulaMateria } from '../../componentes/PilulaMateria';
 import { Selo } from '../../componentes/Selo';
+import { Palavra } from '../../dicas/Palavra';
 import { CampoData } from '../assistente/Campos';
 import { textoDaData, tituloDoDia } from '../assistente/formato-data';
 import { agoraLocal, dataLocal, duracao } from '../hoje-do-banco';
@@ -154,10 +155,12 @@ export function JanelaFicouDeOntem(p: Props) {
       overlayProps={{ color: 'var(--sobreposicao)', backgroundOpacity: 1 }}
       scrollAreaComponent={ScrollArea.Autosize}
       size={unica ? 580 : 640}
+      // sem isto, o foco inicial iria para a palavra do título, que vem antes do X
+      closeButtonProps={{ 'data-autofocus': true } as object}
       title={
         <span className={c.ontemTitulo}>
           <Selo Icone={PersonSimpleRunIcon} cor="var(--fundo-superficie)" tamanho={28} />
-          Ficou de ontem
+          <Palavra id="ontem">Ficou de ontem</Palavra>
         </span>
       }
       classNames={{ title: c.ontemTituloCaixa, content: c.ontemJanela, header: c.ontemTopo, body: c.ontemCorpoJanela, close: c.ontemFechar }}

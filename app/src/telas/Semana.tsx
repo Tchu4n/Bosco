@@ -11,6 +11,9 @@ import { CalendarioDoMes } from '../componentes/CalendarioDoMes';
 import deslize from '../componentes/deslize.module.css';
 import { DiaDaSemana, type AcoesDaSemana } from '../componentes/DiaDaSemana';
 import { Selo } from '../componentes/Selo';
+import { AjudaDaTela } from '../dicas/AjudaDaTela';
+import d from '../dicas/dicas.module.css';
+import { Palavra } from '../dicas/Palavra';
 import { Casca, type ItemDoMenu } from './Casca';
 import type { Pedido } from './configuracao-do-banco';
 import { agoraLocal, chaveDeLeitura, dataLocal } from './hoje-do-banco';
@@ -109,10 +112,13 @@ export function Semana({ semPlano, semana: s, sentido, cartao, naoLidas, hoje, c
 
   return (
     <Casca larga ativo="Calendário" aoNavegar={aoNavegar} pilulas={pilulas} acoes={acoes} naoLidas={naoLidas} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
-      <Title order={1} className={`${c.titulo} foco`} ref={refDoTitulo} tabIndex={-1}>
-        {s ? `Semana ${s.numero}` : 'Semana'}
-      </Title>
-      <Text className={c.subtitulo}>Clique num dia para marcar simulado ou folga. Arraste um dia sobre outro para trocar os dois.</Text>
+      <div className={d.comTitulo}>
+        <Title order={1} className={`${c.titulo} foco`} ref={refDoTitulo} tabIndex={-1}>
+          {s ? `Semana ${s.numero}` : 'Semana'}
+        </Title>
+        <AjudaDaTela painel="calendario" />
+      </div>
+      <Text className={c.subtitulo}>Clique num dia para marcar <Palavra id="simulado" paraCima>simulado</Palavra> ou <Palavra id="folga" paraCima>folga</Palavra>. Arraste um dia sobre outro para trocar os dois.</Text>
       {(metas || cartao) && (
         <div className={c.resumo}>
           {metas}

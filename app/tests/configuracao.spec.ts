@@ -2826,3 +2826,49 @@ test('numa tela de 720 de altura, "Mudanças não salvas" fica à vista ao mudar
     return (grupo?.getBoundingClientRect().bottom ?? NaN) - el.getBoundingClientRect().bottom;
   })).toBeLessThan(1);
 });
+
+// Plano 11, tarefa 3: o painel do "?" segue a seção.
+test('o "?" mostra o painel da seção aberta, e trocar de seção fecha o que estava aberto', async ({ page }) => {
+  await abrir(page);
+  const interrogacao = page.getByRole('button', { name: 'O que dá para fazer aqui', exact: true });
+  const painel = page.getByRole('dialog', { name: 'O que dá para fazer aqui' });
+  await expect(page.getByRole('heading', { level: 1, name: 'Configuração', exact: true })).toBeVisible();
+  for (const [secao, item] of [
+    ['Cursos e filas', 'Mudar a ordem de estudo:'],
+    ['Perfil', 'Mudar um nome:'],
+    ['Blocos e dias', 'Mudar seus horários:'],
+    ['Histórico', 'Mudar a ordem de estudo:'],
+    ['Plano', 'Mudar um nome:'],
+    ['Grade semanal', 'Mudar seus horários:'],
+    ['Matérias e cores', 'Mudar seus horários:'],
+  ]) {
+    const botao = secoes(page).getByRole('button', { name: secao, exact: true });
+    // esta sem mousedown: o clique do mouse já fecharia o painel por ser fora dele, com ou sem a `key`
+    if (secao === 'Grade semanal') await botao.evaluate((e: HTMLElement) => e.click());
+    else await botao.click();
+    await expect(painel).toHaveCount(0);
+    await interrogacao.click();
+    await expect(painel.getByRole('listitem').first()).toContainText(item);
+  }
+});
+
+// Plano 11, tarefa 4: as palavras com explicação.
+test('na Grade semanal, o título, "No ritmo atual" e "Tempo livre planejado" abrem o texto de cada um, e os nomes não mudam', async ({ page }) => {
+  await abrirGrade(page);
+  for (const [onde, nome, inicio] of [
+    [grade(page).getByRole('heading', { level: 2 }), 'Grade semanal', 'Sua semana padrão'],
+    [grade(page).getByRole('group', { name: 'Quando termina' }), 'No ritmo atual', 'O dia em que você termina'],
+    [blocosEDias(page), 'Tempo livre planejado', 'Horas que o Bosco deixa vazias'],
+  ] as const) {
+    const p = onde.getByRole('button', { name: nome, exact: true });
+    const c = page.getByRole('dialog', { name: nome, exact: true });
+    await p.click();
+    await expect(c).toContainText(inicio);
+    await page.keyboard.press('Escape');
+    await expect(c).toHaveCount(0);
+    await expect(p).toBeFocused();
+  }
+  await expect(page.getByRole('button', { name: 'No ritmo atual' })).toHaveCount(1);
+  await expect(grade(page).getByRole('heading', { level: 2, name: 'Grade semanal', exact: true })).toBeVisible();
+  await expect(tabela(page)).toBeVisible(); // a tabela tem o nome do título
+});

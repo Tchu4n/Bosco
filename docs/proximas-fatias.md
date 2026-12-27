@@ -31,7 +31,7 @@ flowchart LR
 
 ## Antes de o instalador ir para a cliente
 
-- [ ] Testar no Windows o que entrou desde a fatia 3 (Semana, filas, Histórico, perfil, matérias, grade, plano, blocos e dias, estudar num dia livre, dividir blocos e aviso no assistente), por cima da versão que ela tem. Com o mouse: arrastar um dia na Semana, arrastar um assunto na fila, soltar um arquivo do Explorador na janela (nada deve acontecer) e arrastar a janela pela barra do topo.
+- [ ] Testar no Windows o que entrou desde a fatia 3 (Semana, filas, Histórico, perfil, matérias, grade, plano, blocos e dias, estudar num dia livre, dividir blocos e aviso no assistente, dicas), por cima da versão que ela tem. Com o mouse: arrastar um dia na Semana, arrastar um assunto na fila, soltar um arquivo do Explorador na janela (nada deve acontecer), arrastar a janela pela barra do topo e abrir uma dica dentro da outra, fechando com Esc.
 - [ ] Trocar o app e o `bosco-mcp.exe` juntos: o banco está na versão 8.
 - [ ] Soma de memória de todos os processos abaixo de 250 MB.
 
@@ -42,10 +42,10 @@ flowchart LR
   - ao mudar as datas antes de o plano começar, ou ao encurtá-lo, a contagem de trocas que param (`trocas_que_param`) difere da que o teste calcula, e falta ver qual das duas está certa;
   - [Hipótese] uma linha do Histórico que levou um Livre de proteção de hoje deixaria de poder ser desfeita no dia seguinte (`historico.rs`, `venceu`).
 - Exportar o plano num arquivo de cópia ([ADR-003](stack/adr/ADR-003-dados-sqlite-oplog.md)).
-- **Dicas que ensinam o app aos poucos** (pedido do dono em 2026-12-26): um "?" por tela diz o que dá para fazer ali, e as palavras marcadas explicam a fundo. Desenho aprovado: [Dicas](specs/2026-12-27-dicas-design.md). Construção: [Plano 11](planos/2026-12-27-dicas.md).
 - **Testes do núcleo mais rápidos no Windows** (medido em 2026-12-27): `historico.rs` e `oplog.rs` levam 4 dos 12 minutos dos portões no CI do Windows, e segundos no Linux. [Hipótese] é a gravação em disco de cada passo. Não há teste repetido que valha tirar; o ganho está em gravar mais barato nos sorteios.
 - O botão Ano da tela Calendário e a visão do ano.
 - A seção Temas da Configuração ([decisão](decisoes/2026-12-08-temas-futuros.md)).
+- Na prévia do assistente inicial, os meses "Dez" e "Jan" se sobrepõem quando o plano começa nos últimos dias do mês (visto em 2026-12-27, início em 28/12; `Previa.tsx`).
 - O "Mais detalhes" do assistente inicial.
 - O "Não perguntar de novo" da janela "Ficou de ontem".
 - As pílulas do topo e o relógio grande do Hoje.

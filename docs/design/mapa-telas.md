@@ -19,6 +19,14 @@ Regras que cada tela fixou. Este mapa é vivo: cada tarefa do plano acrescenta a
 - O item tem a troca **Metas | Fases**, no mesmo padrão da troca Semana/Mês/Ano do Calendário.
 - O popup "Metas" do Hoje continua e mostra só as metas da semana.
 
+## Dicas
+
+(≠) As imagens não têm o "?" nem o sublinhado. Pedido do dono em 2026-12-26; textos e regras no [desenho das dicas](../specs/2026-12-27-dicas-design.md).
+
+- **"?" ao lado do título:** Hoje, Calendário, Configuração (o painel segue a seção aberta) e passos 2 a 5 do assistente. Não há "?" no Hoje e no Calendário sem plano, no passo 1 e no Resumo.
+- **Palavras marcadas:** simulado e folga (Calendário, frase abaixo do título); Grade semanal e No ritmo atual (cartão Grade semanal); Tempo livre planejado (cartão Blocos e dias e passo 4); Histórico de alterações (título do cartão); "Até quando vale cada opção?" (janela Aplicar a troca, à esquerda do Cancelar); Ficou de ontem (título da janela).
+- **Desligar:** a caixinha "Sublinhar as palavras com explicação", no pé do painel do "?", vale para todas as telas e fica guardada no computador, fora do Desfazer. Desligada, a pergunta da janela Aplicar a troca também some.
+
 ## Metas
 Telas: "Planejamento — metas", "Planejamento — metas, nova meta" e "Planejamento — metas, estourada".
 
@@ -136,7 +144,7 @@ Telas: "Configuração — perfil e plano" e "… blocos, grade, matérias". Tex
 
 - **Cartão Plano:** Nome do plano, Início, Data limite e (≠) **Reta final** (Sem, ou o dia em que começa; o desenho a deixa só em Planejamento). O nome grava como no Perfil. (≠) Uma data não grava ao ser escolhida: o cartão mostra o efeito embaixo, com o vermelho da Grade semanal para quem passa, e **Cancelar | Mudar datas**. Data de outro ano leva o ano.
   - (≠) Os campos de data são os do assistente (digitados, sem calendário). A **Reta final** fica na linha de baixo, com o botão **Sem**; apagar o campo vale o mesmo. No dia da data limite ela só se lê, com "Só muda até a véspera da data limite". Sem os três botões de plano (Duplicar, Modelo, Arquivar) até existirem.
-- **Cartão Blocos e dias:** os campos do passo "Dia" do assistente, menos o Dividir e a escolha de como usar o período: uma linha por bloco (nome, início e fim, lixeira), **+ Bloco** com a ajuda (?), os dias de estudo e o tempo livre.
+- **Cartão Blocos e dias:** os campos do passo "Dia" do assistente, menos o Dividir e a escolha de como usar o período: uma linha por bloco (nome, início e fim, lixeira), **+ Bloco**, os dias de estudo e o tempo livre.
   - (≠) As mudanças ficam no cartão até salvar, com "Mudanças não salvas" sempre à vista, mesmo com os botões abaixo da borda; embaixo, "Vale a partir de: Hoje | Amanhã", o efeito e **Cancelar | Salvar**. Sair da seção descarta. Se os blocos gravados mudarem por outro caminho (a IA, o Desfazer do menu), o cartão mostra os gravados e diz "Os blocos mudaram. Confira de novo.".
   - Mudando só nomes, o efeito diz "Só o nome muda."; com tempo livre novo, de quando ele vale ("O tempo livre novo vale de seg 28 dez.").
   - Depois de criar um bloco, o aviso leva ao próximo passo: "Bloco Tarde 2 criado, ainda sem matéria. Escolha na Grade semanal.".

@@ -43,7 +43,7 @@ test('o dia inteiro se arrasta: pelo nome, por um cartão e pelo espaço vazio',
   }
   // o clique continua abrindo o menu do dia, e hoje não se arrasta
   await terca.getByRole('button', { name: /^Ter 12/ }).click();
-  await expect(page.getByRole('button', { name: 'Folga' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Folga', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog').locator(':focus')).toBeVisible(); // o Esc só vale com o foco no menu
   await page.keyboard.press('Escape');
   await expect(dia(page, 'Segunda, 11 de janeiro')).not.toHaveAttribute('draggable', 'true');
@@ -133,7 +133,7 @@ test('o tipo do dia: Esc fecha e devolve o foco; escolher grava sem janela, com 
 test('a recusa do tipo do dia aparece, e nada muda', async ({ page }) => {
   await page.goto('/exemplo-semana.html?recusa=dia_passado');
   await page.getByRole('button', { name: /^Sex 15/ }).click();
-  await page.getByRole('button', { name: 'Folga' }).click();
+  await page.getByRole('button', { name: 'Folga', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Esse dia já passou: o passado não muda.');
   await expect(toast(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Sex 15.*dia normal$/ })).toBeVisible();
@@ -435,3 +435,171 @@ test('o bloco travado mostra as tarefas dele, sem seletor', async ({ page }) => 
   await expect(estudar(page)).toContainText('Física: Termodinâmica');
   await expect(estudar(page).getByRole('combobox')).toHaveCount(2);
 });
+
+// Plano 11, tarefa 3: o "?" ao lado do título.
+const interrogacao = (page: Page) => page.getByRole('button', { name: 'O que dá para fazer aqui', exact: true });
+
+test('o "?" ao lado de "Semana N" abre o painel do Calendário, sem entrar no nome do título', async ({ page }) => {
+  await page.goto('/exemplo-semana.html');
+  await expect(page.getByRole('heading', { level: 1, name: /^Semana \d+$/ })).toBeVisible();
+  await interrogacao(page).click();
+  await expect(page.getByRole('dialog', { name: 'O que dá para fazer aqui' })).toContainText('Trocar dois dias:');
+});
+
+test('o Calendário sem plano não tem "?"', async ({ page }) => {
+  await page.goto('/exemplo.html?cena=semana-vazio');
+  await expect(page.getByRole('heading', { level: 1, name: 'Semana' })).toBeVisible();
+  await expect(interrogacao(page)).toHaveCount(0);
+});
+
+// Plano 11, tarefa 4: as palavras com explicação.
+const palavra = (onde: Page | Locator, nome: string) => onde.getByRole('button', { name: nome, exact: true });
+const explicacao = (page: Page, nome: string) => page.getByRole('dialog', { name: nome, exact: true });
+
+test('no Calendário, "simulado" e "folga" abrem o texto de cada um, na frase abaixo do título', async ({ page }) => {
+  await page.goto('/exemplo-semana.html');
+  const frase = page.getByText('Clique num dia para marcar');
+  for (const [nome, inicio] of [
+    ['simulado', 'Um dia reservado para uma prova de treino.'],
+    ['folga', 'Um dia de descanso que você marca.'],
+  ]) {
+    await palavra(frase, nome).click();
+    await expect(explicacao(page, nome)).toContainText(inicio);
+    await page.keyboard.press('Escape');
+    await expect(explicacao(page, nome)).toHaveCount(0);
+    await expect(palavra(frase, nome)).toBeFocused();
+  }
+});
+
+test('com as palavras sublinhadas, arrastar um dia continua trocando, e nenhuma caixa abre', async ({ page }) => {
+  await page.goto('/exemplo-semana.html');
+  await expect(palavra(page, 'folga')).toHaveCSS('text-decoration-style', 'dotted');
+  await alca(page, 'terça, 12 de janeiro').dragTo(dia(page, 'Quinta, 14 de janeiro'));
+  await expect(janela(page)).toContainText('terça 12 ⇄ quinta 14');
+  await page.waitForTimeout(700); // mais que os 500 ms de abrir
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+});
+
+for (const [largura, altura] of [
+  [1440, 900],
+  [1280, 720],
+]) {
+  test(`em Aplicar a troca, "Até quando vale cada opção?" fica na linha dos botões, e o Esc fecha a caixa e mantém a opção (${largura} × ${altura})`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: altura });
+    // a janela sobe enquanto aparece, e o mouse miraria onde a palavra já não está
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/exemplo-semana.html');
+    await alca(page, 'terça, 12 de janeiro').dragTo(dia(page, 'Quinta, 14 de janeiro'));
+    const j = page.getByRole('dialog', { name: 'Aplicar a troca', exact: true });
+    await expect(j.getByRole('radio')).toHaveCount(3);
+    await expect(j.getByText('Os dias que já passaram não mudam.')).toHaveText('Os dias que já passaram não mudam. Dá para desfazer depois.');
+    await expect(j.locator('button[class*="palavra"]')).toHaveCount(1);
+    // o foco inicial continua no X, e nenhuma caixa abre sozinha
+    await expect(j.getByRole('button', { name: 'Fechar' })).toBeFocused();
+    await page.waitForTimeout(700);
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    const [cancelar, aplicar] = ['Cancelar', 'Aplicar'].map((nome) => j.getByRole('button', { name: nome, exact: true }));
+    for (const b of [cancelar, aplicar]) await expect(b).toBeInViewport({ ratio: 1 });
+    const medir = async (alvo: Locator) => (await alvo.boundingBox()) ?? { x: NaN, y: NaN, width: NaN, height: NaN };
+    // à esquerda do Cancelar, numa linha só, centrada na altura dos botões
+    const [w, b] = [await medir(palavra(j, 'Até quando vale cada opção?')), await medir(cancelar)];
+    expect(w.x).toBeCloseTo((await medir(j.getByText('Os dias que já passaram não mudam.'))).x, 0);
+    expect(w.x + w.width).toBeLessThan(b.x);
+    expect(w.height).toBeLessThanOrEqual(18);
+    expect(w.y + w.height / 2).toBeCloseTo(b.y + b.height / 2, 0);
+    await palavra(j, 'Até quando vale cada opção?').focus();
+    for (const b of [cancelar, aplicar]) {
+      await page.keyboard.press('Tab');
+      await expect(b).toBeFocused();
+    }
+
+    await j.getByRole('radio', { name: 'Daqui pra frente' }).check();
+    const p = palavra(j, 'Até quando vale cada opção?');
+    const c = explicacao(page, 'Até quando vale cada opção?');
+    for (const abrir of [() => p.hover(), () => p.click()]) {
+      await abrir();
+      await expect(c).toContainText('Só esta semana: as próximas não mudam.');
+      // aberta, a caixa só encosta na borda de baixo dos botões: hoje passa 0,5 px no Cancelar
+      const r = await medir(c);
+      for (const botao of [cancelar, aplicar]) {
+        const q = await medir(botao);
+        expect(r.x >= q.x + q.width || r.x + r.width <= q.x || r.y >= q.y + q.height - 1).toBe(true);
+      }
+      await page.keyboard.press('Escape');
+      await expect(c).toHaveCount(0);
+      await expect(j).toBeVisible();
+      await expect(j.getByRole('radio', { name: 'Daqui pra frente' })).toBeChecked();
+    }
+    await expect(p).toBeFocused();
+    expect(await mudancas(page)).toEqual([]);
+  });
+}
+
+test('com o sublinhado desligado, a pergunta some de Aplicar a troca, e os botões ficam no lugar', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // a janela sobe enquanto aparece
+  const j = page.getByRole('dialog', { name: 'Aplicar a troca', exact: true });
+  const abrir = async () => {
+    await page.goto('/exemplo-semana.html');
+    await alca(page, 'terça, 12 de janeiro').dragTo(dia(page, 'Quinta, 14 de janeiro'));
+    await expect(j.getByRole('radio')).toHaveCount(3);
+    await page.evaluate(() => document.fonts.ready);
+    return Promise.all(['Cancelar', 'Aplicar'].map((nome) => j.getByRole('button', { name: nome, exact: true }).boundingBox()));
+  };
+  const ligado = await abrir();
+  await expect(palavra(j, 'Até quando vale cada opção?')).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('bosco.sublinhar-palavras', 'false'));
+  expect(await abrir()).toEqual(ligado);
+  await expect(j.getByText('Até quando vale cada opção?')).toHaveCount(0); // nem como texto comum
+});
+
+for (const [largura, altura] of [
+  [1440, 900],
+  [1280, 720],
+]) {
+  test(`as caixas de "simulado" e "folga" abrem para cima e deixam os dias livres (${largura} × ${altura})`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: altura });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/exemplo-semana.html');
+    await expect(dia(page, 'Segunda, 11 de janeiro')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const medir = async (alvo: Locator) => (await alvo.boundingBox()) ?? { x: NaN, y: NaN, width: NaN, height: NaN };
+    const meio = async (alvo: Locator) => {
+      const r = await medir(alvo);
+      return [r.x + r.width / 2, r.y + r.height / 2] as const;
+    };
+    const nomes = await page.getByRole('button', { name: /^(Ter|Qua|Qui|Sex|Sáb|Dom) \d+:/ }).all();
+    const alcas = await page.getByRole('button', { name: /^Trocar .+ com…$/ }).all();
+    expect([nomes.length, alcas.length]).toEqual([6, 6]);
+
+    for (const nome of ['simulado', 'folga']) {
+      const p = palavra(page, nome);
+      const c = explicacao(page, nome);
+      await page.mouse.move(...(await meio(p)), { steps: 5 });
+      await expect(c).toBeVisible();
+      const r = await medir(c);
+      expect(r.y).toBeGreaterThanOrEqual(0);
+      expect(r.y + r.height).toBeLessThanOrEqual((await medir(p)).y);
+      for (const alvo of [...nomes, ...alcas]) {
+        const q = await medir(alvo);
+        expect(r.x >= q.x + q.width || r.x + r.width <= q.x || r.y >= q.y + q.height || r.y + r.height <= q.y).toBe(true);
+      }
+      // da palavra direto para o nome do dia de baixo dela, e o clique abre o menu dele
+      const [x] = await meio(p);
+      const centros = await Promise.all(nomes.map(meio));
+      const [dx, dy] = centros.reduce((a, b) => (Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a));
+      await page.mouse.move(dx, dy, { steps: 10 });
+      await page.mouse.click(dx, dy);
+      await expect(page.getByRole('button', { name: 'Folga', exact: true })).toBeVisible(); // o menu do dia
+      await expect(c).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+
+    // a caixa de dentro continua abrindo para baixo
+    await palavra(page, 'folga').click();
+    const fila = palavra(explicacao(page, 'folga'), 'fila');
+    await fila.click();
+    const r = await medir(fila);
+    expect((await medir(explicacao(page, 'fila'))).y).toBeGreaterThanOrEqual(r.y + r.height);
+  });
+}

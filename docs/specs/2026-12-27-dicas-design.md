@@ -118,11 +118,11 @@ Condição do dono em 2026-12-27: didáticos e diretos ao ponto.
 
 - ***Data limite*:** o dia da prova, ou o último dia do plano.
 - ***Reta final*:** as últimas semanas, só para simulados. Não quer? Escolha Sem.
-- **Errou uma data?** Dá para mudar depois, em Configuração > Plano.
+- **Errou uma data?** A data limite e a reta final mudam depois, em Configuração > Plano. O início, só até o plano começar.
 
 **Assistente, passo 3 (matérias)**
 
-- **Escolher:** marque só o que você vai estudar.
+- **Escolher:** deixe marcado só o que você vai estudar. Falta alguma? Clique em + Matéria.
 - **Mudar nome, ícone ou cor:** clique no lápis.
 - **Criou uma matéria nova?** No modelo ENEM ela começa sem horário. Escolha um depois, em Configuração > *Grade semanal*.
 
@@ -130,7 +130,7 @@ Condição do dono em 2026-12-27: didáticos e diretos ao ponto.
 
 - **Seus *blocos*:** os horários em que você estuda. Cada um tem uma matéria.
 - **Duas matérias na mesma tarde?** Clique nas setas ao lado da lixeira para dividir o bloco.
-- **Dias de estudo:** marque os dias em que você estuda. Os outros ficam livres.
+- **Dias de estudo:** marque os dias em que você estuda. Os outros ficam livres. No modelo ENEM, o domingo começa sem matéria.
 
 **Assistente, passo 5 (assuntos)**
 
@@ -153,12 +153,12 @@ Na Configuração, o painel segue a seção aberta. Ficam sem "?" o passo 1 e o 
 | Folga | Calendário, na frase abaixo do título | Um dia de descanso que você marca. O que faltava nele volta para a **fila**. Para atrasar menos, ela gasta o **tempo livre planejado** da semana. |
 | Simulado | Calendário, na frase abaixo do título | Um dia reservado para uma prova de treino. O que faltava fazer nele volta para a **fila**. |
 | Dia livre | painel do "?" | Um dia da semana em que você não estuda. Quer adiantar algo nele? No Calendário, clique no nome do dia e escolha "Estudar neste dia…". |
-| Atividade fixa | painel do "?" | Um compromisso que se repete toda semana no mesmo **bloco**, como treino ou aula. O Bosco não coloca estudo nele. |
-| Grade semanal | título do cartão; painel do "?" | Sua semana padrão: a matéria de cada **bloco**, em cada dia. O que você muda aqui se repete toda semana. Para mudar uma só, use o Calendário. |
+| Atividade fixa | painel do "?" | Um compromisso que se repete toda semana no mesmo **bloco**, como treino ou aula. O Bosco não planeja estudo nele. |
+| Grade semanal | título do cartão; painel do "?" | Sua semana padrão: a matéria de cada **bloco**, em cada dia. O que você muda nela se repete toda semana. Para mudar uma só, use o Calendário. |
 | No ritmo atual | Configuração > Grade semanal, na linha abaixo da tabela | O dia em que você termina os **assuntos** se seguir o plano como está. Mudou algo no plano? O Bosco refaz a conta. |
-| Até quando vale | janela Aplicar a troca, na frase do pé | Só esta semana: as próximas não mudam. Até o fim da fase: repete até a **fase** acabar. Daqui pra frente: todas as semanas, até o fim do plano. |
+| Até quando vale | janela Aplicar a troca, à esquerda do Cancelar | Só esta semana: as próximas não mudam. Até o fim da fase: repete até a **fase** acabar. Daqui pra frente: todas as semanas, até o fim do plano. |
 | Fase | dentro de outras caixas | Uma parte do plano, com começo e fim. O Bosco já cria para você. Ex.: 1º semestre, 2º semestre e **reta final**. |
-| Data limite | painel do "?" | O último dia do plano. Ex.: o dia da prova. Se uma matéria não terminar a tempo, o Bosco avisa em vermelho. |
+| Data limite | painel do "?" | O último dia do plano. Ex.: o dia da prova. Se uma matéria não terminar a tempo, o Bosco avisa. |
 | Reta final | painel do "?" | As últimas semanas antes da **data limite**, só para simulados. Não entra **assunto** novo: tudo precisa terminar antes. Você escolhe se quer ter uma. |
 | Histórico | título do cartão | A lista de tudo o que mudou no plano. Desfazer numa linha cancela só aquela mudança. Botão apagado? Pare o mouse nele para ver o motivo. |
 | Ficou de ontem | título da janela | Tarefas que você não concluiu nos dias anteriores. Escolha para onde cada uma vai: um horário livre, um dia à sua escolha ou de volta para a **fila**. |
@@ -169,12 +169,14 @@ O que os textos deixam de fora de propósito, pela regra 4: a tarefa marcada par
 
 Dois textos da tela mudam junto:
 
-- a frase do pé da janela Aplicar a troca ganha "Até quando vale cada opção?" no fim;
+- a janela Aplicar a troca ganha a pergunta "Até quando vale cada opção?", na linha dos botões, à esquerda do Cancelar. No fim da frase do pé, como era a ideia, ela criava uma linha e a tela passava de 2% de diferença (medido em 27/12: 3,9%);
 - no passo 2 do assistente, com a reta final em Sem, a tela diz "Dá para criar depois, em Planejamento → Fases", e essa página não existe. Passa a dizer "em Configuração > Plano".
 
 ## Regras que não podem quebrar
 
 - **Nada de dica em coisa que se arrasta ou que é um botão**: dias e células do Calendário, linhas da fila, itens de menu, rótulo que leva a um campo quando clicado. A palavra marcada fica em título ou frase.
+- **A caixa não cobre o que a frase manda clicar.** No Calendário, as de "simulado" e "folga" abrem para cima, porque embaixo ficam os nomes dos dias (achado na revisão de 27/12).
+- **Desligado o sublinhado, a pergunta de Aplicar a troca some:** sem a explicação, ela ficaria sem resposta.
 - **Tamanho do clique:** o "?" tem pelo menos 24 × 24, a régua do [DESIGN](../design/DESIGN.md). A palavra no meio de uma frase é a exceção: tem a altura da linha.
 - **Até cinco palavras marcadas por tela, fora do painel**, cada uma só na primeira vez que aparece.
 - **Um lugar só para os textos.** Um teste falha se uma caixa cita uma palavra sem texto, se um texto passa de 160 letras (120 no item do painel) ou se uma palavra não é alcançável.

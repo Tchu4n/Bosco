@@ -58,6 +58,7 @@ Regra do [ADR-006](../stack/adr/ADR-006-mantine.md): usar o componente do Mantin
 | Amostra de cor, Círculo de cores | `ColorSwatch`, `ColorPicker` | 12 pastéis; qualquer cor é planejada (vai com os Temas) |
 | Modais | `Modal` | Esc fecha; "Ficou de ontem" com X = a fila anda |
 | Popups do topo do Hoje | `Popover` | |
+| "?" da tela, palavra marcada | próprios (`app/src/dicas/`), sobre `Popover` controlado | fora do FigCraft: as imagens de referência não têm nem o "?" nem o sublinhado ([desenho](../specs/2026-12-27-dicas-design.md)). `HoverCard` não serve: não deixa prender com clique |
 | Tabelas de simulados | `Table` | |
 | Gráficos | planejado: `@mantine/charts` (`LineChart`, `BarChart`), ainda não instalado | **todo gráfico tem eixo X, eixo Y e grade**; dado geral usa `grafico/serie*` |
 | Bloco, Tarefa, Etiqueta, Pendência, Dia, Mês do ano, Pílula de fase, Simulado do dia, Relógio | **componentes próprios** | compostos de `Paper`, `Checkbox`, `Badge` e `Text`; a Tarefa recebe a matéria como propriedade |
@@ -89,7 +90,7 @@ Tudo está em [DESIGN.md → Para o código](DESIGN.md): o botão de tecla (hove
 ## Acessibilidade
 
 - **Ordem do foco:** menu lateral → barra superior (da esquerda para a direita) → conteúdo, de cima para baixo e da esquerda para a direita. Nos modais, o foco fica preso dentro e volta para quem abriu.
-- **Teclado:** Tab e Shift+Tab; Enter e Espaço ativam; Esc fecha modal, popup e tela cheia; Ctrl+Z desfaz e Ctrl+Shift+Z refaz ([auditoria](auditoria/AUDITORIA.md), A-18).
+- **Teclado:** Tab e Shift+Tab; Enter e Espaço ativam; Esc fecha modal, popup e tela cheia, e fecha uma explicação por vez antes da janela; Ctrl+Z desfaz e Ctrl+Shift+Z refaz ([auditoria](auditoria/AUDITORIA.md), A-18).
 - **Leitor de tela:**
   - cada Bloco é uma região com título ("Manhã, agora");
   - a Tarefa é uma caixa de marcar com o nome do assunto e a matéria;

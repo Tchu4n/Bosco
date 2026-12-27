@@ -119,7 +119,7 @@ export function Datas({ r, mudar, erros, avisos, marcar, previa, avisar }: Props
         </div>
       )}
       <Text className={c.dica}>
-        {tipo === 'Sem' && 'Sem reta final: o plano todo é de conteúdo, até a data limite. Dá para criar depois, em Planejamento → Fases.'}
+        {tipo === 'Sem' && 'Sem reta final: o plano todo é de conteúdo, até a data limite. Dá para criar depois, em Configuração > Plano.'}
         {tipo === 'Padrao' && `Só simulados, sem assunto novo. Padrão: começa 9 semanas antes da data limite${reta ? ` (${primeiro(reta.inicio)})` : ''} e acompanha a data se ela mudar.`}
         {tipo === 'Personalizada' && `Escolha a data de início ou quantas semanas antes da data limite. ${r.modelo === 'Enem' ? 'O 2º semestre encolhe para caber.' : 'O conteúdo encolhe para caber.'}`}
       </Text>

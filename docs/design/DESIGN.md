@@ -103,6 +103,12 @@ Hoje são 84 telas (imagens em [telas/](telas)). Em 2026-12-13 eram 53: as 19 qu
 ## Para o código (não aparece no FigCraft)
 - **Matéria é dado, não variante:** a Tarefa e a Pílula de matéria do arquivo têm variantes por matéria só como exemplo. No código, recebem a matéria como propriedade (nome, ícone, cor), porque as matérias são criadas pela pessoa (auditoria A-06).
 - **Nome cortado com "…"** (matéria na célula da Semana, título de tarefa): o nome inteiro aparece no hover, como tooltip (auditoria A-13).
+- **Dicas: o "?" da tela e a palavra marcada** (≠, fora do FigCraft). Pedido do dono em 2026-12-26; regras no [desenho](../specs/2026-12-27-dicas-design.md):
+  - **"?"**: botão adesivo redondo de 28 px, ao lado do título e fora dele. Abre só com clique, Enter ou Espaço; o painel tem 340 px;
+  - **palavra marcada**: sublinhado pontilhado, na cor do texto, sem mudar o tamanho nem o lugar da frase. Vai em título ou frase, nunca em botão, item de menu, rótulo de campo ou coisa que se arrasta. Até cinco por tela;
+  - **caixa**: 280 px, superfície branca, contorno de 1 px; presa, 2 px. Com o mouse, abre em 500 ms e some 300 ms depois que ele sai. Clique, Enter ou Espaço prendem;
+  - até três caixas abertas, contando o painel. O Esc fecha só a última;
+  - a caixa não cobre o que a frase manda clicar: no Calendário, ela abre para cima.
 - **Botão de verdade (hover e pressionar)**, em toda peça com a sombra de adesivo (botões, selos clicáveis, botão de ícone, caixa, opções; cards e pílulas que não clicam ficam parados). Pedido do dono em 2026-12-14:
   - **hover:** sobe 1 px (`translate(-1px, -1px)`) e a sombra vai de 2 para 3 px, em 120 ms, `ease-out`;
   - **pressionado:** desce 2 px (`translate(2px, 2px)`) e a sombra vai a 0, em 80 ms, `ease-out`. O botão ocupa o lugar da sombra, como uma tecla;

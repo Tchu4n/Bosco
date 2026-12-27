@@ -44,7 +44,7 @@ export function HojeDoBanco({ estado, aoNavegar, aoEscolherDia, refDoTitulo }: P
   );
   return (
     <>
-      <Hoje dados={dados} aoNavegar={aoNavegar} aoEscolherDia={aoEscolherDia} refDoTitulo={refDoTitulo} aoDesfazer={desfazerSemEspera} aoRefazer={refazerSemEspera} aviso={erro} />
+      <Hoje dados={dados} aoNavegar={aoNavegar} aoEscolherDia={aoEscolherDia} refDoTitulo={refDoTitulo} aoDesfazer={desfazerSemEspera} aoRefazer={refazerSemEspera} aviso={erro} comJanela={ficou !== undefined} />
       <Aviso aviso={dadosDoAviso ?? (ficou ? undefined : dadosDoArrasto)} aoFechar={dadosDoAviso ? fecharAviso : fecharArrasto} />
       <DiaCompleto nome={hoje.nome} aberto={completo !== undefined} frase={fraseDoDia(completo ?? dia)} dia={titulo(completo ?? dia)} aoFechar={fecharCompleto} />
       {ficou && (

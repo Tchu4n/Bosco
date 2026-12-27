@@ -400,8 +400,6 @@
 
 .acoesDosBlocos {
   display: flex;
-  align-items: center;
-  gap: 10px;
 }
 
 /* A barra da janela: o canto de cima da prévia, para arrastar e para os 3 botões (no fim da barra). */

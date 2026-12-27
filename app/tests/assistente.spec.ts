@@ -341,16 +341,45 @@ test.describe('Rodada 2', () => {
   });
 });
 
-test('passo 4: o "?" dos blocos mostra a ajuda e Esc fecha', async ({ page }) => {
+const interrogacao = (page: Page) => page.getByRole('button', { name: 'O que dá para fazer aqui', exact: true });
+const painel = (page: Page) => page.getByRole('dialog', { name: 'O que dá para fazer aqui' });
+
+// Plano 11, tarefa 3: o "?" da tela substituiu o que ficava ao lado de "+ Bloco".
+test('passo 4: duas matérias na mesma tarde está no "?" da tela, e Esc fecha', async ({ page }) => {
   await abrir(page, 'passo=4');
-  const ajuda = page.getByRole('button', { name: 'Ajuda sobre os blocos' });
-  const texto = page.getByText('Cada bloco recebe uma matéria por vez.');
-  await expect(texto).toHaveCount(0);
-  await ajuda.click();
-  await expect(texto).toBeVisible();
-  await expect(page.getByText('Tarde 1 (14:00–16:00) e Tarde 2 (16:00–18:00)')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ajuda sobre os blocos' })).toHaveCount(0);
+  await interrogacao(page).click();
+  await expect(painel(page)).toContainText('Duas matérias na mesma tarde? Clique nas setas ao lado da lixeira para dividir o bloco.');
   await page.keyboard.press('Escape');
-  await expect(texto).toHaveCount(0);
+  await expect(painel(page)).toHaveCount(0);
+});
+
+test('do passo 2 ao 5 o "?" abre o painel do passo, sem entrar no nome do título', async ({ page }) => {
+  for (const [passo, titulo, item] of [
+    [2, 'Para quando é o plano?', 'Data limite:'],
+    [3, 'O que você vai estudar?', 'Escolher:'],
+    [4, 'Como é o seu dia de estudo?', 'Seus blocos:'],
+    [5, 'De onde vêm os assuntos?', 'Tem uma lista pronta?'],
+  ] as const) {
+    await abrir(page, `passo=${passo}`);
+    await expect(page.getByRole('heading', { level: 1, name: titulo, exact: true })).toBeVisible();
+    await interrogacao(page).click();
+    await expect(painel(page).getByRole('listitem').first()).toContainText(item);
+  }
+});
+
+test('o passo 1 e o Resumo não têm "?"', async ({ page }) => {
+  for (const passo of [1, 6]) {
+    await abrir(page, `passo=${passo}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(interrogacao(page)).toHaveCount(0);
+  }
+});
+
+test('passo 2, sem reta final: manda criar depois em Configuração > Plano', async ({ page }) => {
+  await abrir(page, 'passo=2');
+  await page.getByRole('radio', { name: 'Sem', exact: true }).click();
+  await expect(page.getByText('Dá para criar depois, em Configuração > Plano.')).toBeVisible();
 });
 
 test.describe('Dividir um bloco (passo 4)', () => {
@@ -650,4 +679,11 @@ test.describe('Aviso de que não cabe', () => {
       }
     });
   }
+});
+
+// Plano 11, tarefa 4.
+test('no passo 4, "Tempo livre planejado" abre o texto dele', async ({ page }) => {
+  await abrir(page, 'passo=4');
+  await page.getByRole('button', { name: 'Tempo livre planejado', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Tempo livre planejado', exact: true })).toContainText('Horas que o Bosco deixa vazias');
 });

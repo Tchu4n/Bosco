@@ -6,6 +6,7 @@ import { commands, type Alcance, type Efeito_Serialize, type OpcaoDeAlcance_Seri
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { PilulaMateria } from '../../componentes/PilulaMateria';
 import { Selo } from '../../componentes/Selo';
+import { Palavra, usarSublinhado } from '../../dicas/Palavra';
 import { agoraLocal, dataLocal } from '../hoje-do-banco';
 import { aplicar, avisoDaOpcao, cabecalho, cartaoDaTroca, criarAlcances, linhaDaOpcao, marcarOutra, rotuloDaOpcao, umaVez, type Aviso } from './aplicar-a-troca';
 import c from './Modais.module.css';
@@ -40,6 +41,18 @@ type Props = Comum & {
   hoje?: string;
   aoAplicar: () => void;
 };
+
+/** Só com o sublinhado: sem a explicação, a pergunta ficaria sem resposta. */
+function PerguntaDoAlcance() {
+  const [sublinhado] = usarSublinhado();
+  return (
+    sublinhado && (
+      <Text className={[c.dica, c.trocaNota].join(' ')}>
+        <Palavra id="alcance">Até quando vale cada opção?</Palavra>
+      </Text>
+    )
+  );
+}
 
 /** "Aplicar a troca" (docs/design/telas/Semana — editar, aplicar mudança.png). Só desenha o que recebe. */
 export function JanelaAplicarATroca(p: Props) {
@@ -111,6 +124,7 @@ export function JanelaAplicarATroca(p: Props) {
         )}
         <Text className={[c.dica, c.trocaNota].join(' ')}>Os dias que já passaram não mudam. Dá para desfazer depois.</Text>
         <div className={[c.rodape, c.trocaRodape].join(' ')}>
+          <PerguntaDoAlcance />
           <BotaoAdesivo type="button" tipo="cancelar" Icone={XIcon} tamanhoSelo={22} disabled={p.aplicando} onClick={p.aoFechar}>
             Cancelar
           </BotaoAdesivo>

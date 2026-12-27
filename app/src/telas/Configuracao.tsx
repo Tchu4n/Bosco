@@ -37,6 +37,9 @@ import { MarcaDoItem } from '../componentes/MarcaDoItem';
 import m from '../componentes/MarcaDoItem.module.css';
 import { usarReordenar } from '../componentes/reordenar';
 import { Selo } from '../componentes/Selo';
+import { AjudaDaTela } from '../dicas/AjudaDaTela';
+import d from '../dicas/dicas.module.css';
+import type { IdDoPainel } from '../dicas/textos';
 import { Casca, type ItemDoMenu } from './Casca';
 import c from './Configuracao.module.css';
 import { usarConfiguracao, type LojaDaConfiguracao } from './configuracao-do-banco';
@@ -51,6 +54,17 @@ import { gravarNaRotina, gravarNoPlano, gravarNosHorarios } from './modais/NaFil
 import { NovoAssunto } from './modais/NovoAssunto';
 
 type Secao = 'Perfil' | 'Plano' | 'Blocos e dias' | 'Grade semanal' | 'Matérias e cores' | 'Cursos e filas' | 'Histórico';
+
+/** O "?" segue a seção aberta. */
+const PAINEL_DA_SECAO: Record<Secao, IdDoPainel> = {
+  Perfil: 'perfil-e-plano',
+  Plano: 'perfil-e-plano',
+  'Blocos e dias': 'rotina',
+  'Grade semanal': 'rotina',
+  'Matérias e cores': 'rotina',
+  'Cursos e filas': 'filas',
+  Histórico: 'filas',
+};
 
 // na ordem do mapa das telas; só as com `abre` existem, as outras chegam na parte C
 const SECOES: [string, Icon, Secao?][] = [
@@ -190,9 +204,13 @@ export function Configuracao({ config, hoje, naoLidas, erro, aoNavegar, aoDesfaz
       aoRefazer={aoRefazer}
       aviso={semResposta ? undefined : (erro ?? (noPerfil ? undefined : recusaDoPerfil))}
     >
-      <Title order={1} className={`${v.titulo} foco`} ref={refDoTitulo} tabIndex={-1}>
-        Configuração
-      </Title>
+      <div className={d.comTitulo}>
+        <Title order={1} className={`${v.titulo} foco`} ref={refDoTitulo} tabIndex={-1}>
+          Configuração
+        </Title>
+        {/* a `key` fecha o painel que ficaria aberto ao trocar de seção */}
+        <AjudaDaTela key={secao} painel={PAINEL_DA_SECAO[secao]} />
+      </div>
       {semResposta && (
         <Alert className={c.ontem} title={ONTEM}>
           <BotaoAdesivo type="button" Icone={ArrowRightIcon} onClick={() => aoNavegar('Hoje')}>

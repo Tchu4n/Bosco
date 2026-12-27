@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // Plano 2, tarefa 9: o Hoje do banco, com os comandos trocados por um falso (exemplo-hoje.html).
 const chamadas = (page: Page) => page.evaluate(() => (window as unknown as { __chamadas: { cmd: string; args: Record<string, unknown> }[] }).__chamadas.map((c) => c.cmd));
@@ -388,4 +388,105 @@ test('no "Ficou de ontem", o erro de ler o bloco sai quando a leitura seguinte d
   await expect(janela.getByRole('alert')).toContainText('Não deu para aplicar');
   await janela.getByRole('group', { name: 'Bloco' }).getByRole('button', { name: 'Noite' }).click();
   await expect(janela.getByRole('alert')).toHaveCount(0);
+});
+
+// Plano 11, tarefa 3: o "?" ao lado do título.
+const interrogacao = (page: Page) => page.getByRole('button', { name: 'O que dá para fazer aqui', exact: true });
+const painel = (page: Page) => page.getByRole('dialog', { name: 'O que dá para fazer aqui' });
+
+test('o "?" ao lado da data abre o painel do Hoje, sem entrar no nome do título', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 0, 11, 9));
+  await page.goto('/exemplo-hoje.html');
+  await expect(page.getByRole('heading', { level: 1, name: 'Segunda, 11 de janeiro', exact: true })).toBeVisible();
+  await interrogacao(page).click();
+  await expect(painel(page)).toContainText('Concluir uma tarefa:');
+});
+
+for (const [largura, altura] of [
+  [1440, 900],
+  [1280, 720],
+]) {
+  test(`na data mais larga do ano, o "?" fica entre o título e a citação, sem empurrá-la (${largura} × ${altura})`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: altura });
+    await page.clock.setFixedTime(new Date(2027, 10, 14, 9));
+    await page.goto('/exemplo-hoje.html');
+    const titulo = page.getByRole('heading', { level: 1, name: 'Domingo, 14 de novembro', exact: true });
+    await expect(titulo).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const medir = async (alvo: Locator) => (await alvo.boundingBox()) ?? { x: NaN, y: NaN, width: NaN, height: NaN };
+    const t = await medir(titulo);
+    const q = await medir(interrogacao(page));
+    const citacao = await medir(page.locator('[class*="citacao"]').first());
+    expect(citacao.x - (t.x + t.width)).toBeCloseTo(41, 0); // onde estava antes do "?"
+    expect(q.x).toBeGreaterThanOrEqual(t.x + t.width + 6); // fora do anel de foco do título
+    expect(q.x + q.width + 2).toBeLessThanOrEqual(citacao.x); // 2 da sombra
+    expect(q.y + q.height / 2).toBeCloseTo(t.y + t.height / 2, 0);
+  });
+}
+
+test('o Hoje sem plano não tem "?"', async ({ page }) => {
+  await page.goto('/exemplo-vazio.html');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(interrogacao(page)).toHaveCount(0);
+});
+
+test('com o Ficou de ontem aberto, o foco fica na janela, e não no "?"', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?ficou');
+  await expect(page.getByRole('dialog', { name: 'Ficou de ontem' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null)).toBe(true);
+  await expect(page.locator('[aria-label="O que dá para fazer aqui"]')).toHaveCount(1);
+});
+
+// Plano 11, tarefa 4: as palavras com explicação.
+const explicacao = (page: Page, nome: string) => page.getByRole('dialog', { name: nome, exact: true });
+const ficouDeOntem = (page: Page) => page.getByRole('dialog', { name: 'Ficou de ontem', exact: true });
+const focoNaJanela = (page: Page) => page.evaluate(() => document.activeElement?.closest('.mantine-Modal-content') != null);
+
+test('o título do "Ficou de ontem" explica o nome, o foco inicial continua no X e o Esc não fecha a janela junto', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // a janela sobe enquanto aparece
+  await page.goto('/exemplo-hoje.html?ficou');
+  const janela = ficouDeOntem(page);
+  await expect(janela.locator('[data-tipo="info"][role="status"]')).toBeVisible();
+  await expect(janela.getByRole('heading', { name: 'Ficou de ontem', exact: true })).toBeVisible();
+  await expect(janela.locator('.mantine-Modal-close')).toBeFocused();
+  await page.waitForTimeout(700); // mais que os 500 ms de abrir
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+
+  const p = janela.getByRole('heading').getByRole('button', { name: 'Ficou de ontem', exact: true });
+  const c = page.getByRole('dialog').filter({ hasText: 'Tarefas que você não concluiu nos dias anteriores.' }).last();
+  for (const abrir of [() => p.hover(), () => p.click()]) {
+    await abrir();
+    await expect(p).toHaveAttribute('aria-expanded', 'true');
+    await expect(c.getByRole('button', { name: 'fila', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(p).toHaveAttribute('aria-expanded', 'false');
+    await expect(janela).toBeVisible();
+  }
+  await expect(p).toBeFocused();
+  expect(await chamadas(page)).not.toContain('resolver_ficou_de_ontem');
+});
+
+test('virando a meia-noite com o painel do "?" aberto, o "Ficou de ontem" o fecha e fica com o foco', async ({ page }) => {
+  await page.clock.install({ time: new Date(2027, 0, 11, 23, 59, 50) });
+  await page.goto('/exemplo-hoje.html');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Segunda, 11 de janeiro');
+  await interrogacao(page).click();
+  await painel(page).getByRole('button', { name: 'bloco', exact: true }).click(); // e uma palavra aberta dentro dele
+  await page.clock.runFor(1000);
+  await expect(explicacao(page, 'bloco')).toBeVisible();
+
+  await page.evaluate(() => (window as unknown as { __iaDesfaz: () => void }).__iaDesfaz());
+  await page.clock.runFor(15_000); // o dia virou
+  await expect(ficouDeOntem(page)).toBeVisible();
+  await page.clock.runFor(1000);
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  expect(await focoNaJanela(page)).toBe(true);
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press('Tab');
+    expect(await focoNaJanela(page)).toBe(true);
+  }
+  // nada ficou na frente: o Esc já é da janela
+  await page.keyboard.press('Escape');
+  await page.clock.runFor(1000);
+  expect(await chamadas(page)).toContain('resolver_ficou_de_ontem');
 });

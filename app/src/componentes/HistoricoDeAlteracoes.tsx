@@ -23,6 +23,7 @@ import {
 import { useEffect, useId, useRef, type Ref } from 'react';
 
 import type { Acao, Historico, LinhaDoHistorico } from '../bindings';
+import { Palavra } from '../dicas/Palavra';
 import { fraseDaAcao, fraseDoImpedimento, quemEQuando } from '../telas/frases-do-historico';
 import blocoCss from './Bloco.module.css';
 import { BotaoAdesivo } from './BotaoAdesivo';
@@ -149,7 +150,7 @@ export function HistoricoDeAlteracoes({ historico, hoje, aoDesfazer, aoMostrarMa
     >
       <h2 id={titulo} ref={refDoTitulo} tabIndex={-1} className={`${blocoCss.etiqueta} ${c.etiqueta} foco`}>
         <Selo Icone={ClockCounterClockwiseIcon} cor="var(--ligado)" />
-        Histórico de alterações
+        <Palavra id="historico">Histórico de alterações</Palavra>
       </h2>
       <div className={c.rolagem}>
         <Text className={c.nota}>Tudo pode ser desfeito.</Text>

@@ -70,7 +70,7 @@ Em **Configuração → Seções**, "Plano" e "Blocos e dias" deixam de estar ap
 
 ### Cartão Blocos e dias
 
-- Os mesmos campos do passo "Dia" do assistente: uma linha por bloco (nome, início e fim, lixeira), **+ Bloco** com a ajuda (?), os dias de estudo e o tempo livre em horas por semana.
+- Os mesmos campos do passo "Dia" do assistente: uma linha por bloco (nome, início e fim, lixeira), **+ Bloco**, os dias de estudo e o tempo livre em horas por semana.
 - As mudanças ficam no cartão até a pessoa salvar, porque trocar dois horários de lugar passa por um momento em que eles se sobrepõem. Embaixo aparecem a escolha de quando começa, o efeito e os botões **Cancelar** e **Salvar**:
 
 > **Vale a partir de:** ( ) Hoje  (•) Amanhã, sáb 26 dez

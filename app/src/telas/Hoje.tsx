@@ -3,6 +3,8 @@ import type { Ref } from 'react';
 import { CalendarBlankIcon, MoonIcon, SunHorizonIcon, SunIcon, TimerIcon, type Icon } from '@phosphor-icons/react';
 
 import { Bloco } from '../componentes/Bloco';
+import { AjudaDaTela } from '../dicas/AjudaDaTela';
+import d from '../dicas/dicas.module.css';
 import { Casca, type ItemDoMenu } from './Casca';
 import c from './Hoje.module.css';
 import type { DadosHoje } from './tipos';
@@ -21,10 +23,12 @@ type Props = {
   aoEscolherDia?: (dia: string) => void;
   /** O título (a data), que recebe o foco quando a pessoa volta pelo menu. */
   refDoTitulo?: Ref<HTMLHeadingElement>;
+  /** A janela "Ficou de ontem" está aberta por cima da tela. */
+  comJanela?: boolean;
 };
 
 /** Tela Hoje (docs/design/telas/Hoje.png). Só mostra o que recebe; nada é calculado aqui. */
-export function Hoje({ dados, aoDesfazer, aoRefazer, aviso, aoNavegar, aoEscolherDia, refDoTitulo }: Props) {
+export function Hoje({ dados, aoDesfazer, aoRefazer, aviso, aoNavegar, aoEscolherDia, refDoTitulo, comJanela }: Props) {
   const pilulas: [string, Icon][] = dados.pilulas
     ? [
         [dados.pilulas.semana, CalendarBlankIcon],
@@ -36,9 +40,13 @@ export function Hoje({ dados, aoDesfazer, aoRefazer, aviso, aoNavegar, aoEscolhe
     <Casca pilulas={pilulas} naoLidas={dados.naoLidas} aoNavegar={aoNavegar} aoEscolherDia={aoEscolherDia} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
       <div className={c.cabecalho}>
         <div>
-          <Title order={1} className={`${c.data} foco`} ref={refDoTitulo} tabIndex={-1}>
-            {dados.data}
-          </Title>
+          <div className={d.comTitulo}>
+            <Title order={1} className={`${c.data} foco`} ref={refDoTitulo} tabIndex={-1}>
+              {dados.data}
+            </Title>
+            {/* a `key` fecha o painel aberto quando a janela aparece sozinha: senão ele fica por cima dela */}
+            <AjudaDaTela key={String(comJanela)} painel="hoje" />
+          </div>
           {dados.saudacao && (
             <Text className={c.saudacao}>
               <strong>{dados.saudacao}</strong>{dados.mensagem && (
