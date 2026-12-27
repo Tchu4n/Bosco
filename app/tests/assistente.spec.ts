@@ -426,6 +426,8 @@ test.describe('Dividir um bloco (passo 4)', () => {
     await page.keyboard.press('Enter');
     const em2 = page.getByRole('menuitem', { name: 'Em 2 blocos' });
     await expect(em2).toBeVisible();
+    // o menu recebe o foco um instante depois de aparecer
+    await expect(page.locator('[role="menu"] [data-autofocus]')).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(em2).toBeFocused();
     await page.keyboard.press('ArrowDown');
