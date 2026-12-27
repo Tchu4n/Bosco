@@ -268,6 +268,7 @@ describe('Semana: trocar a matéria de uma célula (D6, D7)', () => {
     expect(fechada.props.role).toBeUndefined();
     expect(clicaveis(fechada)).toEqual([]);
     expect(String(fechada.props.className)).toContain('foco');
+    expect(String(fechada.props.className)).not.toContain('adesivo'); // o que não se clica não se move
     // com a janela ainda aberta, segue com o escolhido, o lápis e o contorno
     const aberta = celula({ editando: '2027-01-12:1', escolhido: { Materia: 2 } });
     expect(texto(aberta)).toBe('Física');

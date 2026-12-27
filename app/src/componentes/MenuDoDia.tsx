@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import type { Estudar, TipoDia } from '../bindings';
 import { titulo } from '../telas/hoje-do-banco';
 import c from '../telas/Semana.module.css';
+import a from './adesivo.module.css';
 
 const TIPOS: [TipoDia, string, Icon][] = [
   ['Normal', 'Dia normal', SunIcon],
@@ -45,7 +46,7 @@ export function MenuDoDia({ dia, tipo, aberto, className, aoAbrir, aoFechar, aoE
   return (
     <Popover opened={aberto} onChange={(o) => !o && aoFechar()} position="bottom-start" offset={{ mainAxis: 31, crossAxis: -10 }} width={239} withArrow={false} closeOnEscape trapFocus returnFocus={!editando} classNames={{ dropdown: c.menuDoDia }}>
       <Popover.Target>
-        <button type="button" data-celula={`${dia}:tipo`} className={`${className} ${c.nomeDoDia} foco`} aria-label={`${rotulo}: ${nome.toLowerCase()}, ${atual.toLowerCase()}`} onClick={aberto ? aoFechar : aoAbrir}>
+        <button type="button" data-celula={`${dia}:tipo`} className={`${className} ${c.nomeDoDia} ${a.adesivo} ${a.rente} foco`} aria-label={`${rotulo}: ${nome.toLowerCase()}, ${atual.toLowerCase()}`} onClick={aberto ? aoFechar : aoAbrir}>
           {children}
         </button>
       </Popover.Target>

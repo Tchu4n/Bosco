@@ -10,6 +10,11 @@
     box-shadow 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+/* A mesma animação em peça que, parada, não tem a sombra (o dia e a matéria da Semana). */
+.rente {
+  --sombra: 0px;
+}
+
 @media (hover: hover) {
   .adesivo:not(:disabled, [data-disabled]):hover {
     --sombra: 3px;

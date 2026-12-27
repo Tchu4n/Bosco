@@ -114,7 +114,8 @@ Hoje são 84 telas (imagens em [telas/](telas)). Em 2026-12-13 eram 53: as 19 qu
   - **pressionado:** desce 2 px (`translate(2px, 2px)`) e a sombra vai a 0, em 80 ms, `ease-out`. O botão ocupa o lugar da sombra, como uma tecla;
   - **soltar:** volta ao hover em 160 ms, com um pequeno quique (`cubic-bezier(.34, 1.56, .64, 1)`);
   - só `transform` e `box-shadow`, para rodar leve; desabilitado não se mexe;
-  - com `prefers-reduced-motion`, nada se desloca: só a sombra muda, sem transição.
+  - com `prefers-reduced-motion`, nada se desloca: só a sombra muda, sem transição;
+  - **na Semana (Calendário)**, o nome do dia e o bloco que se clicam seguem a mesma regra, mas parados não têm sombra, como no desenho. O dia que passou e o bloco que já começou ficam parados. Pedido do dono em 2026-12-27.
 - **Painel de seleção: a marca desliza.** Vale para lista ou troca em que um só item fica marcado e escolher outro muda o que a tela mostra, como o menu lateral e o cartão "Seções" da Configuração. Pedido do dono em 2026-12-24:
   - a marca (fundo, contorno e sombra) é uma peça só, que vai do item de antes até o novo em 200 ms, `ease-out`, por trás dos nomes. O conteúdo troca na hora, sem esperar a marca;
   - outra escolha no meio do caminho: ela segue de onde está, sem pular;

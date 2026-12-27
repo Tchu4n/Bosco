@@ -71,7 +71,7 @@ export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto,
         <div
           role="button"
           tabIndex={0}
-          className={grade ? `${grade.classe} foco` : `${c.celula} ${c.alvo} foco`}
+          className={grade ? `${grade.classe} foco` : `${c.celula} ${c.alvo} ${a.adesivo} ${a.rente} foco`}
           data-celula={`${dia}:${celula.bloco}`}
           data-vazio={children === null || undefined}
           data-aberta={aberto || undefined}

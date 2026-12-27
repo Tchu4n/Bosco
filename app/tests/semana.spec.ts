@@ -603,3 +603,59 @@ for (const [largura, altura] of [
     expect((await medir(explicacao(page, 'fila'))).y).toBeGreaterThanOrEqual(r.y + r.height);
   });
 }
+
+// Pedido do dono em 27/12: o que se clica na Semana se move como botão (DESIGN.md, "Botão de verdade").
+// Parado, fica como no desenho: sem a sombra de adesivo.
+const externas = (l: Locator) => l.evaluate((e) => getComputedStyle(e).boxShadow.split(/,(?![^(]*\))/).filter((s) => !s.includes('inset') && !/ 0px 0px 0px 0px/.test(s)).join());
+const move = (l: Locator) => l.evaluate((e) => getComputedStyle(e).transform);
+
+for (const [peca, achar] of [
+  ['o nome do dia', (p: Page) => [dia(p, 'Terça, 12 de janeiro').getByRole('button', { name: /^Ter 12/ })]],
+  ['a matéria do bloco', (p: Page) => [dia(p, 'Terça, 12 de janeiro').locator(`${CELULA}[role="button"]:has([data-cartao])`).first(), dia(p, 'Terça, 12 de janeiro').locator('[role="button"] [data-cartao]').first()]],
+] as [string, (p: Page) => Locator[]][]) {
+  test(`${peca} sobe no hover, afunda ao pressionar e volta`, async ({ page }) => {
+    await page.goto('/exemplo-semana.html');
+    const [alvo, desenho = alvo] = achar(page);
+    expect(await move(alvo)).toBe('none');
+    expect(await externas(desenho)).toBe('');
+    await alvo.hover();
+    await expect.poll(() => move(alvo)).toBe('matrix(1, 0, 0, 1, -1, -1)');
+    await expect.poll(() => externas(desenho)).toContain('3px 3px 0px 0px');
+    await page.mouse.down();
+    await expect.poll(() => move(alvo)).toBe('matrix(1, 0, 0, 1, 2, 2)');
+    await expect.poll(() => externas(desenho)).toBe('');
+    await page.mouse.up();
+    await expect(page.getByRole('dialog').locator(':focus')).toBeVisible(); // o Esc só vale com o foco no menu
+    await page.keyboard.press('Escape');
+    await page.mouse.move(0, 0);
+    await expect.poll(() => move(alvo)).toBe('none');
+    await expect.poll(() => externas(desenho)).toBe('');
+  });
+}
+
+test('o bloco vazio também se move no hover', async ({ page }) => {
+  await page.goto('/exemplo-semana.html');
+  const vazio = page.locator('[data-celula][data-vazio]').first();
+  await vazio.hover();
+  await expect.poll(() => move(vazio)).toBe('matrix(1, 0, 0, 1, -1, -1)');
+});
+
+test('com movimento reduzido, o dia e a matéria não se deslocam', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/exemplo-semana.html');
+  for (const alvo of [dia(page, 'Terça, 12 de janeiro').getByRole('button', { name: /^Ter 12/ }), page.locator(`${CELULA}[role="button"]:has([data-cartao])`).first()]) {
+    await alvo.hover();
+    await expect.poll(() => externas(alvo.locator('[data-cartao]').or(alvo).last())).toContain('3px 3px 0px 0px');
+    expect(await move(alvo)).toBe('none');
+  }
+});
+
+test('depois de arrastar o dia por um cartão, nada fica afundado', async ({ page }) => {
+  await page.goto('/exemplo-semana.html');
+  const celula = dia(page, 'Terça, 12 de janeiro').locator('[role="button"]:has([data-cartao])').first();
+  await celula.locator('[data-cartao]').first().dragTo(dia(page, 'Quinta, 14 de janeiro'));
+  await expect(janela(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.mouse.move(0, 0);
+  await expect.poll(() => move(celula)).toBe('none');
+});
