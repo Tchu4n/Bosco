@@ -1,9 +1,10 @@
-/* "Botão de verdade" do DESIGN.md (Para o código): toda peça clicável com sombra de adesivo.
+/* "Botão de verdade" do DESIGN.md (Para o código): tudo que se clica.
    O contorno de 1,5 é sombra interna: o Chromium arredonda `border: 1.5px` para 1 px. */
 .adesivo {
+  --linha: 1.5px;
   --sombra: 2px;
   box-shadow:
-    inset 0 0 0 1.5px var(--contorno),
+    inset 0 0 0 var(--linha) var(--contorno),
     var(--sombra) var(--sombra) 0 0 var(--contorno);
   transition:
     transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
@@ -15,8 +16,32 @@
   --sombra: 0px;
 }
 
+/* E em peça que, parada, não tem nem o contorno (item de menu, alça, dia do mês). */
+.liso {
+  --linha: 0px;
+  --sombra: 0px;
+}
+
+/* A opção de uma lista que rola: a folga guarda o lugar do contorno e da sombra, que a lista cortaria. */
+.opcao {
+  margin: 1px 4px 1px 1px;
+
+  &:last-child {
+    margin-bottom: 4px;
+  }
+}
+
+/* Quem se move é esta peça, mas o contorno e a sombra são de um desenho dentro dela. */
+.vazado {
+  box-shadow: none;
+}
+
 @media (hover: hover) {
-  .adesivo:not(:disabled, [data-disabled]):hover {
+  .liso:not(:disabled, [data-disabled], [aria-disabled='true']):hover {
+    --linha: 1.5px;
+  }
+
+  .adesivo:not(:disabled, [data-disabled], [aria-disabled='true']):hover {
     --sombra: 3px;
     transform: translate(-1px, -1px);
     transition-duration: 120ms;
@@ -25,7 +50,11 @@
 }
 
 /* Pressionado: o botão ocupa o lugar da sombra, como uma tecla. */
-.adesivo:not(:disabled, [data-disabled]):active,
+.liso:not(:disabled, [data-disabled], [aria-disabled='true']):active {
+  --linha: 1.5px;
+}
+
+.adesivo:not(:disabled, [data-disabled], [aria-disabled='true']):active,
 .adesivo[data-pressionado] {
   --sombra: 0px;
   transform: translate(2px, 2px);
@@ -43,8 +72,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .adesivo,
-  .adesivo:not(:disabled, [data-disabled]):hover,
-  .adesivo:not(:disabled, [data-disabled]):active,
+  .adesivo:not(:disabled, [data-disabled], [aria-disabled='true']):hover,
+  .adesivo:not(:disabled, [data-disabled], [aria-disabled='true']):active,
   .adesivo[data-pressionado] {
     transform: none;
     transition: none;

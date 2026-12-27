@@ -53,7 +53,7 @@ export function MenuDoDia({ dia, tipo, aberto, className, aoAbrir, aoFechar, aoE
       <Popover.Dropdown>
         <Text className={c.menuCabeca}>{nome}</Text>
         {TIPOS.map(([t, texto, Icone]) => (
-          <button key={t} type="button" className={`${c.tipoDoDia} foco`} aria-pressed={t === tipo} onClick={() => aoEscolher(t)}>
+          <button key={t} type="button" className={`${c.tipoDoDia} ${a.adesivo} ${a.liso} foco`} aria-pressed={t === tipo} onClick={() => aoEscolher(t)}>
             <Icone size={16} />
             <span>{textoDe(t, texto)}</span>
             {t === tipo && <CheckIcon size={18} />}
@@ -61,7 +61,7 @@ export function MenuDoDia({ dia, tipo, aberto, className, aoAbrir, aoFechar, aoE
         ))}
         {estudar !== 'Nao' && (
           // apagado sem `disabled`: fica no Tab, e o motivo é lido com ele
-          <button type="button" data-estudar className={`${c.tipoDoDia} foco`} aria-disabled={acabou || undefined} aria-describedby={acabou ? porQue : undefined} onClick={() => !acabou && aoEstudar?.()}>
+          <button type="button" data-estudar className={`${c.tipoDoDia} ${a.adesivo} ${a.liso} foco`} aria-disabled={acabou || undefined} aria-describedby={acabou ? porQue : undefined} onClick={() => !acabou && aoEstudar?.()}>
             <CalendarPlusIcon size={16} />
             <span>Estudar neste dia…</span>
           </button>
@@ -94,7 +94,7 @@ export function AlcaDoDia({ dia, outros, aberto, editando, aoAbrir, aoFechar, ao
   return (
     <Menu opened={aberto} onChange={(o) => (o ? aoAbrir() : aoFechar())} position="bottom-end" returnFocus={!editando} classNames={{ dropdown: c.menuDaTroca, item: c.menuDaTrocaItem }}>
       <Menu.Target>
-        <button type="button" className={`${c.alcaBotao} foco`} data-celula={`${dia}:troca`} aria-label={`Trocar ${titulo(dia).toLowerCase()} com…`}>
+        <button type="button" className={`${c.alcaBotao} ${a.adesivo} ${a.liso} foco`} data-celula={`${dia}:troca`} aria-label={`Trocar ${titulo(dia).toLowerCase()} com…`}>
           <DotsSixVerticalIcon size={24} />
         </button>
       </Menu.Target>

@@ -357,7 +357,7 @@
   }
 
   &[aria-pressed='true'] {
-    box-shadow: inset 0 0 0 1.5px var(--contorno);
+    --linha: 1.5px;
     background: var(--agora-etiqueta);
     font-weight: 900;
   }
@@ -445,10 +445,18 @@
   background: none;
   cursor: pointer;
 
+  & :global(.mantine-Badge-root) {
+    box-shadow:
+      inset 0 0 0 1.5px var(--contorno),
+      var(--sombra) var(--sombra) 0 0 var(--contorno);
+    transition: inherit;
+  }
+
+  /* a marcada: a sombra sai de baixo do anel */
   &[aria-pressed='true'] {
     box-shadow:
       0 0 0 2px var(--fundo-superficie),
-      0 0 0 3.5px var(--contorno);
+      var(--sombra) var(--sombra) 0 3.5px var(--contorno);
   }
 }
 
@@ -476,7 +484,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 6px 4px;
+  margin-inline: -6px; /* o ícone fica alinhado às pílulas e não encosta no contorno do hover */
+  padding: 6px 10px;
   border: 0;
   border-radius: 10px;
   background: none;

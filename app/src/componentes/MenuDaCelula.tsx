@@ -55,7 +55,7 @@ export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto,
     aoAbrir();
   };
   const item = (Icone: Icon, nome: string, dica: string, conteudo: Conteudo) => (
-    <button key={nome} type="button" className={`${c.menuItem} foco`} aria-pressed={JSON.stringify(conteudo) === atual} onClick={() => aoEscolher(conteudo)}>
+    <button key={nome} type="button" className={`${c.menuItem} ${a.adesivo} ${a.liso} foco`} aria-pressed={JSON.stringify(conteudo) === atual} onClick={() => aoEscolher(conteudo)}>
       <Icone size={16} />
       <span>
         <span className={c.menuItemNome}>{nome}</span>
@@ -90,7 +90,7 @@ export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto,
             <Text className={c.menuRotulo}>Matéria</Text>
             <div className={c.menuPilulas}>
               {materias.map((m) => (
-                <button key={m.id} type="button" className={`${c.menuPilula} foco`} aria-pressed={JSON.stringify({ Materia: m.id }) === atual} onClick={() => aoEscolher({ Materia: m.id })}>
+                <button key={m.id} type="button" className={`${c.menuPilula} ${a.adesivo} ${a.rente} ${a.vazado} foco`} aria-pressed={JSON.stringify({ Materia: m.id }) === atual} onClick={() => aoEscolher({ Materia: m.id })}>
                   <PilulaMateria nome={m.nome} icone={m.icone} cor={m.cor} />
                 </button>
               ))}
@@ -101,7 +101,7 @@ export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto,
             <div className={c.menuLista}>
               {atividades.map((f) => item(TimerIcon, f, 'atividade fixa', { AtividadeFixa: f }))}
               {aoNovaAtividade && (
-                <button type="button" className={`${c.menuItem} foco`} onClick={aoNovaAtividade}>
+                <button type="button" className={`${c.menuItem} ${a.adesivo} ${a.liso} foco`} onClick={aoNovaAtividade}>
                   <PlusIcon size={16} />
                   <span className={c.menuItemNome}>+ atividade fixa</span>
                 </button>

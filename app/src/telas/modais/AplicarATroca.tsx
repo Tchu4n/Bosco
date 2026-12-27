@@ -3,6 +3,7 @@ import { CaretRightIcon, CheckIcon, InfoIcon, PencilSimpleIcon, WarningIcon, XIc
 import { useEffect, useMemo, useState } from 'react';
 
 import { commands, type Alcance, type Efeito_Serialize, type OpcaoDeAlcance_Serialize, type Troca } from '../../bindings';
+import a from '../../componentes/adesivo.module.css';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { PilulaMateria } from '../../componentes/PilulaMateria';
 import { Selo } from '../../componentes/Selo';
@@ -92,7 +93,7 @@ export function JanelaAplicarATroca(p: Props) {
             const linha = linhaDaOpcao(o, p.troca, rotulos);
             const ligada = o.alcance === marcada?.alcance;
             return (
-              <div key={o.alcance} className={[c.ontemOpcao, c.trocaOpcao].join(' ')} data-marcada={ligada || undefined}>
+              <div key={o.alcance} className={[c.ontemOpcao, c.trocaOpcao, a.adesivo, a.rente].join(' ')} data-marcada={ligada || undefined}>
                 <Radio
                   name="alcance"
                   value={o.alcance}

@@ -109,13 +109,16 @@ Hoje são 84 telas (imagens em [telas/](telas)). Em 2026-12-13 eram 53: as 19 qu
   - **caixa**: 280 px, superfície branca, contorno de 1 px; presa, 2 px. Com o mouse, abre em 500 ms e some 300 ms depois que ele sai. Clique, Enter ou Espaço prendem;
   - até três caixas abertas, contando o painel. O Esc fecha só a última;
   - a caixa não cobre o que a frase manda clicar: no Calendário, ela abre para cima.
-- **Botão de verdade (hover e pressionar)**, em toda peça com a sombra de adesivo (botões, selos clicáveis, botão de ícone, caixa, opções; cards e pílulas que não clicam ficam parados). Pedido do dono em 2026-12-14:
+- **Botão de verdade (hover e pressionar)**, em **tudo que se clica**. O que não se clica fica parado. Pedidos do dono em 2026-12-14 (peças com a sombra de adesivo) e em 2026-12-27 (todas):
   - **hover:** sobe 1 px (`translate(-1px, -1px)`) e a sombra vai de 2 para 3 px, em 120 ms, `ease-out`;
   - **pressionado:** desce 2 px (`translate(2px, 2px)`) e a sombra vai a 0, em 80 ms, `ease-out`. O botão ocupa o lugar da sombra, como uma tecla;
   - **soltar:** volta ao hover em 160 ms, com um pequeno quique (`cubic-bezier(.34, 1.56, .64, 1)`);
   - só `transform` e `box-shadow`, para rodar leve; desabilitado não se mexe;
   - com `prefers-reduced-motion`, nada se desloca: só a sombra muda, sem transição;
-  - **na Semana (Calendário)**, o nome do dia e o bloco que se clicam seguem a mesma regra, mas parados não têm sombra, como no desenho. O dia que passou e o bloco que já começou ficam parados. Pedido do dono em 2026-12-27.
+  - **parada, a peça continua como no desenho.** Se ela não tem sombra (nome do dia, bloco da Semana, pílula de matéria), a sombra só aparece no hover. Se não tem nem contorno (item de menu, alça ⠿, dia do mês, linha da fila, opção de lista), os dois aparecem no hover;
+  - **cartão que é a opção** ("Só esta semana", "A fila anda"): move-se inteiro e se clica inteiro;
+  - **não se movem:** a palavra marcada (é texto), os campos de escrever, o que está desligado, o dia que passou, o bloco que já começou e os itens do menu que ainda não abrem tela;
+  - **no código:** as classes de `adesivo.module.css` (`adesivo`, com `rente`, `liso` ou `vazado`). O que vem pronto do Mantine (item de menu, "Fechar" da janela, opção de lista, setas do número) recebe isso no tema, por `scripts/gerar-tema.ts`. O teste `clicavel.spec.ts` passa o mouse em cada peça e acusa a que ficou parada.
 - **Painel de seleção: a marca desliza.** Vale para lista ou troca em que um só item fica marcado e escolher outro muda o que a tela mostra, como o menu lateral e o cartão "Seções" da Configuração. Pedido do dono em 2026-12-24:
   - a marca (fundo, contorno e sombra) é uma peça só, que vai do item de antes até o novo em 200 ms, `ease-out`, por trás dos nomes. O conteúdo troca na hora, sem esperar a marca;
   - outra escolha no meio do caminho: ela segue de onde está, sem pular;

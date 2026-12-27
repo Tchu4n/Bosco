@@ -129,7 +129,7 @@ export function JanelaFicouDeOntem(p: Props) {
     ];
     return opcoes.map(([tipo, rotulo, descricao]) => (
       <div key={tipo} className={c.ontemOpcaoCaixa}>
-        <div className={c.ontemOpcao} data-marcada={escolhas[0].tipo === tipo || undefined}>
+        <div className={`${c.ontemOpcao} ${a.adesivo} ${a.rente}`} data-marcada={escolhas[0].tipo === tipo || undefined}>
           <Radio name="destino" value={tipo} checked={escolhas[0].tipo === tipo} onChange={() => p.aoEscolher(0, { tipo })} label={rotulo} description={descricao} />
         </div>
         {tipo === 'Dia' && escolhas[0].tipo === 'Dia' && camposDoDia(0)}

@@ -28,14 +28,16 @@ const marcados = (arvore: ReactNode) => itens(arvore).filter((e) => e.props.acti
 const casca = (extra: Partial<Parameters<typeof CascaView>[0]> = {}) => CascaView({ pilulas: [], naoLidas: 0, recolhido: false, aoRecolher: vi.fn(), ...extra });
 
 describe('Casca: o menu', () => {
-  it('sem ativo, Hoje fica marcado: anel adesivo e aria-current="page", só nele', () => {
+  it('sem ativo, Hoje fica marcado: anel adesivo e aria-current="page", só nele; os outros se movem sem anel, e o que não abre fica parado', () => {
     const arvore = casca();
     expect(marcados(arvore).map((e) => e.props.label)).toEqual(['Hoje']);
     const hoje = item(arvore, 'Hoje');
     expect(hoje.props['aria-current']).toBe('page');
     expect(hoje.props.className).toContain('adesivo');
     expect(item(arvore, 'Calendário').props['aria-current']).toBeUndefined();
-    expect(item(arvore, 'Calendário').props.className).not.toContain('adesivo');
+    expect(hoje.props.className).not.toContain('liso');
+    expect(item(arvore, 'Calendário').props.className).toContain('liso');
+    expect(item(arvore, 'Pendências').props.className).not.toContain('adesivo');
   });
 
   it('com Calendário aberto, só Calendário fica marcado', () => {

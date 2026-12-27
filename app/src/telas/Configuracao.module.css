@@ -206,8 +206,8 @@ div:has(> .grade) {
   background: var(--calendario-dia);
 
   &[data-destaque] {
+    --linha: 1.5px;
     padding: 1.5px;
-    box-shadow: inset 0 0 0 1.5px var(--contorno);
     background: var(--agora-fundo-bloco);
   }
 }
@@ -479,8 +479,26 @@ div:has(> .grade) {
     cursor: default;
   }
 
-  &:hover:not([aria-disabled]) > *,
-  &[data-aberta] > * {
+  /* a célula se desloca e a sombra sai da pílula, no tempo dela */
+  & > * {
+    transition: inherit;
+  }
+
+  & > .pilulaDaGrade {
+    box-shadow: var(--sombra, 0px) var(--sombra, 0px) 0 0 var(--contorno);
+  }
+
+  & > .marca {
+    box-shadow:
+      inset 0 0 0 1.5px var(--contorno),
+      var(--sombra, 0px) var(--sombra, 0px) 0 0 var(--contorno);
+
+    &[data-tipo='Revisao'] {
+      box-shadow: var(--sombra, 0px) var(--sombra, 0px) 0 0 var(--contorno);
+    }
+  }
+
+  &[data-aberta] > :nth-child(n) {
     box-shadow:
       0 0 0 2px var(--fundo-superficie),
       0 0 0 3.5px var(--contorno);
@@ -645,6 +663,10 @@ div:has(> .grade) {
   align-items: flex-start;
   gap: 8px 18px;
   margin-top: 6px;
+}
+
+.bolinha {
+  border-radius: 99px;
 }
 
 .desde :global(.mantine-Radio-description) {

@@ -284,9 +284,21 @@
 
 .ontemOpcao {
   padding: 10px 14px;
+  position: relative;
   border-radius: 16px;
-  box-shadow: inset 0 0 0 1.5px var(--contorno);
   background: var(--fundo-superficie);
+}
+
+/* o cartão todo é a opção: ele se move inteiro, então também se clica inteiro */
+.ontemOpcao label::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+
+.ontemOpcao :global(.mantine-Radio-inner) {
+  z-index: 1; /* a bolinha continua por cima da área de clique */
 }
 
 .ontemOpcao[data-marcada] {
@@ -481,7 +493,7 @@
 }
 
 .ontemOpcao[data-marcada] {
-  box-shadow: inset 0 0 0 2px var(--contorno);
+  --linha: 2px;
 }
 
 .ontemInfo[data-excede] {
@@ -543,7 +555,10 @@
 .trocaOpcao {
   align-items: flex-start;
   padding: 12px 20px 11px 15px;
-  box-shadow: inset 0 0 0 1px var(--contorno);
+
+  &:not([data-marcada]) {
+    --linha: 1px;
+  }
 }
 
 .trocaOpcao[data-marcada] {

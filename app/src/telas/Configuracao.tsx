@@ -231,7 +231,7 @@ export function Configuracao({ config, hoje, naoLidas, erro, aoNavegar, aoDesfaz
                   <button
                     key={nome}
                     type="button"
-                    className={[c.secao, m.item, 'foco', abre === secao ? a.adesivo : ''].join(' ')}
+                    className={[c.secao, m.item, 'foco', abre === secao ? a.adesivo : `${a.adesivo} ${a.liso}`].join(' ')}
                     aria-current={abre === secao ? 'true' : undefined}
                     aria-disabled={abre ? undefined : true}
                     aria-describedby={abre ? undefined : 'em-breve'}

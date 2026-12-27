@@ -118,7 +118,7 @@ export function CascaView({ recolhido, aoRecolher, pilulas, naoLidas, atalhos = 
                     <Icone size={22} />
                   </>
                 }
-                className={[c.item, m.item, rotulo === ativo ? a.adesivo : undefined].filter(Boolean).join(' ')}
+                className={[c.item, m.item, rotulo === ativo ? a.adesivo : navegavel(rotulo) ? `${a.adesivo} ${a.liso}` : undefined].filter(Boolean).join(' ')}
                 classNames={{ body: c.itemCorpo, label: c.itemRotulo, section: c.itemIcone }}
                 vars={() => ({ root: { '--nl-bg': 'transparent', '--nl-color': 'var(--texto-primario)', '--nl-hover': 'transparent' }, children: {} })}
               />

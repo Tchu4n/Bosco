@@ -14,6 +14,7 @@ import { nomeDoDia, valeDesde } from '../telas/frases-da-rotina';
 import { recusaDaFila } from '../telas/frases-do-efeito';
 import { agoraLocal } from '../telas/hoje-do-banco';
 import { pilulaDo } from '../telas/semana-do-banco';
+import a from './adesivo.module.css';
 import blocoCss from './Bloco.module.css';
 import { BotaoAdesivo } from './BotaoAdesivo';
 import { EfeitoDaGrade } from './EfeitoDaGrade';
@@ -335,7 +336,7 @@ export function CartaoGrade({ rotina, hoje, versao, aoTrocar, aoNovaMateria, aoN
                         grade={{
                           cabeca,
                           rotulo,
-                          classe: c.celulaDaGrade,
+                          classe: `${c.celulaDaGrade} ${a.adesivo} ${a.rente} ${a.vazado}`,
                           confirmacao: escolha && chaveDe(escolha) === chave ? confirmacao(escolha, x.conteudo, cabeca) : undefined,
                         }}
                       >

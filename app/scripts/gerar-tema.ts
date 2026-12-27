@@ -58,6 +58,8 @@ const lista = (cores: string[]) => `[${cores.map((c) => `'${c}'`).join(', ')}]`;
 const mantine = `// Gerado por scripts/gerar-tema.ts a partir de docs/design/tokens.dtcg.json. Não edite.
 import { createTheme } from '@mantine/core';
 
+import a from '../componentes/adesivo.module.css';
+
 export const tema = createTheme({
   primaryColor: 'contorno',
   colors: {
@@ -75,6 +77,13 @@ export const tema = createTheme({
   focusClassName: 'foco',
   // prefers-reduced-motion: Modal, Popover e afins ficam sem transição (HANDOFF), num lugar só.
   respectReducedMotion: true,
+  // Tudo que se clica se move como botão (DESIGN.md): o que vem pronto do Mantine, num lugar só.
+  components: {
+    Menu: { classNames: { item: \`\${a.adesivo} \${a.liso}\` } },
+    Modal: { classNames: { close: \`\${a.adesivo} \${a.liso}\` } },
+    NumberInput: { classNames: { control: \`\${a.adesivo} \${a.vazado}\` } }, // dentro do campo: só se desloca
+    Select: { classNames: { option: \`\${a.adesivo} \${a.liso} \${a.opcao}\` } },
+  },
 });
 
 // Fundo e texto do app saem dos tokens, pelo resolvedor de variáveis do Mantine.

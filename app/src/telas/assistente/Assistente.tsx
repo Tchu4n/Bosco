@@ -3,6 +3,7 @@ import { CaretLeftIcon, CaretRightIcon, CheckIcon, XIcon } from '@phosphor-icons
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { commands, type Conferencia_Serialize, type Previa_Serialize, type Rascunho_Serialize } from '../../bindings';
+import a from '../../componentes/adesivo.module.css';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { BotoesDaJanela } from '../../componentes/BotoesDaJanela';
 import { AjudaDaTela } from '../../dicas/AjudaDaTela';
@@ -203,7 +204,7 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
               {passo} de 5
             </div>
           )}
-          <button type="button" className={`${c.sair} foco`} aria-label="Sair do assistente" onClick={() => void sair()}>
+          <button type="button" className={`${c.sair} ${a.adesivo} foco`} aria-label="Sair do assistente" onClick={() => void sair()}>
             <XIcon size={16} weight="bold" />
           </button>
         </header>

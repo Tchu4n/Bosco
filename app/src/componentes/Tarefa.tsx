@@ -17,7 +17,7 @@ export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro, 
     >
       <Checkbox
         className={c.caixa}
-        classNames={{ input: c.caixaEntrada }}
+        classNames={{ inner: estado === 'feita' && aoAlternar ? `${c.caixaInteira} ${a.adesivo} ${a.rente}` : undefined, input: c.caixaEntrada }}
         radius="xl"
         checked={estado === 'feita'}
         onChange={aoAlternar}

@@ -72,7 +72,10 @@ button.dia {
   border: 0;
   font-family: inherit;
   cursor: pointer;
-  transition: background-color 120ms ease-out;
+  transition:
+    background-color 120ms ease-out,
+    transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 160ms cubic-bezier(0.34, 1.56, 0.64, 1); /* os tempos do adesivo */
 }
 
 /* o dia que o clique vai escolher; o anel do hoje fica */
@@ -95,7 +98,9 @@ button.dia:disabled {
 
 /* o hoje: contorno (a cor nunca é a única pista; o nome acessível diz "hoje") */
 .dia[data-hoje='true'] {
-  box-shadow: inset 0 0 0 2px var(--contorno);
+  box-shadow:
+    inset 0 0 0 2px var(--contorno),
+    var(--sombra, 0px) var(--sombra, 0px) 0 0 var(--contorno);
 }
 
 .pontos {

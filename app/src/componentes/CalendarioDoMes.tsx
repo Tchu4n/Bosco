@@ -97,7 +97,7 @@ export function GradeDoMes({ ano, mes, dados, sentido, aoMudar, aoEscolher, desa
               style: { '--dia-fundo': d.dourado ? 'var(--ouro)' : 'var(--calendario-dia)' } as CSSProperties,
             };
             return aoEscolher ? (
-              <button key={d.dia} {...comum} type="button" disabled={desabilitado?.(d.dia) ?? false} onClick={() => aoEscolher(d.dia)}>
+              <button key={d.dia} {...comum} className={`${c.dia} ${a.adesivo} ${a.liso}`} type="button" disabled={desabilitado?.(d.dia) ?? false} onClick={() => aoEscolher(d.dia)}>
                 {miolo}
               </button>
             ) : (

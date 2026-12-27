@@ -69,7 +69,7 @@ export function AjudaDaTela({ painel }: { painel: IdDoPainel }) {
               color="var(--ligado)"
               iconColor="var(--contorno)"
               icon={({ className }) => <CheckIcon className={className} weight="light" />}
-              classNames={{ body: c.marcacao, input: caixaDeMarcar.caixa, label: c.rotulo }}
+              classNames={{ body: c.marcacao, inner: `${caixaDeMarcar.caixaInteira} ${a.adesivo} ${a.vazado}`, input: caixaDeMarcar.caixa, label: c.rotulo }}
               onChange={(e) => sublinhar(e.currentTarget.checked)}
             />
           </div>

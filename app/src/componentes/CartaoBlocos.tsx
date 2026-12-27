@@ -13,10 +13,13 @@ import { data } from '../telas/modais/aplicar-a-troca';
 import m from '../telas/modais/Modais.module.css';
 import { Recusa } from '../telas/modais/NaFila';
 import { somarDias } from '../telas/semana-do-banco';
+import a from './adesivo.module.css';
 import blocoCss from './Bloco.module.css';
 import { BotaoAdesivo } from './BotaoAdesivo';
 import { CamposDoDia } from './CamposDoDia';
 import { Selo } from './Selo';
+
+const opcao = { inner: `${c.bolinha} ${a.adesivo} ${a.liso}` };
 
 /** Os que o passo "Dia" mostra embaixo do campo; os outros vão para o pé do cartão. */
 const DOS_CAMPOS = ['sem_bloco', 'bloco_invalido', 'blocos_sobrepostos', 'sem_dia'];
@@ -190,8 +193,8 @@ export function CartaoBlocos({ horarios, hoje, versao, rotina, aoSalvar, aoFalha
               {(efeito ? efeito.pergunta : desde === 'Hoje') && (
                 <Radio.Group label="Vale a partir de:" value={desde} onChange={(v) => setRascunho((r) => ({ ...r, hoje: v === 'Hoje' ? hoje : undefined }))}>
                   <div className={c.desde}>
-                    <Radio value="Hoje" label={`Hoje, ${diaComData(hoje, hoje)}`} disabled={naoDa !== undefined || gravando} description={naoDa && fraseDeHojeNaoDa(naoDa)} />
-                    <Radio value="Amanha" label={`Amanhã, ${diaComData(somarDias(hoje, 1), hoje)}`} disabled={gravando} />
+                    <Radio value="Hoje" label={`Hoje, ${diaComData(hoje, hoje)}`} disabled={naoDa !== undefined || gravando} description={naoDa && fraseDeHojeNaoDa(naoDa)} classNames={naoDa !== undefined || gravando ? undefined : opcao} />
+                    <Radio value="Amanha" label={`Amanhã, ${diaComData(somarDias(hoje, 1), hoje)}`} disabled={gravando} classNames={gravando ? undefined : opcao} />
                   </div>
                 </Radio.Group>
               )}

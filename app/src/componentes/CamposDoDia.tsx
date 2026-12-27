@@ -12,6 +12,7 @@ import type { PropsPasso } from '../telas/assistente/passo';
 import { mensagemDoErro } from '../telas/assistente/textos';
 import menu from '../telas/Configuracao.module.css';
 import { periodo } from '../telas/hoje-do-banco';
+import a from './adesivo.module.css';
 import { BotaoAdesivo } from './BotaoAdesivo';
 import { Selo } from './Selo';
 
@@ -111,7 +112,7 @@ export function CamposDoDia<V extends Valores>({ valores, mudar, novoBloco, divi
               {dividir && (
                 <Menu position="bottom-end" classNames={{ dropdown: menu.menu, item: menu.menuItem }}>
                   <Menu.Target>
-                    <button type="button" className={`${c.dividir} foco`} aria-label={`Dividir bloco ${i + 1}`}>
+                    <button type="button" className={`${c.dividir} ${a.adesivo} foco`} aria-label={`Dividir bloco ${i + 1}`}>
                       <ArrowsSplitIcon size={18} />
                     </button>
                   </Menu.Target>
@@ -124,7 +125,7 @@ export function CamposDoDia<V extends Valores>({ valores, mudar, novoBloco, divi
                   </Menu.Dropdown>
                 </Menu>
               )}
-              <button type="button" className={`${c.lixeira} foco`} aria-label={`Tirar bloco ${i + 1}`} onClick={() => {
+              <button type="button" className={`${c.lixeira} ${a.adesivo} foco`} aria-label={`Tirar bloco ${i + 1}`} onClick={() => {
                   setIds((v) => v.filter((_, j) => j !== i));
                   mudar((x) => tirarBloco(x, i));
                 }}>
