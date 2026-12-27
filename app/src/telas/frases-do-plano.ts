@@ -55,7 +55,7 @@ export function frasesDasDatas(
 const RECUSAS_DO_PLANO: Record<string, string> = {
   nome_do_plano_invalido: 'O nome do plano precisa ter de 1 a 40 caracteres.',
   plano_ja_comecou: 'O plano já começou.',
-  sem_tempo_antes_da_reta_final: 'Não sobra tempo antes da reta final. Escolha outra data para ela ou "Sem".',
+  sem_tempo_antes_da_reta_final: 'Não sobra tempo antes da reta final. Escolha outra data para ela ou desligue.',
   reta_final_invalida: 'A reta final precisa começar de amanhã até a véspera da data limite, depois do início.',
   limite_antes_do_inicio: 'A data limite precisa ser depois do início.',
   limite_longe_demais: 'A data limite pode ir até 31 de dezembro de 2150.',

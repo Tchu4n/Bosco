@@ -93,6 +93,38 @@
   box-shadow: inset 0 0 0 1.5px var(--contorno);
 }
 
+/* O dia que passou: cinza e apagado, mas legível. */
+.dia[data-passado] {
+  border-color: var(--texto-secundario);
+  background: var(--fundo-app);
+
+  & .etiqueta {
+    box-shadow: inset 0 0 0 1.5px var(--texto-secundario);
+    background: var(--fundo-app);
+  }
+
+  & .etiqueta,
+  & .materia,
+  & .assunto {
+    color: var(--texto-secundario);
+  }
+
+  & .cartao {
+    background: var(--calendario-dia);
+  }
+
+  & .cartao:not([data-tracejado]) {
+    box-shadow: inset 0 0 0 1px var(--texto-secundario);
+  }
+
+  & .marca,
+  & .seloDoBloco,
+  & .etiqueta > :first-child {
+    filter: grayscale(0.8);
+    opacity: 0.6;
+  }
+}
+
 /* O dia que troca de lugar se pega por qualquer parte; sem isto, o ponteiro selecionaria o texto. */
 .dia[draggable='true'] {
   cursor: grab;

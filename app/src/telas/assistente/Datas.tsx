@@ -1,8 +1,9 @@
 import { Alert, NumberInput, Text, TextInput } from '@mantine/core';
-import { WarningIcon, XCircleIcon, TimerIcon, PencilSimpleIcon } from '@phosphor-icons/react';
+import { WarningIcon, TimerIcon, PencilSimpleIcon } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
+import { Chave } from '../../componentes/Chave';
 import c from './Assistente.module.css';
 import { CampoData } from './Campos';
 import { commands } from '../../bindings';
@@ -11,7 +12,6 @@ import type { PropsPasso } from './passo';
 import { mensagemDoErro } from './textos';
 
 const RETAS = [
-  { tipo: 'Sem', rotulo: 'Sem', Icone: XCircleIcon },
   { tipo: 'Padrao', rotulo: 'Padrão', Icone: TimerIcon },
   { tipo: 'Personalizada', rotulo: 'Personalizada', Icone: PencilSimpleIcon },
 ] as const;
@@ -22,6 +22,7 @@ const primeiro = (iso: string) => rotuloCurto(iso).replace(/^1 /, '1º ');
 /** Passo 2: para quando é o plano? Nome, início, data limite e reta final. */
 export function Datas({ r, mudar, erros, avisos, marcar, previa, avisar }: PropsPasso) {
   const tipo = tipoDaReta(r);
+  const deAntes = useRef<PropsPasso['r']['reta_final']>('Padrao'); // o que volta ao ligar
   // a data da reta personalizada é remontada só quando vem do campo de semanas (senão perde o foco ao digitar)
   const [versaoReta, setVersaoReta] = useState(0);
   const comeca = typeof r.reta_final === 'object' ? r.reta_final.Personalizada : undefined;
@@ -37,7 +38,13 @@ export function Datas({ r, mudar, erros, avisos, marcar, previa, avisar }: Props
   const aviso = avisos.find((a) => 'PlanoCurto' in a);
   const erroLimite = erros.find((e) => ['sem_data_limite', 'limite_antes_do_inicio', 'limite_longe_demais'].includes(e));
 
-  function escolherReta(t: 'Sem' | 'Padrao' | 'Personalizada') {
+  function alternarReta() {
+    if (tipo !== 'Sem') deAntes.current = r.reta_final;
+    const reta_final = tipo === 'Sem' ? deAntes.current : 'Sem';
+    mudar((x) => ({ ...x, reta_final }));
+  }
+
+  function escolherReta(t: 'Padrao' | 'Personalizada') {
     if (t !== 'Personalizada') return mudar((x) => ({ ...x, reta_final: t }));
     // abre onde a reta final está agora; sem reta, no último dia do plano (a pessoa escolhe a data)
     const dia = reta?.inicio ?? r.limite ?? r.inicio;
@@ -67,12 +74,15 @@ export function Datas({ r, mudar, erros, avisos, marcar, previa, avisar }: Props
         <div className={c.rotuloDeCampo} id="rotulo-reta">
           Reta final
         </div>
-        <div className={c.opcoes} role="radiogroup" aria-labelledby="rotulo-reta">
-          {RETAS.map(({ tipo: t, rotulo, Icone }) => (
-            <BotaoAdesivo key={t} type="button" role="radio" aria-checked={tipo === t} tipo={tipo === t ? 'ligado' : 'normal'} Icone={Icone} onClick={() => escolherReta(t)}>
-              {rotulo}
-            </BotaoAdesivo>
-          ))}
+        <div className={c.opcoes}>
+          <Chave rotulo="Reta final" ligada={tipo !== 'Sem'} onClick={alternarReta} />
+          <div className={c.opcoes} role="radiogroup" aria-labelledby="rotulo-reta">
+            {RETAS.map(({ tipo: t, rotulo, Icone }) => (
+              <BotaoAdesivo key={t} type="button" role="radio" aria-checked={tipo === t} tipo={tipo === t ? 'ligado' : 'normal'} Icone={Icone} disabled={tipo === 'Sem'} onClick={() => escolherReta(t)}>
+                {rotulo}
+              </BotaoAdesivo>
+            ))}
+          </div>
         </div>
       </div>
       {tipo === 'Personalizada' && comeca && (

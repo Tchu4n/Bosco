@@ -96,6 +96,16 @@ button.dia:disabled {
   opacity: 0.4;
 }
 
+/* o dia que passou: sem o círculo (o dourado fica), e o que foi feito, mais claro */
+.dia[data-passado]:not([data-dourado='true']) {
+  font-weight: 600;
+  color: var(--texto-secundario);
+
+  & .pontos {
+    opacity: 0.5;
+  }
+}
+
 /* o hoje: contorno (a cor nunca é a única pista; o nome acessível diz "hoje") */
 .dia[data-hoje='true'] {
   box-shadow:

@@ -2,7 +2,7 @@
 title: "Plano 7: Configuração, parte B2 (plano, blocos e dias)"
 date: 2026-12-25
 tags: [plano, configuracao, blocos, datas, historico]
-status: concluído em 2026-12-26 no Linux; falta o teste no Windows
+status: concluído em 2026-12-26 no Linux; testado no Windows em 2026-12-27
 ---
 
 # Plano 7: Configuração, parte B2 (plano, blocos e dias)

@@ -176,6 +176,7 @@ export function DiaDaSemana({ dia, materias = [], atividades = [], trocaveis = [
       aria-label={titulo(dia.dia)}
       className={[b.bloco, c.dia].join(' ')}
       data-agora={dia.hoje || undefined}
+      data-passado={dia.passado || undefined}
       data-editando={trocando || undefined}
       aria-current={dia.hoje ? 'date' : undefined}
       {...alvo}

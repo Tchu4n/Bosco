@@ -1,5 +1,5 @@
 import { Alert, TextInput } from '@mantine/core';
-import { CheckIcon, FlagBannerIcon, InfoIcon, WarningIcon, XCircleIcon, XIcon } from '@phosphor-icons/react';
+import { CheckIcon, FlagBannerIcon, InfoIcon, WarningIcon, XIcon } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
 
 import { commands, type DadosDoPlano_Serialize, type EfeitoNoPlano_Serialize, type MudancaNoPlano, type Rotina_Serialize } from '../bindings';
@@ -15,6 +15,7 @@ import { Recusa } from '../telas/modais/NaFila';
 import m from '../telas/modais/Modais.module.css';
 import blocoCss from './Bloco.module.css';
 import { BotaoAdesivo } from './BotaoAdesivo';
+import { Chave } from './Chave';
 import { Selo } from './Selo';
 
 type Props = {
@@ -33,7 +34,7 @@ type Props = {
   ref?: Ref<HTMLElement>;
 };
 
-/** O que a pessoa escolheu e ainda não gravou; na reta final, `null` é "Sem". */
+/** O que a pessoa escolheu e ainda não gravou; na reta final, `null` é desligada. */
 type Escolha = { inicio?: string; limite?: string; reta?: string | null };
 /** Só o que muda: a data igual à gravada, ou de um campo que fechou, não fica guardada para depois. A reta final igual à
  *  gravada fica se outra data limite a levaria junto, menos a que já começou. */
@@ -180,7 +181,28 @@ export function CartaoPlano({ plano, hoje, versao, rotina, aoGravar, aoAvisar, a
     setRecusa(undefined);
     setEscolha((e) => ({ ...e, ...nova }));
   };
+  // a reta final ligada que ainda não tem data, e a data de antes de desligar
+  const [semData, setSemData] = useState(false);
+  const retaDeAntes = useRef<string>(undefined);
+  const grupoDaReta = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (semData) grupoDaReta.current?.querySelector('input')?.focus();
+  }, [semData]);
+  const retaLigada = retaNoCampo !== null || semData;
+  function alternarReta() {
+    if (retaLigada) {
+      retaDeAntes.current = escolha.reta ?? undefined;
+      setSemData(false);
+      escolher({ reta: null });
+      setVez((v) => ({ ...v, reta: v.reta + 1 }));
+    } else if (retaDeAntes.current === undefined && plano.reta_final === null) {
+      setSemData(true);
+      marcar('plano-reta', true); // sem data não há o que mudar
+    } else escolher({ reta: retaDeAntes.current }); // sem outra escolha, volta a gravada
+  }
   const limpar = () => {
+    setSemData(false);
+    retaDeAntes.current = undefined;
     setEscolha({});
     setLido(undefined);
     setRecusa(undefined);
@@ -244,25 +266,20 @@ export function CartaoPlano({ plano, hoje, versao, rotina, aoGravar, aoAvisar, a
           fechado('Data limite', textoDaData(plano.limite), terminou)
         )}
       </div>
-      <div className={`${c.perfil} ${c.reta}`} role="group" aria-label="Reta final" inert={gravando}>
+      <div className={`${c.perfil} ${c.reta}`} role="group" aria-label="Reta final" inert={gravando} ref={grupoDaReta}>
         {plano.reta_abre ? (
           <>
-            <CampoData key={`${vez.campos}-${vez.reta}`} id="plano-reta" opcional rotulo="Reta final" placeholder="Sem" valor={textoDaData(retaNoCampo)} marcar={marcar} aoLer={(reta) => escolher({ reta })} />
-            <BotaoAdesivo
-              type="button"
-              tipo={retaNoCampo === null ? 'ligado' : 'normal'}
-              Icone={XCircleIcon}
-              aria-pressed={retaNoCampo === null}
+            <CampoData key={`${vez.campos}-${vez.reta}`} id="plano-reta" rotulo="Reta final" desligado={!retaLigada} placeholder={retaLigada ? 'dia / mês / ano' : 'Sem'} valor={textoDaData(retaNoCampo)} marcar={marcar} aoLer={(d) => d && escolher({ reta: d })} />
+            <Chave
+              rotulo="Reta final"
+              ligada={retaLigada}
               onMouseDown={semBlur}
               onClick={(e) => {
                 // o campo é remontado: com o cursor nele, o foco iria para o vazio
                 e.currentTarget.focus();
-                escolher({ reta: null });
-                setVez((v) => ({ ...v, reta: v.reta + 1 }));
+                alternarReta();
               }}
-            >
-              Sem
-            </BotaoAdesivo>
+            />
           </>
         ) : (
           fechado('Reta final', plano.reta_final ? textoDaData(plano.reta_final) : 'Sem', plano.limite_abre ? 'Só muda até a véspera da data limite' : terminou)

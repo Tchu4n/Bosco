@@ -117,7 +117,7 @@ Condição do dono em 2026-12-27: didáticos e diretos ao ponto.
 **Assistente, passo 2 (datas)**
 
 - ***Data limite*:** o dia da prova, ou o último dia do plano.
-- ***Reta final*:** as últimas semanas, só para simulados. Não quer? Escolha Sem.
+- ***Reta final*:** as últimas semanas, só para simulados. Não quer? Desligue.
 - **Errou uma data?** A data limite e a reta final mudam depois, em Configuração > Plano. O início, só até o plano começar.
 
 **Assistente, passo 3 (matérias)**

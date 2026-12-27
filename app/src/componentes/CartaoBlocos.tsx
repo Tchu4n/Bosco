@@ -184,7 +184,12 @@ export function CartaoBlocos({ horarios, hoje, versao, rotina, aoSalvar, aoFalha
             </Text>
           )}
           <div className={c.naoSalvo} role="status">
-            {rascunho.mudaram ? 'Os blocos mudaram. Confira de novo.' : mudado ? 'Mudanças não salvas' : ''}
+            {(rascunho.mudaram || mudado) && (
+              <span>
+                <WarningIcon size={18} aria-hidden />
+                {rascunho.mudaram ? 'Os blocos mudaram. Confira de novo.' : 'Mudanças não salvas'}
+              </span>
+            )}
           </div>
           {mudado && (
             <div className={c.confirmacao}>

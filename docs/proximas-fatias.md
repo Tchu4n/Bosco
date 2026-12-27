@@ -1,6 +1,6 @@
 ---
 title: Próximas fatias
-date: 2026-12-26
+date: 2026-12-27
 tags: [planos, caminho]
 ---
 
@@ -13,7 +13,7 @@ flowchart LR
     subgraph PRONTO[Pronto]
         F1[Assistente inicial<br/>e o Hoje] --> F2[O dia se<br/>reorganiza] --> F3[Semana] --> F4A[Configuração A<br/>filas e Histórico] --> F4B1[Configuração B1<br/>perfil, matérias e grade] --> F4B2[Configuração B2<br/>datas, blocos e dias]
     end
-    F4B2 --> W{{Teste no Windows<br/>e na máquina da cliente}}
+    F4B2 --> W{{Teste no Windows<br/>feito em 27/12}}
     W --> F4C[Configuração C<br/>extras]
     F4C --> F5[Pendências<br/>e sino] --> F6[Revisão e<br/>assunto adiado] --> F7[Metas<br/>e fases]
     F7 --> F8[Simulados e<br/>cronômetro] --> F9[Desempenho] --> F10[IA completa]
@@ -29,11 +29,15 @@ flowchart LR
 | **Desempenho** | ver a evolução em gráficos e gerar o relatório | [Mapa das telas](design/mapa-telas.md) |
 | **IA completa** | ligar a IA pelo assistente e montar o plano com um [preset](presets/INDEX.md) | [Assistente de IA](specs/2026-12-14-assistente-ia-design.md) |
 
-## Antes de o instalador ir para a cliente
+## O teste no Windows
 
-- [ ] Testar no Windows o que entrou desde a fatia 3 (Semana, filas, Histórico, perfil, matérias, grade, plano, blocos e dias, estudar num dia livre, dividir blocos e aviso no assistente, dicas), por cima da versão que ela tem. Com o mouse: arrastar um dia na Semana, arrastar um assunto na fila, soltar um arquivo do Explorador na janela (nada deve acontecer), arrastar a janela pela barra do topo e abrir uma dica dentro da outra, fechando com Esc.
-- [ ] Trocar o app e o `bosco-mcp.exe` juntos: o banco está na versão 8.
-- [ ] Soma de memória de todos os processos abaixo de 250 MB.
+Feito em 2026-12-27, por cima da versão anterior: [o que passou e o que não](auditorias/2026-12-27-teste-no-windows.md). Falta conferir no próximo:
+
+- [ ] O aviso "Mudanças não salvas" em Configuração > Blocos e dias, agora em amarelo: a pessoa vê?
+- [ ] O assistente inicial, do começo ao fim.
+- [ ] Um assunto criado pela IA aparece com o app aberto, sem fechar.
+
+Em toda entrega, trocar o app e o `bosco-mcp.exe` juntos: os dois precisam conhecer a mesma versão do banco.
 
 ## Previsto, mas ainda sem fatia
 

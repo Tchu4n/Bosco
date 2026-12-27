@@ -2419,6 +2419,7 @@ const doPlano = async (page: Page) => (await chamadas(page, 'mudar_plano')).map(
 const efeitosPedidos = async (page: Page) => (await chamadas(page, 'efeito_no_plano')).length;
 const efeitoDoPlano = (page: Page) => cartaoPlano(page).getByRole('status');
 const botaoDoPlano = (page: Page, nome: string) => cartaoPlano(page).getByRole('button', { name: nome, exact: true });
+const chaveDaReta = (page: Page) => cartaoPlano(page).getByRole('switch', { name: 'Reta final' });
 
 test('"Plano" nas Seções abre o grupo do Perfil e leva o foco ao cartão', async ({ page }) => {
   await abrirEm(page, 'Plano');
@@ -2489,7 +2490,7 @@ test('escolher outra data mostra o efeito sem gravar; Cancelar volta ao de antes
   await expect(campoDoPlano(page, 'Data limite')).toHaveValue('07 / 11 / 2027');
 });
 
-test('"Não sobra tempo antes da reta final": Mudar datas espera outra data para ela ou "Sem"', async ({ page }) => {
+test('"Não sobra tempo antes da reta final": Mudar datas espera outra data para ela, ou desligar', async ({ page }) => {
   await abrirEm(page, 'Plano');
   await campoDoPlano(page, 'Data limite').fill('01032027');
   await expect(cartaoPlano(page).getByRole('alert')).toContainText('Não sobra tempo antes da reta final');
@@ -2499,9 +2500,11 @@ test('"Não sobra tempo antes da reta final": Mudar datas espera outra data para
   await campoDoPlano(page, 'Reta final').fill('01022027');
   await expect(efeitoDoPlano(page)).toContainText('Reta final: 5 set → 1º fev');
   await expect(botaoDoPlano(page, 'Mudar datas')).not.toHaveAttribute('aria-disabled', 'true');
-  await botaoDoPlano(page, 'Sem').click();
+  await expect(chaveDaReta(page)).toBeChecked();
+  await chaveDaReta(page).click();
+  await expect(chaveDaReta(page)).not.toBeChecked();
   await expect(campoDoPlano(page, 'Reta final')).toHaveValue('');
-  await expect(botaoDoPlano(page, 'Sem')).toHaveAttribute('aria-pressed', 'true');
+  await expect(campoDoPlano(page, 'Reta final')).toBeDisabled();
   await expect(efeitoDoPlano(page)).toContainText('Reta final: 5 set → Sem');
   await expect(cartaoPlano(page).getByRole('alert')).toHaveCount(0);
   await botaoDoPlano(page, 'Mudar datas').click();
@@ -2579,7 +2582,7 @@ test('com o plano terminado, as datas fecham e dizem quando; o nome continua abe
     await expect(campoDoPlano(page, campo)).not.toBeEditable();
     await expect(campoDoPlano(page, campo)).toHaveAccessibleDescription('O plano terminou em 7 nov');
   }
-  await expect(botaoDoPlano(page, 'Sem')).toHaveCount(0);
+  await expect(chaveDaReta(page)).toHaveCount(0);
   await expect(campoDoPlano(page, 'Nome do plano')).toBeEditable();
 });
 
@@ -2611,7 +2614,7 @@ test('o cartão Plano inteiro pelo teclado', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect(campoDoPlano(page, 'Reta final')).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(botaoDoPlano(page, 'Sem')).toBeFocused();
+  await expect(chaveDaReta(page)).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(botaoDoPlano(page, 'Cancelar')).toBeFocused();
   await page.keyboard.press('Tab');
@@ -2725,7 +2728,8 @@ test('com o plano por começar, Cancelar e Mudar datas não repetem os campos', 
 
 test('a reta final posta de volta na data gravada volta a ir junto com a data limite', async ({ page }) => {
   await abrirEm(page, 'Plano');
-  await botaoDoPlano(page, 'Sem').click();
+  await campoDoPlano(page, 'Reta final').fill('12092027');
+  await expect(botaoDoPlano(page, 'Mudar datas')).toBeVisible();
   await campoDoPlano(page, 'Reta final').fill('05092027');
   await expect(botaoDoPlano(page, 'Mudar datas')).toHaveCount(0);
   await campoDoPlano(page, 'Data limite').fill('21112027');
@@ -2758,11 +2762,14 @@ test('trocada uma célula na Grade com uma data escolhida, o efeito das datas é
   await expect(botaoDoPlano(page, 'Mudar datas')).not.toHaveAttribute('aria-disabled', 'true');
 });
 
-test('com a Reta final pela metade, o primeiro clique em Sem e em Cancelar vale', async ({ page }) => {
+test('com a Reta final pela metade, o primeiro clique na chave e em Cancelar vale', async ({ page }) => {
   await abrirEm(page, 'Plano');
   await campoDoPlano(page, 'Reta final').fill('21');
-  await botaoDoPlano(page, 'Sem').click({ delay: 80 });
+  await chaveDaReta(page).click({ delay: 80 });
   await expect(campoDoPlano(page, 'Reta final')).toHaveValue('');
+  // ligada de novo, volta a data que estava valendo
+  await chaveDaReta(page).click();
+  await expect(campoDoPlano(page, 'Reta final')).toHaveValue('05 / 09 / 2027');
   await campoDoPlano(page, 'Reta final').fill('21');
   await botaoDoPlano(page, 'Cancelar').click({ delay: 80 });
   await expect(campoDoPlano(page, 'Reta final')).toHaveValue('05 / 09 / 2027');
@@ -2784,11 +2791,81 @@ test('numa tela de 720 de altura, o efeito das datas traz os botões à vista', 
   await expect(campoDoPlano(page, 'Data limite')).toBeInViewport({ ratio: 1 });
 });
 
-test('com o cursor na Reta final, o clique em Sem leva o foco ao botão, e não ao vazio', async ({ page }) => {
+test('com o cursor na Reta final, desligar leva o foco à chave, e não ao vazio', async ({ page }) => {
   await abrirEm(page, 'Plano');
   await campoDoPlano(page, 'Reta final').click();
-  await botaoDoPlano(page, 'Sem').click();
-  await expect(botaoDoPlano(page, 'Sem')).toBeFocused();
+  await chaveDaReta(page).click();
+  await expect(chaveDaReta(page)).toBeFocused();
+});
+
+test('desligar e ligar a Reta final: a data escolhida volta, e a gravada volta a ir junto', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  await campoDoPlano(page, 'Reta final').fill('12092027');
+  await chaveDaReta(page).click();
+  await expect(efeitoDoPlano(page)).toContainText('Reta final: 5 set → Sem');
+  await chaveDaReta(page).click();
+  await expect(campoDoPlano(page, 'Reta final')).toHaveValue('12 / 09 / 2027');
+  await botaoDoPlano(page, 'Cancelar').click();
+  await chaveDaReta(page).click();
+  await chaveDaReta(page).click();
+  await expect(botaoDoPlano(page, 'Mudar datas')).toHaveCount(0);
+  await campoDoPlano(page, 'Data limite').fill('21112027');
+  await expect(efeitoDoPlano(page)).toContainText('A reta final vai junto: começa em 19 set, em vez de 5 set.');
+});
+
+test('ligar a Reta final num plano sem ela pede a data, e nada muda até ela estar completa', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  await chaveDaReta(page).click();
+  await botaoDoPlano(page, 'Mudar datas').click();
+  await expect(avisoCom(page, 'Datas do plano mudadas')).toBeVisible();
+  await expect(chaveDaReta(page)).not.toBeChecked();
+  await chaveDaReta(page).click();
+  await expect(campoDoPlano(page, 'Reta final')).toBeFocused();
+  await expect(botaoDoPlano(page, 'Mudar datas')).toHaveAttribute('aria-disabled', 'true');
+  // apagar tudo para escrever de novo não desliga
+  await page.keyboard.type('12');
+  await campoDoPlano(page, 'Reta final').fill('');
+  await expect(chaveDaReta(page)).toBeChecked();
+  await page.keyboard.type('12092027');
+  await expect(botaoDoPlano(page, 'Mudar datas')).not.toHaveAttribute('aria-disabled', 'true');
+  await botaoDoPlano(page, 'Cancelar').click();
+  await expect(chaveDaReta(page)).not.toBeChecked();
+});
+
+test('clicar no dia, no mês ou no ano muda só aquela parte da data', async ({ page }) => {
+  await abrirEm(page, 'Plano');
+  const campo = campoDoPlano(page, 'Data limite');
+  /** Clica no meio de uma parte do texto (o campo não diz onde fica cada letra). */
+  const clicarEm = async (comeco: number, fim: number) => {
+    const x = await campo.evaluate((el: HTMLInputElement, [a, b]) => {
+      const estilo = getComputedStyle(el);
+      const tela = document.createElement('canvas').getContext('2d');
+      if (!tela) return NaN;
+      tela.font = estilo.font;
+      const largura = (t: string) => tela.measureText(t).width;
+      return parseFloat(estilo.paddingLeft) + (largura(el.value.slice(0, a)) + largura(el.value.slice(0, b))) / 2;
+    }, [comeco, fim]);
+    await campo.click({ position: { x, y: 20 } });
+  };
+  await clicarEm(5, 7);
+  await page.keyboard.type('12');
+  await expect(campo).toHaveValue('07 / 12 / 2027');
+  await clicarEm(0, 2);
+  await page.keyboard.press('Backspace');
+  await expect(campo).toHaveValue(' / 12 / 2027');
+  await page.keyboard.type('21');
+  await expect(campo).toHaveValue('21 / 12 / 2027');
+  // o mês já está selecionado: dá para seguir digitando
+  await page.keyboard.type('11');
+  await expect(campo).toHaveValue('21 / 11 / 2027');
+  await clicarEm(10, 14);
+  await page.keyboard.type('2028');
+  await expect(campo).toHaveValue('21 / 11 / 2028');
+  // apagar do fim para o começo esvazia o campo
+  for (let i = 0; i < 12; i++) await page.keyboard.press('Backspace');
+  await expect(campo).toHaveValue('');
+  await page.keyboard.type('21112027');
+  await expect(campo).toHaveValue('21 / 11 / 2027');
 });
 
 test('Cancelar em "Blocos e dias" leva embora o erro de acrescentar bloco', async ({ page }) => {
@@ -2853,13 +2930,22 @@ test('numa tela de 720 de altura, "Mudanças não salvas" fica à vista ao mudar
   await expect(nomeDoBloco(page, 4)).toBeVisible();
   await nomeDoBloco(page, 1).fill('Cedo');
   const aviso = blocosEDias(page).getByText(NAO_SALVO);
-  // 0.99 e não 1: conforme a versão do navegador, a margem em branco de baixo perde 0,1 px no arredondamento
-  await expect(aviso).toBeInViewport({ ratio: 0.99 });
+  await expect(aviso).toBeInViewport({ ratio: 1 });
   // nada do cartão aparece por baixo dele
   expect(await aviso.evaluate((el) => {
     const grupo = el.closest('[class*="grupo"]');
-    return (grupo?.getBoundingClientRect().bottom ?? NaN) - el.getBoundingClientRect().bottom;
+    return (grupo?.getBoundingClientRect().bottom ?? NaN) - (el.closest('[role="status"]')?.getBoundingClientRect().bottom ?? NaN);
   })).toBeLessThan(1);
+});
+
+// 27/12/2026: no teste da cliente o aviso, igual a um rótulo do formulário, não foi visto.
+test('"Mudanças não salvas" se destaca do formulário: ícone e fundo próprio', async ({ page }) => {
+  await abrirBlocos(page);
+  await inicioDe(page, 1).fill('0610');
+  const aviso = blocosEDias(page).getByText(NAO_SALVO);
+  await expect(aviso.locator('svg')).toBeVisible();
+  const fundo = (l: Locator) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(['rgba(0, 0, 0, 0)', await fundo(blocosEDias(page))]).not.toContain(await fundo(aviso));
 });
 
 // Plano 11, tarefa 3: o painel do "?" segue a seção.

@@ -12,13 +12,13 @@ Um plano por fatia de trabalho, na ordem em que foram feitos. Cada um tem tarefa
 - [Plano 1: fundação e spikes](2026-12-14-fundacao-e-spikes.md): concluído em 2026-12-18; todos os spikes passaram
 - [Plano 2: fatia 1, do Hoje vazio ao dia](2026-12-18-fatia-1-do-hoje-vazio-ao-dia.md): concluído em 2026-12-20 (PR #2), testado na máquina da cliente
 - [Plano 3: fatia 2, o dia se reorganiza](2026-12-20-fatia-2-o-dia-se-reorganiza.md): concluído em 2026-12-23 (PR #3), testado na máquina da cliente
-- [Plano 4: fatia 3, a semana](2026-12-22-fatia-3-a-semana.md): concluído em 2026-12-24 (PR #4), testado no Linux; o teste no Windows e a máquina da cliente ficaram para depois do Natal
-- [Plano 5: Configuração, parte A](2026-12-24-configuracao-filas.md): filas e histórico; construído e testado no Linux em 2026-12-24; falta o teste no Windows
-- [Plano 6: Configuração, parte B1](2026-12-24-configuracao-rotina.md): perfil, matérias e grade semanal; construído e testado no Linux em 2026-12-25; falta o teste no Windows
-- [Plano 7: Configuração, parte B2](2026-12-25-configuracao-plano-e-blocos.md): nome e datas do plano, blocos, dias e tempo livre; construído e testado no Linux em 2026-12-26; falta o teste no Windows
-- [Plano 8: estudar num dia livre](2026-12-26-estudar-num-dia-livre.md): escolher o que estudar num dia livre, pelo Calendário; construído e testado no Linux em 2026-12-26; falta o teste no Windows
+- [Plano 4: fatia 3, a semana](2026-12-22-fatia-3-a-semana.md): concluído em 2026-12-24 (PR #4), testado no Linux e, em 2026-12-27, no Windows
+- [Plano 5: Configuração, parte A](2026-12-24-configuracao-filas.md): filas e histórico; construído e testado no Linux em 2026-12-24; testado no Windows em 2026-12-27
+- [Plano 6: Configuração, parte B1](2026-12-24-configuracao-rotina.md): perfil, matérias e grade semanal; construído e testado no Linux em 2026-12-25; testado no Windows em 2026-12-27
+- [Plano 7: Configuração, parte B2](2026-12-25-configuracao-plano-e-blocos.md): nome e datas do plano, blocos, dias e tempo livre; construído e testado no Linux em 2026-12-26; testado no Windows em 2026-12-27
+- [Plano 8: estudar num dia livre](2026-12-26-estudar-num-dia-livre.md): escolher o que estudar num dia livre, pelo Calendário; construído e testado no Linux em 2026-12-26; testado no Windows em 2026-12-27
 - [Plano 9: auditoria do projeto](2026-12-26-auditoria-do-projeto.md): do início até aqui, contra a entrevista, as decisões, o código e as notas; concluído em 2026-12-26; o resultado está no [relatório](../auditorias/2026-12-26-estado-do-projeto.md)
-- [Plano 10: o plano cabe](2026-12-26-o-plano-cabe.md): dividir os blocos no assistente, grade do ENEM que segue os blocos da pessoa e aviso quando a lista não couber; construído e testado no Linux em 2026-12-26; falta o teste no Windows
-- [Plano 11: dicas que ensinam o app](2026-12-27-dicas.md): o "?" de cada tela e as palavras marcadas; construído e testado no Linux em 2026-12-27; falta o teste no Windows
+- [Plano 10: o plano cabe](2026-12-26-o-plano-cabe.md): dividir os blocos no assistente, grade do ENEM que segue os blocos da pessoa e aviso quando a lista não couber; construído e testado no Linux em 2026-12-26; o assistente inicial ainda não foi testado no Windows
+- [Plano 11: dicas que ensinam o app](2026-12-27-dicas.md): o "?" de cada tela e as palavras marcadas; construído e testado no Linux em 2026-12-27; testado no Windows em 2026-12-27
 
 Related: [Índice](../INDEX.md) · [Workflow](../workflow.md)

@@ -1,10 +1,12 @@
 import { ActionIcon, Popover, Text } from '@mantine/core';
+import { useLocalStorage } from '@mantine/hooks';
 import { CalendarBlankIcon, CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 
 import type { Mes } from '../bindings';
 import { BotaoAdesivo } from './BotaoAdesivo';
 import { BotaoRedondo } from './BotaoRedondo';
+import { CaixaDeMarcar } from './CaixaDeMarcar';
 import a from './adesivo.module.css';
 import c from './CalendarioDoMes.module.css';
 import deslize from './deslize.module.css';
@@ -30,6 +32,8 @@ type GradeProps = {
   ano: number;
   mes: number;
   dados: Mes;
+  /** Hoje, AAAA-MM-DD: os dias antes dele ficam apagados. */
+  hoje: string;
   /** O lado para onde a pessoa andou: os dias entram deslizando dele. */
   sentido?: 'antes' | 'depois';
   /** Pede o mês vizinho (já com o ano ajustado). */
@@ -49,7 +53,7 @@ function nomeDoDia(numero: number, mes: number, d: { dourado: boolean; hoje: boo
 }
 
 /** O miolo do calendário: título, setas, letras e dias (docs/design/telas/Hoje — calendário aberto.png). */
-export function GradeDoMes({ ano, mes, dados, sentido, aoMudar, aoEscolher, desabilitado }: GradeProps): ReactNode {
+export function GradeDoMes({ ano, mes, dados, hoje, sentido, aoMudar, aoEscolher, desabilitado }: GradeProps): ReactNode {
   const antes: [number, number] = mes === 1 ? [ano - 1, 12] : [ano, mes - 1];
   const depois: [number, number] = mes === 12 ? [ano + 1, 1] : [ano, mes + 1];
   // semana de segunda a domingo: Date.getDay() dá domingo = 0
@@ -78,6 +82,7 @@ export function GradeDoMes({ ano, mes, dados, sentido, aoMudar, aoEscolher, desa
             <span key={`v${i}`} data-vazio="" />
           ))}
           {dados.dias.map((d, i) => {
+            const passado = d.dia < hoje;
             const miolo = (
               <>
                 <span aria-hidden="true">{i + 1}</span>
@@ -94,7 +99,9 @@ export function GradeDoMes({ ano, mes, dados, sentido, aoMudar, aoEscolher, desa
               'data-dia': d.dia,
               'data-dourado': d.dourado,
               'data-hoje': d.hoje,
-              style: { '--dia-fundo': d.dourado ? 'var(--ouro)' : 'var(--calendario-dia)' } as CSSProperties,
+              'data-passado': passado || undefined,
+              // o dourado não apaga: é a conquista daquele dia
+              style: { '--dia-fundo': d.dourado ? 'var(--ouro)' : passado ? 'transparent' : 'var(--calendario-dia)' } as CSSProperties,
             };
             return aoEscolher ? (
               <button key={d.dia} {...comum} className={`${c.dia} ${a.adesivo} ${a.liso}`} type="button" disabled={desabilitado?.(d.dia) ?? false} onClick={() => aoEscolher(d.dia)}>
@@ -112,8 +119,10 @@ export function GradeDoMes({ ano, mes, dados, sentido, aoMudar, aoEscolher, desa
   );
 }
 
+const mesDe = (dia: string): [number, number] => [Number(dia.slice(0, 4)), Number(dia.slice(5, 7))];
+
 type Props = {
-  /** Hoje, AAAA-MM-DD: o calendário abre no mês dele. */
+  /** Hoje, AAAA-MM-DD: o calendário abre no mês dele, ou no último visto se a pessoa marcou a caixinha. */
   hoje: string;
   carregar: (ano: number, mes: number, hoje: string) => Promise<Mes>;
   /** O selo do botão Mês. */
@@ -127,7 +136,7 @@ export function CalendarioDoMes({ hoje, carregar, selo, aoEscolherDia }: Props) 
   const [aberto, setAberto] = useState(false);
   // ao escolher um dia o foco vai para o título "Semana N", não volta para o botão Mês
   const [devolverFoco, setDevolverFoco] = useState(true);
-  const [vista, setVista] = useState<[number, number]>([Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7))]);
+  const [vista, setVista] = useState<[number, number]>(mesDe(hoje));
   const [carregado, setCarregado] = useState<Carregado>();
   const [erro, setErro] = useState<string>();
   const [ano, mes] = vista;
@@ -145,10 +154,18 @@ export function CalendarioDoMes({ hoje, carregar, selo, aoEscolherDia }: Props) 
     };
   }, [aberto, ano, mes, hoje, carregar]);
 
-  // sempre abre no mês de hoje, sem o retrato da vez anterior
+  // ficam neste computador, fora do Desfazer, como o menu recolhido: não mudam o plano
+  const [lembrar, setLembrar] = useLocalStorage({ key: 'bosco.lembrar-o-mes', defaultValue: false, getInitialValueInEffect: false });
+  const [ultimo, setUltimo] = useLocalStorage<[number, number] | null>({ key: 'bosco.ultimo-mes', defaultValue: null, getInitialValueInEffect: false });
+  function irPara(m: [number, number]) {
+    setVista(m);
+    setUltimo(m);
+  }
+
+  // abre sem o retrato da vez anterior
   function alternar() {
     if (!aberto) {
-      setVista([Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7))]);
+      setVista((lembrar && ultimo) || mesDe(hoje));
       setCarregado(undefined);
       setDevolverFoco(true);
     }
@@ -168,7 +185,8 @@ export function CalendarioDoMes({ hoje, carregar, selo, aoEscolherDia }: Props) 
         {!erro && carregado && (
           <GradeDoMes
             {...carregado}
-            aoMudar={(a, m) => setVista([a, m])}
+            hoje={hoje}
+            aoMudar={(a, m) => irPara([a, m])}
             aoEscolher={
               aoEscolherDia &&
               ((d) => {
@@ -179,6 +197,15 @@ export function CalendarioDoMes({ hoje, carregar, selo, aoEscolherDia }: Props) 
             }
           />
         )}
+        <CaixaDeMarcar
+          rotulo="Lembrar o último mês"
+          marcada={lembrar}
+          aoMarcar={(sim) => {
+            setLembrar(sim);
+            // desmarcar já volta ao mês de hoje
+            irPara(sim ? vista : mesDe(hoje));
+          }}
+        />
       </Popover.Dropdown>
     </Popover>
   );
@@ -199,7 +226,7 @@ type PropsEscolher = {
 /** O botão de calendário do campo de data: abre o mesmo calendário do Mês num Popover para escolher o dia. */
 export function EscolherNoCalendario({ hoje, limite, carregar, aoEscolher }: PropsEscolher) {
   const [aberto, setAberto] = useState(false);
-  const [vista, setVista] = useState<[number, number]>([Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7))]);
+  const [vista, setVista] = useState<[number, number]>(mesDe(hoje));
   const [carregado, setCarregado] = useState<Carregado>();
   const [erro, setErro] = useState<string>();
   const [ano, mes] = vista;
@@ -227,7 +254,7 @@ export function EscolherNoCalendario({ hoje, limite, carregar, aoEscolher }: Pro
           vars={() => ({ root: { '--ai-size': '34px', '--ai-bg': 'var(--fundo-superficie)', '--ai-hover': 'var(--fundo-superficie)', '--ai-color': 'var(--contorno)', '--ai-hover-color': 'var(--contorno)', '--ai-bd': '0 solid transparent' } })}
           onClick={() => {
             if (!aberto) {
-              setVista([Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7))]);
+              setVista(mesDe(hoje));
               setCarregado(undefined);
             }
             setAberto(!aberto);
@@ -243,6 +270,7 @@ export function EscolherNoCalendario({ hoje, limite, carregar, aoEscolher }: Pro
         {!erro && carregado && (
           <GradeDoMes
             {...carregado}
+            hoje={hoje}
             aoMudar={(x, m) => setVista([x, m])}
             desabilitado={(d) => d < hoje || d > limite}
             aoEscolher={(d) => {

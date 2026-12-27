@@ -272,6 +272,43 @@ test('trocar de mês pelas setas: o calendário não some, os dias deslizam para
   expect(await page.evaluate(() => (window as unknown as { __menos: number }).__menos)).toBeGreaterThanOrEqual(28);
 });
 
+test('"Lembrar o último mês": marcado, o calendário reabre onde estava; desmarcado, volta ao mês de hoje', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 0, 11, 9));
+  await page.goto('/exemplo-hoje.html');
+  const botao = page.getByRole('button', { name: 'Mês', exact: true });
+  const calendario = page.getByRole('dialog', { name: 'Mês' });
+  const titulo = (t: string) => expect(calendario.getByText(t, { exact: true })).toBeVisible();
+  const caixinha = calendario.getByRole('checkbox', { name: 'Lembrar o último mês' });
+  const avancar = async (ate: string) => {
+    await calendario.getByRole('button', { name: 'Mês seguinte' }).click();
+    await titulo(ate);
+  };
+  // desligado, como sempre foi
+  await botao.click();
+  await titulo('Janeiro 2027');
+  await expect(caixinha).not.toBeChecked();
+  await avancar('Fevereiro 2027');
+  await page.keyboard.press('Escape');
+  await botao.click();
+  await titulo('Janeiro 2027');
+  // ligado, guarda o mês em que está, também ao recarregar
+  await avancar('Fevereiro 2027');
+  await caixinha.click();
+  await avancar('Março 2027');
+  await page.keyboard.press('Escape');
+  await botao.click();
+  await titulo('Março 2027');
+  await page.reload();
+  await botao.click();
+  await titulo('Março 2027');
+  // desmarcar já volta ao mês de hoje
+  await caixinha.click();
+  await titulo('Janeiro 2027');
+  await page.keyboard.press('Escape');
+  await botao.click();
+  await titulo('Janeiro 2027');
+});
+
 test('no "Ficou de ontem", a seta que se apaga no começo do plano guarda o foco: o Esc fecha só o calendário', async ({ page }) => {
   await page.goto('/exemplo-hoje.html?ficou');
   const janela = page.getByRole('dialog', { name: 'Ficou de ontem' });

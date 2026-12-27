@@ -2,7 +2,7 @@
 title: "Plano 8: estudar num dia livre"
 date: 2026-12-26
 tags: [plano, calendario, semana, motor]
-status: construído e testado no Linux em 2026-12-26; falta o teste no Windows
+status: construído e testado no Linux em 2026-12-26; testado no Windows em 2026-12-27
 ---
 
 # Plano 8: estudar num dia livre

@@ -1,9 +1,9 @@
-import { ActionIcon, Checkbox, Popover } from '@mantine/core';
-import { CheckIcon, QuestionIcon } from '@phosphor-icons/react';
+import { ActionIcon, Popover } from '@mantine/core';
+import { QuestionIcon } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
 
 import a from '../componentes/adesivo.module.css';
-import caixaDeMarcar from '../telas/assistente/Assistente.module.css';
+import { CaixaDeMarcar } from '../componentes/CaixaDeMarcar';
 import c from './dicas.module.css';
 import { marcado, Trilha, usarPilha, usarSublinhado } from './Palavra';
 import { PAINEIS, type IdDoPainel } from './textos';
@@ -62,16 +62,7 @@ export function AjudaDaTela({ painel }: { painel: IdDoPainel }) {
               ))}
             </ul>
             {comMenu && <p className={c.desfazer}>Errou? Desfazer fica embaixo, no menu.</p>}
-            <Checkbox
-              label="Sublinhar as palavras com explicação"
-              size="24px"
-              checked={sublinhado}
-              color="var(--ligado)"
-              iconColor="var(--contorno)"
-              icon={({ className }) => <CheckIcon className={className} weight="light" />}
-              classNames={{ body: c.marcacao, inner: `${caixaDeMarcar.caixaInteira} ${a.adesivo} ${a.vazado}`, input: caixaDeMarcar.caixa, label: c.rotulo }}
-              onChange={(e) => sublinhar(e.currentTarget.checked)}
-            />
+            <CaixaDeMarcar rotulo="Sublinhar as palavras com explicação" marcada={sublinhado} aoMarcar={sublinhar} />
           </div>
         </Trilha>
       </Popover.Dropdown>

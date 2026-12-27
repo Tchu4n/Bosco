@@ -74,7 +74,7 @@ export const PAINEIS: Record<IdDoPainel, { itens: [titulo: string, texto: string
     comMenu: false,
     itens: [
       ['{data-limite:Data limite}:', 'o dia da prova, ou o último dia do plano.'],
-      ['{reta-final:Reta final}:', 'as últimas semanas, só para simulados. Não quer? Escolha Sem.'],
+      ['{reta-final:Reta final}:', 'as últimas semanas, só para simulados. Não quer? Desligue.'],
       ['Errou uma data?', 'A data limite e a reta final mudam depois, em Configuração > Plano. O início, só até o plano começar.'],
     ],
   },

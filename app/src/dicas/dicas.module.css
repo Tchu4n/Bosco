@@ -73,13 +73,3 @@
   margin: 12px 0 0;
   color: var(--texto-secundario);
 }
-
-.marcacao {
-  align-items: center;
-  margin-top: 12px;
-}
-
-.rotulo {
-  font-size: 13px;
-  cursor: pointer;
-}

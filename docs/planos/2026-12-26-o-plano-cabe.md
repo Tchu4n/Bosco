@@ -2,7 +2,7 @@
 title: "Plano 10: o plano cabe"
 date: 2026-12-26
 tags: [plano, assistente, motor, cliente]
-status: construído e testado no Linux em 2026-12-26; falta o teste no Windows
+status: construído e testado no Linux em 2026-12-26; o assistente inicial ainda não foi testado no Windows
 ---
 
 # Plano 10: o plano cabe

@@ -82,7 +82,7 @@ describe('frasesDasDatas', () => {
 
 describe('fraseDaRecusaDoPlano', () => {
   it('cada código tem a sua frase; o resto é o da fila', () => {
-    expect(fraseDaRecusaDoPlano('sem_tempo_antes_da_reta_final')).toBe('Não sobra tempo antes da reta final. Escolha outra data para ela ou "Sem".');
+    expect(fraseDaRecusaDoPlano('sem_tempo_antes_da_reta_final')).toBe('Não sobra tempo antes da reta final. Escolha outra data para ela ou desligue.');
     expect(fraseDaRecusaDoPlano('nome_do_plano_invalido')).toBe('O nome do plano precisa ter de 1 a 40 caracteres.');
     expect(fraseDaRecusaDoPlano('plano_ja_comecou')).toBe('O plano já começou.');
     expect(fraseDaRecusaDoPlano('reta_final_invalida')).toBe('A reta final precisa começar de amanhã até a véspera da data limite, depois do início.');

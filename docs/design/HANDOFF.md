@@ -45,7 +45,7 @@ Regra do [ADR-006](../stack/adr/ADR-006-mantine.md): usar o componente do Mantin
 | Botão de ícone, Selo clicável | `ActionIcon` (radius `xl`) | selo não clicável → `ThemeIcon` |
 | Item de menu | `NavLink` | recolhido: só o ícone, com tooltip do nome |
 | Campo | `TextInput`, `Select`, `Autocomplete` | rótulo em cima; erro embaixo, em vermelho |
-| Campo de data | próprio (`CampoData`), sobre `TextInput` | a data é digitada, com máscara; formato `ddd, DD / MM / YYYY` em pt-BR; aniversário só `DD / MM` |
+| Campo de data | próprio (`CampoData`), sobre `TextInput` | a data é digitada, com máscara, e cada parte (dia, mês, ano) se edita sozinha; formato `ddd, DD / MM / YYYY` em pt-BR; aniversário só `DD / MM` |
 | Caixa de marcar | `Checkbox` | a linha inteira clicável (alvo de 24) |
 | Opção de rádio | `Radio.Card` | estado Alerta: efeito em vermelho, mas a opção continua escolhível |
 | Opção de menu | `Menu.Item` | |

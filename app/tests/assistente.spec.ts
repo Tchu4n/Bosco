@@ -378,10 +378,26 @@ test('o passo 1 e o Resumo não têm "?"', async ({ page }) => {
 
 test('passo 2, sem reta final: a data some, e o "?" diz que dá para mudar em Configuração > Plano', async ({ page }) => {
   await abrir(page, 'passo=2');
-  await page.getByRole('radio', { name: 'Sem', exact: true }).click();
+  const chave = page.getByRole('switch', { name: 'Reta final' });
+  await chave.click();
+  await expect(chave).not.toBeChecked();
   await expect(page.getByText(/^Começa em .+ antes da data limite\.$/)).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Padrão' })).toBeDisabled();
+  await expect(page.getByRole('radio', { name: 'Personalizada' })).toBeDisabled();
   await page.getByRole('button', { name: 'O que dá para fazer aqui', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'O que dá para fazer aqui' })).toContainText('A data limite e a reta final mudam depois, em Configuração > Plano.');
+});
+
+test('passo 2: ligar a reta final de novo traz a escolha de antes', async ({ page }) => {
+  await abrir(page, 'passo=2');
+  await page.getByRole('radio', { name: 'Personalizada' }).click();
+  await page.getByRole('textbox', { name: 'Começa em' }).fill('12092027');
+  const chave = page.getByRole('switch', { name: 'Reta final' });
+  await chave.click();
+  await expect(page.getByRole('textbox', { name: 'Começa em' })).toHaveCount(0);
+  await chave.click();
+  await expect(page.getByRole('radio', { name: 'Personalizada' })).toBeChecked();
+  await expect(page.getByRole('textbox', { name: 'Começa em' })).toHaveValue('12 / 09 / 2027');
 });
 
 test.describe('Dividir um bloco (passo 4)', () => {

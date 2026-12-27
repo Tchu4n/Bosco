@@ -2,7 +2,7 @@
 title: "Plano 6: Configuração, parte B1 (perfil, matérias e grade)"
 date: 2026-12-24
 tags: [plano, configuracao, materias, grade, perfil]
-status: construído e testado no Linux em 2026-12-25; falta o teste no Windows
+status: construído e testado no Linux em 2026-12-25; testado no Windows em 2026-12-27
 ---
 
 # Plano 6: Configuração, parte B1 (perfil, matérias e grade)
