@@ -99,14 +99,6 @@ div:has(> .grade) {
   }
 }
 
-.nota {
-  margin-top: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  color: var(--texto-secundario);
-}
-
 .ontem {
   margin-top: 12px;
   border: 1.5px solid var(--alerta-cor);
@@ -183,6 +175,11 @@ div:has(> .grade) {
   justify-content: flex-end;
   gap: 9px;
   margin-top: 8px;
+  scroll-margin-bottom: 4px; /* trazidos à vista, com a sombra */
+}
+
+h2 + .botoes {
+  margin-top: 0;
 }
 
 .lista {
@@ -455,8 +452,11 @@ div:has(> .grade) {
 .topoDaGrade {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
+}
+
+.topoDaGrade > :last-child {
+  margin-left: auto;
 }
 
 /* a célula que abre (o alvo do menu) e a que não abre: o anel, na pílula, é o do cartão da Semana */

@@ -56,7 +56,7 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 
 - Campos **Nome** (até 40 letras; pode ficar vazio) e **Aniversário** (dia e mês; pode ficar vazio).
 - Grava ao sair do campo, com Enter ou ao fechar a janela, com o aviso "Perfil salvo" e Desfazer. Valor inválido não grava, e o erro aparece embaixo do campo.
-- O texto de apoio é só "O nome aparece nas saudações." A frase sobre a mensagem de aniversário entra quando ela existir.
+- O texto de apoio era só "O nome aparece nas saudações."; saiu em 2026-12-27, com as outras [frases soltas](2026-12-27-dicas-design.md). A frase sobre a mensagem de aniversário entra quando ela existir.
 
 ### Cartão Matérias e cores
 

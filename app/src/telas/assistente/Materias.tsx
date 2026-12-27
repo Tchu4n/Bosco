@@ -33,11 +33,6 @@ export function Materias({ r, mudar, erros, materiasComErro, avisar }: PropsPass
 
   return (
     <div className={c.campos}>
-      <Text className={c.dica}>
-        {r.modelo === 'Enem'
-          ? 'Modelo ENEM: as matérias já vêm marcadas, com ícone e cor sugeridos. Desmarque o que não for estudar; o lápis troca ícone e cor.'
-          : 'Do zero: escreva o nome de cada matéria. O ícone e a cor vêm sugeridos; o lápis troca.'}
-      </Text>
       <div className={c.lista}>
         {r.materias.map((m, i) => {
           const problema = materiasComErro.find(([k]) => k === i)?.[1];

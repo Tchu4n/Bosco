@@ -23,10 +23,10 @@ import { mensagemDoErro } from './textos';
 
 const PASSOS = [
   { titulo: 'Como te chamamos?', para: 'O Bosco usa seu nome nas saudações e lembra do seu aniversário.', Corpo: Perfil },
-  { titulo: 'Para quando é o plano?', para: 'Com o início e a data limite, o Bosco calcula quanto tempo você tem para cada matéria.', Corpo: Datas, painel: 'passo-2' },
-  { titulo: 'O que você vai estudar?', para: 'Cada matéria ganha uma fila de assuntos e um lugar na sua semana.', Corpo: Materias, painel: 'passo-3' },
-  { titulo: 'Como é o seu dia de estudo?', para: 'Seus blocos e dias dizem quanto tempo cabe por semana.', Corpo: Dia, painel: 'passo-4' },
-  { titulo: 'De onde vêm os assuntos?', para: 'Os assuntos de cada matéria formam a fila que o Bosco encaixa na sua semana.', Corpo: Assuntos, painel: 'passo-5' },
+  { titulo: 'Para quando é o plano?', Corpo: Datas, painel: 'passo-2' },
+  { titulo: 'O que você vai estudar?', Corpo: Materias, painel: 'passo-3' },
+  { titulo: 'Como é o seu dia de estudo?', Corpo: Dia, painel: 'passo-4' },
+  { titulo: 'De onde vêm os assuntos?', Corpo: Assuntos, painel: 'passo-5' },
 ] as const;
 const RESUMO = 6;
 /** Só estes passos podem ser pulados (spec: o Perfil, o Dia e os Assuntos). */
@@ -215,7 +215,8 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
           </Title>
           {atual && 'painel' in atual && <AjudaDaTela key={atual.painel} painel={atual.painel} />}
         </div>
-        <Text className={c.para}>{atual?.para ?? 'Confira o que veio pronto antes de começar.'}</Text>
+        {/* só onde não há "?": nos outros passos, ele explica */}
+        {!(atual && 'painel' in atual) && <Text className={c.para}>{atual?.para ?? 'Confira o que veio pronto antes de começar.'}</Text>}
 
         {falha && (
           <Alert className={c.aviso} title="Algo deu errado">

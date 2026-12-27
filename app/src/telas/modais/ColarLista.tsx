@@ -139,7 +139,6 @@ function Formulario({ materia, aoFechar, aoSalvar, aoGravado, naFila = false, sa
         value={texto}
         onChange={(e) => setTexto(e.currentTarget.value)}
       />
-      <Text className={c.dica}>A contagem do começo ("Semana 1 —", "1.") sai do nome.</Text>
       <div className={c.contagem}>
         <span className={c.rotulo}>Prévia</span>
         <span>

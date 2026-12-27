@@ -112,7 +112,6 @@ export function FilaDaMateria({ config, hoje, tipoComo, aoEscolherMateria, aoImp
         </>
       ) : (
         <>
-          <Text className={c.dica}>A ordem da fila é a ordem em que os assuntos entram nos blocos de {nome}. Arraste para reordenar.</Text>
           {botoes}
           <ol
             key={config.materia} // a rolagem é de cada matéria

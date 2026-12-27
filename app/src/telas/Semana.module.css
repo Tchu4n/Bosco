@@ -14,14 +14,6 @@
   color: var(--texto-primario);
 }
 
-.subtitulo {
-  margin-top: 8px;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 20px;
-  color: var(--texto-secundario);
-}
-
 .resumo {
   display: flex;
   align-items: flex-start;
@@ -363,18 +355,13 @@
   }
 }
 
-.menuDoDiaRodape {
-  margin-top: 1px;
+/* depois de "Estudar neste dia…": fora do anel de foco dele */
+.menuDoDiaMotivo {
+  margin-top: 6px;
   font-size: 12px;
   font-weight: 600;
   line-height: 16px;
   color: var(--texto-secundario);
-}
-
-/* depois de "Estudar neste dia…": fora do anel de foco dele, e o motivo separado da frase de baixo */
-.tipoDoDia[data-estudar] + .menuDoDiaRodape,
-.menuDoDiaMotivo + .menuDoDiaRodape {
-  margin-top: 6px;
 }
 
 /* O menu da alça: os outros dias trocáveis. */
@@ -509,13 +496,6 @@
 
 .menuItemDica {
   display: block;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 14px;
-  color: var(--texto-secundario);
-}
-
-.menuRodape {
   font-size: 11px;
   font-weight: 600;
   line-height: 14px;

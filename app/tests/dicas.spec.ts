@@ -71,7 +71,7 @@ test('a caixa aberta pelo mouse mostra o texto e não mexe no foco', async ({ pa
   const c = caixa(page, 'até quando vale');
   await ir(page, p);
   await expect(c).toBeVisible();
-  await expect(c).toHaveText('Só esta semana: as próximas não mudam. Até o fim da fase: repete até a fase acabar. Daqui pra frente: todas as semanas, até o fim do plano.');
+  await expect(c).toHaveText('Só esta semana: as próximas não mudam. Até o fim da fase: repete até a fase acabar. Daqui pra frente: até o fim do plano. Dias passados não mudam.');
   await expect(p).not.toBeFocused(); // só o mouse: o foco fica onde estava
 });
 
@@ -569,3 +569,40 @@ test('desmarcar o sublinhado tira o das telas na hora, mantém o do painel e val
   await marcacao.click();
   await expect(solta).toHaveCount(1);
 });
+
+// Pedido do dono em 27/12: a explicação mora no "?" e nas palavras, não em frases soltas.
+const SOLTOS = /reorganiza as matérias sozinho|Vale toda semana\.|você escolhe até quando vale|Quantos blocos o dia tem|A ordem da fila é|aparece nas saudações|Tudo pode ser desfeito|recalcula a previsão|Temas: em breve|Clique numa célula|As trocas que têm fim|o Bosco não enche|Clique num dia|calcula quanto tempo|ganha uma fila|quanto tempo cabe|formam a fila|já vêm marcadas|vêm sugeridos|semestres vêm prontos|A data limite é|Sem reta final:|sem assunto novo|encolhe para caber|dias que já passaram/;
+const semSoltos = (page: Page) => expect(page.locator('body')).not.toContainText(SOLTOS);
+
+test('no Calendário, no menu do dia, no do bloco e em Aplicar a troca, nenhuma frase solta explica a tela', async ({ page }) => {
+  await page.goto('/exemplo-semana.html');
+  const terca = page.getByRole('region', { name: 'Terça, 12 de janeiro' });
+  await terca.getByRole('button', { name: /^Ter 12/ }).click();
+  await expect(page.getByRole('button', { name: 'Folga', exact: true })).toBeVisible();
+  await semSoltos(page);
+  await page.keyboard.press('Escape');
+  await terca.locator('[role="button"]:has([data-cartao])').first().click();
+  await expect(page.getByText('sem nada neste bloco')).toBeVisible();
+  await semSoltos(page);
+  await page.goto('/exemplo.html?cena=semana-editar');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await semSoltos(page);
+});
+
+test('na Configuração, nenhuma frase solta explica a seção', async ({ page }) => {
+  await page.goto('/exemplo-configuracao.html');
+  await page.getByRole('link', { name: 'Configuração' }).click();
+  for (const secao of ['Perfil', 'Plano', 'Blocos e dias', 'Grade semanal', 'Matérias e cores', 'Cursos e filas', 'Histórico']) {
+    const botao = page.getByRole('navigation', { name: 'Seções' }).getByRole('button', { name: secao, exact: true });
+    await botao.click();
+    await expect(botao).toHaveAttribute('aria-current', 'true');
+    await semSoltos(page);
+  }
+});
+
+for (const passo of [2, 3, 4, 5])
+  test(`no passo ${passo} do assistente, que tem "?", nenhuma frase solta explica a tela`, async ({ page }) => {
+    await page.goto(`/exemplo-assistente.html?passo=${passo}&nome=Fulana`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await semSoltos(page);
+  });

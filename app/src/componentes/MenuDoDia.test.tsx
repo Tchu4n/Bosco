@@ -38,10 +38,10 @@ describe('MenuDoDia: o tipo do dia (D3)', () => {
     expect(aberto.aoFechar).toHaveBeenCalledTimes(1);
   });
 
-  it('traz "Sábado, 16 de janeiro", Dia normal, Simulado e Folga (o atual com o check) e o rodapé', () => {
+  it('traz "Sábado, 16 de janeiro", Dia normal, Simulado e Folga (o atual com o check), e mais nada', () => {
     const arvore = MenuDoDia(props());
     const janela = achar(arvore, (e) => e.type === Popover.Dropdown)[0];
-    expect(texto(janela)).toBe('Sábado, 16 de janeiroDia normalSimuladoFolgaO Bosco reorganiza as matérias sozinho.');
+    expect(texto(janela)).toBe('Sábado, 16 de janeiroDia normalSimuladoFolga');
     expect(opcoes(arvore).map((o) => [texto(o), o.props['aria-pressed'], achar(o, (e) => e.type === CheckIcon).length])).toEqual([
       ['Dia normal', false, 0],
       ['Simulado', true, 1],

@@ -174,7 +174,6 @@ export function CartaoBlocos({ horarios, hoje, versao, rotina, aoSalvar, aoFalha
         <Text className={c.dica}>O plano terminou em {data(horarios.terminou, hoje)}.</Text>
       ) : (
         <>
-          <Text className={c.dica}>Quantos blocos o dia tem e o horário de cada um. Vale para todos os dias ativos.</Text>
           {/* gravando, o que se digitasse seria trocado pelos gravados */}
           <div className={c.blocosEDias} inert={gravando}>
             <CamposDoDia key={n} valores={valores} mudar={mudar} novoBloco={novoBloco} erros={erro !== undefined && DOS_CAMPOS.includes(erro) ? [erro] : []} marcar={marcar} avisar={setFalhaNoBloco} />

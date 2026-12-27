@@ -75,8 +75,6 @@ export function usarSublinhado(): [boolean, (ligado: boolean) => void] {
 type Props = {
   id: IdDaPalavra;
   children: string;
-  /** A caixa abre para cima: embaixo está aquilo em que a frase manda clicar. */
-  paraCima?: boolean;
 };
 
 /** O texto com as palavras marcadas no lugar. */
@@ -92,14 +90,14 @@ export const marcado = (texto: string) =>
   );
 
 /** Uma palavra da tela com explicação. Nunca em coisa que se arrasta, em botão ou em rótulo de campo. */
-export function Palavra({ id, children, paraCima }: Props) {
+export function Palavra({ id, children }: Props) {
   const trilha = useContext(Trilha);
   const [sublinhado] = usarSublinhado();
   const comum = trilha.length === 0 ? !sublinhado : trilha.length >= MAXIMO_DE_CAIXAS || trilha.includes(id);
-  return comum ? children : <PalavraMarcada id={id} paraCima={paraCima}>{children}</PalavraMarcada>;
+  return comum ? children : <PalavraMarcada id={id}>{children}</PalavraMarcada>;
 }
 
-function PalavraMarcada({ id, children, paraCima }: Props) {
+function PalavraMarcada({ id, children }: Props) {
   const trilha = useContext(Trilha);
   const prenderEmVolta = useContext(PrenderEmVolta);
   // `segura`: presa porque uma caixa de dentro foi presa; o foco vai para a de dentro
@@ -158,7 +156,7 @@ function PalavraMarcada({ id, children, paraCima }: Props) {
       opened={aberta}
       // o navegador só leva o foco ao que foi clicado depois do mousedown; se não levou a nada, ele volta
       onChange={(o) => !o && fechar(() => daquiA(0, () => document.activeElement === document.body && focarAPalavra()))}
-      position={paraCima ? 'top-start' : 'bottom-start'}
+      position="bottom-start"
       offset={6}
       width={280}
       withArrow={false}

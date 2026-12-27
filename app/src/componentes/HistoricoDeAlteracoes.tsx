@@ -153,7 +153,6 @@ export function HistoricoDeAlteracoes({ historico, hoje, aoDesfazer, aoMostrarMa
         <Palavra id="historico">Histórico de alterações</Palavra>
       </h2>
       <div className={c.rolagem}>
-        <Text className={c.nota}>Tudo pode ser desfeito.</Text>
         {historico && (
           <ul ref={lista} className={c.lista}>
             {historico.linhas.map((l, i) => (

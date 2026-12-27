@@ -131,9 +131,9 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 
 - Nas **Seções** abrem **Perfil**, **Plano**, **Blocos e dias**, **Grade semanal** e **Matérias e cores**, além de Cursos e filas e Histórico; Revisão, IA e Temas continuam com "Em breve".
 - (≠) Ao lado das Seções, **um grupo de cartões por vez**: Perfil em cima e Plano embaixo; Blocos e dias em cima, depois Grade semanal e Matérias e cores; ou Cursos e filas ao lado do Histórico (o grupo que abre). Clicar numa seção mostra o grupo e leva o foco ao cartão.
-- **Perfil:** grava ao sair do campo, com Enter ou ao fechar a janela, sem botão Salvar, com o aviso "Perfil salvo" e Desfazer. Valor inválido não grava, e o erro aparece embaixo do campo. (≠) O texto de apoio é só "O nome aparece nas saudações."
+- **Perfil:** grava ao sair do campo, com Enter ou ao fechar a janela, sem botão Salvar, com o aviso "Perfil salvo" e Desfazer. Valor inválido não grava, e o erro aparece embaixo do campo.
 - **Matérias e cores:** uma pílula por matéria (clicar edita) e "+ Matéria". A que não está em nenhuma célula diz "sem bloco na grade". O assistente inicial usa a mesma janela. **Apagar matéria** fica na janela de editar e confirma ali mesmo, dizendo o que sai e o que fica.
-- **Grade semanal:** blocos nas linhas, segunda a domingo nas colunas, com uma nota dizendo que as trocas com fim não aparecem ([Edição em níveis](../sistema/edicao-em-niveis.md#configuração--grade-semanal)).
+- **Grade semanal:** blocos nas linhas, segunda a domingo nas colunas, sem as trocas com fim, o que o "?" da tela explica ([Edição em níveis](../sistema/edicao-em-niveis.md#configuração--grade-semanal)).
 - (≠) **Quando termina**, embaixo da tabela (não está no desenho): até quando o plano recebe assunto, quando termina no ritmo atual e uma data por matéria. Se passa, vermelho com ícone e texto, dizendo quem passa ([Motor](../sistema/motor.md#quando-termina)).
 - (≠) **Confirmação no menu:** clicar na célula abre o menu do Calendário; escolher um item não grava, e o mesmo menu mostra a troca, a data em que passa a valer, o efeito e **Cancelar | Trocar**.
 - (≠) **Nova atividade fixa:** nome, dias (só os de estudo) e bloco, com o efeito antes de criar. **Sem duração e sem "Vale em"**: a atividade ocupa o bloco inteiro.

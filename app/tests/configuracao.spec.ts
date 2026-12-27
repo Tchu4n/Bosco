@@ -29,7 +29,7 @@ test('abre pelo menu: as pílulas, a fila da matéria da tarefa atual e o Histó
   // a alça só em quem não tem parte feita
   await expect(linhas(page).nth(0).locator('svg')).toHaveCount(0);
   await expect(linhas(page).nth(2).locator('svg')).toHaveCount(1);
-  await expect(historico(page)).toContainText('Tudo pode ser desfeito.');
+  await expect(historico(page)).toBeVisible();
   expect((await chamadas(page, 'configuracao'))[0]).toMatchObject({ materia: null });
 });
 
@@ -681,7 +681,7 @@ test('31/2 mostra o erro e não grava; sair sem mudar não chama o núcleo', asy
   await expect(campoDoPerfil(page, 'Aniversário')).toHaveAttribute('aria-invalid', 'true');
   await expect(avisoCom(page, 'Perfil salvo')).toHaveCount(0);
   await irPara(page, 'Histórico');
-  await expect(historico(page)).toContainText('Tudo pode ser desfeito.');
+  await expect(historico(page)).toBeVisible();
   await expect(linhasDoHistorico(page)).toHaveCount(0);
 });
 
@@ -1118,7 +1118,7 @@ test('salvar a matéria sem mudar nada só fecha: sem erro e sem linha no Histó
   await janela(page).getByRole('button', { name: 'Salvar' }).click();
   await expect(janela(page)).toBeHidden();
   await irPara(page, 'Histórico');
-  await expect(historico(page)).toContainText('Tudo pode ser desfeito.');
+  await expect(historico(page)).toBeVisible();
   await expect(linhasDoHistorico(page)).toHaveCount(0);
 });
 
@@ -1188,13 +1188,11 @@ test('a grade é uma tabela com os dias nas colunas e os blocos nas linhas', asy
   await expect(celula(page, 'Sábado, Manhã')).toHaveText('Simulado');
   await expect(celula(page, 'Sexta, Noite')).toHaveText('—');
   await expect(celula(page, 'Sexta, Noite')).toHaveAccessibleName('Sexta, Noite: Livre');
-  await expect(grade(page)).toContainText('As trocas que têm fim (“Só esta semana” e “Até o fim da fase”) não aparecem aqui.');
 });
 
 test('na grade, Física na terça à tarde pede confirmação; só "Trocar" grava, com aviso e Desfazer', async ({ page }) => {
   await abrirGrade(page);
   await celula(page, 'Terça, Tarde').click();
-  await expect(menu(page)).toContainText('Vale toda semana. Para mudar só uma semana, use a tela Semana.');
   await expect(menu(page).getByRole('button', { name: 'Química', pressed: true })).toBeVisible();
   await expect(menu(page).getByRole('button', { name: /atividade fixa$/i })).toHaveCount(2); // o Treino e o "+ atividade fixa"
   await escolher(page, 'Física');
@@ -1322,7 +1320,6 @@ test('dia livre e célula sem data não abrem, e a grade diz por quê', async ({
 test('na reta final, nenhuma célula abre e a grade diz que não muda mais', async ({ page }) => {
   await abrirGrade(page, '?reta');
   await expect(grade(page)).toContainText('Não há mais dias de conteúdo: a grade não muda mais.');
-  await expect(grade(page)).not.toContainText('Clique numa célula');
   await expect(tabela(page).getByRole('button', { disabled: false })).toHaveCount(0);
 });
 
@@ -1913,7 +1910,7 @@ test('no Calendário, "+" abre a Configuração com "Nova matéria"; fechada, o 
   // voltar à Configuração pelo menu não reabre a janela
   await page.getByRole('link', { name: 'Hoje' }).click();
   await page.getByRole('link', { name: 'Configuração' }).click();
-  await expect(historico(page)).toContainText('Tudo pode ser desfeito.');
+  await expect(historico(page)).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -2817,6 +2814,9 @@ test('ir para a Grade durante a gravação dos blocos não acusa outra mudança'
 test('numa tela de 720 de altura, "Mudanças não salvas" fica à vista ao mudar o primeiro bloco', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await abrirBlocos(page);
+  // com um bloco a mais, o cartão passa da altura da tela
+  await blocosEDias(page).getByRole('button', { name: 'Bloco', exact: true }).click();
+  await expect(nomeDoBloco(page, 4)).toBeVisible();
   await nomeDoBloco(page, 1).fill('Cedo');
   const aviso = blocosEDias(page).getByText(NAO_SALVO);
   await expect(aviso).toBeInViewport({ ratio: 1 });

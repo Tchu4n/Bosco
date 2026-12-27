@@ -1,4 +1,4 @@
-import { Alert, Text, Title, Tooltip } from '@mantine/core';
+import { Alert, Title, Tooltip } from '@mantine/core';
 import {
   ArrowRightIcon,
   ArrowsClockwiseIcon,
@@ -255,7 +255,6 @@ export function Configuracao({ config, hoje, naoLidas, erro, aoNavegar, aoDesfaz
             <span id="em-breve" hidden>
               Em breve
             </span>
-            <Text className={c.nota}>Temas: em breve — crie e edite temas e cores.</Text>
           </div>
         </section>
         {/* sempre montado: o que foi digitado e recusado fica ao voltar */}

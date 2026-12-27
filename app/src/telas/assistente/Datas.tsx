@@ -62,9 +62,6 @@ export function Datas({ r, mudar, erros, avisos, marcar, previa, avisar }: Props
           aoLer={(limite) => mudar((x) => ({ ...x, limite }))}
         />
       </div>
-      <Text className={c.dica}>
-        {r.modelo === 'Enem' ? 'Modelo ENEM: a data limite é o 1º dia da prova. Os dois semestres vêm prontos e acompanham a data.' : 'A data limite é o último dia do plano.'}
-      </Text>
 
       <div>
         <div className={c.rotuloDeCampo} id="rotulo-reta">
@@ -118,11 +115,7 @@ export function Datas({ r, mudar, erros, avisos, marcar, previa, avisar }: Props
           />
         </div>
       )}
-      <Text className={c.dica}>
-        {tipo === 'Sem' && 'Sem reta final: o plano todo é de conteúdo, até a data limite. Dá para criar depois, em Configuração > Plano.'}
-        {tipo === 'Padrao' && `Só simulados, sem assunto novo. Padrão: começa 9 semanas antes da data limite${reta ? ` (${primeiro(reta.inicio)})` : ''} e acompanha a data se ela mudar.`}
-        {tipo === 'Personalizada' && `Escolha a data de início ou quantas semanas antes da data limite. ${r.modelo === 'Enem' ? 'O 2º semestre encolhe para caber.' : 'O conteúdo encolhe para caber.'}`}
-      </Text>
+      {tipo === 'Padrao' && reta && <Text className={c.dica}>{`Começa em ${primeiro(reta.inicio)}, 9 semanas antes da data limite.`}</Text>}
 
       {aviso && 'PlanoCurto' in aviso && r.limite && (
         <Alert className={c.aviso} role="status" icon={<WarningIcon size={18} />} title="Plano com menos de 4 semanas">

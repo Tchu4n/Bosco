@@ -136,7 +136,6 @@ export function CartaoPerfil({ perfil, aoSalvar, aoAvisar, ref }: Props) {
           aoLer={setAniversario}
         />
       </div>
-      <Text className={c.apoio}>O nome aparece nas saudações.</Text>
       {recusa !== undefined && !doNome && !doDia && (
         <Text className={c.erro} role="alert">
           {fraseDaFalha(recusa)}

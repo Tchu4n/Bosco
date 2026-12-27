@@ -15,7 +15,7 @@ Para quem constrói. Stack: [Tauri 2 + núcleo em Rust + React 19 + Mantine 9](.
 
 | O quê | Onde | Use para |
 |---|---|---|
-| **Imagens das 84 telas** (1440 × 900) | [telas/](telas) | referência visual de cada tela; o nome do arquivo é o nome do frame |
+| **Imagens das 84 telas** (1440 × 900) | [telas/](telas) | referência visual de cada tela; o nome do arquivo é o nome do frame. Em 2026-12-27, 22 delas foram exportadas de novo, de uma cópia do `.figcraft` sem as [frases soltas](../specs/2026-12-27-dicas-design.md); o arquivo-fonte ainda as tem |
 | Folha de componentes (7 seções) | [componentes/](componentes) | estados e variantes de cada peça |
 | Regras de cada tela | [mapa-telas.md](mapa-telas.md) | comportamento, textos, limites, casos especiais |
 | Design system | [DESIGN.md](DESIGN.md) | regras de cor, régua, componentes, foco, animação, "Para o código" |

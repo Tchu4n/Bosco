@@ -108,7 +108,7 @@ Hoje são 84 telas (imagens em [telas/](telas)). Em 2026-12-13 eram 53: as 19 qu
   - **palavra marcada**: sublinhado pontilhado, na cor do texto, sem mudar o tamanho nem o lugar da frase. Vai em título ou frase, nunca em botão, item de menu, rótulo de campo ou coisa que se arrasta. Até cinco por tela;
   - **caixa**: 280 px, superfície branca, contorno de 1 px; presa, 2 px. Com o mouse, abre em 500 ms e some 300 ms depois que ele sai. Clique, Enter ou Espaço prendem;
   - até três caixas abertas, contando o painel. O Esc fecha só a última;
-  - a caixa não cobre o que a frase manda clicar: no Calendário, ela abre para cima.
+  - **sem frase solta explicando a tela** (dono, 2026-12-27): a explicação mora no "?" e nas palavras. Na tela ficam aviso, erro, motivo de algo apagado, e número ou data calculados.
 - **Botão de verdade (hover e pressionar)**, em **tudo que se clica**. O que não se clica fica parado. Pedidos do dono em 2026-12-14 (peças com a sombra de adesivo) e em 2026-12-27 (todas):
   - **hover:** sobe 1 px (`translate(-1px, -1px)`) e a sombra vai de 2 para 3 px, em 120 ms, `ease-out`;
   - **pressionado:** desce 2 px (`translate(2px, 2px)`) e a sombra vai a 0, em 80 ms, `ease-out`. O botão ocupa o lugar da sombra, como uma tecla;

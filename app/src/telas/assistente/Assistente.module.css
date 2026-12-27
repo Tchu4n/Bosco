@@ -80,6 +80,10 @@
 
 .corpo {
   flex: 1;
+  margin-top: 25px;
+}
+
+.para + .corpo {
   margin-top: 22px;
 }
 
@@ -260,12 +264,6 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
-}
-
-.tempoLivre .dica {
-  flex: 1;
-  min-width: 220px;
-  padding-bottom: 4px;
 }
 
 /* Passo 5: uma linha por matéria, o cartão de IA embaixo */

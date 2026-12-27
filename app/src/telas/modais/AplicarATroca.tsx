@@ -123,7 +123,6 @@ export function JanelaAplicarATroca(p: Props) {
             {p.aviso.frase}
           </Alert>
         )}
-        <Text className={[c.dica, c.trocaNota].join(' ')}>Os dias que já passaram não mudam. Dá para desfazer depois.</Text>
         <div className={[c.rodape, c.trocaRodape].join(' ')}>
           <PerguntaDoAlcance />
           <BotaoAdesivo type="button" tipo="cancelar" Icone={XIcon} tamanhoSelo={22} disabled={p.aplicando} onClick={p.aoFechar}>

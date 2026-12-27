@@ -110,7 +110,6 @@ export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto,
               {item(ExamIcon, 'Simulado', 'só este bloco', 'Simulado')}
               {item(CalendarXIcon, 'Livre', 'sem nada neste bloco', 'Livre')}
             </div>
-            <Text className={c.menuRodape}>{grade ? 'Vale toda semana. Para mudar só uma semana, use a tela Semana.' : 'Ao aplicar, você escolhe até quando vale.'}</Text>
           </>
         )}
       </Popover.Dropdown>

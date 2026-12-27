@@ -13,7 +13,6 @@ import { DiaDaSemana, type AcoesDaSemana } from '../componentes/DiaDaSemana';
 import { Selo } from '../componentes/Selo';
 import { AjudaDaTela } from '../dicas/AjudaDaTela';
 import d from '../dicas/dicas.module.css';
-import { Palavra } from '../dicas/Palavra';
 import { Casca, type ItemDoMenu } from './Casca';
 import type { Pedido } from './configuracao-do-banco';
 import { agoraLocal, chaveDeLeitura, dataLocal } from './hoje-do-banco';
@@ -118,7 +117,6 @@ export function Semana({ semPlano, semana: s, sentido, cartao, naoLidas, hoje, c
         </Title>
         <AjudaDaTela painel="calendario" />
       </div>
-      <Text className={c.subtitulo}>Clique num dia para marcar <Palavra id="simulado" paraCima>simulado</Palavra> ou <Palavra id="folga" paraCima>folga</Palavra>. Arraste um dia sobre outro para trocar os dois.</Text>
       {(metas || cartao) && (
         <div className={c.resumo}>
           {metas}

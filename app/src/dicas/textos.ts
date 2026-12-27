@@ -13,7 +13,7 @@ export const PALAVRAS: Record<IdDaPalavra, string> = {
   'atividade-fixa': 'Um compromisso que se repete toda semana no mesmo {bloco:bloco}, como treino ou aula. O Bosco não planeja estudo nele.',
   grade: 'Sua semana padrão: a matéria de cada {bloco:bloco}, em cada dia. O que você muda nela se repete toda semana. Para mudar uma só, use o Calendário.',
   ritmo: 'O dia em que você termina os {assunto:assuntos} se seguir o plano como está. Mudou algo no plano? O Bosco refaz a conta.',
-  alcance: 'Só esta semana: as próximas não mudam. Até o fim da fase: repete até a {fase:fase} acabar. Daqui pra frente: todas as semanas, até o fim do plano.',
+  alcance: 'Só esta semana: as próximas não mudam. Até o fim da fase: repete até a {fase:fase} acabar. Daqui pra frente: até o fim do plano. Dias passados não mudam.',
   fase: 'Uma parte do plano, com começo e fim. O Bosco já cria para você. Ex.: 1º semestre, 2º semestre e {reta-final:reta final}.',
   'data-limite': 'O último dia do plano. Ex.: o dia da prova. Se uma matéria não terminar a tempo, o Bosco avisa.',
   'reta-final': 'As últimas semanas antes da {data-limite:data limite}, só para simulados. Não entra {assunto:assunto} novo: tudo precisa terminar antes. Você escolhe se quer ter uma.',
@@ -39,7 +39,7 @@ export const PAINEIS: Record<IdDoPainel, { itens: [titulo: string, texto: string
     comMenu: true,
     itens: [
       ['Trocar dois dias:', 'arraste um dia sobre o outro, de amanhã em diante.'],
-      ['Trocar a matéria de um bloco:', 'clique no bloco e escolha outra.'],
+      ['Trocar a matéria de um bloco:', 'clique no bloco, escolha outra e diga até quando vale.'],
       ['Marcar {folga:folga} ou {simulado:simulado}:', 'clique no nome do dia.'],
       ['Estudar num {dia-livre:dia livre}:', 'clique no nome dele e escolha "Estudar neste dia…".'],
     ],
@@ -54,10 +54,10 @@ export const PAINEIS: Record<IdDoPainel, { itens: [titulo: string, texto: string
   rotina: {
     comMenu: true,
     itens: [
-      ['Mudar seus horários:', 'ajuste os {bloco:blocos} e clique em Salvar.'],
+      ['Mudar seus horários:', 'ajuste os {bloco:blocos} e clique em Salvar. Vale para todos os dias de estudo.'],
       ['Estudar duas matérias na mesma tarde:', 'encurte o bloco da tarde e crie outro em +\u00a0Bloco.'],
       ['Trocar uma matéria em todas as semanas:', 'clique no lugar dela na {grade:grade semanal}.'],
-      ['Trocar só numa semana:', 'faça isso no Calendário.'],
+      ['Trocar só numa semana:', 'faça isso no Calendário. Essa troca não aparece na grade.'],
       ['Reservar um horário fixo,', 'como treino: clique em {atividade-fixa:Atividade fixa}.'],
     ],
   },
@@ -65,7 +65,7 @@ export const PAINEIS: Record<IdDoPainel, { itens: [titulo: string, texto: string
     comMenu: true,
     itens: [
       ['Mudar a ordem de estudo:', 'arraste o {assunto:assunto} na {fila:fila}. O de cima vem primeiro.'],
-      ['Acrescentar vários assuntos:', 'clique em Importar cronograma e cole a lista.'],
+      ['Acrescentar vários assuntos:', 'clique em Importar cronograma e cole a lista. A numeração sai sozinha.'],
       ['Acrescentar um só:', 'clique em Assunto.'],
       ['Cancelar uma mudança antiga:', 'no Histórico, clique em Desfazer na linha dela.'],
     ],

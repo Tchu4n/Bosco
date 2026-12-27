@@ -50,7 +50,7 @@ describe.each(Object.entries(PAINEIS))('o painel %s', (id, { itens, comMenu }) =
 });
 
 /** Marcadas nas telas e janelas, fora do painel (tarefa 4). */
-const NAS_TELAS = ['folga', 'simulado', 'grade', 'ritmo', 'tempo-livre', 'historico', 'alcance', 'ontem'];
+const NAS_TELAS = ['grade', 'ritmo', 'tempo-livre', 'historico', 'alcance', 'ontem'];
 
 it('toda palavra é alcançável: por um painel, pelas telas ou por outra palavra alcançável', () => {
   const marcadas = (textos: string[]) => textos.flatMap((t) => citadas(t).map((p) => p.id));

@@ -541,7 +541,6 @@ test.describe('recusa, gravação em curso e altura', () => {
     modal = await abrir(page, 'Abrir Colar lista', 'Colar lista');
     await modal.getByRole('textbox', { name: 'Lista de assuntos' }).fill('Um');
     await expect(modal.getByRole('listitem')).toHaveText(['01Um']);
-    await expect(modal.getByText('A contagem do começo ("Semana 1 —", "1.") sai do nome.')).toBeVisible();
     await expect.poll(async () => (await modal.boundingBox())?.width).toBe(440);
   });
 });

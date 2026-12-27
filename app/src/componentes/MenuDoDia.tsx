@@ -67,11 +67,10 @@ export function MenuDoDia({ dia, tipo, aberto, className, aoAbrir, aoFechar, aoE
           </button>
         )}
         {acabou && (
-          <Text className={`${c.menuDoDiaRodape} ${c.menuDoDiaMotivo}`} id={porQue}>
+          <Text className={c.menuDoDiaMotivo} id={porQue}>
             Os blocos de hoje já acabaram.
           </Text>
         )}
-        <Text className={c.menuDoDiaRodape}>O Bosco reorganiza as matérias sozinho.</Text>
       </Popover.Dropdown>
     </Popover>
   );

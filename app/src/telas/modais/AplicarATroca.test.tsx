@@ -101,12 +101,11 @@ describe('JanelaAplicarATroca', () => {
     expect(base.aoMarcar).toHaveBeenCalledWith('DaquiPraFrente');
   });
 
-  it('o aviso Info da opção marcada e a nota de baixo', () => {
+  it('o aviso Info da opção marcada', () => {
     const arvore = JanelaAplicarATroca(base);
     const [info] = achar(arvore, (e) => e.type === Alert && e.props['data-tipo'] === 'info');
     expect(info.props.title).toBe('Química é adiada 1 semana');
     expect(texto(info.props.children as ReactNode)).toBe('Ainda cabe: termina em 1º set, no limite da reta final. Física adianta 1 bloco.');
-    expect(texto(arvore)).toContain('Os dias que já passaram não mudam. Dá para desfazer depois.');
   });
 
   it('Cancelar, o X e o Esc fecham sem gravar (onClose do Modal); Aplicar chama aoAplicar', () => {

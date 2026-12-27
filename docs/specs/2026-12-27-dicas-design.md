@@ -36,7 +36,7 @@ Um botão redondo **?**, logo à direita do título da tela, no espaço que já 
 
 > **O que dá para fazer aqui**
 > - **Trocar dois dias:** arraste um dia sobre o outro, de amanhã em diante.
-> - **Trocar a matéria de um bloco:** clique no bloco e escolha outra.
+> - **Trocar a matéria de um bloco:** clique no bloco, escolha outra e diga até quando vale.
 > - **Marcar *folga* ou *simulado*:** clique no nome do dia.
 > - **Estudar num *dia livre*:** clique no nome dele e escolha "Estudar neste dia…".
 >
@@ -101,16 +101,16 @@ Condição do dono em 2026-12-27: didáticos e diretos ao ponto.
 
 **Configuração > Blocos e dias, Grade semanal, Matérias e cores**
 
-- **Mudar seus horários:** ajuste os *blocos* e clique em Salvar.
+- **Mudar seus horários:** ajuste os *blocos* e clique em Salvar. Vale para todos os dias de estudo.
 - **Estudar duas matérias na mesma tarde:** encurte o bloco da tarde e crie outro em + Bloco.
 - **Trocar uma matéria em todas as semanas:** clique no lugar dela na *grade semanal*.
-- **Trocar só numa semana:** faça isso no Calendário.
+- **Trocar só numa semana:** faça isso no Calendário. Essa troca não aparece na grade.
 - **Reservar um horário fixo,** como treino: clique em *Atividade fixa*.
 
 **Configuração > Cursos e filas, Histórico**
 
 - **Mudar a ordem de estudo:** arraste o *assunto* na *fila*. O de cima vem primeiro.
-- **Acrescentar vários assuntos:** clique em Importar cronograma e cole a lista.
+- **Acrescentar vários assuntos:** clique em Importar cronograma e cole a lista. A numeração sai sozinha.
 - **Acrescentar um só:** clique em Assunto.
 - **Cancelar uma mudança antiga:** no Histórico, clique em Desfazer na linha dela.
 
@@ -150,13 +150,13 @@ Na Configuração, o painel segue a seção aberta. Ficam sem "?" o passo 1 e o 
 | Fila | painel do "?" | A lista de **assuntos** de uma matéria, na ordem de estudo. Em cada **bloco** da matéria, o Bosco coloca o próximo da lista. |
 | Assunto | painel do "?" | O que você vai estudar: uma aula, um capítulo, uma lista de questões. Se for grande, pode ocupar vários **blocos**. |
 | Tempo livre planejado | título do grupo, em Configuração > Blocos e dias e no passo 4 do assistente | Horas que o Bosco deixa vazias no fim da semana, para o que atrasar. Ex.: com 4 horas, os últimos **blocos** ficam livres. |
-| Folga | Calendário, na frase abaixo do título | Um dia de descanso que você marca. O que faltava nele volta para a **fila**. Para atrasar menos, ela gasta o **tempo livre planejado** da semana. |
-| Simulado | Calendário, na frase abaixo do título | Um dia reservado para uma prova de treino. O que faltava fazer nele volta para a **fila**. |
+| Folga | painel do "?" | Um dia de descanso que você marca. O que faltava nele volta para a **fila**. Para atrasar menos, ela gasta o **tempo livre planejado** da semana. |
+| Simulado | painel do "?" | Um dia reservado para uma prova de treino. O que faltava fazer nele volta para a **fila**. |
 | Dia livre | painel do "?" | Um dia da semana em que você não estuda. Quer adiantar algo nele? No Calendário, clique no nome do dia e escolha "Estudar neste dia…". |
 | Atividade fixa | painel do "?" | Um compromisso que se repete toda semana no mesmo **bloco**, como treino ou aula. O Bosco não planeja estudo nele. |
 | Grade semanal | título do cartão; painel do "?" | Sua semana padrão: a matéria de cada **bloco**, em cada dia. O que você muda nela se repete toda semana. Para mudar uma só, use o Calendário. |
 | No ritmo atual | Configuração > Grade semanal, na linha abaixo da tabela | O dia em que você termina os **assuntos** se seguir o plano como está. Mudou algo no plano? O Bosco refaz a conta. |
-| Até quando vale | janela Aplicar a troca, à esquerda do Cancelar | Só esta semana: as próximas não mudam. Até o fim da fase: repete até a **fase** acabar. Daqui pra frente: todas as semanas, até o fim do plano. |
+| Até quando vale | janela Aplicar a troca, à esquerda do Cancelar | Só esta semana: as próximas não mudam. Até o fim da fase: repete até a **fase** acabar. Daqui pra frente: até o fim do plano. Dias passados não mudam. |
 | Fase | dentro de outras caixas | Uma parte do plano, com começo e fim. O Bosco já cria para você. Ex.: 1º semestre, 2º semestre e **reta final**. |
 | Data limite | painel do "?" | O último dia do plano. Ex.: o dia da prova. Se uma matéria não terminar a tempo, o Bosco avisa. |
 | Reta final | painel do "?" | As últimas semanas antes da **data limite**, só para simulados. Não entra **assunto** novo: tudo precisa terminar antes. Você escolhe se quer ter uma. |
@@ -167,15 +167,23 @@ Na Configuração, o painel segue a seção aberta. Ficam sem "?" o passo 1 e o 
 
 O que os textos deixam de fora de propósito, pela regra 4: a tarefa marcada para um dia não passa para o bloco seguinte; "Daqui pra frente" não vale nas semanas de Folga nem na reta final; a troca feita na grade não mexe nas que têm fim. O [glossário](../sistema/glossario.md) continua sendo a definição para quem programa. A palavra pode aparecer flexionada ("blocos").
 
-Dois textos da tela mudam junto:
+### As frases soltas saem
+
+Pedido do dono em 2026-12-27, depois de usar: as frases que explicavam a tela ("Clique num dia para marcar…", "O Bosco reorganiza as matérias sozinho.", "Tudo pode ser desfeito.") são desnecessárias, porque o "?" e as palavras já explicam.
+
+- **Sai** a frase fixa que explica, onde há um "?" ou uma palavra que diga o mesmo. O que só ela dizia passou para as dicas.
+- **Fica** o que é da situação da pessoa: aviso, erro, motivo de algo apagado, número e data calculados ("Começa em 1º set, 9 semanas antes da data limite.").
+- **Fica** também o texto de onde não há "?": o passo 1 e o Resumo do assistente, o Hoje e o Calendário sem plano, e a linha pequena de cada opção no menu do bloco.
+- Tela nova já nasce sem frase solta. O teste em `dicas.spec.ts` acusa se uma das que saíram voltar.
+
+### Outros dois textos que mudam
 
 - a janela Aplicar a troca ganha a pergunta "Até quando vale cada opção?", na linha dos botões, à esquerda do Cancelar. No fim da frase do pé, como era a ideia, ela criava uma linha e a tela passava de 2% de diferença (medido em 27/12: 3,9%);
-- no passo 2 do assistente, com a reta final em Sem, a tela diz "Dá para criar depois, em Planejamento → Fases", e essa página não existe. Passa a dizer "em Configuração > Plano".
+- no passo 2 do assistente, com a reta final em Sem, a tela dizia "Dá para criar depois, em Planejamento → Fases", e essa página não existe. A frase saiu; o "?" diz que dá para mudar em Configuração > Plano.
 
 ## Regras que não podem quebrar
 
 - **Nada de dica em coisa que se arrasta ou que é um botão**: dias e células do Calendário, linhas da fila, itens de menu, rótulo que leva a um campo quando clicado. A palavra marcada fica em título ou frase.
-- **A caixa não cobre o que a frase manda clicar.** No Calendário, as de "simulado" e "folga" abrem para cima, porque embaixo ficam os nomes dos dias (achado na revisão de 27/12).
 - **Desligado o sublinhado, a pergunta de Aplicar a troca some:** sem a explicação, ela ficaria sem resposta.
 - **Tamanho do clique:** o "?" tem pelo menos 24 × 24, a régua do [DESIGN](../design/DESIGN.md). A palavra no meio de uma frase é a exceção: tem a altura da linha.
 - **Até cinco palavras marcadas por tela, fora do painel**, cada uma só na primeira vez que aparece.
@@ -192,7 +200,7 @@ Dois textos da tela mudam junto:
 | Esc fecharia todas as caixas, ou a janela por baixo | um ouvinte só, registrado antes de qualquer janela, fecha a última caixa e não deixa o Esc passar. **Provado em 27/12,** com três caixas dentro de uma janela |
 | A janela do Bosco prende o teclado dentro dela, e a caixa fica fora | presa, a caixa recebe o foco e o devolve à palavra quando fecha, como o calendário do "Ficou de ontem". **Provado em 27/12** |
 | A caixa interna perde o lugar se for desenhada à parte | as caixas de dentro ficam dentro da primeira; a prova de 27/12 abriu as três assim, e com caixas soltas a terceira não abriu |
-| As imagens de referência não têm "?" nem sublinhado, e o Calendário já fica perto do limite de 2% | o "?" ocupa espaço vazio (no Hoje, os 41 px antes da citação) e não empurra nada. Medir cada tela; se uma passar de 2%, o dono exporta a imagem nova. Não se usa máscara nem se afrouxa o limite. A diferença entra em `docs/design/mapa-telas.md` |
+| As imagens de referência não têm "?" nem sublinhado, e o Calendário já fica perto do limite de 2% | o "?" ocupa espaço vazio (no Hoje, os 41 px antes da citação) e não empurra nada. Medir cada tela; se uma passar de 2%, a imagem nova sai do FigCraft, nunca do app. Não se usa máscara nem se afrouxa o limite. A diferença entra em `docs/design/mapa-telas.md` |
 | WebView2 (Windows) e WebKitGTK (Linux) | a prova foi só no navegador. No Linux, testar no app compilado; no Windows, junto do teste que já está pendente |
 
 ## Caminhos considerados

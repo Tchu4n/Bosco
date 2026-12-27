@@ -1,4 +1,4 @@
-import { Alert, Text, TextInput } from '@mantine/core';
+import { Alert, TextInput } from '@mantine/core';
 import { CheckIcon, FlagBannerIcon, InfoIcon, WarningIcon, XCircleIcon, XIcon } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
 
@@ -268,7 +268,6 @@ export function CartaoPlano({ plano, hoje, versao, rotina, aoGravar, aoAvisar, a
           fechado('Reta final', plano.reta_final ? textoDaData(plano.reta_final) : 'Sem', plano.limite_abre ? 'Só muda até a véspera da data limite' : terminou)
         )}
       </div>
-      <Text className={c.apoio}>Mudar uma data aqui recalcula a previsão de todas as matérias.</Text>
       {/* sempre montado: o leitor de tela ouve o efeito mudar */}
       <div className={m.efeito} role="status">
         {linhas.length > 0 && (

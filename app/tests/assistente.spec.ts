@@ -229,7 +229,7 @@ test('Personalizada: semanas antes da data limite vêm do núcleo e a data acomp
 
 test('o aviso da reta final Padrão lê a data da prévia', async ({ page }) => {
   await abrir(page, 'passo=2');
-  await expect(page.getByText('começa 9 semanas antes da data limite (1º set)', { exact: false })).toBeVisible();
+  await expect(page.getByText('Começa em 1º set, 9 semanas antes da data limite.')).toBeVisible();
 });
 
 test('tirar o bloco do meio mantém nome e horas certos nas outras linhas', async ({ page }) => {
@@ -376,10 +376,12 @@ test('o passo 1 e o Resumo não têm "?"', async ({ page }) => {
   }
 });
 
-test('passo 2, sem reta final: manda criar depois em Configuração > Plano', async ({ page }) => {
+test('passo 2, sem reta final: a data some, e o "?" diz que dá para mudar em Configuração > Plano', async ({ page }) => {
   await abrir(page, 'passo=2');
   await page.getByRole('radio', { name: 'Sem', exact: true }).click();
-  await expect(page.getByText('Dá para criar depois, em Configuração > Plano.')).toBeVisible();
+  await expect(page.getByText(/^Começa em .+ antes da data limite\.$/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'O que dá para fazer aqui', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'O que dá para fazer aqui' })).toContainText('A data limite e a reta final mudam depois, em Configuração > Plano.');
 });
 
 test.describe('Dividir um bloco (passo 4)', () => {

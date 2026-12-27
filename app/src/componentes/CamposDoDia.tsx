@@ -196,7 +196,6 @@ export function CamposDoDia<V extends Valores>({ valores, mudar, novoBloco, divi
             onChange={(n) => typeof n === 'number' && mudar((x) => ({ ...x, tempo_livre_minutos_semana: Math.round(n * 60) }))}
           />
           <TextInput label="Por" className={c.campoCurto} value="semana" readOnly />
-          <Text className={c.dica}>Folga que o Bosco não enche. Se algo atrasa, entra aqui antes de empurrar a fila.</Text>
         </div>
       </div>
     </div>

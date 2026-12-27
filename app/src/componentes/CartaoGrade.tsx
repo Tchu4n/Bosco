@@ -274,9 +274,11 @@ export function CartaoGrade({ rotina, hoje, versao, aoTrocar, aoNovaMateria, aoN
         <Palavra id="grade">Grade semanal</Palavra>
       </h2>
       <div className={c.topoDaGrade}>
-        <Text className={c.dica} id={`${id}topo`}>
-          {rotina.nada_abre ? 'Não há mais dias de conteúdo: a grade não muda mais.' : 'Clique numa célula para trocar a matéria ou pôr uma atividade fixa.'}
-        </Text>
+        {rotina.nada_abre && (
+          <Text className={c.dica} id={`${id}topo`}>
+            Não há mais dias de conteúdo: a grade não muda mais.
+          </Text>
+        )}
         <BotaoAdesivo type="button" tipo="aceitar" Icone={PlusIcon} tamanhoSelo={22} aria-disabled={rotina.nada_abre || undefined} data-disabled={rotina.nada_abre || undefined} aria-describedby={rotina.nada_abre ? `${id}topo` : undefined} onClick={() => !rotina.nada_abre && void aoNovaAtividade()}>
           Atividade fixa
         </BotaoAdesivo>
@@ -363,7 +365,6 @@ export function CartaoGrade({ rotina, hoje, versao, aoTrocar, aoNovaMateria, aoN
       <span id={SEM_DATA} hidden>
         Não há mais dias de conteúdo para este bloco.
       </span>
-      <Text className={c.apoio}>As trocas que têm fim (“Só esta semana” e “Até o fim da fase”) não aparecem aqui.</Text>
       <div className={c.quando} role="group" aria-label="Quando termina">
         <p>
           Assuntos até <strong>{data(fim.ultimo_dia, hoje)}</strong> ({fim.evento === 'RetaFinal' ? 'véspera da reta final' : 'data limite'})
