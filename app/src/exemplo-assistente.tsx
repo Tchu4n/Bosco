@@ -66,6 +66,7 @@ function conferir(r: Rascunho_Serialize): Conferencia_Serialize {
   if ((todos || r.passo === 1) && r.perfil.nome.length > 40) erros.push('nome_longo');
   if (todos || r.passo === 2) {
     if (!r.limite) erros.push('sem_data_limite');
+    else if (r.limite > '2150-12-31') erros.push('limite_longe_demais');
     else if (r.limite <= r.inicio) erros.push('limite_antes_do_inicio');
     else {
       const dias = (Date.parse(r.limite) - Date.parse(r.inicio)) / 86_400_000;

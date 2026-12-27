@@ -86,6 +86,7 @@ describe('fraseDaRecusaDoPlano', () => {
     expect(fraseDaRecusaDoPlano('nome_do_plano_invalido')).toBe('O nome do plano precisa ter de 1 a 40 caracteres.');
     expect(fraseDaRecusaDoPlano('plano_ja_comecou')).toBe('O plano já começou.');
     expect(fraseDaRecusaDoPlano('reta_final_invalida')).toBe('A reta final precisa começar de amanhã até a véspera da data limite, depois do início.');
+    expect(fraseDaRecusaDoPlano('limite_longe_demais')).toBe('A data limite pode ir até 31 de dezembro de 2150.');
     expect(fraseDaRecusaDoPlano('io')).toBe('Não deu para gravar. Tente de novo.');
   });
 });

@@ -50,6 +50,17 @@ test('sem data limite: o erro fica embaixo do campo e Continuar espera a data', 
   await expect(continuar(page)).toBeEnabled();
 });
 
+test('data limite depois de 2150: o erro diz até onde vai, e Continuar espera', async ({ page }) => {
+  await abrir(page, 'passo=2');
+  const limite = page.getByRole('textbox', { name: 'Data limite' });
+  await limite.fill('07119999');
+  await expect(page.getByText('A data limite pode ir até 31 de dezembro de 2150.')).toBeVisible();
+  await expect(continuar(page)).toBeDisabled();
+  await limite.fill('31122150');
+  await expect(page.getByText('A data limite pode ir até 31 de dezembro de 2150.')).toBeHidden();
+  await expect(continuar(page)).toBeEnabled();
+});
+
 test('data que não existe fica marcada e não é gravada', async ({ page }) => {
   await abrir(page, 'passo=2');
   await page.getByRole('textbox', { name: 'Data limite' }).fill('31022027');

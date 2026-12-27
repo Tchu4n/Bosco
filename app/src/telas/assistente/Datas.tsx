@@ -35,7 +35,7 @@ export function Datas({ r, mudar, erros, avisos, marcar, previa, avisar }: Props
     if (!digitando.current) setSemanas(semanasDaReta ?? '');
   }, [semanasDaReta]);
   const aviso = avisos.find((a) => 'PlanoCurto' in a);
-  const erroLimite = erros.includes('sem_data_limite') ? 'sem_data_limite' : erros.includes('limite_antes_do_inicio') ? 'limite_antes_do_inicio' : undefined;
+  const erroLimite = erros.find((e) => ['sem_data_limite', 'limite_antes_do_inicio', 'limite_longe_demais'].includes(e));
 
   function escolherReta(t: 'Sem' | 'Padrao' | 'Personalizada') {
     if (t !== 'Personalizada') return mudar((x) => ({ ...x, reta_final: t }));

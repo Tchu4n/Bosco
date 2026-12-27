@@ -66,6 +66,7 @@ fn erros_do_modelo_ampliado_tem_tipo_e_texto_proprios() {
         (Erro::BlocoInvalido, "bloco_invalido"),
         (Erro::AniversarioInvalido, "aniversario_invalido"),
         (Erro::LimiteAntesDoInicio, "limite_antes_do_inicio"),
+        (Erro::LimiteLongeDemais, "limite_longe_demais"),
         (Erro::RotinasInvalidas, "rotinas_invalidas"),
         (
             Erro::PlanoTerminou(jiff::civil::date(2027, 11, 7)),

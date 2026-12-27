@@ -7,6 +7,7 @@ describe('mensagens de erro', () => {
   it('traduz cada código fixo para uma frase', () => {
     expect(mensagemDoErro('sem_materia')).toBe('Escolha pelo menos uma matéria.');
     expect(mensagemDoErro('limite_antes_do_inicio')).toBe('A data limite precisa ser depois do início.');
+    expect(mensagemDoErro('limite_longe_demais')).toBe('A data limite pode ir até 31 de dezembro de 2150.');
     expect(mensagemDoErro('nome_de_materia_invalido')).toBe('O nome da matéria precisa ter de 1 a 24 caracteres.');
   });
 
@@ -24,6 +25,7 @@ describe('passo de cada erro', () => {
     expect(passoDoErro('aniversario_invalido')).toBe(1);
     expect(passoDoErro('sem_data_limite')).toBe(2);
     expect(passoDoErro('limite_antes_do_inicio')).toBe(2);
+    expect(passoDoErro('limite_longe_demais')).toBe(2);
     expect(passoDoErro('sem_materia')).toBe(3);
     expect(passoDoErro('nome_de_materia_repetido')).toBe(3);
     expect(passoDoErro('blocos_sobrepostos')).toBe(4);

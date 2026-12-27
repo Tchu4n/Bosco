@@ -25,7 +25,7 @@ tags: [sistema, plano, fases, eventos]
 | Campo | Quando abre | O que aceita |
 |---|---|---|
 | Início | até a véspera do primeiro dia do plano; depois, "O plano já começou" | de hoje em diante, antes da reta final e da data limite |
-| Data limite | até o dia dela, inclusive; depois, "O plano terminou em 7 nov" | de hoje em diante, depois do início |
+| Data limite | até o dia dela, inclusive; depois, "O plano terminou em 7 nov" | de hoje em diante, depois do início e até 31/12/2150 |
 | Reta final | até a véspera da data limite | Sem, ou de amanhã até a véspera da data limite, depois do início |
 
 - **A data limite leva a reta final junto,** com a mesma distância em dias, se ela ainda não começou. Se com isso ela cairia hoje ou antes, ou no início do plano ou antes: "Não sobra tempo antes da reta final", e a pessoa escolhe outra data para ela ou "Sem".

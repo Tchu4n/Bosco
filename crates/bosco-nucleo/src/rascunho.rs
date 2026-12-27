@@ -19,7 +19,7 @@ use crate::modelo::{
     TipoFase,
 };
 use crate::modelos::{self, Modelo, RetaFinal, UsoDoPeriodo};
-use crate::operacoes::{self, NOME_MATERIA, Operacao};
+use crate::operacoes::{self, LIMITE_MAXIMO, NOME_MATERIA, Operacao};
 use crate::rotina::{self, FimDoPlano};
 
 /// A versão do formato do arquivo; um arquivo de outra versão é ignorado.
@@ -229,6 +229,10 @@ impl Rascunho {
             c.erros.push(Erro::SemDataLimite);
             return;
         };
+        if limite > LIMITE_MAXIMO {
+            c.erros.push(Erro::LimiteLongeDemais);
+            return;
+        }
         if limite <= self.inicio {
             c.erros.push(Erro::LimiteAntesDoInicio);
             return;

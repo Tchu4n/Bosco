@@ -106,6 +106,14 @@ fn conferir_datas() {
     r.limite = None;
     assert!(!r.conferir(2).erros.is_empty());
 
+    // o teto é 31/12/2150
+    let erros =
+        |r: &Rascunho| -> Vec<&str> { r.conferir(2).erros.iter().map(Erro::tipo).collect() };
+    r.limite = Some(d(2150, 12, 31));
+    assert_eq!(erros(&r), Vec::<&str>::new());
+    r.limite = Some(d(2151, 1, 1));
+    assert_eq!(erros(&r), ["limite_longe_demais"]);
+
     // 3 semanas: só o aviso
     r.limite = Some(d(2027, 1, 25));
     let c = r.conferir(2);

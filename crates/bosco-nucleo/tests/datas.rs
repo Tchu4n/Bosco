@@ -885,6 +885,8 @@ fn inicio_so_antes_de_comecar() -> R {
         (RETA, LIMITE, Reta::Em(RETA), "reta_final_invalida"),
         (RETA, LIMITE, Reta::Sem, ""),
         (LIMITE, LIMITE, Reta::Sem, "limite_antes_do_inicio"),
+        (LIMITE, date(2150, 12, 31), Reta::Sem, ""),
+        (LIMITE, date(2151, 1, 1), Reta::Sem, "limite_longe_demais"),
     ] {
         let m = para(inicio, limite, reta);
         assert_eq!(recusa(&p, &m, as_8(hoje)), erro, "{m:?}");

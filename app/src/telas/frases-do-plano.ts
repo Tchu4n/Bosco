@@ -58,6 +58,7 @@ const RECUSAS_DO_PLANO: Record<string, string> = {
   sem_tempo_antes_da_reta_final: 'Não sobra tempo antes da reta final. Escolha outra data para ela ou "Sem".',
   reta_final_invalida: 'A reta final precisa começar de amanhã até a véspera da data limite, depois do início.',
   limite_antes_do_inicio: 'A data limite precisa ser depois do início.',
+  limite_longe_demais: 'A data limite pode ir até 31 de dezembro de 2150.',
   dia_passado: 'Escolha um dia de hoje em diante.',
 };
 

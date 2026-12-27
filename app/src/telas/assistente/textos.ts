@@ -7,6 +7,7 @@ import { lista } from './itens-do-resumo';
 const MENSAGENS: Record<string, string> = {
   sem_data_limite: 'Escolha a data limite do plano.',
   limite_antes_do_inicio: 'A data limite precisa ser depois do início.',
+  limite_longe_demais: 'A data limite pode ir até 31 de dezembro de 2150.',
   nome_longo: 'O nome pode ter até 40 caracteres.',
   aniversario_invalido: 'Esse dia não existe. Confira o dia e o mês.',
   sem_materia: 'Escolha pelo menos uma matéria.',
@@ -24,7 +25,7 @@ export const mensagemDoErro = (codigo: string) => MENSAGENS[codigo] ?? 'Não deu
 /** O passo do assistente onde se conserta cada erro (o Ajustar do Resumo). */
 export function passoDoErro(codigo: string): number | undefined {
   if (['nome_longo', 'aniversario_invalido'].includes(codigo)) return 1;
-  if (['sem_data_limite', 'limite_antes_do_inicio'].includes(codigo)) return 2;
+  if (['sem_data_limite', 'limite_antes_do_inicio', 'limite_longe_demais'].includes(codigo)) return 2;
   if (['sem_materia', 'nome_de_materia_invalido', 'nome_de_materia_repetido'].includes(codigo)) return 3;
   if (['sem_bloco', 'sem_dia', 'bloco_invalido', 'blocos_sobrepostos'].includes(codigo)) return 4;
   return undefined;

@@ -11,7 +11,7 @@ use crate::fila::{self, EfeitoNaFila};
 use crate::modelo::{Agendada, Ate, Fase, MateriaId, MudancaNaGrade, Plano, TipoDia, TipoFase};
 use crate::motor::{self, EventoRelevante};
 use crate::ontem;
-use crate::operacoes::Operacao;
+use crate::operacoes::{LIMITE_MAXIMO, Operacao};
 use crate::rotina::{aplicar, conta};
 use crate::semana;
 
@@ -91,7 +91,7 @@ pub struct EfeitoNoPlano {
 ///
 /// # Errors
 /// `LoteVazio` se nada mudaria, ou sem plano; `NomeDoPlanoInvalido`; `DiaPassado` com o plano já
-/// terminado, ou com uma data antes de hoje; `PlanoJaComecou`; `LimiteAntesDoInicio`;
+/// terminado, ou com uma data antes de hoje; `PlanoJaComecou`; `LimiteAntesDoInicio`; `LimiteLongeDemais`;
 /// `SemTempoAntesDaRetaFinal`; `RetaFinalInvalida`; `OntemSemResposta`.
 pub fn mudar(
     plano: &Plano,
@@ -240,6 +240,9 @@ fn conferir_datas(
     }
     if limite < hoje {
         return Err(Erro::DiaPassado(limite));
+    }
+    if limite > LIMITE_MAXIMO {
+        return Err(Erro::LimiteLongeDemais);
     }
     if limite <= inicio {
         return Err(Erro::LimiteAntesDoInicio);

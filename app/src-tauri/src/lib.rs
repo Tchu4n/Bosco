@@ -98,6 +98,7 @@ fn registrar_codigo(comando: &str, o_que: &str, e: &Erro) -> String {
             | Erro::SemTempoAntesDaRetaFinal
             | Erro::RetaFinalInvalida
             | Erro::LimiteAntesDoInicio
+            | Erro::LimiteLongeDemais
     ) {
         tracing::debug!(comando, tipo = e.tipo(), "{o_que}");
     } else {

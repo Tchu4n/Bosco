@@ -112,6 +112,9 @@ pub enum Operacao {
 /// Limite do nome da matéria e da atividade fixa, em caracteres (`docs/sistema/modelo-de-dados.md`).
 pub(crate) const NOME_MATERIA: usize = 24;
 
+/// A maior data limite de um plano: um ano digitado errado (9999) travaria a previsão por segundos.
+pub(crate) const LIMITE_MAXIMO: Date = jiff::civil::date(2150, 12, 31);
+
 /// Limite do nome da pessoa, em caracteres.
 const NOME_PESSOA: usize = 40;
 

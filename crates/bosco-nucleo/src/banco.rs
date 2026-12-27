@@ -271,6 +271,8 @@ pub enum Erro {
     RetaFinalInvalida,
     /// A data limite é o dia do início ou antes dele.
     LimiteAntesDoInicio,
+    /// A data limite passa de 31/12/2150.
+    LimiteLongeDemais,
     /// O assistente não tem data limite.
     SemDataLimite,
     /// O assistente não tem nenhuma matéria marcada.
@@ -366,6 +368,7 @@ impl fmt::Display for Erro {
             Erro::LimiteAntesDoInicio => {
                 write!(f, "a data limite precisa ser depois do início do plano")
             }
+            Erro::LimiteLongeDemais => write!(f, "a data limite pode ir até 31/12/2150"),
             Erro::SemDataLimite => write!(f, "o plano precisa de uma data limite"),
             Erro::SemMateria => write!(f, "o plano precisa de pelo menos uma matéria"),
             Erro::JaTemPlano => write!(f, "já existe um plano"),
@@ -431,6 +434,7 @@ impl Erro {
             Erro::SemTempoAntesDaRetaFinal => "sem_tempo_antes_da_reta_final",
             Erro::RetaFinalInvalida => "reta_final_invalida",
             Erro::LimiteAntesDoInicio => "limite_antes_do_inicio",
+            Erro::LimiteLongeDemais => "limite_longe_demais",
             Erro::SemDataLimite => "sem_data_limite",
             Erro::SemMateria => "sem_materia",
             Erro::JaTemPlano => "ja_tem_plano",
@@ -501,6 +505,7 @@ impl Erro {
             | Erro::PlanoTerminou(_)
             | Erro::AniversarioInvalido
             | Erro::LimiteAntesDoInicio
+            | Erro::LimiteLongeDemais
             | Erro::SemDataLimite
             | Erro::SemMateria
             | Erro::JaTemPlano => self.to_string(),

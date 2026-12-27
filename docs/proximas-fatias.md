@@ -41,7 +41,6 @@ flowchart LR
   - em Configuração > Plano, mudar as datas pode fazer uma troca de dias voltar e deixar hoje livre; a tarefa já feita hoje some da tela Hoje, mas continua gravada (`datas.rs`, `motor::hoje`);
   - ao mudar as datas antes de o plano começar, ou ao encurtá-lo, a contagem de trocas que param (`trocas_que_param`) difere da que o teste calcula, e falta ver qual das duas está certa;
   - [Hipótese] uma linha do Histórico que levou um Livre de proteção de hoje deixaria de poder ser desfeita no dia seguinte (`historico.rs`, `venceu`).
-- Um teto para o ano da data limite: com um ano absurdo digitado por engano (9999), a prévia do assistente leva de 3 a 29 segundos (medido em 2026-12-26).
 - Exportar o plano num arquivo de cópia ([ADR-003](stack/adr/ADR-003-dados-sqlite-oplog.md)).
 - **Dicas ao passar o mouse, que ensinam o app aos poucos** (pedido do dono em 2026-12-26): em vez de um tutorial com muita informação de uma vez, cada parte da tela explica a si mesma quando o mouse para nela, como nos jogos da Paradox (Hearts of Iron 4, Europa Universalis) e em alguns sites. Falta desenhar: quais partes ganham dica, o texto de cada uma (o [glossário](sistema/glossario.md) já define os termos), quanto tempo o mouse espera, como abrir pelo teclado e como desligar.
 - O botão Ano da tela Calendário e a visão do ano.
