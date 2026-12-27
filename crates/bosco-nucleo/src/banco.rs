@@ -576,6 +576,9 @@ impl Banco {
         let mut conexao = Connection::open(caminho)?;
         conexao.busy_timeout(Duration::from_secs(5))?;
         conexao.pragma_update_and_check(None, "journal_mode", "WAL", |l| l.get::<_, String>(0))?;
+        // não espera o disco a cada gravação: num disco lento, a espera do outro programa passava
+        // dos 5 s. Uma queda de energia pode levar as últimas mudanças, sem corromper (ADR-003)
+        conexao.pragma_update(None, "synchronous", "NORMAL")?;
         let tx = conexao.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let versao = conferir_versao(&tx)?;
         for sql in MIGRACOES.iter().skip(versao as usize) {
@@ -984,4 +987,25 @@ fn ler_lotes(tx: &Transaction<'_>) -> Result<Vec<Gravado>, Erro> {
 /// Os números de lote são `u64` na interface e `INTEGER` (com sinal) no SQLite.
 fn natural(v: i64) -> rusqlite::Result<u64> {
     u64::try_from(v).map_err(|_| rusqlite::Error::IntegralValueOutOfRange(0, v))
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    /// O modo vale por conexão e não fica no arquivo: só dá para conferir daqui de dentro.
+    #[test]
+    fn grava_sem_esperar_o_disco_confirmar_cada_mudanca() -> Result<(), Erro> {
+        let caminho =
+            std::env::temp_dir().join(format!("bosco-synchronous-{}.db", std::process::id()));
+        let modo = Banco::abrir(&caminho).and_then(|b| {
+            Ok(b.conexao
+                .pragma_query_value(None, "synchronous", |l| l.get::<_, i64>(0))?)
+        });
+        for fim in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{fim}", caminho.display()));
+        }
+        assert_eq!(modo?, 1, "1 é NORMAL");
+        Ok(())
+    }
 }

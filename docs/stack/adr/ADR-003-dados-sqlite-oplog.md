@@ -25,6 +25,7 @@ Desfazer universal, lote como um passo, recálculo fora do histórico, históric
 - Backup é **exportar com `VACUUM INTO`**, que gera uma cópia consistente do banco aberto. Copiar o arquivo direto pode sair sem as mudanças que ainda estão no `-wal` (revisado em 2026-12-14). Ainda não foi construído.
 - O esquema tem versão (`PRAGMA user_version`) e migrações aplicadas ao abrir, porque a cliente vai receber versões novas com dados reais.
 - Depende do spike 2.
+- **Gravação sem esperar o disco (2026-12-27):** `synchronous = NORMAL`. Uma queda de energia pode levar as últimas mudanças, sem corromper o banco ([decisão](../../decisoes/2026-12-27-gravar-sem-esperar-o-disco.md)).
 
 ## Resultado dos spikes
 - **Spike 2 (2026-12-15):** importar 44 assuntos, fechar, reabrir e desfazer volta ao estado idêntico; 1.000 lotes desfeitos voltam ao vazio; o teste de propriedade confere cada desfazer e refazer.

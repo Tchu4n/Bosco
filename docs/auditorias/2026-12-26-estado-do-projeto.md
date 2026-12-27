@@ -125,7 +125,7 @@ Um agente que nunca viu o projeto, só com `docs/`, respondeu por inteiro a 5 de
 - **Achados que caíram na conferência:** três suspeitas sobre o motor não se confirmaram, entre elas a de que uma tarefa já feita poderia sumir facilmente do Hoje. Sobra um caso raríssimo, já em [Próximas fatias](../proximas-fatias.md).
 - **Textos:** no Histórico, "Tudo pode ser desfeito." aparece acima de botões apagados.
 - **Trocar dois dias iguais** grava um passo sem efeito no Histórico.
-- **Banco ocupado no Windows:** em dois testes do CI, com vários programas gravando sem parar, a espera de 5 segundos não bastou. Só importa quando a IA gravar junto com o app.
+- **Banco ocupado no Windows:** em dois testes do CI, com vários programas gravando sem parar, a espera de 5 segundos não bastou. Só importa quando a IA gravar junto com o app. Corrigido em 2026-12-27 ([decisão](../decisoes/2026-12-27-gravar-sem-esperar-o-disco.md)).
 - **Ficou sem resposta:** o contador de atraso por matéria, que ela sugeriu em 22/12, não está em nenhuma lista.
 
 ## Decisões para o dono
