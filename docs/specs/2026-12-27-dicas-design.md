@@ -155,7 +155,7 @@ Na Configuração, o painel segue a seção aberta. Ficam sem "?" o passo 1 e o 
 | Dia livre | painel do "?" | Um dia da semana em que você não estuda. Quer adiantar algo nele? No Calendário, clique no nome do dia e escolha "Estudar neste dia…". |
 | Atividade fixa | painel do "?" | Um compromisso que se repete toda semana no mesmo **bloco**, como treino ou aula. O Bosco não planeja estudo nele. |
 | Grade semanal | título do cartão; painel do "?" | Sua semana padrão: a matéria de cada **bloco**, em cada dia. O que você muda nela se repete toda semana. Para mudar uma só, use o Calendário. |
-| No ritmo atual | Configuração > Grade semanal, na linha abaixo da tabela | O dia em que você termina os **assuntos** se seguir o plano como está. Mudou algo no plano? O Bosco refaz a conta. |
+| No ritmo atual | Configuração > Grade semanal, nas linhas abaixo da tabela | O dia em que você termina os **assuntos** se seguir o plano como está. Mudou algo no plano? O Bosco refaz a conta. |
 | Até quando vale | janela Aplicar a troca, à esquerda do Cancelar | Só esta semana: as próximas não mudam. Até o fim da fase: repete até a **fase** acabar. Daqui pra frente: até o fim do plano. Dias passados não mudam. |
 | Fase | dentro de outras caixas | Uma parte do plano, com começo e fim. O Bosco já cria para você. Ex.: 1º semestre, 2º semestre e **reta final**. |
 | Data limite | painel do "?" | O último dia do plano. Ex.: o dia da prova. Se uma matéria não terminar a tempo, o Bosco avisa. |

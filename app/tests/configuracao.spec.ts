@@ -1324,17 +1324,30 @@ test('na reta final, nenhuma célula abre e a grade diz que não muda mais', asy
 });
 
 const quando = (page: Page) => grade(page).getByRole('group', { name: 'Quando termina' });
+/** As linhas de "Quando termina": o rótulo e o que ele diz. */
+const linhasDoFim = (page: Page) =>
+  quando(page).locator('dl > div').evaluateAll((ls) => ls.map((l) => [l.querySelector('dt')?.textContent, [...l.querySelectorAll('li')].map((i) => i.textContent).join(' | ') || l.querySelector('dd')?.textContent]));
 
 test('"Quando termina" antes da reta final', async ({ page }) => {
   await abrirGrade(page);
-  await expect(quando(page)).toContainText('Assuntos até 31 ago (véspera da reta final) · No ritmo atual, termina em 12 ago, 19 dias antes');
-  await expect(quando(page)).toContainText('Matemática 12 ago · Física 3 jul · Química 20 jul');
+  await expect(quando(page)).toBeVisible();
+  expect(await linhasDoFim(page)).toEqual([
+    ['Assuntos até', '31 ago, véspera da reta final'],
+    ['No ritmo atual, termina em', '12 ago, 19 dias antes'],
+    ['Terminam a tempo', 'Matemática 12 ago | Física 3 jul | Química 20 jul'],
+  ]);
   await expect(quando(page).locator('[data-vermelha]')).toHaveCount(0);
 });
 
 test('"Quando termina" depois: a data em vermelho, com ícone, e quem passa', async ({ page }) => {
   await abrirGrade(page, '?fim=passa');
-  await expect(quando(page)).toContainText('No ritmo atual, termina em 8 set, 8 dias depois. Passa: Química.');
+  await expect(quando(page)).toBeVisible();
+  expect(await linhasDoFim(page)).toEqual([
+    ['Assuntos até', '31 ago, véspera da reta final'],
+    ['No ritmo atual, termina em', '8 set, 8 dias depois'],
+    ['Terminam depois', 'Química 8 set'],
+    ['Terminam a tempo', 'Matemática 12 ago | Física 3 jul'],
+  ]);
   const vermelhas = quando(page).locator('[data-vermelha]');
   await expect(vermelhas).toHaveText(['8 set', '8 set']);
   await expect(vermelhas.first().locator('svg')).toHaveCount(1);
@@ -1342,14 +1355,24 @@ test('"Quando termina" depois: a data em vermelho, com ícone, e quem passa', as
 
 test('"Quando termina" sem terminar, sem assuntos e sem reta final', async ({ page }) => {
   await abrirGrade(page, '?fim=nao');
-  await expect(quando(page)).toContainText('Química não termina: faltam blocos na grade.');
-  await expect(quando(page)).toContainText('Matemática 12 ago · Física 3 jul');
-  await expect(quando(page)).not.toContainText('No ritmo atual');
+  await expect(quando(page)).toBeVisible();
+  expect(await linhasDoFim(page)).toEqual([
+    ['Assuntos até', '31 ago, véspera da reta final'],
+    ['Não terminam: faltam blocos na grade', 'Química'],
+    ['Terminam a tempo', 'Matemática 12 ago | Física 3 jul'],
+  ]);
   await abrirGrade(page, '?fim=vazio');
-  await expect(quando(page)).toContainText('Matemática sem assuntos · Física sem assuntos · Química sem assuntos');
-  await expect(quando(page)).not.toContainText('No ritmo atual');
+  await expect(quando(page)).toBeVisible();
+  expect(await linhasDoFim(page)).toEqual([
+    ['Assuntos até', '31 ago, véspera da reta final'],
+    ['Sem assuntos', 'Matemática | Física | Química'],
+  ]);
   await abrirGrade(page, '?fim=limite');
-  await expect(quando(page)).toContainText('Assuntos até 7 nov (data limite) · No ritmo atual, termina em 12 ago, 87 dias antes');
+  await expect(quando(page)).toBeVisible();
+  expect((await linhasDoFim(page)).slice(0, 2)).toEqual([
+    ['Assuntos até', '7 nov, data limite'],
+    ['No ritmo atual, termina em', '12 ago, 87 dias antes'],
+  ]);
 });
 
 for (const [largura, altura] of [[1280, 720], [1024, 720]]) {
@@ -1539,12 +1562,23 @@ test('com matéria que não termina, a confirmação não diz quando o plano ter
 
 test('"Quando termina" com quem passa e quem não termina, com dois que passam e no último dia', async ({ page }) => {
   await abrirGrade(page, '?fim=nao-passa');
-  await expect(quando(page)).toContainText('(véspera da reta final) · Passa: Física.');
-  await expect(quando(page)).not.toContainText('No ritmo atual');
+  await expect(quando(page)).toBeVisible();
+  expect(await linhasDoFim(page)).toEqual([
+    ['Assuntos até', '31 ago, véspera da reta final'],
+    ['Não terminam: faltam blocos na grade', 'Química'],
+    ['Terminam depois', 'Física 8 set'],
+    ['Terminam a tempo', 'Matemática 12 ago'],
+  ]);
   await abrirGrade(page, '?fim=passam');
-  await expect(quando(page)).toContainText('termina em 8 set, 8 dias depois. Passam: Química e Física.');
+  await expect(quando(page)).toBeVisible();
+  expect((await linhasDoFim(page)).slice(1)).toEqual([
+    ['No ritmo atual, termina em', '8 set, 8 dias depois'],
+    ['Terminam depois', 'Física 8 set | Química 8 set'],
+    ['Terminam a tempo', 'Matemática 12 ago'],
+  ]);
   await abrirGrade(page, '?fim=ultimo');
-  await expect(quando(page)).toContainText('No ritmo atual, termina em 31 ago, no último dia');
+  await expect(quando(page)).toBeVisible();
+  expect((await linhasDoFim(page))[1]).toEqual(['No ritmo atual, termina em', '31 ago, no último dia']);
 });
 
 test('em outro ano, as datas da grade levam o ano', async ({ page }) => {
@@ -1552,7 +1586,7 @@ test('em outro ano, as datas da grade levam o ano', async ({ page }) => {
   await pedirFisica(page);
   await expect(menu(page)).toContainText('Vale toda semana, a partir de ter 12 jan 2027.');
   await expect(menu(page)).toContainText('O plano termina em 19 ago 2027, em vez de 12 ago 2027.');
-  await expect(quando(page)).toContainText('Assuntos até 31 ago 2027');
+  await expect(quando(page)).toContainText('31 ago 2027, véspera da reta final');
 });
 
 test('"Cancelar" e "Trocar" da grade são descritos pela troca e por quando vale', async ({ page }) => {
@@ -2819,7 +2853,8 @@ test('numa tela de 720 de altura, "Mudanças não salvas" fica à vista ao mudar
   await expect(nomeDoBloco(page, 4)).toBeVisible();
   await nomeDoBloco(page, 1).fill('Cedo');
   const aviso = blocosEDias(page).getByText(NAO_SALVO);
-  await expect(aviso).toBeInViewport({ ratio: 1 });
+  // 0.99 e não 1: conforme a versão do navegador, a margem em branco de baixo perde 0,1 px no arredondamento
+  await expect(aviso).toBeInViewport({ ratio: 0.99 });
   // nada do cartão aparece por baixo dele
   expect(await aviso.evaluate((el) => {
     const grupo = el.closest('[class*="grupo"]');

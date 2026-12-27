@@ -576,11 +576,42 @@ h2 + .botoes {
   font-weight: 600;
   line-height: 20px;
 
-  & p {
+  & dl,
+  & dd,
+  & ul {
     margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & dl {
+    display: grid;
+    gap: 6px;
+  }
+
+  /* o rótulo numa coluna e o que ele diz na outra, alinhados de linha a linha */
+  & dl > div {
+    display: grid;
+    grid-template-columns: 190px minmax(0, 1fr);
+    column-gap: 16px;
+  }
+
+  & dt {
+    color: var(--texto-secundario);
+  }
+
+  & ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 2px 16px;
+  }
+
+  & li {
+    overflow-wrap: anywhere;
   }
 
   & [data-vermelha] {
+    white-space: nowrap;
     color: var(--alerta-cor);
 
     & svg {

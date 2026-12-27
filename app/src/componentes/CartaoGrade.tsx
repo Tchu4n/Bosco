@@ -4,7 +4,6 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 
 import { commands, type Conteudo, type EfeitoNaRotina_Serialize, type MateriaId, type MudancaNaRotina_Deserialize, type Rotina_Serialize } from '../bindings';
 import { Palavra } from '../dicas/Palavra';
-import { lista } from '../telas/assistente/itens-do-resumo';
 import c from '../telas/Configuracao.module.css';
 import { data } from '../telas/modais/aplicar-a-troca';
 import { Recusa } from '../telas/modais/NaFila';
@@ -264,8 +263,14 @@ export function CartaoGrade({ rotina, hoje, versao, aoTrocar, aoNovaMateria, aoN
       {data(iso, hoje)}
     </strong>
   );
-  const quemPassa = `${fim.passam.length > 1 ? 'Passam' : 'Passa'}: ${lista(fim.passam)}.`;
-  const comData = rotina.materias.filter((x) => x.sem_assuntos || x.termina);
+  // uma linha por situação: quem precisa de atenção vem primeiro
+  const comData = rotina.materias.filter((x) => !x.sem_assuntos && x.termina);
+  const situacoes = [
+    { rotulo: 'Não terminam: faltam blocos na grade', quais: rotina.materias.filter((x) => !x.sem_assuntos && !x.termina) },
+    { rotulo: 'Terminam depois', quais: comData.filter((x) => x.passa) },
+    { rotulo: 'Terminam a tempo', quais: comData.filter((x) => !x.passa) },
+    { rotulo: 'Sem assuntos', quais: rotina.materias.filter((x) => x.sem_assuntos) },
+  ].filter((s) => s.quais.length > 0);
 
   return (
     <section className={`${blocoCss.bloco} ${c.cartao} ${c.cartaoDaGrade} foco`} aria-labelledby="titulo-grade" ref={ref} tabIndex={-1}>
@@ -366,31 +371,40 @@ export function CartaoGrade({ rotina, hoje, versao, aoTrocar, aoNovaMateria, aoN
         Não há mais dias de conteúdo para este bloco.
       </span>
       <div className={c.quando} role="group" aria-label="Quando termina">
-        <p>
-          Assuntos até <strong>{data(fim.ultimo_dia, hoje)}</strong> ({fim.evento === 'RetaFinal' ? 'véspera da reta final' : 'data limite'})
-          {/* com matéria que não termina, não há data do plano: só quem já passa */}
-          {fim.nao_terminam.length > 0
-            ? fim.passam.length > 0 && ` · ${quemPassa}`
-            : fim.termina && (
-                <>
-                  {' · '}<Palavra id="ritmo">No ritmo atual</Palavra>, termina em {dataDoFim(fim.termina, passa)}, {quanto}
-                  {passa && `. ${quemPassa}`}
-                </>
-              )}
-        </p>
-        {comData.length > 0 && (
-          <p>
-            {comData.map((x, i) => (
-              <span key={x.id}>
-                {i > 0 && ' · '}
-                {x.nome} {x.sem_assuntos || !x.termina ? 'sem assuntos' : dataDoFim(x.termina, x.passa)}
-              </span>
-            ))}
-          </p>
-        )}
-        {fim.nao_terminam.map((nome) => (
-          <p key={nome}>{nome} não termina: faltam blocos na grade.</p>
-        ))}
+        <dl>
+          <div>
+            <dt>Assuntos até</dt>
+            <dd>
+              <strong>{data(fim.ultimo_dia, hoje)}</strong>, {fim.evento === 'RetaFinal' ? 'véspera da reta final' : 'data limite'}
+            </dd>
+          </div>
+          {/* com matéria que não termina, não há data do plano */}
+          {fim.nao_terminam.length === 0 && fim.termina && (
+            <div>
+              <dt>
+                <Palavra id="ritmo">No ritmo atual</Palavra>, termina em
+              </dt>
+              <dd>
+                {dataDoFim(fim.termina, passa)}, {quanto}
+              </dd>
+            </div>
+          )}
+          {situacoes.map(({ rotulo, quais }) => (
+            <div key={rotulo}>
+              <dt>{rotulo}</dt>
+              <dd>
+                <ul>
+                  {quais.map((x) => (
+                    <li key={x.id}>
+                      {x.nome}
+                      {x.termina && !x.sem_assuntos && <> {dataDoFim(x.termina, x.passa)}</>}
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
   );

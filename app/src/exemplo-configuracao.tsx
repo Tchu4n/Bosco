@@ -99,12 +99,6 @@ const fechadas = new Set<string>(); // as que a IA fez deixar de abrir
 const TERMINA: Record<number, string> = { 1: '2027-08-12', 2: '2027-07-03', 3: '2027-07-20' };
 function rotina(): Rotina_Serialize {
   const fim = consulta.get('fim');
-  const materias = daRotina.map((m) => {
-    if (fim === 'vazio') return { ...m, sem_assuntos: true };
-    if (m.id === QUIMICA && fim === 'nao') return m;
-    if (m.id === QUIMICA && fim === 'passa') return { ...m, termina: '2027-09-08', passa: true };
-    return { ...m, termina: m.sem_assuntos ? null : (TERMINA[m.id] ?? '2027-08-02') };
-  });
   const base = { evento: 'RetaFinal' as const, ultimo_dia: '2027-08-31', termina: '2027-08-12', dias: -19, passam: [], nao_terminam: [] };
   const fins: Record<string, Rotina_Serialize['fim']> = {
     passa: { ...base, termina: '2027-09-08', dias: 8, passam: ['Química'] },
@@ -115,6 +109,12 @@ function rotina(): Rotina_Serialize {
     vazio: { ...base, termina: null, dias: 0 },
     limite: { ...base, evento: 'DataLimite', ultimo_dia: '2027-11-07', dias: -87 },
   };
+  const materias = daRotina.map((m) => {
+    if (fim === 'vazio') return { ...m, sem_assuntos: true };
+    if (m.id === QUIMICA && (fim === 'nao' || fim === 'nao-passa')) return m;
+    if (fins[fim ?? '']?.passam.includes(m.nome)) return { ...m, termina: '2027-09-08', passa: true };
+    return { ...m, termina: m.sem_assuntos ? null : (TERMINA[m.id] ?? '2027-08-02') };
+  });
   // a célula do bloco é a da linha dele; a do bloco novo nasce livre
   const porBloco = [1, 2, 3, 4, 5, 6, 7].flatMap((dia) => horarios.blocos.map((b, bloco) => ({ dia, bloco, conteudo: grade.find((c) => c.dia === dia && c.bloco === b.linha)?.conteudo ?? ('Livre' as Conteudo) })));
   const celulas = porBloco.map((c) => ({ ...c, de_estudo: c.dia !== 7, abre: c.dia !== 7 && !consulta.has('reta') && !(consulta.has('sem-data') && c.dia === 6 && c.bloco === 2) && !fechadas.has(`${c.dia}:${c.bloco}`) }));
