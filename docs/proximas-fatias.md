@@ -42,7 +42,7 @@ flowchart LR
   - ao mudar as datas antes de o plano começar, ou ao encurtá-lo, a contagem de trocas que param (`trocas_que_param`) difere da que o teste calcula, e falta ver qual das duas está certa;
   - [Hipótese] uma linha do Histórico que levou um Livre de proteção de hoje deixaria de poder ser desfeita no dia seguinte (`historico.rs`, `venceu`).
 - Exportar o plano num arquivo de cópia ([ADR-003](stack/adr/ADR-003-dados-sqlite-oplog.md)).
-- **Dicas que ensinam o app aos poucos** (pedido do dono em 2026-12-26): um "?" por tela diz o que dá para fazer ali, e as palavras marcadas explicam a fundo. Desenho: [Dicas](specs/2026-12-27-dicas-design.md).
+- **Dicas que ensinam o app aos poucos** (pedido do dono em 2026-12-26): um "?" por tela diz o que dá para fazer ali, e as palavras marcadas explicam a fundo. Desenho aprovado: [Dicas](specs/2026-12-27-dicas-design.md). Construção: [Plano 11](planos/2026-12-27-dicas.md).
 - **Testes do núcleo mais rápidos no Windows** (medido em 2026-12-27): `historico.rs` e `oplog.rs` levam 4 dos 12 minutos dos portões no CI do Windows, e segundos no Linux. [Hipótese] é a gravação em disco de cada passo. Não há teste repetido que valha tirar; o ganho está em gravar mais barato nos sorteios.
 - O botão Ano da tela Calendário e a visão do ano.
 - A seção Temas da Configuração ([decisão](decisoes/2026-12-08-temas-futuros.md)).

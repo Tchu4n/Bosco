@@ -19,5 +19,6 @@ Um plano por fatia de trabalho, na ordem em que foram feitos. Cada um tem tarefa
 - [Plano 8: estudar num dia livre](2026-12-26-estudar-num-dia-livre.md): escolher o que estudar num dia livre, pelo Calendário; construído e testado no Linux em 2026-12-26; falta o teste no Windows
 - [Plano 9: auditoria do projeto](2026-12-26-auditoria-do-projeto.md): do início até aqui, contra a entrevista, as decisões, o código e as notas; concluído em 2026-12-26; o resultado está no [relatório](../auditorias/2026-12-26-estado-do-projeto.md)
 - [Plano 10: o plano cabe](2026-12-26-o-plano-cabe.md): dividir os blocos no assistente, grade do ENEM que segue os blocos da pessoa e aviso quando a lista não couber; construído e testado no Linux em 2026-12-26; falta o teste no Windows
+- [Plano 11: dicas que ensinam o app](2026-12-27-dicas.md): o "?" de cada tela e as palavras marcadas; espera a aprovação do dono
 
 Related: [Índice](../INDEX.md) · [Workflow](../workflow.md)
