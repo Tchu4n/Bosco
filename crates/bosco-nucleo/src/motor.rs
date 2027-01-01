@@ -744,6 +744,23 @@ pub(crate) fn livres_escolhidos(plano: &Plano, segunda: Date) -> Vec<(Date, u8)>
     livres
 }
 
+/// Os blocos (dia, bloco) de Revisão da semana que começa em `segunda`, em ordem, nos dias que o
+/// Hoje trata como de estudo. O dia livre com tarefa presa não conta: a grade dele não vale.
+pub(crate) fn revisoes_da_semana(plano: &Plano, segunda: Date) -> Vec<(Date, u8)> {
+    let semana = montar_semana(plano, &Grades::new(plano), segunda);
+    let mut revisoes = Vec::new();
+    for (i, (&dia, montado)) in semana.datas.iter().zip(&semana.dias).enumerate() {
+        if semana.de_estudo(plano, i) {
+            let celulas = montado.celulas();
+            let dele = celulas.filter(|c| c.conteudo == Conteudo::Revisao);
+            revisoes.extend(dele.map(|c| (dia, c.bloco)));
+        }
+    }
+    revisoes.retain(|(dia, _)| situacao_do_dia(plano, *dia) == Situacao::DiaDeEstudo);
+    revisoes.sort_unstable();
+    revisoes
+}
+
 /// Tira de `celulas` (na ordem do encaixe) as últimas, do fim para o começo, até somarem
 /// pelo menos `livre` minutos, e as devolve; `minutos` é a duração do bloco no dia.
 fn deixar_livre(
@@ -865,6 +882,7 @@ pub struct TarefaDeHoje {
     pub bloco: u8,
     pub assunto: AssuntoId,
     pub nome: String,
+    pub materia_id: MateriaId,
     pub materia: String,
     /// Token de cor do tema da matéria, como `materia/mat`; vazio em matéria antiga.
     pub materia_cor: String,
@@ -905,6 +923,8 @@ pub struct BlocoDoDia {
     pub fim: jiff::civil::Time,
     /// A hora de `agora` está dentro de [início, fim).
     pub agora: bool,
+    /// Bloco de Revisão num dia de estudo (`revisoes_da_semana`).
+    pub revisao: bool,
     pub tarefas: Vec<TarefaDeHoje>,
     /// A marcada hoje neste bloco; senão, num dia de estudo, a da grade.
     pub atividade: Option<AtividadeDeHoje>,
@@ -1029,6 +1049,7 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
     }
 
     let grade = grade_do_dia(plano, data);
+    let revisoes = revisoes_da_semana(plano, segunda_de(data));
     let feitas = feitas(plano);
     let hora = agora.time();
     let blocos = blocos_em(plano, data);
@@ -1069,6 +1090,7 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
                 inicio: b.inicio,
                 fim: b.fim,
                 agora: agora_aqui,
+                revisao: revisoes.contains(&(data, numero)),
                 tarefas,
                 atividade,
                 sem_assuntos,
@@ -1210,6 +1232,7 @@ fn tarefas_de_hoje(
                 bloco: onde,
                 assunto: t.assunto,
                 nome: a.nome.clone(),
+                materia_id: a.materia,
                 materia: materia.map_or_else(String::new, |m| m.nome.clone()),
                 materia_cor: materia.map_or_else(String::new, |m| m.cor.clone()),
                 materia_icone: materia.map_or_else(String::new, |m| m.icone.clone()),

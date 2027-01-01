@@ -31,6 +31,20 @@ describe('Bloco', () => {
     expect(achar(arvore, () => true).map((e) => texto(e)).join('|')).not.toContain('sem assuntos ainda');
   });
 
+  it('o de Revisão diz "Noite · Revisão", com "· agora" no fim quando é o bloco em andamento', () => {
+    const bloco = (extra: { agora: boolean; revisao?: boolean }) => Bloco({ periodo: 'noite', nome: 'Noite', tarefas: [], revisoes: [], ...extra });
+    for (const [extra, etiqueta, rotulo] of [
+      [{ agora: false, revisao: true }, 'Noite · Revisão', 'Noite, Revisão'],
+      [{ agora: true, revisao: true }, 'Noite · Revisão · agora', 'Noite, Revisão, agora'],
+      [{ agora: true }, 'Noite · agora', 'Noite, agora'],
+      [{ agora: false }, 'Noite', 'Noite'],
+    ] as const) {
+      const arvore = bloco(extra);
+      expect(arvore.props['aria-label']).toBe(rotulo);
+      expect(achar(arvore, (e) => e.type === 'div').map((e) => texto(e))).toContain(etiqueta);
+    }
+  });
+
   it('bloco estourado: o rodapé traz o aviso e o texto "4h50 de 4h00 — 50 min a mais"', () => {
     const arvore = Bloco({ periodo: 'tarde', nome: 'Tarde', agora: true, tarefas: [], revisoes: [], rodape: { horario: '14:00–18:00', planejado: '4h50 de 4h00 — 50 min a mais', excesso: true } });
     expect(achar(arvore, (e) => e.props['aria-label'] === 'Passou do planejado')).toHaveLength(1);

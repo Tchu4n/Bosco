@@ -3,7 +3,7 @@ import './tema/variaveis.css';
 import './global.css';
 
 import { MantineProvider } from '@mantine/core';
-import { StrictMode, useEffect, useMemo, useRef, useState } from 'react';
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { recusarArrastos } from './arrasto';
@@ -18,6 +18,8 @@ import { dataLocal, usarHoje } from './telas/hoje-do-banco';
 import { HojeDoBanco } from './telas/HojeDoBanco';
 import { HojeVazio } from './telas/HojeVazio';
 import { criarNavegacao } from './telas/navegacao';
+import { Pendencias } from './telas/Pendencias';
+import { ProvedorDePendencias } from './telas/PendenciasContexto';
 import { criarSemana } from './telas/semana-do-banco';
 import { SemanaDoBanco } from './telas/Semana';
 
@@ -40,6 +42,7 @@ function App() {
   // uma gravação na Configuração atinge o Hoje (relido, com o "Ficou de ontem") e o cartão da Semana (D8)
   const [configuracao] = useState(() =>
     criarConfiguracao(commands, async () => {
+      fecharAviso(); // o do lembrete: o Desfazer dele passaria a desfazer esta gravação
       semana.tirarCartao();
       perguntarDeNovo();
       await reler();
@@ -58,6 +61,19 @@ function App() {
     () => criarNavegacao({ loja: semana, reler, desfazer, refazer, setAberta, focarHoje: () => setFocoNoHoje((n) => n + 1), abrirConfiguracao: configuracao.abrir, fecharAviso, perguntarDeNovo }),
     [semana, configuracao, reler, desfazer, refazer, fecharAviso, perguntarDeNovo],
   );
+
+  // um lembrete não muda o plano: o cartão "Semana reorganizada" fica, e só o toast dela sai (D17 do plano 12)
+  const lembreteGravado = useCallback(async () => {
+    semana.fecharToast();
+    if (aberta === 'Configuração') await configuracao.atualizar();
+  }, [semana, configuracao, aberta]);
+
+  // pedida pelo sino: a página recomeça (filtro em "Todas"), também se já estava aberta
+  const [pedidaPeloSino, setPedidaPeloSino] = useState(0);
+  const abrirPendencias = useCallback(() => {
+    setPedidaPeloSino((n) => n + 1);
+    nav.navegar('Pendências');
+  }, [nav]);
 
   // ao sair de outra página, o aviso do Perfil não vai junto
   useEffect(
@@ -90,52 +106,62 @@ function App() {
     }
   }
 
-  switch (tela) {
-    case 'espera':
-      return null;
-    case 'so-aviso':
-      return <Casca pilulas={[]} naoLidas={0} atalhos={false} aviso={erro} />;
-    case 'assistente':
-      return (
-        assistente && (
-          <Assistente
-            rascunho={assistente}
-            aoSair={(r) => {
-              setRascunho({ lido: true, valor: r });
-              setAssistente(undefined);
-            }}
-            aoComecar={async () => {
-              // antes de reler: o assistente aberto pela Configuração sem plano termina no Hoje, sem passar por ela
-              setAberta('Hoje');
-              await reler();
-              setRascunho({ lido: true });
-              setAssistente(undefined);
-            }}
+  function desenhar() {
+    switch (tela) {
+      case 'espera':
+        return null;
+      case 'so-aviso':
+        return <Casca pilulas={[]} atalhos={false} aviso={erro} />;
+      case 'assistente':
+        return (
+          assistente && (
+            <Assistente
+              rascunho={assistente}
+              aoSair={(r) => {
+                setRascunho({ lido: true, valor: r });
+                setAssistente(undefined);
+              }}
+              aoComecar={async () => {
+                // antes de reler: o assistente aberto pela Configuração sem plano termina no Hoje, sem passar por ela
+                setAberta('Hoje');
+                await reler();
+                setRascunho({ lido: true });
+                setAssistente(undefined);
+              }}
+            />
+          )
+        );
+      case 'hoje-vazio':
+        return (
+          <HojeVazio
+            temRascunho={rascunho.valor !== undefined}
+            etapa={rascunho.valor === undefined ? undefined : { atual: Math.min(rascunho.valor.passo, 5), total: 5 }}
+            aoEscolher={(modelo) => void escolher(modelo)}
+            aoContinuar={() => setAssistente(rascunho.valor)}
+            aoDesfazer={() => void nav.desfazerTudo()}
+            aoRefazer={() => void nav.refazerTudo()}
+            aviso={erroDoAssistente ?? erro ?? doPerfil}
+            aoNavegar={nav.navegar}
+            ativo={aberta}
+            refDoTitulo={tituloDoHoje}
           />
-        )
-      );
-    case 'hoje-vazio':
-      return (
-        <HojeVazio
-          temRascunho={rascunho.valor !== undefined}
-          etapa={rascunho.valor === undefined ? undefined : { atual: Math.min(rascunho.valor.passo, 5), total: 5 }}
-          aoEscolher={(modelo) => void escolher(modelo)}
-          aoContinuar={() => setAssistente(rascunho.valor)}
-          aoDesfazer={() => void nav.desfazerTudo()}
-          aoRefazer={() => void nav.refazerTudo()}
-          aviso={erroDoAssistente ?? erro ?? doPerfil}
-          aoNavegar={nav.navegar}
-          ativo={aberta}
-          refDoTitulo={tituloDoHoje}
-        />
-      );
-    case 'hoje':
-      return <HojeDoBanco estado={{ ...estado, erro: erro ?? doPerfil, desfazer: nav.desfazerTudo, refazer: nav.refazerTudo }} aoNavegar={nav.navegar} aoEscolherDia={nav.abrirSemana} refDoTitulo={tituloDoHoje} />;
-    case 'configuracao':
-      return <ConfiguracaoDoBanco loja={configuracao} recusaDoPerfil={doPerfil} aoAvisarPerfil={setDoPerfil} aoNavegar={nav.navegar} refDoTitulo={tituloDoHoje} />;
-    case 'semana':
-      return <SemanaDoBanco loja={semana} aviso={doPerfil} voltar={nav.voltarNaSemana} reorganizada={nav.reorganizada} semPlano={mostraHojeVazio(hoje.situacao)} aoMontarGrade={nav.montarGrade} aoNavegar={nav.navegar} aoEscolherDia={nav.abrirSemana} />;
+        );
+      case 'hoje':
+        return <HojeDoBanco estado={{ ...estado, erro: erro ?? doPerfil, desfazer: nav.desfazerTudo, refazer: nav.refazerTudo }} aoNavegar={nav.navegar} aoEscolherDia={nav.abrirSemana} refDoTitulo={tituloDoHoje} />;
+      case 'configuracao':
+        return <ConfiguracaoDoBanco loja={configuracao} recusaDoPerfil={doPerfil} aoAvisarPerfil={setDoPerfil} aoNavegar={nav.navegar} refDoTitulo={tituloDoHoje} />;
+      case 'pendencias':
+        return <Pendencias key={pedidaPeloSino} semPlano={mostraHojeVazio(hoje.situacao)} aoMontarPlano={nav.montarGrade} aoNavegar={nav.navegar} refDoTitulo={tituloDoHoje} aoDesfazer={() => void nav.desfazerTudo()} aoRefazer={() => void nav.refazerTudo()} aviso={erro ?? doPerfil} />;
+      case 'semana':
+        return <SemanaDoBanco loja={semana} aviso={erro ?? doPerfil} voltar={nav.voltarNaSemana} reorganizada={nav.reorganizada} semPlano={mostraHojeVazio(hoje.situacao)} aoMontarGrade={nav.montarGrade} aoNavegar={nav.navegar} aoEscolherDia={nav.abrirSemana} />;
+    }
   }
+
+  return (
+    <ProvedorDePendencias estado={estado} desfazer={nav.desfazerTudo} aoGravar={lembreteGravado} abrirPagina={abrirPendencias}>
+      {desenhar()}
+    </ProvedorDePendencias>
+  );
 }
 
 recusarArrastos(document);

@@ -1,14 +1,19 @@
 //! Spike 2: operações com inversa, lote como um passo, histórico que sobrevive a fechar o app.
 
+#[path = "comum/aula.rs"]
+mod aula;
+
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use aula::com_aula;
 use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::modelo::{
-    Agendada, Aniversario, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, BlocoDaRotina, Celula,
-    Conteudo, Estado, Fase, Feita, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano,
-    RotinaDoPlano, Tarefa, TipoAssunto, TipoDia, TipoFase,
+    Agendada, Aniversario, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, BlocoDaRotina,
+    Categoria, CategoriaId, Celula, Conteudo, Estado, Fase, Feita, Lembrete, LembreteFeito,
+    LembreteId, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao, RotinaDoPlano,
+    Tarefa, TipoAssunto, TipoDeLembrete, TipoDia, TipoFase,
 };
 use bosco_nucleo::modelos;
 use bosco_nucleo::motor::{self, encaixar};
@@ -380,7 +385,7 @@ fn atividade_feita_vai_e_volta() -> R {
     let mut importado = antes;
     importado.atividades_feitas = [outra].into();
     banco.importar(Autor::Pessoa, importado.clone())?;
-    assert_eq!(banco.estado(), &importado);
+    assert_eq!(banco.estado(), &com_aula(importado));
     banco.desfazer()?;
     assert_eq!(banco.estado(), &marcada);
     Ok(())
@@ -625,15 +630,15 @@ fn migracao_v1_para_v2() -> R {
     }
 
     let mut banco = Banco::abrir(&pasta.banco())?;
-    assert_eq!(banco.estado(), &estado);
+    assert_eq!(banco.estado(), &com_aula(estado));
     assert_eq!(banco.historico()?, vec![1]);
     assert_eq!(banco.desfazer()?, Some(1));
-    assert_eq!(banco.estado(), &Estado::default());
+    assert_eq!(banco.estado(), &com_aula(Estado::default()));
     drop(banco);
 
     let v2 = rusqlite::Connection::open(pasta.banco())?;
     let versao: i64 = v2.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 8);
+    assert_eq!(versao, 9);
     Ok(())
 }
 
@@ -714,6 +719,276 @@ fn inversas_novas() -> R {
             .aplicar(lote(vec![Operacao::DesmarcarDiaCompleto(d(2026, 12, 20))]))
             .is_err()
     );
+    Ok(())
+}
+
+fn categoria(nome: &str) -> Categoria {
+    Categoria {
+        nome: nome.into(),
+        icone: "star".into(),
+    }
+}
+
+/// Uma questão de Matemática.
+fn questao(texto: &str) -> Lembrete {
+    Lembrete {
+        texto: texto.into(),
+        referencia: "PDF, página 4".into(),
+        materia: Some(MateriaId(1)),
+        criado: d(2027, 1, 6),
+        tipo: TipoDeLembrete::Questao,
+        apagado: None,
+    }
+}
+
+/// Um lembrete da categoria 1, com o prazo em 8 de janeiro.
+fn lembrete(repete: Repeticao, ate: Option<jiff::civil::Date>) -> Lembrete {
+    Lembrete {
+        materia: None,
+        tipo: TipoDeLembrete::Tarefa {
+            categoria: CategoriaId(1),
+            desde: d(2027, 1, 8),
+            repete,
+            ate,
+        },
+        ..questao("Isolada de humanas")
+    }
+}
+
+fn feito(id: u32, vez: i8, dia: i8, errou: bool) -> LembreteFeito {
+    LembreteFeito {
+        lembrete: LembreteId(id),
+        vez: d(2027, 1, vez),
+        dia: d(2027, 1, dia),
+        errou,
+    }
+}
+
+/// Cada operação de lembrete e categoria, aplicada e desfeita, devolve o plano idêntico, também
+/// com o banco reaberto no meio.
+#[test]
+fn inversa() -> R {
+    let pasta = Pasta::nova("inversa-lembretes");
+    let mut banco = banco_com_plano(&pasta)?;
+    let mut apagado = questao("Questão 12");
+    apagado.apagado = Some(d(2027, 1, 9));
+    let (cat, id) = (CategoriaId(1), LembreteId(1));
+    for op in [
+        Operacao::CriarCategoria(cat, categoria("Anki")),
+        Operacao::DefinirCategoria(cat, categoria("Cartões")),
+        Operacao::CriarLembrete(id, questao("Questão 12")),
+        Operacao::CriarLembrete(LembreteId(2), lembrete(Repeticao::TodaSemana, None)),
+        Operacao::DefinirLembrete(id, questao("Questão 13")),
+        Operacao::MarcarLembrete(feito(1, 8, 8, true)),
+        Operacao::MarcarLembrete(feito(1, 15, 15, false)),
+        Operacao::DesmarcarLembrete(feito(1, 8, 8, true)),
+        Operacao::DesmarcarLembrete(feito(1, 15, 15, false)),
+        Operacao::DefinirLembrete(id, apagado),
+        Operacao::RemoverLembrete(id),
+        Operacao::RemoverLembrete(LembreteId(2)),
+        Operacao::RemoverCategoria(cat),
+    ] {
+        let antes = banco.estado().clone();
+        banco.aplicar(lote(vec![op.clone()]))?;
+        let depois = banco.estado().clone();
+        assert_ne!(depois, antes, "{op:?}");
+        banco.desfazer()?;
+        assert_eq!(banco.estado(), &antes, "{op:?}");
+        banco.refazer()?;
+        assert_eq!(banco.estado(), &depois, "{op:?}");
+        drop(banco);
+        banco = Banco::abrir(&pasta.banco())?;
+        assert_eq!(banco.estado(), &depois, "{op:?}");
+        banco.desfazer()?;
+        assert_eq!(Banco::abrir(&pasta.banco())?.estado(), &antes, "{op:?}");
+        banco.refazer()?;
+    }
+    Ok(())
+}
+
+/// O nome, o texto e a referência são gravados numa linha só e sem os espaços das pontas.
+#[test]
+fn lembrete_e_gravado_numa_linha() -> R {
+    let pasta = Pasta::nova("lembrete-arrumado");
+    let mut banco = banco_com_plano(&pasta)?;
+    // o "\r\n" do Windows é uma quebra só
+    let mut colado = questao(" Questão 12,\r\nrazão ");
+    colado.referencia = "PDF\npágina 4\r\n".into();
+    banco.aplicar(lote(vec![
+        Operacao::CriarCategoria(CategoriaId(1), categoria(" Lista\r\nde Anki\n")),
+        Operacao::CriarLembrete(LembreteId(1), colado),
+    ]))?;
+    let p = banco.estado();
+    assert_eq!(p.categorias[&CategoriaId(1)].nome, "Lista de Anki");
+    let gravado = &p.lembretes[&LembreteId(1)];
+    assert_eq!(gravado.texto, "Questão 12, razão");
+    assert_eq!(gravado.referencia, "PDF página 4");
+    Ok(())
+}
+
+/// Um plano com as categorias 1 e 2 e a questão 1, com a vez do dia 15 marcada.
+fn banco_com_lembrete(pasta: &Pasta) -> Result<Banco, Box<dyn Error>> {
+    let mut banco = banco_com_plano(pasta)?;
+    banco.aplicar(lote(vec![
+        Operacao::CriarCategoria(CategoriaId(1), categoria("Aula")),
+        Operacao::CriarCategoria(CategoriaId(2), categoria("Anki")),
+        Operacao::CriarLembrete(LembreteId(1), questao("Questão 12")),
+        Operacao::MarcarLembrete(feito(1, 15, 15, false)),
+    ]))?;
+    Ok(banco)
+}
+
+/// O tipo do erro com que o banco recusa a operação, sem mudar nada.
+fn recusa(banco: &mut Banco, op: &Operacao) -> Result<&'static str, Box<dyn Error>> {
+    let antes = banco.estado().clone();
+    let erro = banco.aplicar(lote(vec![op.clone()])).err();
+    assert_eq!(banco.estado(), &antes);
+    Ok(erro.ok_or_else(|| format!("aceitou {op:?}"))?.tipo())
+}
+
+/// A mesma vez marcada de novo, e o que não existe ou já existe.
+#[test]
+fn lembrete_que_mudou_e_recusado() -> R {
+    let pasta = Pasta::nova("lembrete-mudou");
+    let mut banco = banco_com_lembrete(&pasta)?;
+    let novo = LembreteId(2);
+    for (op, esperado) in [
+        // também noutro dia ou com outro resultado
+        (
+            Operacao::MarcarLembrete(feito(1, 15, 15, false)),
+            "lembrete_mudou",
+        ),
+        (
+            Operacao::MarcarLembrete(feito(1, 15, 16, false)),
+            "lembrete_mudou",
+        ),
+        (
+            Operacao::MarcarLembrete(feito(1, 15, 15, true)),
+            "lembrete_mudou",
+        ),
+        // não foi marcada, ou não assim
+        (
+            Operacao::DesmarcarLembrete(feito(1, 22, 22, false)),
+            "lembrete_mudou",
+        ),
+        (
+            Operacao::DesmarcarLembrete(feito(1, 15, 16, false)),
+            "lembrete_mudou",
+        ),
+        (
+            Operacao::MarcarLembrete(feito(2, 15, 15, false)),
+            "lembrete_mudou",
+        ),
+        (
+            Operacao::DefinirLembrete(novo, questao("Questão 12")),
+            "lembrete_mudou",
+        ),
+        (Operacao::RemoverLembrete(novo), "lembrete_mudou"),
+        // com vez feita, ficaria a marca: o próximo com o número dele nasceria feito
+        (Operacao::RemoverLembrete(LembreteId(1)), "lembrete_mudou"),
+        (
+            Operacao::CriarLembrete(LembreteId(1), questao("Questão 12")),
+            "lembrete_ja_existe",
+        ),
+        (
+            Operacao::DefinirCategoria(CategoriaId(3), categoria("Isolada")),
+            "categoria_inexistente",
+        ),
+        (
+            Operacao::RemoverCategoria(CategoriaId(3)),
+            "categoria_inexistente",
+        ),
+        (
+            Operacao::CriarCategoria(CategoriaId(1), categoria("Isolada")),
+            "categoria_ja_existe",
+        ),
+    ] {
+        assert_eq!(recusa(&mut banco, &op)?, esperado, "{op:?}");
+    }
+    Ok(())
+}
+
+/// Os textos, a matéria, a categoria e as datas, ao criar e ao editar.
+#[test]
+fn lembrete_que_nao_vale_e_recusado() -> R {
+    let pasta = Pasta::nova("lembrete-recusas");
+    let mut banco = banco_com_lembrete(&pasta)?;
+    let mut sem_materia = questao("Questão 12");
+    sem_materia.materia = None;
+    let mut outra_materia = lembrete(Repeticao::Nao, None);
+    outra_materia.materia = Some(MateriaId(9));
+    let mut longa = questao("Questão 12");
+    longa.referencia = "ç".repeat(201);
+    let mut outra_categoria = lembrete(Repeticao::Nao, None);
+    let mut distante = lembrete(Repeticao::TodoDia, None);
+    if let TipoDeLembrete::Tarefa { categoria, .. } = &mut outra_categoria.tipo {
+        *categoria = CategoriaId(9);
+    }
+    if let TipoDeLembrete::Tarefa { desde, .. } = &mut distante.tipo {
+        *desde = d(2151, 1, 1);
+    }
+    let ate = |repete, dia| (lembrete(repete, Some(dia)), "prazo_invalido");
+    for (l, esperado) in [
+        (questao(" "), "texto_de_lembrete_invalido"),
+        (questao(&"ç".repeat(121)), "texto_de_lembrete_invalido"),
+        (longa, "referencia_longa"),
+        (sem_materia, "lembrete_sem_materia"),
+        (outra_materia, "materia_inexistente"),
+        (outra_categoria, "categoria_inexistente"),
+        // vale até antes do prazo
+        ate(Repeticao::TodaSemana, d(2027, 1, 7)),
+        ate(Repeticao::Nao, d(2027, 1, 7)),
+        // sem repetição, só até o prazo
+        ate(Repeticao::Nao, d(2027, 1, 9)),
+        // depois do último dia que o app aceita
+        ate(Repeticao::TodoMes, d(2151, 1, 1)),
+        (distante, "prazo_invalido"),
+    ] {
+        let criar = Operacao::CriarLembrete(LembreteId(2), l.clone());
+        assert_eq!(recusa(&mut banco, &criar)?, esperado, "{l:?}");
+        let editar = Operacao::DefinirLembrete(LembreteId(1), l.clone());
+        assert_eq!(recusa(&mut banco, &editar)?, esperado, "{l:?}");
+    }
+    // no limite, entram
+    let mut no_limite = questao(&"ç".repeat(120));
+    no_limite.referencia = "ç".repeat(200);
+    let ate_o_prazo = lembrete(Repeticao::Nao, Some(d(2027, 1, 8)));
+    let ate_o_fim = lembrete(Repeticao::TodoMes, Some(d(2150, 12, 31)));
+    banco.aplicar(lote(
+        (2..)
+            .zip([no_limite, ate_o_prazo, ate_o_fim])
+            .map(|(id, l)| Operacao::CriarLembrete(LembreteId(id), l))
+            .collect(),
+    ))?;
+    Ok(())
+}
+
+/// O nome e o ícone, ao criar e ao editar.
+#[test]
+fn categoria_que_nao_vale_e_recusada() -> R {
+    let pasta = Pasta::nova("categoria-recusas");
+    let mut banco = banco_com_lembrete(&pasta)?;
+    let outro_icone = Categoria {
+        icone: "atom".into(),
+        ..categoria("Isolada")
+    };
+    for (c, esperado) in [
+        (categoria(" "), "nome_de_categoria_invalido"),
+        (categoria(&"ç".repeat(25)), "nome_de_categoria_invalido"),
+        (outro_icone, "nome_de_categoria_invalido"),
+        (categoria("aula "), "nome_de_categoria_repetido"),
+        (categoria("QUESTÃO"), "nome_de_categoria_repetido"),
+    ] {
+        let criar = Operacao::CriarCategoria(CategoriaId(3), c.clone());
+        assert_eq!(recusa(&mut banco, &criar)?, esperado, "{c:?}");
+        let editar = Operacao::DefinirCategoria(CategoriaId(2), c.clone());
+        assert_eq!(recusa(&mut banco, &editar)?, esperado, "{c:?}");
+    }
+    // no limite, entra; e o próprio nome, em maiúsculas, não é repetido
+    banco.aplicar(lote(vec![
+        Operacao::CriarCategoria(CategoriaId(3), categoria(&"ç".repeat(24))),
+        Operacao::DefinirCategoria(CategoriaId(2), categoria("ANKI")),
+    ]))?;
     Ok(())
 }
 
@@ -1383,6 +1658,93 @@ proptest! {
             prop_assert_eq!(banco.estado(), depois);
         }
         prop_assert_eq!(banco.refazer()?, None);
+    }
+}
+
+/// Lembretes, categorias e as matérias deles, com poucos números, para um cair no outro.
+fn operacao_de_lembrete() -> impl Strategy<Value = Operacao> {
+    let texto = || prop::sample::select(vec!["Questão 12", "Lista 3"]);
+    let nome = || prop::sample::select(vec!["Aula", "Anki", "Lista", "Isolada"]);
+    let um_lembrete = move || {
+        let tipo = prop::sample::select(vec![
+            None,
+            Some(Repeticao::Nao),
+            Some(Repeticao::TodaSemana),
+        ]);
+        let apagado = prop::option::of(1..4i8);
+        (tipo, texto(), 1..3u32, 1..3u32, apagado).prop_map(|(tipo, texto, m, c, apagado)| {
+            let mut l = tipo.map_or_else(|| questao(texto), |r| lembrete(r, None));
+            l.materia = Some(MateriaId(m));
+            l.apagado = apagado.map(|n| d(2027, 1, n));
+            if let TipoDeLembrete::Tarefa { categoria, .. } = &mut l.tipo {
+                *categoria = CategoriaId(c);
+            }
+            l
+        })
+    };
+    let um_feito = || {
+        (1..3u32, 1..3i8, prop::bool::ANY).prop_map(|(id, vez, errou)| feito(id, vez, vez, errou))
+    };
+    prop_oneof![
+        2 => (1..4u32, nome())
+            .prop_map(|(id, n)| Operacao::CriarCategoria(CategoriaId(id), categoria(n))),
+        2 => (1..4u32, nome())
+            .prop_map(|(id, n)| Operacao::DefinirCategoria(CategoriaId(id), categoria(n))),
+        1 => (1..4u32).prop_map(|id| Operacao::RemoverCategoria(CategoriaId(id))),
+        3 => (1..3u32, um_lembrete())
+            .prop_map(|(id, l)| Operacao::CriarLembrete(LembreteId(id), l)),
+        3 => (1..3u32, um_lembrete())
+            .prop_map(|(id, l)| Operacao::DefinirLembrete(LembreteId(id), l)),
+        2 => (1..3u32).prop_map(|id| Operacao::RemoverLembrete(LembreteId(id))),
+        4 => um_feito().prop_map(Operacao::MarcarLembrete),
+        6 => um_feito().prop_map(Operacao::DesmarcarLembrete),
+        1 => (1..3u32, texto()).prop_map(|(id, n)| materia(id, n)),
+        1 => (1..3u32).prop_map(|id| Operacao::RemoverMateria(MateriaId(id))),
+    ]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(256))]
+
+    /// Como `aplicar_e_desfazer_volta_igual`, só com lembretes: aquele quase nunca chega a criar um.
+    #[test]
+    fn lembretes_sorteados_voltam_igual(
+        lotes in prop::collection::vec(prop::collection::vec(operacao_de_lembrete(), 1..3), 8..32)
+    ) {
+        let pasta = Pasta::nova("prop-lembretes");
+        std::fs::create_dir_all(&pasta.0)?;
+        let mut banco = Banco::abrir(&pasta.banco())?;
+        let mut estados = vec![banco.estado().clone()];
+        let comeco = vec![
+            materia(1, "Física"),
+            materia(2, "Química"),
+            Operacao::CriarCategoria(CategoriaId(1), categoria("Aula")),
+            Operacao::CriarCategoria(CategoriaId(2), categoria("Anki")),
+            Operacao::CriarLembrete(LembreteId(1), questao("Questão 7")),
+        ];
+        for operacoes in std::iter::once(comeco).chain(lotes) {
+            if banco.aplicar(lote(operacoes)).is_ok() {
+                estados.push(banco.estado().clone());
+            } else {
+                prop_assert_eq!(Some(banco.estado()), estados.last());
+            }
+            // a vez feita é sempre de um lembrete que existe
+            let p = banco.estado();
+            let mut feitos = p.lembretes_feitos.iter();
+            prop_assert!(feitos.all(|f| p.lembretes.contains_key(&f.lembrete)));
+        }
+        for antes in estados.iter().rev().skip(1) {
+            prop_assert!(banco.desfazer()?.is_some());
+            prop_assert_eq!(banco.estado(), antes);
+        }
+        prop_assert_eq!(banco.desfazer()?, None);
+        for depois in estados.iter().skip(1) {
+            prop_assert!(banco.refazer()?.is_some());
+            prop_assert_eq!(banco.estado(), depois);
+        }
+        // o que as tabelas guardaram é o mesmo
+        let relido = Banco::abrir(&pasta.banco())?;
+        prop_assert_eq!(Some(relido.estado()), estados.last());
     }
 }
 

@@ -12,7 +12,9 @@ use jiff::civil::{Date, DateTime};
 use crate::exemplo;
 use crate::historico::{Gravado, Historico, Impedimento, Registro};
 use crate::horarios::HojeNaoDa;
-use crate::modelo::{Agendada, AssuntoId, Estado, MateriaId, Plano, Tarefa, TipoAssunto};
+use crate::modelo::{
+    Agendada, AssuntoId, CategoriaId, Estado, LembreteId, MateriaId, Plano, Tarefa, TipoAssunto,
+};
 use crate::motor::{self, Hoje};
 use crate::ontem;
 use crate::operacoes::{self, Autor, Lote, Operacao};
@@ -20,12 +22,15 @@ use crate::rascunho::Rascunho;
 use crate::tabelas;
 
 /// Versão do esquema que este código usa (`PRAGMA user_version`).
-const VERSAO: u32 = 8;
+const VERSAO: u32 = 9;
 
 /// Índice, em `MIGRACOES`, da migração que leva o plano do JSON de `estado` para as tabelas:
 /// depois de todo o SQL, `tabelas::copiar_estado_antigo` converte o que o banco já tinha (só
 /// no fim, porque `tabelas::gravar` escreve também nas tabelas das migrações seguintes).
 const MIGRACAO_DAS_TABELAS: usize = 2;
+
+/// Índice da migração que cria as tabelas dos lembretes: quem vem de antes dela ganha a "Aula".
+const MIGRACAO_DOS_LEMBRETES: usize = 8;
 
 /// Migrações em ordem; a de índice `i` leva o esquema da versão `i` à `i + 1`.
 const MIGRACOES: [&str; VERSAO as usize] = [
@@ -176,6 +181,30 @@ const MIGRACOES: [&str; VERSAO as usize] = [
          dia_semana INTEGER NOT NULL,
          PRIMARY KEY (rotina, ordem)
      );",
+    // 9: o que o plano 12 guarda de novo: os lembretes, as categorias deles e as vezes feitas.
+    // `tipo` é Questao ou Tarefa; `categoria`, `desde`, `repete` e `ate` são só da Tarefa. Depois do
+    // SQL, o código põe a categoria "Aula" (`tabelas::por_aula`).
+    "CREATE TABLE categoria_de_lembrete (id INTEGER PRIMARY KEY, nome TEXT NOT NULL, icone TEXT NOT NULL);
+     CREATE TABLE lembrete (
+         id INTEGER PRIMARY KEY,
+         tipo TEXT NOT NULL,
+         texto TEXT NOT NULL,
+         referencia TEXT NOT NULL,
+         materia INTEGER,
+         criado TEXT NOT NULL,
+         categoria INTEGER,
+         desde TEXT,
+         repete TEXT,
+         ate TEXT,
+         apagado TEXT
+     );
+     CREATE TABLE lembrete_feito (
+         lembrete INTEGER NOT NULL,
+         vez TEXT NOT NULL,
+         dia TEXT NOT NULL,
+         errou INTEGER NOT NULL,
+         PRIMARY KEY (lembrete, vez)
+     );",
 ];
 
 #[derive(Debug)]
@@ -279,6 +308,27 @@ pub enum Erro {
     SemMateria,
     /// Já existe um plano: o Começar do assistente só cria o primeiro.
     JaTemPlano,
+    CategoriaJaExiste(CategoriaId),
+    CategoriaInexistente(CategoriaId),
+    /// Vazio, com mais de 24 caracteres, ou com um ícone que não é de categoria.
+    NomeDeCategoriaInvalido,
+    /// Igual ao de outra categoria, ou "Questão", que é um tipo de lembrete.
+    NomeDeCategoriaRepetido,
+    LembreteJaExiste(LembreteId),
+    /// O lembrete não está mais como a tela mostrava: não existe, a vez já foi marcada ou
+    /// desmarcada, ou há vez feita num que ia ser tirado.
+    LembreteMudou,
+    /// Uma questão sem matéria.
+    LembreteSemMateria,
+    /// Vazio ou com mais de 120 caracteres.
+    TextoDeLembreteInvalido,
+    /// "Link ou referência" com mais de 200 caracteres.
+    ReferenciaLonga,
+    /// Prazo ou "até quando vale" depois de 31/12/2150; até quando vale antes do prazo; ou, sem
+    /// repetição, diferente dele.
+    PrazoInvalido,
+    /// A série nova começaria numa data que já foi feita noutro dia: a linha sumiria.
+    PrazoJaFeito,
     /// Falha ao ler ou gravar um arquivo ao lado do banco (o rascunho do assistente).
     Io(std::io::Error),
 }
@@ -372,6 +422,17 @@ impl fmt::Display for Erro {
             Erro::SemDataLimite => write!(f, "o plano precisa de uma data limite"),
             Erro::SemMateria => write!(f, "o plano precisa de pelo menos uma matéria"),
             Erro::JaTemPlano => write!(f, "já existe um plano"),
+            Erro::CategoriaJaExiste(id) => write!(f, "a categoria {} já existe", id.0),
+            Erro::CategoriaInexistente(id) => write!(f, "a categoria {} não existe", id.0),
+            Erro::NomeDeCategoriaInvalido => write!(f, "o nome ou o ícone da categoria não vale"),
+            Erro::NomeDeCategoriaRepetido => write!(f, "já existe uma categoria com esse nome"),
+            Erro::LembreteJaExiste(id) => write!(f, "o lembrete {} já existe", id.0),
+            Erro::LembreteMudou => write!(f, "o lembrete mudou"),
+            Erro::LembreteSemMateria => write!(f, "a questão precisa de uma matéria"),
+            Erro::TextoDeLembreteInvalido => write!(f, "o texto do lembrete não vale"),
+            Erro::ReferenciaLonga => write!(f, "a referência passa de 200 caracteres"),
+            Erro::PrazoInvalido => write!(f, "o prazo do lembrete não vale"),
+            Erro::PrazoJaFeito => write!(f, "o lembrete já foi feito nesse prazo"),
             Erro::Io(e) => write!(f, "arquivo: {}", e.kind()),
         }
     }
@@ -438,6 +499,17 @@ impl Erro {
             Erro::SemDataLimite => "sem_data_limite",
             Erro::SemMateria => "sem_materia",
             Erro::JaTemPlano => "ja_tem_plano",
+            Erro::CategoriaJaExiste(_) => "categoria_ja_existe",
+            Erro::CategoriaInexistente(_) => "categoria_inexistente",
+            Erro::NomeDeCategoriaInvalido => "nome_de_categoria_invalido",
+            Erro::NomeDeCategoriaRepetido => "nome_de_categoria_repetido",
+            Erro::LembreteJaExiste(_) => "lembrete_ja_existe",
+            Erro::LembreteMudou => "lembrete_mudou",
+            Erro::LembreteSemMateria => "lembrete_sem_materia",
+            Erro::TextoDeLembreteInvalido => "texto_de_lembrete_invalido",
+            Erro::ReferenciaLonga => "referencia_longa",
+            Erro::PrazoInvalido => "prazo_invalido",
+            Erro::PrazoJaFeito => "prazo_ja_feito",
             Erro::Io(_) => "io",
         }
     }
@@ -508,7 +580,18 @@ impl Erro {
             | Erro::LimiteLongeDemais
             | Erro::SemDataLimite
             | Erro::SemMateria
-            | Erro::JaTemPlano => self.to_string(),
+            | Erro::JaTemPlano
+            | Erro::CategoriaJaExiste(_)
+            | Erro::CategoriaInexistente(_)
+            | Erro::NomeDeCategoriaInvalido
+            | Erro::NomeDeCategoriaRepetido
+            | Erro::LembreteJaExiste(_)
+            | Erro::LembreteMudou
+            | Erro::LembreteSemMateria
+            | Erro::TextoDeLembreteInvalido
+            | Erro::ReferenciaLonga
+            | Erro::PrazoInvalido
+            | Erro::PrazoJaFeito => self.to_string(),
             // o `io::Error` do std não cita o caminho, mas quem monta mensagem por cima dele pode: por
             // precaução vai só o tipo do erro
             Erro::Io(e) => format!("arquivo: {}", e.kind()),
@@ -586,6 +669,10 @@ impl Banco {
         }
         if (versao as usize) <= MIGRACAO_DAS_TABELAS {
             tabelas::copiar_estado_antigo(&tx)?;
+        }
+        // depois da cópia: antes dela, um banco das versões 1 e 2 não tem plano nas tabelas
+        if (versao as usize) <= MIGRACAO_DOS_LEMBRETES {
+            tabelas::por_aula(&tx)?;
         }
         tx.pragma_update(None, "user_version", VERSAO)?;
         let estado = tabelas::ler(&tx)?;

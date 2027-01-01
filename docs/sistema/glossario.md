@@ -36,7 +36,10 @@ Inclui os nomes das partes que ainda não existem no código; a [tabela do Siste
 | **Revisão sugerida** | Sugestão do que revisar num bloco de revisão (mais erros, revisões pendentes, semana anterior). |
 | **Dia completo** | Dia em que todas as tarefas propostas foram feitas no mesmo dia; fica dourado. |
 | **Meta** | Prazo de matéria, quantidade por período, nota-alvo ou hábito; cabe, apertada ou estoura. |
-| **Pendência / lembrete** | Algo a fazer, com categoria criada pela pessoa, data limite e recorrência opcional; insiste depois do prazo. |
+| **Pendência** | O que está aberto na página [Pendências](pendencias-notificacoes.md): lembrete ou questão para refazer. |
+| **Lembrete** | Algo a fazer com prazo, categoria criada pela pessoa, matéria opcional e, se quiser, repetição; insiste depois do prazo, a não ser que deixe de valer. Não é Tarefa: não vem da fila. No código, `Lembrete` cobre os dois tipos: `Tarefa` (o lembrete comum) e `Questao`. |
+| **Questão para refazer** | Uma questão que a pessoa errou e anotou; volta nos blocos de Revisão até ser refeita. |
+| **Vez** | A data a que uma conclusão se refere: no lembrete, o dia em que ele cai; na questão, o dia que a tela mostrava ([Pendências](pendencias-notificacoes.md#como-o-prazo-funciona)). |
 | **Categoria de simulado** | Agrupamento de provas comparáveis, com nível, partes da prova e forma de nota. |
 | **Partes da prova** | Divisões de uma prova (nome, cor, questões), como as 4 áreas do ENEM. |
 | **Edição em níveis** | Mudar a grade com alcance escolhido: só esta semana, até o fim da fase ou daqui pra frente. |

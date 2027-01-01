@@ -94,7 +94,7 @@ Hoje são 84 telas (imagens em [telas/](telas)). Em 2026-12-13 eram 53: as 19 qu
 - **Hoje:**
   - Sem painel lateral. Uma barra superior (pílula branca de 50 px) traz as pílulas de contexto à esquerda e Calendário, Metas e o sino à direita.
   - Cada botão abre o seu card como popup, alinhado à borda direita do botão.
-  - O sino substitui o "Vencem hoje": pulsa quando algo vence hoje e conta as não lidas. As notificações têm Não lidas/Todas, ✓ para marcar uma como lida, ✓✓ para marcar todas, e os botões Lembrete e Pendências.
+  - O sino substitui o "Vencem hoje" e abre o painel, com os botões Lembrete e Pendências. (≠) Os desenhos têm Não lidas/Todas e marcar como lida, que saíram: ver o [painel do sino](mapa-telas.md#painel-do-sino).
   - Barra, cabeçalho e blocos ficam numa coluna centralizada de 920 px.
   - A rolagem é a da janela: uma barra fina na borda direita da tela.
 - **Cores de resultado:** os diagnósticos e o tempo por lista usam o semáforo (verde bom, amarelo na tolerância, vermelho ruim).

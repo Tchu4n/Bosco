@@ -8,11 +8,12 @@ use crate::banco::Erro;
 use jiff::civil::{Date, DateTime, Weekday};
 
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, Conteudo, DiaEspecial, Estado, Fase,
-    Feita, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, RotinaDoPlano, Tarefa,
-    TipoAssunto, TipoDia,
+    Agendada, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, Categoria, CategoriaId, Conteudo,
+    DiaEspecial, Estado, Fase, Feita, Lembrete, LembreteFeito, LembreteId, Linha, Materia,
+    MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao, RotinaDoPlano, Tarefa, TipoAssunto,
+    TipoDeLembrete, TipoDia,
 };
-use crate::modelos;
+use crate::modelos::{self, Modelo};
 use crate::motor;
 use crate::ontem;
 
@@ -105,12 +106,35 @@ pub enum Operacao {
     MarcarAtividade(AtividadeFeita),
     /// A inversa de `MarcarAtividade`.
     DesmarcarAtividade(AtividadeFeita),
+    CriarCategoria(CategoriaId, Categoria),
+    /// Troca o nome e o ícone; a inversa é a categoria de antes.
+    DefinirCategoria(CategoriaId, Categoria),
+    /// Só a inversa de `CriarCategoria` e a troca de plano.
+    RemoverCategoria(CategoriaId),
+    CriarLembrete(LembreteId, Lembrete),
+    /// Troca o lembrete inteiro, também a data em que foi apagado; a inversa é o de antes. Serve
+    /// para editar e para apagar.
+    DefinirLembrete(LembreteId, Lembrete),
+    /// Só a inversa de `CriarLembrete` e a troca de plano: apagar é `DefinirLembrete`. Recusada se há
+    /// vez feita dele.
+    RemoverLembrete(LembreteId),
+    /// Recusada se essa vez já foi marcada.
+    MarcarLembrete(LembreteFeito),
+    /// A inversa de `MarcarLembrete`.
+    DesmarcarLembrete(LembreteFeito),
     /// Marca que este lote desfez, pelo Histórico, o lote desse número. Não muda o plano.
     DesfezLote(u64),
 }
 
 /// Limite do nome da matéria e da atividade fixa, em caracteres (`docs/sistema/modelo-de-dados.md`).
 pub(crate) const NOME_MATERIA: usize = 24;
+
+/// Limite do nome da categoria de lembrete, em caracteres.
+const NOME_CATEGORIA: usize = 24;
+
+/// Limites do lembrete, em caracteres (D8 do plano 12).
+const TEXTO_LEMBRETE: usize = 120;
+const REFERENCIA: usize = 200;
 
 /// A maior data limite de um plano: um ano digitado errado (9999) travaria a previsão por segundos.
 pub(crate) const LIMITE_MAXIMO: Date = jiff::civil::date(2150, 12, 31);
@@ -229,16 +253,66 @@ impl Operacao {
             },
             Operacao::MarcarAtividade(a) => Operacao::DesmarcarAtividade(a.clone()),
             Operacao::DesmarcarAtividade(a) => Operacao::MarcarAtividade(a.clone()),
+            Operacao::CriarCategoria(..)
+            | Operacao::DefinirCategoria(..)
+            | Operacao::RemoverCategoria(_)
+            | Operacao::CriarLembrete(..)
+            | Operacao::DefinirLembrete(..)
+            | Operacao::RemoverLembrete(_)
+            | Operacao::MarcarLembrete(_)
+            | Operacao::DesmarcarLembrete(_) => self.inversa_de_lembrete(antes),
             Operacao::DesfezLote(_) => self.clone(),
         }
     }
 
-    /// A operação como vai ser gravada: o nome da matéria sem os espaços das pontas. Fica fora de
-    /// `aplicar`, para o histórico antigo refazer igual.
+    /// `inversa` das operações dos lembretes e das categorias deles.
+    fn inversa_de_lembrete(&self, antes: &Estado) -> Operacao {
+        match self {
+            Operacao::CriarCategoria(id, _) => Operacao::RemoverCategoria(*id),
+            Operacao::DefinirCategoria(id, _) => antes.categorias.get(id).map_or_else(
+                || self.clone(),
+                |c| Operacao::DefinirCategoria(*id, c.clone()),
+            ),
+            Operacao::RemoverCategoria(id) => antes.categorias.get(id).map_or_else(
+                || self.clone(),
+                |c| Operacao::CriarCategoria(*id, c.clone()),
+            ),
+            Operacao::CriarLembrete(id, _) => Operacao::RemoverLembrete(*id),
+            Operacao::DefinirLembrete(id, _) => antes.lembretes.get(id).map_or_else(
+                || self.clone(),
+                |l| Operacao::DefinirLembrete(*id, l.clone()),
+            ),
+            Operacao::RemoverLembrete(id) => antes
+                .lembretes
+                .get(id)
+                .map_or_else(|| self.clone(), |l| Operacao::CriarLembrete(*id, l.clone())),
+            Operacao::MarcarLembrete(f) => Operacao::DesmarcarLembrete(*f),
+            Operacao::DesmarcarLembrete(f) => Operacao::MarcarLembrete(*f),
+            _ => self.clone(),
+        }
+    }
+
+    /// A operação como vai ser gravada: o nome da matéria sem os espaços das pontas, e os textos do
+    /// lembrete e da categoria também numa linha só. Fica fora de `aplicar`, para o histórico antigo
+    /// refazer igual.
     #[must_use]
     pub(crate) fn arrumada(mut self) -> Operacao {
-        if let Operacao::CriarMateria(_, m) | Operacao::DefinirMateria(_, m) = &mut self {
-            m.nome = m.nome.trim().to_owned();
+        let numa_linha = |t: &str| {
+            let t = t.replace("\r\n", " ").replace(['\r', '\n'], " ");
+            t.trim().to_owned()
+        };
+        match &mut self {
+            Operacao::CriarMateria(_, m) | Operacao::DefinirMateria(_, m) => {
+                m.nome = m.nome.trim().to_owned();
+            }
+            Operacao::CriarCategoria(_, c) | Operacao::DefinirCategoria(_, c) => {
+                c.nome = numa_linha(&c.nome);
+            }
+            Operacao::CriarLembrete(_, l) | Operacao::DefinirLembrete(_, l) => {
+                l.texto = numa_linha(&l.texto);
+                l.referencia = numa_linha(&l.referencia);
+            }
+            _ => {}
         }
         self
     }
@@ -249,7 +323,8 @@ impl Operacao {
     /// # Errors
     /// Assunto sem nome ou com 0 blocos; nome de matéria vazio, longo ou repetido entre as ativas;
     /// nome da pessoa com mais de 40 caracteres; plano sem bloco, sem dia de estudo ou com blocos que
-    /// se sobrepõem, ou com fases fora de ordem; rotinas que não valem.
+    /// se sobrepõem, ou com fases fora de ordem; rotinas que não valem; categoria ou lembrete que
+    /// não vale (`conferir_categoria`, `conferir_lembrete`), ou marcar um lembrete que não existe.
     pub fn validar(&self, estado: &Estado) -> Result<(), Erro> {
         match self {
             Operacao::CriarAssunto(a)
@@ -279,6 +354,15 @@ impl Operacao {
                 if repete && m.apagada.is_none() && !igual {
                     return Err(Erro::NomeDeMateriaRepetido(m.nome.clone()));
                 }
+            }
+            Operacao::CriarCategoria(id, c) | Operacao::DefinirCategoria(id, c) => {
+                conferir_categoria(*id, c, estado)?;
+            }
+            Operacao::CriarLembrete(_, l) | Operacao::DefinirLembrete(_, l) => {
+                conferir_lembrete(l, estado)?;
+            }
+            Operacao::MarcarLembrete(f) if !estado.lembretes.contains_key(&f.lembrete) => {
+                return Err(Erro::LembreteMudou);
             }
             Operacao::DefinirPerfil(perfil) => conferir_perfil(perfil)?,
             Operacao::DefinirRotinas(rotinas) => conferir_rotinas(rotinas)?,
@@ -421,6 +505,81 @@ impl Operacao {
         Ok(())
     }
 
+    /// As operações das matérias.
+    fn aplicar_materias(&self, estado: &mut Estado) -> Result<(), Erro> {
+        match self {
+            Operacao::CriarMateria(id, m) => {
+                if estado.materias.contains_key(id) {
+                    return Err(Erro::MateriaJaExiste(*id));
+                }
+                estado.materias.insert(*id, m.clone());
+            }
+            Operacao::DefinirMateria(id, m) => {
+                let atual = estado.materias.get_mut(id);
+                atual.ok_or(Erro::MateriaInexistente(*id))?.clone_from(m);
+            }
+            Operacao::RemoverMateria(id) => {
+                estado
+                    .materias
+                    .remove(id)
+                    .ok_or(Erro::MateriaInexistente(*id))?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// As operações dos lembretes e das categorias deles.
+    fn aplicar_lembretes(&self, estado: &mut Estado) -> Result<(), Erro> {
+        match self {
+            Operacao::CriarCategoria(id, c) => {
+                if estado.categorias.contains_key(id) {
+                    return Err(Erro::CategoriaJaExiste(*id));
+                }
+                estado.categorias.insert(*id, c.clone());
+            }
+            Operacao::DefinirCategoria(id, c) => {
+                let atual = estado.categorias.get_mut(id);
+                atual.ok_or(Erro::CategoriaInexistente(*id))?.clone_from(c);
+            }
+            Operacao::RemoverCategoria(id) => {
+                let tirou = estado.categorias.remove(id);
+                tirou.ok_or(Erro::CategoriaInexistente(*id))?;
+            }
+            Operacao::CriarLembrete(id, l) => {
+                if estado.lembretes.contains_key(id) {
+                    return Err(Erro::LembreteJaExiste(*id));
+                }
+                estado.lembretes.insert(*id, l.clone());
+            }
+            Operacao::DefinirLembrete(id, l) => {
+                let atual = estado.lembretes.get_mut(id);
+                atual.ok_or(Erro::LembreteMudou)?.clone_from(l);
+            }
+            Operacao::RemoverLembrete(id) => {
+                // a vez ficaria sem dono, e o próximo com esse número nasceria feito
+                let mut feitos = estado.lembretes_feitos.iter();
+                if feitos.any(|f| f.lembrete == *id) {
+                    return Err(Erro::LembreteMudou);
+                }
+                estado.lembretes.remove(id).ok_or(Erro::LembreteMudou)?;
+            }
+            Operacao::MarcarLembrete(f) => {
+                let mut feitos = estado.lembretes_feitos.iter();
+                if feitos.any(|x| (x.lembrete, x.vez) == (f.lembrete, f.vez)) {
+                    return Err(Erro::LembreteMudou);
+                }
+                estado.lembretes_feitos.insert(*f);
+            }
+            Operacao::DesmarcarLembrete(f) => {
+                let tirou = estado.lembretes_feitos.remove(f);
+                tirou.then_some(()).ok_or(Erro::LembreteMudou)?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     /// As operações dos assuntos: a ordem da fila é a da lista, e não a dos números.
     fn aplicar_fila(&self, estado: &mut Estado) -> Result<(), Erro> {
         match self {
@@ -497,7 +656,8 @@ impl Operacao {
     /// Assunto repetido ou inexistente (também o vizinho de `antes_de` que não está na fila da
     /// matéria, e `DefinirAssunto` com outra matéria); tarefa já feita ou não feita;
     /// matéria repetida ou inexistente; atividade já feita naquele bloco, ou não feita; posição de
-    /// `DefinirDatas` sem mudança na grade.
+    /// `DefinirDatas` sem mudança na grade; categoria ou lembrete repetido ou inexistente; vez de um
+    /// lembrete já marcada, ou não marcada; tirar um lembrete com vez feita.
     pub fn aplicar(&self, estado: &mut Estado) -> Result<(), Erro> {
         match self {
             Operacao::CriarAssunto(_)
@@ -520,22 +680,9 @@ impl Operacao {
                     .ok_or(Erro::TarefaNaoFeita(feita.tarefa))?;
                 estado.feitas.remove(i);
             }
-            Operacao::CriarMateria(id, m) => {
-                if estado.materias.contains_key(id) {
-                    return Err(Erro::MateriaJaExiste(*id));
-                }
-                estado.materias.insert(*id, m.clone());
-            }
-            Operacao::DefinirMateria(id, m) => {
-                let atual = estado.materias.get_mut(id);
-                atual.ok_or(Erro::MateriaInexistente(*id))?.clone_from(m);
-            }
-            Operacao::RemoverMateria(id) => {
-                estado
-                    .materias
-                    .remove(id)
-                    .ok_or(Erro::MateriaInexistente(*id))?;
-            }
+            Operacao::CriarMateria(..)
+            | Operacao::DefinirMateria(..)
+            | Operacao::RemoverMateria(_) => self.aplicar_materias(estado)?,
             Operacao::DefinirPlano {
                 nome,
                 inicio,
@@ -593,6 +740,14 @@ impl Operacao {
             | Operacao::DefinirTipoDia { .. }
             | Operacao::MarcarAtividade(_)
             | Operacao::DesmarcarAtividade(_) => self.aplicar_agenda(estado)?,
+            Operacao::CriarCategoria(..)
+            | Operacao::DefinirCategoria(..)
+            | Operacao::RemoverCategoria(_)
+            | Operacao::CriarLembrete(..)
+            | Operacao::DefinirLembrete(..)
+            | Operacao::RemoverLembrete(_)
+            | Operacao::MarcarLembrete(_)
+            | Operacao::DesmarcarLembrete(_) => self.aplicar_lembretes(estado)?,
             Operacao::DesfezLote(_) => {}
         }
         Ok(())
@@ -674,6 +829,58 @@ fn conferir_mudanca(m: &MudancaNaGrade, inserida: bool, estado: &Estado) -> Resu
         }
         _ => Ok(()),
     }
+}
+
+/// Nome de 1 a 24 caracteres, diferente do das outras (sem olhar maiúsculas) e de "Questão", e um
+/// dos oito ícones.
+fn conferir_categoria(id: CategoriaId, c: &Categoria, estado: &Estado) -> Result<(), Erro> {
+    let nome = c.nome.trim().to_lowercase();
+    if !(1..=NOME_CATEGORIA).contains(&c.nome.trim().chars().count())
+        || !modelos::ICONES_DE_CATEGORIA.contains(&c.icone.as_str())
+    {
+        return Err(Erro::NomeDeCategoriaInvalido);
+    }
+    let mut outras = estado.categorias.iter().filter(|(x, _)| **x != id);
+    if nome == "questão" || outras.any(|(_, x)| x.nome.trim().to_lowercase() == nome) {
+        return Err(Erro::NomeDeCategoriaRepetido);
+    }
+    Ok(())
+}
+
+/// Os textos dentro dos limites, a matéria e a categoria que existem (a matéria pode estar apagada),
+/// a questão com matéria e as datas que valem. O que depende do dia de hoje não é conferido aqui.
+fn conferir_lembrete(l: &Lembrete, estado: &Estado) -> Result<(), Erro> {
+    if !(1..=TEXTO_LEMBRETE).contains(&l.texto.trim().chars().count()) {
+        return Err(Erro::TextoDeLembreteInvalido);
+    }
+    if l.referencia.trim().chars().count() > REFERENCIA {
+        return Err(Erro::ReferenciaLonga);
+    }
+    if let Some(id) = l.materia
+        && !estado.materias.contains_key(&id)
+    {
+        return Err(Erro::MateriaInexistente(id));
+    }
+    match l.tipo {
+        TipoDeLembrete::Questao => {
+            l.materia.ok_or(Erro::LembreteSemMateria)?;
+        }
+        TipoDeLembrete::Tarefa {
+            categoria,
+            desde,
+            repete,
+            ate,
+        } => {
+            if !estado.categorias.contains_key(&categoria) {
+                return Err(Erro::CategoriaInexistente(categoria));
+            }
+            let ate = ate.unwrap_or(desde);
+            if ate < desde || ate > LIMITE_MAXIMO || (repete == Repeticao::Nao && ate != desde) {
+                return Err(Erro::PrazoInvalido);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Nome da pessoa com até 40 caracteres e aniversário que existe.
@@ -853,10 +1060,22 @@ fn atividade_de_hoje(
 
 /// A primeira metade de `importar`: esvazia `estado`.
 fn tirar(estado: &Estado) -> impl Iterator<Item = Operacao> + '_ {
-    estado
-        .feitas
-        .iter()
-        .map(|f| Operacao::DesmarcarFeita(*f))
+    let feitos = estado.lembretes_feitos.iter();
+    feitos
+        .map(|f| Operacao::DesmarcarLembrete(*f))
+        .chain(
+            estado
+                .lembretes
+                .keys()
+                .map(|id| Operacao::RemoverLembrete(*id)),
+        )
+        .chain(
+            estado
+                .categorias
+                .keys()
+                .map(|id| Operacao::RemoverCategoria(*id)),
+        )
+        .chain(estado.feitas.iter().map(|f| Operacao::DesmarcarFeita(*f)))
         .chain(
             estado
                 .atividades_feitas
@@ -905,8 +1124,8 @@ fn tirar(estado: &Estado) -> impl Iterator<Item = Operacao> + '_ {
 }
 
 /// As operações que trocam `estado` por `plano`: tiram as feitas (também as atividades), os
-/// assuntos e as matérias de agora e põem as do plano. Num lote só, um desfazer volta ao estado
-/// de antes.
+/// assuntos, os lembretes, as categorias e as matérias de agora e põem as do plano. Num lote só, um
+/// desfazer volta ao estado de antes.
 #[must_use]
 pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
     // um JSON do Plano 1 não tem blocos nem dias: entram os padrões
@@ -919,6 +1138,15 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
         modelos::dias_padrao()
     } else {
         plano.dias_ativos
+    };
+    // nem as categorias, que são da versão 9 do banco
+    let categorias = if plano.categorias.is_empty() {
+        (1..)
+            .map(CategoriaId)
+            .zip(modelos::categorias(Modelo::DoZero))
+            .collect()
+    } else {
+        plano.categorias
     };
     let definir = Operacao::DefinirPlano {
         nome: plano.nome,
@@ -936,6 +1164,23 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
         .materias
         .into_iter()
         .map(|(id, m)| Operacao::CriarMateria(id, m))
+        .chain(
+            categorias
+                .into_iter()
+                .map(|(id, c)| Operacao::CriarCategoria(id, c)),
+        )
+        .chain(
+            plano
+                .lembretes
+                .into_iter()
+                .map(|(id, l)| Operacao::CriarLembrete(id, l)),
+        )
+        .chain(
+            plano
+                .lembretes_feitos
+                .into_iter()
+                .map(Operacao::MarcarLembrete),
+        )
         .chain(
             plano
                 .filas

@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
 use crate::modelo::{
-    Assunto, AssuntoId, Bloco, Celula, Estado, Fase, Materia, MateriaId, Perfil, TipoAssunto,
-    TipoFase,
+    Assunto, AssuntoId, Bloco, CategoriaId, Celula, Estado, Fase, Materia, MateriaId, Perfil,
+    TipoAssunto, TipoFase,
 };
 use crate::modelos::{self, Modelo, RetaFinal, UsoDoPeriodo};
 use crate::operacoes::{self, LIMITE_MAXIMO, NOME_MATERIA, Operacao};
@@ -396,9 +396,9 @@ impl Rascunho {
     }
 
     /// As operações do Começar, a partir do `estado` lido dentro da transação: o perfil, o plano
-    /// (datas, blocos, dias, tempo livre e fases com a grade), as matérias marcadas e os
-    /// assuntos (tipo Aula, 1 bloco) na ordem. Os ids de matéria seguem o maior que já existe,
-    /// e os de assunto vêm de `operacoes::proximo_assunto`.
+    /// (datas, blocos, dias, tempo livre e fases com a grade), as matérias marcadas, as categorias
+    /// de lembrete do modelo e os assuntos (tipo Aula, 1 bloco) na ordem. Os ids de matéria e de
+    /// categoria seguem o maior que já existe, e os de assunto vêm de `operacoes::proximo_assunto`.
     ///
     /// # Errors
     /// O primeiro erro de `conferir` de todos os passos.
@@ -449,6 +449,22 @@ impl Rascunho {
                 proximo = proximo.saturating_add(1);
             }
         }
+        // a "Aula" pode ter vindo da migração, com o plano de antes desfeito
+        let existe = |nome: &str| {
+            let mut categorias = estado.categorias.values();
+            categorias.any(|c| c.nome.trim().to_lowercase() == nome.to_lowercase())
+        };
+        let maior = estado.categorias.keys().map(|c| c.0).max().unwrap_or(0);
+        operacoes.extend(
+            (maior.saturating_add(1)..)
+                .map(CategoriaId)
+                .zip(
+                    modelos::categorias(self.modelo)
+                        .into_iter()
+                        .filter(|c| !existe(&c.nome)),
+                )
+                .map(|(id, c)| Operacao::CriarCategoria(id, c)),
+        );
         operacoes.extend(assuntos);
         Ok(operacoes)
     }

@@ -17,13 +17,26 @@ const janelaDaFila = {
   classNames: { title: c.ontemTituloCaixa, content: c.ontemJanela, header: c.ontemTopo, body: c.ontemCorpoJanela, close: c.ontemFechar },
 };
 
+/** Como o `maxLength`, contando letras como o núcleo (um emoji é uma): o que não coube sai do fim do que entrou. */
+export function ateOLimite(campo: HTMLInputElement, limite: number): string {
+  const { value, selectionEnd } = campo;
+  const sobra = [...value].length - limite;
+  if (sobra <= 0) return value;
+  const fim = selectionEnd ?? value.length;
+  const antes = [...value.slice(0, fim)].slice(0, -sobra).join('');
+  campo.value = antes + value.slice(fim);
+  campo.setSelectionRange(antes.length, antes.length);
+  return campo.value;
+}
+
 /** Gravando, a janela não fecha: a recusa ainda pode chegar, e o que foi digitado fica. */
 export const propsDaJanela = (naFila: boolean, gravando: boolean, aoFechar: () => void) => ({
   ...(naFila ? janelaDaFila : {}),
   centered: true,
   closeButtonProps: { 'aria-label': 'Fechar', disabled: gravando },
   onClose: () => {
-    if (!gravando) aoFechar();
+    // o Esc chega a todas as janelas abertas: com o "Ficou de ontem" por cima, é só dele
+    if (!gravando && !document.querySelector('[data-janela-por-cima]')) aoFechar();
   },
 });
 

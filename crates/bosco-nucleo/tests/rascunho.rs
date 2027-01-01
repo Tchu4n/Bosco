@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::modelo::{Bloco, Conteudo, MateriaId, Plano, TipoFase};
-use bosco_nucleo::modelos::{Modelo, RetaFinal, UsoDoPeriodo};
+use bosco_nucleo::modelos::{ICONES_DE_CATEGORIA, Modelo, RetaFinal, UsoDoPeriodo};
 use bosco_nucleo::operacoes::{self, Autor};
 use bosco_nucleo::rascunho::{self, AvisoRascunho, MateriaDoRascunho, Rascunho};
 use bosco_nucleo::rotina::{self, FimDoPlano};
@@ -531,6 +531,44 @@ fn criar_plano_do_zero_com_materia_acrescentada() -> R {
     ruim.limite = Some(d(2027, 6, 30));
     assert!(matches!(banco.criar_plano(&ruim), Err(Erro::SemMateria)));
     assert_eq!(banco.historico()?.len(), 0);
+    Ok(())
+}
+
+/// As categorias de lembrete com que o plano começa.
+#[test]
+fn comecar() -> R {
+    let mut zero = do_zero();
+    zero.limite = Some(d(2027, 6, 30));
+    zero.materias.push(materia("Latim".into(), true));
+    for (nome, r, esperadas) in [
+        ("categorias-zero", zero, vec![("Aula", "book-open")]),
+        (
+            "categorias-enem",
+            enem(),
+            vec![
+                ("Aula", "book-open"),
+                ("Anki", "star"),
+                ("Isolada", "pen-nib"),
+            ],
+        ),
+    ] {
+        let pasta = Pasta::nova(nome)?;
+        let mut banco = Banco::abrir(&pasta.banco())?;
+        banco.criar_plano(&r)?;
+        let categorias = &banco.estado().categorias;
+        let nomes: Vec<_> = categorias
+            .values()
+            .map(|c| (c.nome.as_str(), c.icone.as_str()))
+            .collect();
+        assert_eq!(nomes, esperadas);
+        assert!(
+            categorias
+                .values()
+                .all(|c| ICONES_DE_CATEGORIA.contains(&c.icone.as_str()))
+        );
+        banco.desfazer()?;
+        assert!(banco.estado().categorias.is_empty());
+    }
     Ok(())
 }
 

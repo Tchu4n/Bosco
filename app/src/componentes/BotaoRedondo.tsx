@@ -1,14 +1,16 @@
 import { ActionIcon } from '@mantine/core';
 import type { Icon } from '@phosphor-icons/react';
+import type { ComponentPropsWithRef } from 'react';
 
 import c from '../telas/Hoje.module.css';
 import a from './adesivo.module.css';
 
-type PropsRedondo = { rotulo: string; Icone: Icon; cor?: string; tamanho?: number; icone?: number; aoClicar?: () => void; desabilitado?: boolean };
+type PropsRedondo = Pick<ComponentPropsWithRef<'button'>, 'ref'> & { rotulo: string; Icone: Icon; cor?: string; tamanho?: number; icone?: number; aoClicar?: () => void; desabilitado?: boolean };
 
-export function BotaoRedondo({ rotulo, Icone, cor = 'var(--fundo-superficie)', tamanho = 34, icone = 20, aoClicar, desabilitado }: PropsRedondo) {
+export function BotaoRedondo({ rotulo, Icone, cor = 'var(--fundo-superficie)', tamanho = 34, icone = 20, aoClicar, desabilitado, ...resto }: PropsRedondo) {
   return (
     <ActionIcon
+      {...resto} // o que o `Popover.Target` põe no botão que abre um painel
       // apagado, continua no teclado: com `disabled`, a seta que chega ao fim perderia o foco
       onClick={desabilitado ? undefined : aoClicar}
       data-disabled={desabilitado || undefined}

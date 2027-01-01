@@ -279,6 +279,59 @@ export const commands = {
 	 */
 	mudarPlano: (mudanca: MudancaNoPlano, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("mudar_plano", { mudanca, agora }, options),
 	/**
+	 * Tudo o que as telas mostram de lembretes em `agora`; não grava.
+	 * 
+	 * # Errors
+	 * O banco não pôde ser lido.
+	 */
+	pendencias: (agora: string, options?: InvokeOptions) => __TAURI_INVOKE<Pendencias_Serialize>("pendencias", { agora }, options),
+	/**
+	 * O bloco de Revisão em que volta uma questão anotada em `agora`; `None` se não há até a data
+	 * limite. Não grava.
+	 * 
+	 * # Errors
+	 * O banco não pôde ser lido.
+	 */
+	voltaNaRevisao: (agora: string, options?: InvokeOptions) => __TAURI_INVOKE<VoltaNaRevisao | null>("volta_na_revisao", { agora }, options),
+	/**
+	 * Cria (sem `mostrado`) ou edita um lembrete, num lote da pessoa.
+	 * 
+	 * # Errors
+	 * O código (`Erro::tipo`) que a janela traduz: `lembrete_mudou`, `lote_vazio` quando nada
+	 * mudaria, `prazo_ja_feito` e os demais de `lembretes::salvar`; ou a falha do banco; nada muda.
+	 */
+	salvarLembrete: (mostrado: Mostrado_Deserialize | null, dados: DadosDoLembrete_Deserialize, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("salvar_lembrete", { mostrado, dados, agora }, options),
+	/**
+	 * Apaga o lembrete, num lote da pessoa: as vezes feitas ficam.
+	 * 
+	 * # Errors
+	 * O código `lembrete_mudou` se ele já não existe, ou a falha do banco; nada muda.
+	 */
+	apagarLembrete: (id: LembreteId, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("apagar_lembrete", { id, agora }, options),
+	/**
+	 * Conclui a `vez` que a tela mostrava ou, com `errou`, grava o "Errei de novo", num lote da pessoa.
+	 * 
+	 * # Errors
+	 * O código `lembrete_mudou` se a vez já não vale, ou a falha do banco; nada muda.
+	 */
+	marcarLembrete: (id: LembreteId, vez: string, errou: boolean, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("marcar_lembrete", { id, vez, errou, agora }, options),
+	/**
+	 * Desmarca a `vez`, num lote da pessoa.
+	 * 
+	 * # Errors
+	 * O código `lembrete_mudou` se ela já não está marcada, ou a falha do banco; nada muda.
+	 */
+	desmarcarLembrete: (id: LembreteId, vez: string, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("desmarcar_lembrete", { id, vez, agora }, options),
+	/**
+	 * Cria (sem `id`) ou muda uma categoria, num lote da pessoa, e devolve o número dela.
+	 * 
+	 * # Errors
+	 * O código (`Erro::tipo`) que a janela traduz: `lote_vazio` quando nada mudaria,
+	 * `nome_de_categoria_invalido`, `nome_de_categoria_repetido` e `categoria_inexistente`; ou a
+	 * falha do banco; nada muda.
+	 */
+	salvarCategoria: (id: CategoriaId | null, categoria: Categoria, options?: InvokeOptions) => __TAURI_INVOKE<CategoriaId>("salvar_categoria", { id, categoria }, options),
+	/**
 	 * As `quantas` linhas mais novas do Histórico.
 	 * 
 	 * # Errors
@@ -392,30 +445,30 @@ export type Acao = Acao_Serialize | Acao_Deserialize;
 export type Acao_Deserialize = "CriouPlano" | ({ CriouAssunto: {
 	nome: string,
 	materia: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ImportouAssuntos: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ImportouAssuntos: {
 	quantos: number,
 	materia: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ReordenouFila: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ReordenouFila: {
 	materia: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never } | ({ EditouAssunto: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never } | ({ EditouAssunto: {
 	nome: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ MudouDeMateria: {
-	nome: string,
-	materia: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ApagouAssunto: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ MudouDeMateria: {
 	nome: string,
 	materia: string,
-} }) & { ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ Concluiu: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ApagouAssunto: {
 	nome: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ Desmarcou: {
+	materia: string,
+} }) & { ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ Concluiu: {
 	nome: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ Desmarcou: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
 /**  A atividade fixa marcada no Hoje; `nome` é o dela. */
 ({ FezAtividade: {
 	nome: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ DesmarcouAtividade: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ DesmarcouAtividade: {
 	nome: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
 /**
  *  `materia` e `bloco` são os nomes, quando a mudança é de célula; `fase`, o da fase em
  *  "até o fim da fase".
@@ -425,25 +478,25 @@ export type Acao_Deserialize = "CriouPlano" | ({ CriouAssunto: {
 	materia?: string | null,
 	bloco?: string | null,
 	fase?: string | null,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ MudouDia: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ MudouDia: {
 	dia: string,
 	tipo: TipoDia,
 	/**  Sem tipo, o dia não é de estudo: "voltou a ser dia livre". */
 	livre: boolean,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "RespondeuOntem" | 
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "RespondeuOntem" | 
 /**  "Estudar neste dia", num dia livre. */
 ({ PlanejouDia: {
 	dia: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ PrendeuTarefa: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ PrendeuTarefa: {
 	nome: string,
 	dia: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; ReordenouFila?: never } | ({ CriouMateria: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; ReordenouFila?: never } | ({ CriouMateria: {
 	nome: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ EditouMateria: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ EditouMateria: {
 	nome: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ApagouMateria: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ApagouMateria: {
 	nome: string,
-} }) & { ApagouAssunto?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
 /**
  *  Uma célula da Grade semanal, sem fim (a do Calendário é `MudouGrade`). `materia` é o nome,
  *  quando o conteúdo é uma.
@@ -454,48 +507,67 @@ export type Acao_Deserialize = "CriouPlano" | ({ CriouAssunto: {
 	bloco: string,
 	conteudo: Conteudo,
 	materia?: string | null,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
 /**  O mesmo conteúdo em mais de uma célula da Grade semanal, em `dias` dias da semana. */
 ({ PosNaGrade: {
 	conteudo: Conteudo,
 	materia?: string | null,
 	dias: number,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "MudouPerfil" | "MudouNomeDoPlano" | 
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "MudouPerfil" | "MudouNomeDoPlano" | 
 /**  O início, a data limite ou a reta final. */
 "MudouDatas" | 
 /**  Os blocos, os dias de estudo ou o tempo livre. */
-"MudouBlocos" | 
+"MudouBlocos" | ({ CriouLembrete: {
+	texto: string,
+	questao: boolean,
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ EditouLembrete: {
+	texto: string,
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ApagouLembrete: {
+	texto: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+/**  Uma vez marcada; `errou` é o "Errei de novo" da questão. */
+({ ConcluiuLembrete: {
+	texto: string,
+	questao: boolean,
+	errou: boolean,
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ DesmarcouLembrete: {
+	texto: string,
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ CriouCategoria: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ EditouCategoria: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
 /**  O Desfazer, pelo Histórico, de um lote que não era o último. */
-({ Desfez: Acao_Deserialize }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "Outra";
+({ Desfez: Acao_Deserialize }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "Outra";
 
 /**  O que um lote fez, com os nomes da época. */
 export type Acao_Serialize = "CriouPlano" | ({ CriouAssunto: {
 	nome: string,
 	materia: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ImportouAssuntos: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ImportouAssuntos: {
 	quantos: number,
 	materia: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ReordenouFila: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ReordenouFila: {
 	materia: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never } | ({ EditouAssunto: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never } | ({ EditouAssunto: {
 	nome: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ MudouDeMateria: {
-	nome: string,
-	materia: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ApagouAssunto: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ MudouDeMateria: {
 	nome: string,
 	materia: string,
-} }) & { ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ Concluiu: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ApagouAssunto: {
 	nome: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ Desmarcou: {
+	materia: string,
+} }) & { ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ Concluiu: {
 	nome: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ Desmarcou: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
 /**  A atividade fixa marcada no Hoje; `nome` é o dela. */
 ({ FezAtividade: {
 	nome: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ DesmarcouAtividade: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ DesmarcouAtividade: {
 	nome: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
 /**
  *  `materia` e `bloco` são os nomes, quando a mudança é de célula; `fase`, o da fase em
  *  "até o fim da fase".
@@ -505,25 +577,25 @@ export type Acao_Serialize = "CriouPlano" | ({ CriouAssunto: {
 	materia: string | null,
 	bloco: string | null,
 	fase: string | null,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ MudouDia: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ MudouDia: {
 	dia: string,
 	tipo: TipoDia,
 	/**  Sem tipo, o dia não é de estudo: "voltou a ser dia livre". */
 	livre: boolean,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "RespondeuOntem" | 
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "RespondeuOntem" | 
 /**  "Estudar neste dia", num dia livre. */
 ({ PlanejouDia: {
 	dia: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ PrendeuTarefa: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ PrendeuTarefa: {
 	nome: string,
 	dia: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; ReordenouFila?: never } | ({ CriouMateria: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; ReordenouFila?: never } | ({ CriouMateria: {
 	nome: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ EditouMateria: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ EditouMateria: {
 	nome: string,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ApagouMateria: {
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ApagouMateria: {
 	nome: string,
-} }) & { ApagouAssunto?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
 /**
  *  Uma célula da Grade semanal, sem fim (a do Calendário é `MudouGrade`). `materia` é o nome,
  *  quando o conteúdo é uma.
@@ -534,19 +606,38 @@ export type Acao_Serialize = "CriouPlano" | ({ CriouAssunto: {
 	bloco: string,
 	conteudo: Conteudo,
 	materia: string | null,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
 /**  O mesmo conteúdo em mais de uma célula da Grade semanal, em `dias` dias da semana. */
 ({ PosNaGrade: {
 	conteudo: Conteudo,
 	materia: string | null,
 	dias: number,
-} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "MudouPerfil" | "MudouNomeDoPlano" | 
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "MudouPerfil" | "MudouNomeDoPlano" | 
 /**  O início, a data limite ou a reta final. */
 "MudouDatas" | 
 /**  Os blocos, os dias de estudo ou o tempo livre. */
-"MudouBlocos" | 
+"MudouBlocos" | ({ CriouLembrete: {
+	texto: string,
+	questao: boolean,
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ EditouLembrete: {
+	texto: string,
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ ApagouLembrete: {
+	texto: string,
+} }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
+/**  Uma vez marcada; `errou` é o "Errei de novo" da questão. */
+({ ConcluiuLembrete: {
+	texto: string,
+	questao: boolean,
+	errou: boolean,
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ DesmarcouLembrete: {
+	texto: string,
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ CriouCategoria: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | ({ EditouCategoria: {
+	nome: string,
+} }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desfez?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | 
 /**  O Desfazer, pelo Histórico, de um lote que não era o último. */
-({ Desfez: Acao_Serialize }) & { ApagouAssunto?: never; ApagouMateria?: never; Concluiu?: never; CriouAssunto?: never; CriouMateria?: never; Desmarcou?: never; DesmarcouAtividade?: never; EditouAssunto?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "Outra";
+({ Desfez: Acao_Serialize }) & { ApagouAssunto?: never; ApagouLembrete?: never; ApagouMateria?: never; Concluiu?: never; ConcluiuLembrete?: never; CriouAssunto?: never; CriouCategoria?: never; CriouLembrete?: never; CriouMateria?: never; Desmarcou?: never; DesmarcouAtividade?: never; DesmarcouLembrete?: never; EditouAssunto?: never; EditouCategoria?: never; EditouLembrete?: never; EditouMateria?: never; FezAtividade?: never; ImportouAssuntos?: never; MudouDeMateria?: never; MudouDia?: never; MudouGrade?: never; MudouRotina?: never; PlanejouDia?: never; PosNaGrade?: never; PrendeuTarefa?: never; ReordenouFila?: never } | "Outra";
 
 /**  Até quando uma mudança feita na Semana vale (D1). */
 export type Alcance = "SoEstaSemana" | "DaquiPraFrente" | "AteOFimDaFase";
@@ -641,6 +732,8 @@ export type BlocoDoDia_Deserialize = {
 	fim: string,
 	/**  A hora de `agora` está dentro de [início, fim). */
 	agora: boolean,
+	/**  Bloco de Revisão num dia de estudo (`revisoes_da_semana`). */
+	revisao: boolean,
 	tarefas: TarefaDeHoje_Deserialize[],
 	/**  A marcada hoje neste bloco; senão, num dia de estudo, a da grade. */
 	atividade?: AtividadeDeHoje | null,
@@ -660,6 +753,8 @@ export type BlocoDoDia_Serialize = {
 	fim: string,
 	/**  A hora de `agora` está dentro de [início, fim). */
 	agora: boolean,
+	/**  Bloco de Revisão num dia de estudo (`revisoes_da_semana`). */
+	revisao: boolean,
 	tarefas: TarefaDeHoje_Serialize[],
 	/**  A marcada hoje neste bloco; senão, num dia de estudo, a da grade. */
 	atividade: AtividadeDeHoje | null,
@@ -692,6 +787,24 @@ export type BlocosDesde = {
 	/**  Na ordem do bloco. */
 	nomes: string[],
 };
+
+/**  A categoria de um lembrete, criada pela pessoa ou pelo modelo do plano. */
+export type Categoria = {
+	nome: string,
+	/**  Um dos `modelos::ICONES_DE_CATEGORIA`. */
+	icone: string,
+};
+
+export type CategoriaDaLista = {
+	id: CategoriaId,
+	nome: string,
+	icone: string,
+	abertas: number,
+	/**  Tem linha riscada hoje. */
+	feitas_hoje: boolean,
+};
+
+export type CategoriaId = number;
 
 export type Celula = Celula_Serialize | Celula_Deserialize;
 
@@ -849,6 +962,25 @@ export type DadosDoAssunto = {
 	materia: MateriaId,
 	tipo: TipoAssunto,
 	blocos: number,
+};
+
+/**  O que a janela "Novo lembrete" pede para gravar. No `tipo`, `desde` é o Prazo que ela mostra. */
+export type DadosDoLembrete = DadosDoLembrete_Serialize | DadosDoLembrete_Deserialize;
+
+/**  O que a janela "Novo lembrete" pede para gravar. No `tipo`, `desde` é o Prazo que ela mostra. */
+export type DadosDoLembrete_Deserialize = {
+	texto: string,
+	referencia: string,
+	materia?: MateriaId | null,
+	tipo: TipoDeLembrete_Deserialize,
+};
+
+/**  O que a janela "Novo lembrete" pede para gravar. No `tipo`, `desde` é o Prazo que ela mostra. */
+export type DadosDoLembrete_Serialize = {
+	texto: string,
+	referencia: string,
+	materia: MateriaId | null,
+	tipo: TipoDeLembrete_Serialize,
 };
 
 /**  O que o cartão Plano mostra (`ler`). */
@@ -1267,6 +1399,12 @@ export type Escolha_Serialize = {
 	assunto: AssuntoId | null,
 };
 
+export type EstadoDaLinha = "Aberta" | "Venceu" | 
+/**  Feita hoje: fica riscada até o dia virar. */
+"Feita" | 
+/**  Questão marcada hoje com "Errei de novo". */
+"ErrouDeNovo" | "Encerrada";
+
 export type EstadoDoBloco = "Aberto" | 
 /**  De hoje, e já terminou. */
 "JaAcabou" | 
@@ -1489,7 +1627,7 @@ export type Impedimento = "AssuntoMudou" |
 } } | "TarefaMudou" | "DiaMudou" | "GradeMudou" | "JaPassou" | 
 /**  Só valia para um bloco de hoje, que já começou com tarefa. */
 "BlocoComecou" | "JaDesfeita" | "CriouOPlano" | "MateriaMudou" | 
-/**  A matéria criada já tem assunto ou bloco, ou é a única que sobrou. */
+/**  A matéria criada já tem assunto, bloco ou lembrete, ou é a única que sobrou. */
 "MateriaEmUso" | 
 /**  A linha é de assunto ou tarefa de matéria apagada, ou poria a apagada de volta na grade. */
 "MateriaApagada" | 
@@ -1500,7 +1638,48 @@ export type Impedimento = "AssuntoMudou" |
 /**  Os blocos, os dias ou o tempo livre mudaram depois; ou o bloco da linha não existe mais no dia. */
 "BlocosMudaram" | 
 /**  Os blocos que a linha gravou já estão valendo. */
-"JaValendo";
+"JaValendo" | "LembreteMudou" | 
+/**  A vez que a linha concluiu já não está marcada. */
+"VezDesmarcada" | 
+/**  A matéria que o lembrete teria de volta não existe mais, e o número dela pode ser de outra. */
+"MateriaSaiu" | 
+/**  Como `MateriaSaiu`, com a categoria. */
+"CategoriaSaiu" | "CategoriaMudou" | 
+/**  Um lembrete tem a categoria criada, mesmo apagado. */
+"CategoriaEmUso" | 
+/**  O nome da categoria que voltaria já é de outra. */
+"NomeDeCategoriaRepetido";
+
+/**  O que a pessoa anotou em Pendências (`docs/sistema/pendencias-notificacoes.md`). */
+export type Lembrete = Lembrete_Serialize | Lembrete_Deserialize;
+
+export type LembreteId = number;
+
+/**  O que a pessoa anotou em Pendências (`docs/sistema/pendencias-notificacoes.md`). */
+export type Lembrete_Deserialize = {
+	texto: string,
+	/**  O "Link ou referência"; vazio se não há. */
+	referencia: string,
+	/**  Obrigatória na questão. */
+	materia?: MateriaId | null,
+	criado: string,
+	tipo: TipoDeLembrete_Deserialize,
+	/**  O dia em que foi apagado: some das telas, e as vezes feitas ficam. */
+	apagado?: string | null,
+};
+
+/**  O que a pessoa anotou em Pendências (`docs/sistema/pendencias-notificacoes.md`). */
+export type Lembrete_Serialize = {
+	texto: string,
+	/**  O "Link ou referência"; vazio se não há. */
+	referencia: string,
+	/**  Obrigatória na questão. */
+	materia: MateriaId | null,
+	criado: string,
+	tipo: TipoDeLembrete_Serialize,
+	/**  O dia em que foi apagado: some das telas, e as vezes feitas ficam. */
+	apagado: string | null,
+};
 
 /**
  *  O número da linha do bloco na grade: não muda quando ele troca de lugar no dia. Não é a posição
@@ -1518,6 +1697,32 @@ export type LinhaDaFila = {
 	minimo_de_blocos: number,
 	/**  Sem parte feita: pode mudar de lugar e de matéria, e ser apagado. */
 	solto: boolean,
+};
+
+export type LinhaDePendencia = LinhaDePendencia_Serialize | LinhaDePendencia_Deserialize;
+
+export type LinhaDePendencia_Deserialize = {
+	id: LembreteId,
+	lembrete: Lembrete_Deserialize,
+	/**  Também a apagada. */
+	materia?: MateriaDaSemana | null,
+	/**  A data a que marcar se refere; na questão aberta, o dia da leitura. */
+	vez: string,
+	estado: EstadoDaLinha,
+	/**  Dias desde que foi criado. */
+	aberta_ha: number,
+};
+
+export type LinhaDePendencia_Serialize = {
+	id: LembreteId,
+	lembrete: Lembrete_Serialize,
+	/**  Também a apagada. */
+	materia: MateriaDaSemana | null,
+	/**  A data a que marcar se refere; na questão aberta, o dia da leitura. */
+	vez: string,
+	estado: EstadoDaLinha,
+	/**  Dias desde que foi criado. */
+	aberta_ha: number,
 };
 
 export type LinhaDoHistorico = LinhaDoHistorico_Serialize | LinhaDoHistorico_Deserialize;
@@ -1704,6 +1909,23 @@ export type Mes = {
 
 /**  Com o que o plano começa: a grade, as fases e as matérias do ENEM, ou nada. */
 export type Modelo = "Enem" | "DoZero";
+
+/**  O lembrete em edição e a vez, como a janela os leu. */
+export type Mostrado = Mostrado_Serialize | Mostrado_Deserialize;
+
+/**  O lembrete em edição e a vez, como a janela os leu. */
+export type Mostrado_Deserialize = {
+	id: LembreteId,
+	lembrete: Lembrete_Deserialize,
+	vez: string,
+};
+
+/**  O lembrete em edição e a vez, como a janela os leu. */
+export type Mostrado_Serialize = {
+	id: LembreteId,
+	lembrete: Lembrete_Serialize,
+	vez: string,
+};
 
 export type MudancaNaFila = MudancaNaFila_Serialize | MudancaNaFila_Deserialize;
 
@@ -1947,6 +2169,69 @@ export type PedidoDeHorarios_Serialize = {
 	desde: ValeDesde,
 };
 
+/**  Tudo o que as telas mostram de lembretes, numa leitura só. */
+export type Pendencias = Pendencias_Serialize | Pendencias_Deserialize;
+
+/**  Tudo o que as telas mostram de lembretes, numa leitura só. */
+export type Pendencias_Deserialize = {
+	tem_plano: boolean,
+	/**  `None` antes do início e depois da data limite. */
+	semana?: SemanaDoPlano | null,
+	/**  Tudo o que está aberto, questões inclusive. */
+	abertas: number,
+	/**  As abertas do cartão `questoes`. */
+	questoes_abertas: number,
+	/**  As abertas do cartão `hoje`. */
+	para_hoje: number,
+	/**  O que venceu e o que vence hoje, nesta ordem. */
+	hoje: LinhaDePendencia_Deserialize[],
+	/**  Também as anotadas nesta semana, que já podem ser marcadas. */
+	questoes: LinhaDePendencia_Deserialize[],
+	/**  De amanhã até domingo. */
+	esta_semana: LinhaDePendencia_Deserialize[],
+	longo: LinhaDePendencia_Deserialize[],
+	/**
+	 *  O que deixou de valer sem ser feito e as repetições que chegaram ao fim, da vez mais nova para
+	 *  a mais antiga.
+	 */
+	encerrados: LinhaDePendencia_Deserialize[],
+	/**  Todas as do plano, em ordem de id. */
+	categorias: CategoriaDaLista[],
+	sino: Sino,
+	/**  As questões do bloco de Revisão de hoje; `None` sem bloco, ou sem aberta nem respondida. */
+	no_hoje?: QuestoesDoHoje_Deserialize | null,
+};
+
+/**  Tudo o que as telas mostram de lembretes, numa leitura só. */
+export type Pendencias_Serialize = {
+	tem_plano: boolean,
+	/**  `None` antes do início e depois da data limite. */
+	semana: SemanaDoPlano | null,
+	/**  Tudo o que está aberto, questões inclusive. */
+	abertas: number,
+	/**  As abertas do cartão `questoes`. */
+	questoes_abertas: number,
+	/**  As abertas do cartão `hoje`. */
+	para_hoje: number,
+	/**  O que venceu e o que vence hoje, nesta ordem. */
+	hoje: LinhaDePendencia_Serialize[],
+	/**  Também as anotadas nesta semana, que já podem ser marcadas. */
+	questoes: LinhaDePendencia_Serialize[],
+	/**  De amanhã até domingo. */
+	esta_semana: LinhaDePendencia_Serialize[],
+	longo: LinhaDePendencia_Serialize[],
+	/**
+	 *  O que deixou de valer sem ser feito e as repetições que chegaram ao fim, da vez mais nova para
+	 *  a mais antiga.
+	 */
+	encerrados: LinhaDePendencia_Serialize[],
+	/**  Todas as do plano, em ordem de id. */
+	categorias: CategoriaDaLista[],
+	sino: Sino,
+	/**  As questões do bloco de Revisão de hoje; `None` sem bloco, ou sem aberta nem respondida. */
+	no_hoje: QuestoesDoHoje_Serialize | null,
+};
+
 /**  Quem estuda: o nome e, se a pessoa quiser, o aniversário (`docs/sistema/modelo-de-dados.md`). */
 export type Perfil = Perfil_Serialize | Perfil_Deserialize;
 
@@ -2063,6 +2348,28 @@ export type Pulo_Serialize = {
 	para: string | null,
 };
 
+export type QuestoesDoHoje = QuestoesDoHoje_Serialize | QuestoesDoHoje_Deserialize;
+
+export type QuestoesDoHoje_Deserialize = {
+	/**  A posição do bloco no dia, como em `motor::Hoje`. */
+	bloco: number,
+	abertas: LinhaDePendencia_Deserialize[],
+	/**  Quantas já podem voltar e não couberam em `abertas`. */
+	mais: number,
+	/**  Todas as marcadas hoje, também as marcadas em Pendências. */
+	respondidas: LinhaDePendencia_Deserialize[],
+};
+
+export type QuestoesDoHoje_Serialize = {
+	/**  A posição do bloco no dia, como em `motor::Hoje`. */
+	bloco: number,
+	abertas: LinhaDePendencia_Serialize[],
+	/**  Quantas já podem voltar e não couberam em `abertas`. */
+	mais: number,
+	/**  Todas as marcadas hoje, também as marcadas em Pendências. */
+	respondidas: LinhaDePendencia_Serialize[],
+};
+
 /**
  *  Tudo o que a pessoa respondeu no assistente, e o passo em que parou.
  * 
@@ -2121,6 +2428,12 @@ export type Rascunho_Serialize = {
 	uso_do_periodo: UsoDoPeriodo,
 };
 
+export type Repeticao = "Nao" | "TodoDia" | 
+/**  No dia da semana de `desde`. */
+"TodaSemana" | 
+/**  No dia do mês de `desde`; num mês mais curto, no último. */
+"TodoMes";
+
 /**  Para onde vai a reta final. */
 export type Reta = 
 /**  À mesma distância da data limite; a que já começou, ou a que não existe, fica como está. */
@@ -2168,6 +2481,12 @@ export type Rotina_Serialize = {
 
 export type Semana = Semana_Serialize | Semana_Deserialize;
 
+/**  "Semana `numero` de `total`", como na tela Semana. */
+export type SemanaDoPlano = {
+	numero: number,
+	total: number,
+};
+
 export type Semana_Deserialize = {
 	segunda: string,
 	/**  N de "Semana N de M", pelo ramo do `evento` da semana mostrada. */
@@ -2210,6 +2529,19 @@ export type Semana_Serialize = {
 	 */
 	atividades_fixas: string[],
 	dias: DiaDaSemana_Serialize[],
+};
+
+/**  O que o sino conta. */
+export type Sino = {
+	/**  Os lembretes, mais 1 se há questões. */
+	numero: number,
+	/**  Os vencidos e os de hoje. */
+	lembretes: number,
+	/**
+	 *  As que já podem voltar; 0 enquanto ainda há bloco de Revisão nesta semana, de amanhã em
+	 *  diante, e fora do plano.
+	 */
+	questoes: number,
 };
 
 /**  Como o dia de hoje se apresenta. */
@@ -2278,6 +2610,7 @@ export type TarefaDeHoje_Deserialize = {
 	bloco: number,
 	assunto: AssuntoId,
 	nome: string,
+	materia_id: MateriaId,
 	materia: string,
 	/**  Token de cor do tema da matéria, como `materia/mat`; vazio em matéria antiga. */
 	materia_cor: string,
@@ -2304,6 +2637,7 @@ export type TarefaDeHoje_Serialize = {
 	bloco: number,
 	assunto: AssuntoId,
 	nome: string,
+	materia_id: MateriaId,
 	materia: string,
 	/**  Token de cor do tema da matéria, como `materia/mat`; vazio em matéria antiga. */
 	materia_cor: string,
@@ -2327,6 +2661,30 @@ export type TarefaDeHoje_Serialize = {
 
 /**  O que o assunto pede da pessoa; Aula é o padrão. */
 export type TipoAssunto = "Aula" | "Questoes" | "Leitura" | "Projeto";
+
+export type TipoDeLembrete = TipoDeLembrete_Serialize | TipoDeLembrete_Deserialize;
+
+export type TipoDeLembrete_Deserialize = 
+/**  Uma questão errada, que volta nos blocos de Revisão. */
+"Questao" | { Tarefa: {
+	categoria: CategoriaId,
+	/**  O prazo; com repetição, a primeira data da série. */
+	desde: string,
+	repete: Repeticao,
+	/**  O último dia em que vale. Sem repetição, só pode ser o próprio `desde` (D3 do plano 12). */
+	ate?: string | null,
+} };
+
+export type TipoDeLembrete_Serialize = 
+/**  Uma questão errada, que volta nos blocos de Revisão. */
+"Questao" | { Tarefa: {
+	categoria: CategoriaId,
+	/**  O prazo; com repetição, a primeira data da série. */
+	desde: string,
+	repete: Repeticao,
+	/**  O último dia em que vale. Sem repetição, só pode ser o próprio `desde` (D3 do plano 12). */
+	ate: string | null,
+} };
 
 /**  O que um dia é por cima da grade: o dia normal não é gravado. */
 export type TipoDia = "Normal" | "Simulado" | "Folga";
@@ -2389,6 +2747,13 @@ export type UsoDoTempoLivre = {
 
 /**  Quando os blocos novos começam a valer, com o plano já começado. */
 export type ValeDesde = "Hoje" | "Amanha";
+
+/**  O primeiro bloco de Revisão para uma questão anotada agora. */
+export type VoltaNaRevisao = {
+	dia: string,
+	/**  O nome do bloco. */
+	bloco: string,
+};
 
 /**  As tarefas presas a um bloco que saiu: voltam para a fila. */
 export type Voltam = {

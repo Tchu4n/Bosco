@@ -1,8 +1,12 @@
 //! O nome e as datas do plano (Plano 7), no plano da fixture `semana.json`: Base de 4 jan a 27 jun,
 //! 2º semestre até 31 ago e reta final de 1 set a 7 nov de 2027.
 
+#[path = "comum/aula.rs"]
+mod aula;
+
 use std::error::Error;
 
+use aula::com_aula;
 use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::configuracao::configuracao;
 use bosco_nucleo::datas::{DadosDoPlano, EfeitoNoPlano, MudancaNoPlano, Reta, ler, mudar};
@@ -1062,7 +1066,7 @@ fn sobrevive_no_banco() -> R {
     let mut banco = Banco::abrir(&caminho)?;
     banco.aplicar_montando(Autor::Pessoa, |e| Ok(importar(e, p.clone())))?;
     let antes = banco.estado().clone();
-    assert_eq!(antes, p);
+    assert_eq!(antes, com_aula(p.clone()));
 
     // o 2º semestre sai, e a reta final começa no dia dele
     let m = para(&p, LIMITE, Reta::Em(date(2027, 6, 28)));

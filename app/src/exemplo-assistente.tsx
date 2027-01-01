@@ -16,6 +16,7 @@ import { createRoot } from 'react-dom/client';
 import type { Bloco, Celula_Serialize, Conferencia_Serialize, Fase_Serialize, FimDoPlano_Serialize, MateriaDoRascunho_Serialize, Previa_Serialize, Rascunho_Serialize } from './bindings';
 import { tema, variaveisMantine } from './tema/mantine';
 import { Assistente } from './telas/assistente/Assistente';
+import { semPendencias } from './telas/pendencias-exemplo';
 
 type Chamada = { cmd: string; args: Record<string, unknown> };
 const janela = window as unknown as { __chamadas: Chamada[]; __saidas: Rascunho_Serialize[]; __comecou: number };
@@ -180,6 +181,7 @@ function previa(r: Rascunho_Serialize): Previa_Serialize {
 mockIPC(async (cmd, args) => {
   janela.__chamadas.push({ cmd, args: args as Record<string, unknown> });
   const r = (args as { r?: Rascunho_Serialize }).r;
+  if (cmd === 'pendencias') return semPendencias;
   if (cmd === 'salvar_rascunho' && r) {
     if (consulta.has('falha-salvar') && (window as unknown as { __falhaSalvar?: boolean }).__falhaSalvar !== false) throw 'io';
     return conferir(r);

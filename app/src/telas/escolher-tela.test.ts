@@ -43,6 +43,12 @@ describe('escolherTela', () => {
     expect(escolherTela({ ...lido, aberta: 'Configuração', assistenteAberto: true, situacao: 'SemPlano' })).toBe('assistente');
   });
 
+  it('com Pendências aberta mostra a página, com ou sem plano', () => {
+    expect(escolherTela({ ...lido, aberta: 'Pendências', situacao: 'DiaDeEstudo' })).toBe('pendencias');
+    expect(escolherTela({ ...lido, aberta: 'Pendências', rascunhoLido: false, situacao: 'SemPlano' })).toBe('pendencias');
+    expect(escolherTela({ ...lido, aberta: 'Pendências', carregado: false, situacao: 'SemPlano' })).toBe('espera');
+  });
+
   it('antes da primeira leitura de hoje, nem a Semana aparece', () => {
     expect(escolherTela({ ...lido, aberta: 'Calendário', carregado: false, situacao: 'SemPlano' })).toBe('espera');
   });

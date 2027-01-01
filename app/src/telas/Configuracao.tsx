@@ -23,7 +23,6 @@ import { flushSync } from 'react-dom';
 import { usarAtalhosDeHistorico } from '../atalhos';
 import { commands, type Acao, type AssuntoId, type Configuracao_Serialize, type DadosDoPlano_Serialize, type Historico, type Horarios_Serialize, type PedidoDeHorarios_Deserialize, type LinhaDaFila, type Lugar, type MateriaDaRotina_Serialize, type MateriaId, type MudancaNaRotina_Deserialize, type MudancaNoPlano, type Perfil_Serialize, type Rotina_Serialize } from '../bindings';
 import a from '../componentes/adesivo.module.css';
-import { Aviso } from '../componentes/Aviso';
 import blocoCss from '../componentes/Bloco.module.css';
 import { BotaoAdesivo } from '../componentes/BotaoAdesivo';
 import { CartaoBlocos } from '../componentes/CartaoBlocos';
@@ -47,6 +46,7 @@ import { dataCurta, ONTEM } from './frases-da-fila';
 import { materiaCriada } from './frases-da-rotina';
 import { dataLocal } from './hoje-do-banco';
 import v from './HojeVazio.module.css';
+import { AvisoDaTela } from './PendenciasContexto';
 import { AtividadeFixa, type OndeDaAtividade } from './modais/AtividadeFixa';
 import { ColarLista } from './modais/ColarLista';
 import { JanelaDaMateria, type DadosDaMateria } from './modais/JanelaDaMateria';
@@ -96,7 +96,6 @@ type Props = {
   config?: Configuracao_Serialize | null;
   /** Hoje (AAAA-MM-DD): as datas levam o ano quando não é o deste. */
   hoje: string;
-  naoLidas: number;
   erro?: string;
   aoNavegar: (item: ItemDoMenu) => void;
   aoDesfazer?: () => void;
@@ -155,7 +154,7 @@ type Props = {
 };
 
 /** Tela Configuração (docs/design/telas/Configuração — filas e histórico.png). Só mostra o que recebe. */
-export function Configuracao({ config, hoje, naoLidas, erro, aoNavegar, aoDesfazer, aoRefazer, aoEscolherMateria, aoImportar, aoNovoAssunto, aoEditar, aoMover, historico, aoDesfazerLote, aoMostrarMais, fraseComo, tipoComo, refDoTitulo, refDaFila, rotina, aoSalvarPerfil, aoNovaMateria, aoEditarMateria, refDasMaterias, recusaDoPerfil, aoAvisarPerfil, aoMudarDeSecao, aoTrocarNaGrade, aoNovaNaGrade, aoRelerRotina, aoFalharNaGrade, versaoDosDados, aoNovaAtividade, naGrade, horarios, aoSalvarHorarios, plano, aoGravarPlano, aoAvisarPlano }: Props) {
+export function Configuracao({ config, hoje, erro, aoNavegar, aoDesfazer, aoRefazer, aoEscolherMateria, aoImportar, aoNovoAssunto, aoEditar, aoMover, historico, aoDesfazerLote, aoMostrarMais, fraseComo, tipoComo, refDoTitulo, refDaFila, rotina, aoSalvarPerfil, aoNovaMateria, aoEditarMateria, refDasMaterias, recusaDoPerfil, aoAvisarPerfil, aoMudarDeSecao, aoTrocarNaGrade, aoNovaNaGrade, aoRelerRotina, aoFalharNaGrade, versaoDosDados, aoNovaAtividade, naGrade, horarios, aoSalvarHorarios, plano, aoGravarPlano, aoAvisarPlano }: Props) {
   const [secao, setSecao] = useState<Secao>(naGrade ? 'Grade semanal' : 'Cursos e filas');
   const ondeEstaAMarca = useRef<number | undefined>(undefined);
   const daFila = useRef<HTMLElement>(null);
@@ -198,7 +197,6 @@ export function Configuracao({ config, hoje, naoLidas, erro, aoNavegar, aoDesfaz
       ativo="Configuração"
       atalhos={false}
       pilulas={config ? pilulasDoPlano(config, hoje) : []}
-      naoLidas={naoLidas}
       aoNavegar={aoNavegar}
       aoDesfazer={aoDesfazer}
       aoRefazer={aoRefazer}
@@ -447,7 +445,6 @@ export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo, recusaDoPerf
       <Configuracao
         config={config}
         hoje={dataLocal()}
-        naoLidas={0}
         erro={erro ?? falhaFora}
         aoNavegar={aoNavegar}
         aoDesfazer={desfazer}
@@ -489,7 +486,7 @@ export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo, recusaDoPerf
         horarios={horarios}
         aoSalvarHorarios={salvarHorarios}
       />
-      <Aviso aviso={aviso} aoFechar={fecharAviso} />
+      <AvisoDaTela aviso={aviso} aoFechar={fecharAviso} />
       {/* montada antes de abrir: é na abertura que o Mantine guarda o foco a devolver */}
       {rotina && (
         <JanelaDaMateria

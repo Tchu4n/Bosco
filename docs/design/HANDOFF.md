@@ -50,7 +50,7 @@ Regra do [ADR-006](../stack/adr/ADR-006-mantine.md): usar o componente do Mantin
 | Opção de rádio | `Radio.Card` | estado Alerta: efeito em vermelho, mas a opção continua escolhível |
 | Opção de menu | `Menu.Item` | |
 | Aviso (Alerta, Info) | `Alert` | Alerta em `alerta/*`, Info em `info/*` |
-| Toast desfazer | próprio (`componentes/Aviso.tsx`), com o botão Desfazer | |
+| Toast desfazer | próprio (`componentes/Aviso.tsx`), com o botão Desfazer ou outro (o **Ver** do sino) | |
 | Chip, Pílula de grade | `Badge` | |
 | Pílula de matéria | `Badge` com cor por propriedade | a cor é um nome de token do tema (`materia/…`); cor livre, com o texto escolhido sozinho (AA), é planejada |
 | Botão de nível | `Chip` (em `Chip.Group`) | semáforo + barras: nunca só cor |
@@ -94,7 +94,7 @@ Tudo está em [DESIGN.md → Para o código](DESIGN.md): o botão de tecla (hove
 - **Leitor de tela:**
   - cada Bloco é uma região com título ("Manhã, agora");
   - a Tarefa é uma caixa de marcar com o nome do assunto e a matéria;
-  - o sino anuncia o número de não lidas;
+  - o sino diz por extenso o que é para hoje ([Pendências](../sistema/pendencias-notificacoes.md#o-sino));
   - o toast é anunciado com `aria-live="polite"`.
 - **Nunca só cor:** estado de tarefa, nível e diagnóstico sempre têm ícone ou texto junto.
 - Contraste AA em todos os pares do sistema (`gen_tokens.py` confere); alvos de no mínimo 24 × 24.

@@ -120,6 +120,7 @@ sequenceDiagram
 | `tabelas.rs` | plano em memória ⇄ tabelas do SQLite | [Modelo de dados](sistema/modelo-de-dados.md) |
 | `semana.rs` | a tela Semana, a troca de célula e de dias, simulado e folga | [Edição em níveis](sistema/edicao-em-niveis.md) |
 | `ontem.rs` | a janela "Ficou de ontem" | [Dia e tarefas](sistema/dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta) |
+| `lembretes.rs` | Pendências: a vez, os cartões, o sino, as questões do Hoje e os lotes de salvar, marcar e apagar. O motor não lê lembretes | [Pendências e notificações](sistema/pendencias-notificacoes.md) |
 | `mes.rs` | o calendário do botão "Mês" | [Dia e tarefas](sistema/dia-e-tarefas.md#dia-completo) |
 | `configuracao.rs` | as pílulas do topo e o cartão "Cursos e filas" | [Mapa das telas](design/mapa-telas.md) |
 | `dia_livre.rs` | o que cabe num dia livre, o lote de tarefas presas e o efeito | [Estudar num dia livre](sistema/dia-e-tarefas.md#estudar-num-dia-livre) |
@@ -142,11 +143,13 @@ sequenceDiagram
 | `telas/escolher-tela.ts`, `telas/navegacao.ts` | qual tela aparece e o que o menu faz |
 | `telas/*-do-banco.ts` | a loja de cada tela: chama os comandos, relê e formata. As janelas de `modais/` e o assistente (`gravador.ts`) chamam alguns comandos direto |
 | `telas/HojeDoBanco.tsx`, `SemanaDoBanco.tsx` e parecidas | ligam a loja à tela |
+| `telas/PendenciasContexto.tsx` | os lembretes para qualquer tela: a leitura, marcar e apagar, o painel do sino (`componentes/Sino.tsx`) e o lugar único dos avisos |
+| `telas/linha-focada.ts` | o foco de uma lista de linhas (Pendências e as questões do Hoje): volta à linha quando o que estava focado sai da tela |
 | `telas/Casca.tsx` | o menu lateral e a barra de cima, comuns às telas (o assistente não usa) |
-| `telas/Hoje.tsx`, `Semana.tsx`, `Configuracao.tsx`, `HojeVazio.tsx` | as telas |
+| `telas/Hoje.tsx`, `Semana.tsx`, `Pendencias.tsx`, `Configuracao.tsx`, `HojeVazio.tsx` | as telas |
 | `telas/assistente/`, `telas/modais/` | o assistente inicial e as janelas |
 | `telas/frases-*.ts` | os textos montados a partir do que o núcleo calculou (`frases.ts`, sem hífen, é a lista de citações do dia) |
-| `componentes/` | peças reaproveitadas (bloco, tarefa, menus, botões, calendário) |
+| `componentes/` | peças reaproveitadas (bloco, tarefa, menus, botões, calendário). As questões do bloco de Revisão, no Hoje, estão em `QuestoesDoBloco.tsx` |
 | `dicas/` | as explicações: `textos.ts` (todos os textos), `Palavra.tsx` (a palavra marcada e a pilha de caixas do Esc) e `AjudaDaTela.tsx` (o "?" da tela). [Desenho](specs/2026-12-27-dicas-design.md) |
 | `tema/` | o tema, **gerado**: as cores vêm de `docs/design/tokens.dtcg.json`; raios e fontes, de `app/scripts/gerar-tema.ts` |
 | `exemplo*.tsx` | páginas com dados falsos, só para os testes no navegador |

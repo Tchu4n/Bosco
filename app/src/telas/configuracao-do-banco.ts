@@ -186,6 +186,8 @@ export function criarConfiguracao(c: Comandos, aoGravar: () => Promise<unknown> 
       quantas += PAGINA;
       return ler();
     },
+    /** Depois de gravar num lembrete: só o que está nesta tela; o cartão da Semana e o Hoje não são daqui. */
+    atualizar: () => ler(),
     /** Depois de uma gravação feita fora da loja (as janelas): o Hoje, a fila e o Histórico. */
     reler() {
       recusa = undefined;

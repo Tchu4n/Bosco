@@ -60,7 +60,7 @@ describe('BotoesDaJanela', () => {
 
 describe('Casca', () => {
   it('a barra de pílulas e o topo do menu são área de arrastar; botões e pílulas dentro não', () => {
-    const arvore = CascaView({ pilulas: [['Semana', (() => null) as never]], naoLidas: 0, recolhido: false, aoRecolher: vi.fn() });
+    const arvore = CascaView({ pilulas: [['Semana', (() => null) as never]], recolhido: false, aoRecolher: vi.fn() });
     const areas = achar(arvore, (e) => 'data-tauri-drag-region' in e.props);
     expect(areas.map((e) => e.type)).toEqual(['div', 'header']);
     const dentro = areas.flatMap((a) => achar(a.props.children as ReactNode, (e) => 'data-tauri-drag-region' in e.props));

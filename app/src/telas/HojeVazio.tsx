@@ -30,7 +30,7 @@ type Props = {
 /** Hoje sem plano (docs/design/telas/Hoje — vazio*.png). Só mostra o que recebe. */
 export function HojeVazio({ temRascunho, aoEscolher, aoContinuar, etapa, aoDesfazer, aoRefazer, aviso, aoNavegar, ativo, refDoTitulo }: Props) {
   return (
-    <Casca pilulas={[['Plano ainda não criado', InfoIcon]]} naoLidas={0} atalhos={false} ativo={ativo} aoNavegar={aoNavegar} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
+    <Casca pilulas={[['Plano ainda não criado', InfoIcon]]} atalhos={false} ativo={ativo} aoNavegar={aoNavegar} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
       <Title order={1} className={`${c.titulo} foco`} ref={refDoTitulo} tabIndex={-1}>
         Boas-vindas ao Bosco
       </Title>

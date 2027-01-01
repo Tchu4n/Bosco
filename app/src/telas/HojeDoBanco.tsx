@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useState, type Ref } from 'react';
+import { useMergedRef } from '@mantine/hooks';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Ref } from 'react';
 
-import { Aviso } from '../componentes/Aviso';
 import { usarAtalhosDeHistorico } from '../atalhos';
+import { usarQuestoesDoHoje } from '../componentes/QuestoesDoBloco';
 import { Hoje } from './Hoje';
 import { fraseDoDia } from './frases';
 import { dadosDoDia, titulo, type usarHoje } from './hoje-do-banco';
@@ -10,6 +11,7 @@ import { DiaCompleto } from './modais/DiaCompleto';
 import { AdicionarAssuntos } from './modais/AdicionarAssuntos';
 import type { OpcaoMateria } from './modais/formulario';
 import type { ItemDoMenu } from './Casca';
+import { AvisoDaTela, PendenciasContexto } from './PendenciasContexto';
 
 type Props = {
   /** O que `usarHoje` devolve: o dia lido do banco e as ações sobre ele. */
@@ -23,14 +25,39 @@ type Props = {
 
 /** O Hoje de verdade: o dia do núcleo, marcar tarefa com aviso e Desfazer, atalhos e modais. */
 export function HojeDoBanco({ estado, aoNavegar, aoEscolherDia, refDoTitulo }: Props) {
-  const { hoje, dia, agora, erro, aviso, fecharAviso, arrasto, prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, alternarAtividade, desfazer, refazer, reler, perguntarDeNovo } = estado;
+  const { hoje, dia, agora, erro, fecharAviso, arrasto, prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, alternarAtividade, desfazer, refazer, reler, perguntarDeNovo } = estado;
   const [adicionando, setAdicionando] = useState<OpcaoMateria>();
   const desfazerSemEspera = useCallback(() => void desfazer(), [desfazer]);
   const refazerSemEspera = useCallback(() => void refazer(), [refazer]);
   usarAtalhosDeHistorico(desfazerSemEspera, refazerSemEspera);
-  // estável entre renders: um objeto novo reiniciaria o prazo do aviso
-  const dadosDoAviso = useMemo(() => aviso && { texto: aviso.texto, aoDesfazer: desfazerSemEspera }, [aviso, desfazerSemEspera]);
-  // o toast do arrasto espera a vez do aviso da marcação e a resposta do "Ficou de ontem"
+  const pendente = useContext(PendenciasContexto);
+  const tituloDaTela = useRef<HTMLHeadingElement>(null);
+  const refsDoTitulo = useMergedRef(tituloDaTela, refDoTitulo);
+  const questoes = usarQuestoesDoHoje(pendente, () => tituloDaTela.current?.focus());
+  const abrirLembrete = pendente?.abrirLembrete;
+  // a janela do marcador fechou: se o botão saiu dali (a tarefa mudou de bloco ou o dia virou), o foco não fica no vazio
+  const marcador = useRef<string>(undefined);
+  const janelaAberta = pendente?.janelaAberta;
+  useEffect(() => {
+    const assunto = marcador.current;
+    if (janelaAberta || assunto === undefined) return;
+    marcador.current = undefined;
+    // depois do `returnFocus` do Mantine (10 ms); a janela que ainda sai da tela pode ter o foco
+    const id = setTimeout(() => {
+      const f = document.activeElement;
+      if (f && f !== document.body && !f.closest('[aria-modal="true"]')) return;
+      const botao = document.querySelector<HTMLElement>(`[aria-label="${CSS.escape(`Anotar questão errada em ${assunto}`)}"]`);
+      (botao ?? tituloDaTela.current)?.focus();
+    }, 50);
+    return () => clearTimeout(id);
+  }, [janelaAberta]);
+  // a janela "Ficou de ontem" toma a vez do painel do sino, como no "?" da tela
+  const fecharPainel = pendente?.fechar;
+  useEffect(() => {
+    if (ficou) fecharPainel?.();
+  }, [ficou, fecharPainel]);
+  // o toast do arrasto espera a vez do aviso da marcação e a resposta do "Ficou de ontem";
+  // estável entre renders: um objeto novo reiniciaria o prazo dele
   const dadosDoArrasto = useMemo(() => arrasto && { texto: arrasto.texto, desfeito: arrasto.desfeito, aoDesfazer: () => void prender(arrasto) }, [arrasto, prender]);
   const dados = dadosDoDia(
     hoje,
@@ -39,13 +66,20 @@ export function HojeDoBanco({ estado, aoNavegar, aoEscolherDia, refDoTitulo }: P
       alternar: (t) => void alternarTarefa(t),
       alternarAtividade: (a) => void alternarAtividade(a),
       adicionar: setAdicionando,
+      anotar:
+        abrirLembrete &&
+        ((materia, assunto) => {
+          marcador.current = assunto;
+          abrirLembrete({ materia });
+        }),
     },
     agora,
+    questoes,
   );
   return (
     <>
-      <Hoje dados={dados} aoNavegar={aoNavegar} aoEscolherDia={aoEscolherDia} refDoTitulo={refDoTitulo} aoDesfazer={desfazerSemEspera} aoRefazer={refazerSemEspera} aviso={erro} comJanela={ficou !== undefined} />
-      <Aviso aviso={dadosDoAviso ?? (ficou ? undefined : dadosDoArrasto)} aoFechar={dadosDoAviso ? fecharAviso : fecharArrasto} />
+      <Hoje dados={dados} aoNavegar={aoNavegar} aoEscolherDia={aoEscolherDia} refDoTitulo={refsDoTitulo} aoDesfazer={desfazerSemEspera} aoRefazer={refazerSemEspera} aviso={erro} comJanela={ficou !== undefined} />
+      <AvisoDaTela aviso={ficou ? undefined : dadosDoArrasto} aoFechar={fecharArrasto} espera={ficou !== undefined} />
       <DiaCompleto nome={hoje.nome} aberto={completo !== undefined} frase={fraseDoDia(completo ?? dia)} dia={titulo(completo ?? dia)} aoFechar={fecharCompleto} />
       {ficou && (
         <FicouDeOntem
@@ -53,6 +87,7 @@ export function HojeDoBanco({ estado, aoNavegar, aoEscolherDia, refDoTitulo }: P
           dados={ficou}
           aoResolvido={() => {
             fecharFicou();
+            fecharAviso(); // outra gravação: o Desfazer dele já não seria da marcação
             void reler();
           }}
         />
@@ -65,7 +100,10 @@ export function HojeDoBanco({ estado, aoNavegar, aoEscolherDia, refDoTitulo }: P
           perguntarDeNovo();
           void reler();
         }}
-        aoGravado={async () => void (await reler())}
+        aoGravado={async () => {
+          fecharAviso(); // idem
+          await reler();
+        }}
       />
     </>
   );

@@ -41,6 +41,14 @@ describe('criarNavegacao', () => {
     expect(fecharAviso).toHaveBeenCalledTimes(1);
   });
 
+  it('o item Pendências abre a página, com o foco no título', () => {
+    const { nav, ordem, fecharAviso } = montar();
+    nav.navegar('Pendências');
+    expect(ordem).toEqual(['aberta Pendências', 'focarHoje']);
+    // o aviso segue: só se grava lembrete ali, e a gravação o troca
+    expect(fecharAviso).not.toHaveBeenCalled();
+  });
+
   it('as portas do Calendário: a Configuração abre com o que a pessoa pediu', () => {
     const { nav, abrirConfiguracao } = montar();
     nav.navegar('Configuração', { nova: 'atividade', dia: 2, bloco: 1 });
@@ -88,6 +96,14 @@ describe('criarNavegacao', () => {
     const { nav, ordem } = montar();
     await nav.reorganizada('Terça à tarde virou Física só nesta semana: Nenhuma matéria mudou de data.');
     expect(ordem).toEqual(['reorganizada Terça à tarde virou Física só nesta semana: Nenhuma matéria mudou de data.', 'perguntarDeNovo', 'reler']);
+  });
+
+  it('gravar ou desfazer na Semana fecha o aviso do lembrete: o Desfazer dele já não seria do lembrete', async () => {
+    const { nav, fecharAviso } = montar();
+    await nav.reorganizada('Sábado virou folga na semana 2: Nenhuma matéria mudou de data.');
+    expect(fecharAviso).toHaveBeenCalledTimes(1);
+    await nav.voltarNaSemana('desfazer');
+    expect(fecharAviso).toHaveBeenCalledTimes(2);
   });
 
   it('o texto do toast vai junto com o do cartão', async () => {

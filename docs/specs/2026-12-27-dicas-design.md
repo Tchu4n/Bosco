@@ -21,7 +21,7 @@ O Bosco tem ferramentas que ninguém descobre sozinho: arrastar um dia sobre out
   - funcionar com mouse, teclado e leitor de tela.
 - **Não-metas:**
   - tutorial guiado, vídeo, busca na ajuda ou a seção Ajuda da Configuração;
-  - telas que ainda não existem (Planejamento, Pendências, Simulados, Desempenho);
+  - telas que ainda não existem (Planejamento, Simulados, Desempenho);
   - explicar botão por botão.
 - **Anti-metas:**
   - esconder numa dica um número, um aviso ou um erro: isso continua escrito na tela;
@@ -39,6 +39,7 @@ Um botão redondo **?**, logo à direita do título da tela, no espaço que já 
 > - **Trocar a matéria de um bloco:** clique no bloco, escolha outra e diga até quando vale.
 > - **Marcar *folga* ou *simulado*:** clique no nome do dia.
 > - **Estudar num *dia livre*:** clique no nome dele e escolha "Estudar neste dia…".
+> - **Dia dourado, no Mês:** você concluiu tudo naquele dia.
 >
 > Errou? Desfazer fica embaixo, no menu.
 >
@@ -90,9 +91,17 @@ Condição do dono em 2026-12-27: didáticos e diretos ao ponto.
 - **Não deu tempo?** Quando o *bloco* acaba, a tarefa vai para o próximo bloco de hoje, mesmo que ele seja de outra matéria.
 - **O dia acabou?** Na próxima vez que você abrir, o Bosco pergunta para onde vai o que sobrou.
 - **Ver outra semana:** clique em Mês, no topo, e escolha um dia.
-- **Dia dourado, no Mês:** você concluiu tudo naquele dia.
+- **Errou uma questão?** Clique no marcador da tarefa. Ela volta na *Revisão* da semana seguinte.
 
 **Calendário:** o do exemplo acima.
+
+**Pendências** ([desenho](2026-12-27-pendencias-design.md))
+
+- **Errou uma questão?** Clique em + Lembrete e escolha Refazer questão. Ela volta na *Revisão*.
+- **Tem data para fazer?** Crie um lembrete. O sino avisa no dia.
+- **Repete toda semana?** Escolha em Repetir. Se você pular uma vez, ela não acumula.
+- **Terminou?** Clique no círculo. Errou a questão outra vez? Clique em Errei de novo.
+- **Passou da validade?** Fica em Encerrados, no fim da página.
 
 **Configuração > Perfil e Plano**
 
@@ -138,7 +147,7 @@ Condição do dono em 2026-12-27: didáticos e diretos ao ponto.
 - **São poucos?** Clique em Digitar e escreva um por um.
 - **Ainda não sabe?** Deixe em Depois e acrescente em Configuração > Cursos e filas.
 
-Na Configuração, o painel segue a seção aberta. Ficam sem "?" o passo 1 e o Resumo do assistente, o Hoje sem plano e o Calendário sem plano: já dizem o que fazer. As janelas (Aplicar a troca, Ficou de ontem…) também não têm "?", só palavras marcadas.
+Na Configuração, o painel segue a seção aberta. Ficam sem "?" o passo 1 e o Resumo do assistente, o Hoje sem plano, o Calendário sem plano e as Pendências sem plano: já dizem o que fazer. As janelas (Aplicar a troca, Ficou de ontem…) também não têm "?", só palavras marcadas.
 
 ### As palavras da primeira versão
 
@@ -162,6 +171,7 @@ Na Configuração, o painel segue a seção aberta. Ficam sem "?" o passo 1 e o 
 | Reta final | painel do "?" | As últimas semanas antes da **data limite**, só para simulados. Não entra **assunto** novo: tudo precisa terminar antes. Você escolhe se quer ter uma. |
 | Histórico | título do cartão | A lista de tudo o que mudou no plano. Desfazer numa linha cancela só aquela mudança. Botão apagado? Pare o mouse nele para ver o motivo. |
 | Ficou de ontem | título da janela | Tarefas que você não concluiu nos dias anteriores. Escolha para onde cada uma vai: um horário livre, um dia à sua escolha ou de volta para a **fila**. |
+| Revisão | painel do "?" | Um **bloco** da semana sem assunto novo, para refazer o que você errou. O Bosco mostra as questões que você anotou. |
 
 **Teste de clareza (27/12):** um leitor que nunca viu o Bosco, um modelo de IA, leu só os textos e disse o que entendeu. Acertou as 16 palavras e todos os itens; quatro textos em que ele hesitou foram reescritos. Não substitui uma pessoa.
 

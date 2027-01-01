@@ -44,7 +44,7 @@ const alvos = (no: ReactNode): string[] => {
 };
 const regiao = (arvore: ReactNode, nome: string) => achar(arvore, (e) => e.props['aria-label'] === nome && e.props.component === 'section')[0];
 
-const base = { naoLidas: 0, hoje: '2027-01-11', carregarMes: vi.fn(), aoIr: vi.fn(), aoEstaSemana: vi.fn(), aoMontarGrade: vi.fn(), aoNavegar: vi.fn(), aoEscolherDia: vi.fn() };
+const base = { hoje: '2027-01-11', carregarMes: vi.fn(), aoIr: vi.fn(), aoEstaSemana: vi.fn(), aoMontarGrade: vi.fn(), aoNavegar: vi.fn(), aoEscolherDia: vi.fn() };
 const tela = (semana: Semana_Serialize = semanaExemplo, extra: Partial<Parameters<typeof Semana>[0]> = {}) => Semana({ ...base, semPlano: false, semana, ...extra });
 
 describe('Semana: a barra', () => {

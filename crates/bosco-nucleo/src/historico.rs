@@ -11,8 +11,9 @@ use crate::datas;
 use crate::fila;
 use crate::horarios;
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, Conteudo, Fase, Feita, Linha, Materia, MateriaId,
-    MudancaNaGrade, Plano, Tarefa, TipoDia,
+    Agendada, Assunto, AssuntoId, Ate, AtividadeFeita, CategoriaId, Conteudo, Fase, Feita,
+    Lembrete, LembreteId, Linha, Materia, MateriaId, MudancaNaGrade, Plano, Tarefa, TipoDeLembrete,
+    TipoDia,
 };
 use crate::motor;
 use crate::ontem;
@@ -114,6 +115,31 @@ pub enum Acao {
     MudouDatas,
     /// Os blocos, os dias de estudo ou o tempo livre.
     MudouBlocos,
+    CriouLembrete {
+        texto: String,
+        questao: bool,
+    },
+    EditouLembrete {
+        texto: String,
+    },
+    ApagouLembrete {
+        texto: String,
+    },
+    /// Uma vez marcada; `errou` é o "Errei de novo" da questão.
+    ConcluiuLembrete {
+        texto: String,
+        questao: bool,
+        errou: bool,
+    },
+    DesmarcouLembrete {
+        texto: String,
+    },
+    CriouCategoria {
+        nome: String,
+    },
+    EditouCategoria {
+        nome: String,
+    },
     /// O Desfazer, pelo Histórico, de um lote que não era o último.
     Desfez(Box<Acao>),
     Outra,
@@ -140,7 +166,7 @@ pub enum Impedimento {
     JaDesfeita,
     CriouOPlano,
     MateriaMudou,
-    /// A matéria criada já tem assunto ou bloco, ou é a única que sobrou.
+    /// A matéria criada já tem assunto, bloco ou lembrete, ou é a única que sobrou.
     MateriaEmUso,
     /// A linha é de assunto ou tarefa de matéria apagada, ou poria a apagada de volta na grade.
     MateriaApagada,
@@ -153,6 +179,18 @@ pub enum Impedimento {
     BlocosMudaram,
     /// Os blocos que a linha gravou já estão valendo.
     JaValendo,
+    LembreteMudou,
+    /// A vez que a linha concluiu já não está marcada.
+    VezDesmarcada,
+    /// A matéria que o lembrete teria de volta não existe mais, e o número dela pode ser de outra.
+    MateriaSaiu,
+    /// Como `MateriaSaiu`, com a categoria.
+    CategoriaSaiu,
+    CategoriaMudou,
+    /// Um lembrete tem a categoria criada, mesmo apagado.
+    CategoriaEmUso,
+    /// O nome da categoria que voltaria já é de outra.
+    NomeDeCategoriaRepetido,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -218,6 +256,24 @@ impl Gravado {
                 Operacao::Agendar(_)
                     | Operacao::Desagendar(_)
                     | Operacao::DefinirDiaResolvido(_)
+                    | Operacao::DesfezLote(_)
+            )
+        })
+    }
+
+    /// Só mexe em lembretes e nas categorias deles.
+    fn so_lembretes(&self) -> bool {
+        self.ops().all(|op| {
+            matches!(
+                op,
+                Operacao::CriarCategoria(..)
+                    | Operacao::DefinirCategoria(..)
+                    | Operacao::RemoverCategoria(_)
+                    | Operacao::CriarLembrete(..)
+                    | Operacao::DefinirLembrete(..)
+                    | Operacao::RemoverLembrete(_)
+                    | Operacao::MarcarLembrete(_)
+                    | Operacao::DesmarcarLembrete(_)
                     | Operacao::DesfezLote(_)
             )
         })
@@ -350,7 +406,8 @@ fn inicio_na_mesma(celula: &MudancaNaGrade, outra: &MudancaNaGrade) -> Option<Da
     rotina::inicio_na_celula(outra, (desde.weekday(), *bloco))
 }
 
-/// A matéria tem assunto ou bloco, também o que outra mudança cobre, ou é a única do plano.
+/// A matéria tem assunto, lembrete (mesmo apagado) ou bloco, também o que outra mudança cobre, ou é a
+/// única do plano.
 fn em_uso(plano: &Plano, id: MateriaId) -> bool {
     let dela = Conteudo::Materia(id);
     let mut celulas = plano
@@ -364,7 +421,15 @@ fn em_uso(plano: &Plano, id: MateriaId) -> bool {
             .mudancas
             .iter()
             .any(|m| matches!(m, MudancaNaGrade::Celula { conteudo, .. } if *conteudo == dela))
+        || plano.lembretes.values().any(|l| l.materia == Some(id))
         || unica(plano, id)
+}
+
+fn categoria_do(l: &Lembrete) -> Option<CategoriaId> {
+    match l.tipo {
+        TipoDeLembrete::Questao => None,
+        TipoDeLembrete::Tarefa { categoria, .. } => Some(categoria),
+    }
 }
 
 fn unica(plano: &Plano, id: MateriaId) -> bool {
@@ -412,6 +477,16 @@ struct Volta {
 }
 
 impl Volta {
+    fn nova(lote: u64, plano: &Plano) -> Volta {
+        Volta {
+            ops: vec![Operacao::DesfezLote(lote)],
+            depois: plano.clone(),
+            numeros: BTreeMap::new(),
+            soltas: BTreeSet::new(),
+            dourado: None,
+        }
+    }
+
     /// Valida e aplica como a gravação faria. O que ela recusaria (também o dado antigo que as
     /// regras de hoje não aceitam) impede o desfazer inteiro.
     fn por(&mut self, op: Operacao) -> Result<(), Impedimento> {
@@ -422,6 +497,9 @@ impl Volta {
                     Impedimento::NomeDeMateriaRepetido
                 }
                 _ if matches!(e, Erro::BlocoInexistente(_)) => Impedimento::BlocosMudaram,
+                _ if matches!(e, Erro::NomeDeCategoriaRepetido) => {
+                    Impedimento::NomeDeCategoriaRepetido
+                }
                 Operacao::DefinirRotinas(_) => Impedimento::BlocosMudaram,
                 Operacao::DefinirDatas { .. } => Impedimento::PlanoMudou,
                 Operacao::CriarMateria(..)
@@ -436,6 +514,14 @@ impl Volta {
                 | Operacao::RemoverAssunto(_)
                 | Operacao::MoverAssunto { .. }
                 | Operacao::DefinirAssunto(_) => Impedimento::AssuntoMudou,
+                Operacao::CriarCategoria(..)
+                | Operacao::DefinirCategoria(..)
+                | Operacao::RemoverCategoria(_) => Impedimento::CategoriaMudou,
+                Operacao::DesmarcarLembrete(_) => Impedimento::VezDesmarcada,
+                Operacao::CriarLembrete(..)
+                | Operacao::DefinirLembrete(..)
+                | Operacao::RemoverLembrete(_)
+                | Operacao::MarcarLembrete(_) => Impedimento::LembreteMudou,
                 _ => Impedimento::TarefaMudou,
             })?;
         self.ops.push(op);
@@ -562,12 +648,16 @@ impl<'a> Registro<'a> {
     }
 
     /// As operações que desfazem só o lote `lote`, que não é o mais novo, já com as proteções
-    /// da fila.
+    /// da fila (menos o que é só de lembretes).
     pub fn desfazer(&self, lote: u64) -> Result<Vec<Operacao>, Erro> {
         let (i, l) = self
             .lote(lote)
             .ok_or(Erro::NaoDesfaz(Impedimento::JaDesfeita))?;
         let mut volta = self.montar(i, l).map_err(Erro::NaoDesfaz)?;
+        // o lembrete não mexe na fila: nada a proteger, nem dia a responder
+        if l.so_lembretes() {
+            return Ok(volta.ops);
+        }
         // antes da proteção: o dia que passou sem nada aberto não ganha tarefa a perguntar
         if let Some(op) = ontem::dias_sem_aberta(self.plano, self.agora) {
             op.aplicar(&mut volta.depois)?;
@@ -765,8 +855,12 @@ impl<'a> Registro<'a> {
 
     /// Depois do lote `i`, a matéria saiu do plano: a que voltou com o número dela pode ser outra.
     fn materia_saiu(&self, id: MateriaId, i: usize) -> bool {
-        self.ops_depois_de(i)
-            .any(|op| matches!(op, Operacao::RemoverMateria(m) if *m == id))
+        self.saiu(&Operacao::RemoverMateria(id), i)
+    }
+
+    /// Depois do lote `i`, `remover` tirou do plano uma matéria, uma categoria ou um lembrete.
+    fn saiu(&self, remover: &Operacao, i: usize) -> bool {
+        self.ops_depois_de(i).any(|op| op == remover)
     }
 
     /// As operações dos lotes depois do `i` que não foram desfeitos por outra linha.
@@ -786,13 +880,7 @@ impl<'a> Registro<'a> {
         if l.troca_o_plano() {
             return Err(Impedimento::CriouOPlano);
         }
-        let mut volta = Volta {
-            ops: vec![Operacao::DesfezLote(l.lote)],
-            depois: self.plano.clone(),
-            numeros: BTreeMap::new(),
-            soltas: BTreeSet::new(),
-            dourado: None,
-        };
+        let mut volta = Volta::nova(l.lote, self.plano);
         // antes de olhar as matérias: as feitas e as presas do lote só acompanham os blocos
         if let Some((op, inversa)) = l.no_plano() {
             self.voltar_plano(&mut volta, i, op, inversa)?;
@@ -846,18 +934,20 @@ impl<'a> Registro<'a> {
                 | Operacao::RemoverMateria(id) => {
                     self.voltar_materia(&mut volta, i, *id, op, inversa)?;
                 }
-                // recusada se não está como a linha a deixou; marcada, desmarcada e marcada de novo,
-                // a primeira linha vale, como na tarefa feita
                 Operacao::MarcarAtividade(a) | Operacao::DesmarcarAtividade(a) => {
-                    let mut a = a.clone();
-                    a.bloco = self.posicao(i + 1, self.plano, a.dia, a.bloco)?;
-                    volta.por(if matches!(inversa, Operacao::MarcarAtividade(_)) {
-                        Operacao::MarcarAtividade(a)
-                    } else {
-                        Operacao::DesmarcarAtividade(a)
-                    })?;
+                    self.voltar_atividade(&mut volta, i, a.clone(), inversa)?;
                 }
                 Operacao::DefinirPlano { .. } => return Err(Impedimento::CriouOPlano),
+                Operacao::CriarCategoria(..)
+                | Operacao::DefinirCategoria(..)
+                | Operacao::RemoverCategoria(_)
+                | Operacao::CriarLembrete(..)
+                | Operacao::DefinirLembrete(..)
+                | Operacao::RemoverLembrete(_)
+                | Operacao::MarcarLembrete(_)
+                | Operacao::DesmarcarLembrete(_) => {
+                    self.voltar_nos_lembretes(&mut volta, i, op, inversa)?;
+                }
                 // os blocos e as datas já voltaram (`voltar_plano`); a grade e as presas voltam no
                 // fim; o dia dourado, com a conclusão; o respondido, não
                 Operacao::DefinirRotinas(_)
@@ -880,11 +970,30 @@ impl<'a> Registro<'a> {
             // não sobrou o que voltar: era de um dia que passou, ou a fila já está assim
             return Err(if l.so_presas() {
                 Impedimento::JaPassou
+            } else if l.so_lembretes() {
+                Impedimento::LembreteMudou
             } else {
                 Impedimento::AssuntoMudou
             });
         }
         Ok(volta)
+    }
+
+    /// Recusada se não está como a linha a deixou; marcada, desmarcada e marcada de novo, a primeira
+    /// linha vale, como na tarefa feita.
+    fn voltar_atividade(
+        &self,
+        volta: &mut Volta,
+        i: usize,
+        mut a: AtividadeFeita,
+        inversa: &Operacao,
+    ) -> Result<(), Impedimento> {
+        a.bloco = self.posicao(i + 1, self.plano, a.dia, a.bloco)?;
+        volta.por(if matches!(inversa, Operacao::MarcarAtividade(_)) {
+            Operacao::MarcarAtividade(a)
+        } else {
+            Operacao::DesmarcarAtividade(a)
+        })
     }
 
     fn conferir_perfil(&self, i: usize, op: &Operacao) -> Result<(), Impedimento> {
@@ -1171,6 +1280,133 @@ impl<'a> Registro<'a> {
                 Ok(())
             }
         }
+    }
+
+    /// Desfaz uma operação de lembrete ou de categoria.
+    fn voltar_nos_lembretes(
+        &self,
+        volta: &mut Volta,
+        i: usize,
+        op: &Operacao,
+        inversa: &Operacao,
+    ) -> Result<(), Impedimento> {
+        match inversa {
+            Operacao::CriarCategoria(id, _)
+            | Operacao::DefinirCategoria(id, _)
+            | Operacao::RemoverCategoria(id) => self.voltar_categoria(volta, i, *id, op, inversa),
+            Operacao::CriarLembrete(id, _)
+            | Operacao::DefinirLembrete(id, _)
+            | Operacao::RemoverLembrete(id) => self.voltar_lembrete(volta, i, *id, op, inversa),
+            // só a vez conta: o lembrete pode ter sido editado ou apagado depois
+            Operacao::MarcarLembrete(f) | Operacao::DesmarcarLembrete(f)
+                if self.saiu(&Operacao::RemoverLembrete(f.lembrete), i) =>
+            {
+                Err(Impedimento::LembreteMudou)
+            }
+            // refeita, a questão some: não pode ter resposta depois, nem o erro voltar depois dela
+            Operacao::MarcarLembrete(f)
+                if (self.plano.lembretes.get(&f.lembrete))
+                    .is_some_and(|l| l.tipo == TipoDeLembrete::Questao)
+                    && (self.plano.lembretes_feitos.iter())
+                        .filter(|x| x.lembrete == f.lembrete)
+                        .any(|x| {
+                            if f.errou {
+                                !x.errou && x.vez < f.vez
+                            } else {
+                                x.vez > f.vez
+                            }
+                        }) =>
+            {
+                Err(Impedimento::LembreteMudou)
+            }
+            _ => volta.por(inversa.clone()),
+        }
+    }
+
+    /// Desfaz a criação ou a edição da categoria `id`, como `voltar_materia`.
+    fn voltar_categoria(
+        &self,
+        volta: &mut Volta,
+        i: usize,
+        id: CategoriaId,
+        op: &Operacao,
+        inversa: &Operacao,
+    ) -> Result<(), Impedimento> {
+        let deixou = match op {
+            Operacao::CriarCategoria(_, c) | Operacao::DefinirCategoria(_, c) => Some(c),
+            _ => None,
+        };
+        let mexe = |op: &Operacao| matches!(op, Operacao::CriarCategoria(x, _) | Operacao::DefinirCategoria(x, _) if *x == id);
+        if self.plano.categorias.get(&id) != deixou
+            || self.saiu(&Operacao::RemoverCategoria(id), i)
+            || self.feitas_depois(i).any(mexe)
+        {
+            return Err(Impedimento::CategoriaMudou);
+        }
+        let mut lembretes = volta.depois.lembretes.values();
+        if matches!(inversa, Operacao::RemoverCategoria(_))
+            && lembretes.any(|l| categoria_do(l) == Some(id))
+        {
+            return Err(Impedimento::CategoriaEmUso);
+        }
+        volta.por(inversa.clone())
+    }
+
+    /// Desfaz a criação, a edição ou a exclusão do lembrete `id`, se ele continua como `op` o deixou,
+    /// ninguém mexeu nele depois, e a matéria e a categoria que ele teria de volta ainda são as mesmas.
+    fn voltar_lembrete(
+        &self,
+        volta: &mut Volta,
+        i: usize,
+        id: LembreteId,
+        op: &Operacao,
+        inversa: &Operacao,
+    ) -> Result<(), Impedimento> {
+        let deixou = match op {
+            Operacao::CriarLembrete(_, l) | Operacao::DefinirLembrete(_, l) => Some(l),
+            _ => None,
+        };
+        // a data não conta, como em `voltar_materia`
+        let resumo = |l: &Lembrete| Lembrete {
+            apagado: l.apagado.map(|_| Date::MIN),
+            ..l.clone()
+        };
+        let atual = self.plano.lembretes.get(&id);
+        let mexe = |op: &Operacao| matches!(op, Operacao::CriarLembrete(x, _) | Operacao::DefinirLembrete(x, _) if *x == id);
+        if atual.map(resumo) != deixou.map(resumo)
+            || self.saiu(&Operacao::RemoverLembrete(id), i)
+            || self.feitas_depois(i).any(mexe)
+        {
+            return Err(Impedimento::LembreteMudou);
+        }
+        let hoje = Some(self.agora.date());
+        let mut novo = match (inversa, atual) {
+            (Operacao::CriarLembrete(_, l) | Operacao::DefinirLembrete(_, l), _) => l.clone(),
+            // a criação: fica apagado, porque com o número livre uma linha antiga alcançaria o
+            // lembrete que o usasse (D16 do plano 12)
+            (_, Some(l)) => Lembrete {
+                apagado: hoje,
+                ..l.clone()
+            },
+            (_, None) => return Err(Impedimento::LembreteMudou),
+        };
+        if novo.apagado.is_some() {
+            novo.apagado = hoje;
+            // também a criação que voltou por outra linha e é desfeita de novo
+            let cria = |op: &Operacao| matches!(op, Operacao::CriarLembrete(x, _) if *x == id);
+            let criacao = self.lotes.get(self.raiz(i));
+            let mut feitos = self.plano.lembretes_feitos.iter();
+            if criacao.is_some_and(|l| l.ops().any(cria)) && feitos.any(|f| f.lembrete == id) {
+                return Err(Impedimento::LembreteMudou);
+            }
+        }
+        if novo.materia.is_some_and(|m| self.materia_saiu(m, i)) {
+            return Err(Impedimento::MateriaSaiu);
+        }
+        if categoria_do(&novo).is_some_and(|c| self.saiu(&Operacao::RemoverCategoria(c), i)) {
+            return Err(Impedimento::CategoriaSaiu);
+        }
+        volta.por(Operacao::DefinirLembrete(id, novo))
     }
 
     /// Os assuntos que o lote pôs, moveu ou editou continuam como ele os deixou, e voltar atrás
@@ -1889,6 +2125,7 @@ impl<'a> Registro<'a> {
         self.acao_na_fila(i, l)
             .or_else(|| self.acao_na_rotina(i, l))
             .or_else(|| self.acao_no_dia(i, l))
+            .or_else(|| self.acao_no_lembrete(i, l))
             .unwrap_or(Acao::Outra)
     }
 
@@ -2078,6 +2315,56 @@ impl<'a> Registro<'a> {
                 dia: a.dia,
             })
         })
+    }
+
+    /// Os textos são os da época: os da própria operação ou, na vez marcada, os gravados até ali.
+    fn acao_no_lembrete(&self, i: usize, l: &Gravado) -> Option<Acao> {
+        l.ops().find_map(|op| match op {
+            Operacao::CriarLembrete(_, l) => Some(Acao::CriouLembrete {
+                texto: l.texto.clone(),
+                questao: l.tipo == TipoDeLembrete::Questao,
+            }),
+            Operacao::DefinirLembrete(_, l) => {
+                let texto = l.texto.clone();
+                Some(if l.apagado.is_some() {
+                    Acao::ApagouLembrete { texto }
+                } else {
+                    Acao::EditouLembrete { texto }
+                })
+            }
+            Operacao::MarcarLembrete(f) => {
+                let l = self.lembrete_gravado(f.lembrete, i)?;
+                Some(Acao::ConcluiuLembrete {
+                    texto: l.texto.clone(),
+                    questao: l.tipo == TipoDeLembrete::Questao,
+                    errou: f.errou,
+                })
+            }
+            Operacao::DesmarcarLembrete(f) => {
+                let texto = self.lembrete_gravado(f.lembrete, i)?.texto.clone();
+                Some(Acao::DesmarcouLembrete { texto })
+            }
+            Operacao::CriarCategoria(_, c) => Some(Acao::CriouCategoria {
+                nome: c.nome.clone(),
+            }),
+            Operacao::DefinirCategoria(_, c) => Some(Acao::EditouCategoria {
+                nome: c.nome.clone(),
+            }),
+            _ => None,
+        })
+    }
+
+    /// O lembrete como as operações até o lote `i` o deixaram.
+    fn lembrete_gravado(&self, id: LembreteId, i: usize) -> Option<&'a Lembrete> {
+        let passos = self.lotes.iter().take(i + 1).rev();
+        passos
+            .flat_map(|l| l.passos.iter().rev())
+            .find_map(|(op, _)| match op {
+                Operacao::CriarLembrete(x, l) | Operacao::DefinirLembrete(x, l) if *x == id => {
+                    Some(l)
+                }
+                _ => None,
+            })
     }
 
     fn mudou_grade(&self, m: &MudancaNaGrade, i: usize) -> Acao {

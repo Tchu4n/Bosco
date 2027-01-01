@@ -52,7 +52,7 @@ Cada dia usa a última **rotina** que já valia nele: os blocos, os dias de estu
 |---|---|
 | Matéria | sim, o próximo assunto daquela matéria |
 | Atividade fixa (ex.: Treino) | não; volta toda semana no mesmo bloco |
-| Revisão | não; mostra sugestões (ver [Revisão](revisao.md)) |
+| Revisão | não; mostra as questões erradas e, depois, sugestões (ver [Revisão](revisao.md)) |
 | Simulado | não |
 | Livre | não |
 
@@ -95,7 +95,7 @@ flowchart TD
     A7 --> R
     R[Reencaixa só as filas<br/>das matérias afetadas,<br/>de hoje em diante] --> P[Atualiza previsões,<br/>metas e eventos]
     P --> N{Alguma matéria<br/>mudou?}
-    N -->|sim| NT[Cartão 'Semana reorganizada';<br/>toast com Desfazer na troca de dias,<br/>no tipo do dia e no dia livre. Notificação:<br/>com os lembretes]
+    N -->|sim| NT[Cartão 'Semana reorganizada';<br/>toast com Desfazer na troca de dias,<br/>no tipo do dia e no dia livre. Notificação<br/>no sino: planejada]
 ```
 
 ## Regras

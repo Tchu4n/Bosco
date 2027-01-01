@@ -1,11 +1,16 @@
 //! Importar um plano inteiro (o ENEM Medicina da fixture) como um lote que dá para desfazer.
 
+#[path = "comum/aula.rs"]
+mod aula;
+
 use std::error::Error;
 
+use aula::com_aula;
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::modelo::{
-    Aniversario, AssuntoId, Ate, BlocoDaRotina, Conteudo, Linha, MateriaId, MudancaNaGrade, Perfil,
-    Plano, RotinaDoPlano, Tarefa, TipoDia,
+    Aniversario, AssuntoId, Ate, BlocoDaRotina, Categoria, CategoriaId, Conteudo, Lembrete,
+    LembreteFeito, LembreteId, Linha, MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao,
+    RotinaDoPlano, Tarefa, TipoDeLembrete, TipoDia,
 };
 use bosco_nucleo::modelos;
 use bosco_nucleo::motor::encaixar;
@@ -38,7 +43,7 @@ fn importar_enem_por_cima_do_exemplo_e_desfazer() -> Result<(), Box<dyn Error>> 
     let plano: Plano = include_str!("fixtures/enem_medicina.json").parse()?;
     assert_eq!(banco.importar(Autor::Pessoa, plano.clone())?, 3);
     let depois = banco.recarregar()?.clone();
-    assert_eq!(depois, plano);
+    assert_eq!(depois, com_aula(plano));
     let nomes: Vec<_> = depois.materias.values().map(|m| m.nome.as_str()).collect();
     assert_eq!(
         nomes,
@@ -157,7 +162,7 @@ fn importar_troca_tudo() -> Result<(), Box<dyn Error>> {
     let depois = banco.recarregar()?.clone();
     assert_eq!(depois.mudancas, plano.mudancas);
     assert_eq!(depois.dias_especiais, plano.dias_especiais);
-    assert_eq!(depois, plano);
+    assert_eq!(depois, com_aula(plano));
 
     banco.desfazer()?;
     assert_eq!(banco.estado(), &antes);
@@ -197,6 +202,7 @@ fn importar_mantem_a_ordem() -> Result<(), Box<dyn Error>> {
         a.id = AssuntoId(id);
     }
     banco.importar(Autor::Pessoa, plano.clone())?;
+    let plano = com_aula(plano);
     assert_eq!(fila(banco.estado()), [3, 1, 2]);
     assert_eq!(banco.estado(), &plano);
     assert_eq!(Banco::abrir(&pasta.join("bosco.db"))?.estado(), &plano);
@@ -246,6 +252,7 @@ fn importar_com_rotinas() -> Result<(), Box<dyn Error>> {
 
     let plano: Plano = include_str!("fixtures/enem_medicina.json").parse()?;
     let lote = banco.importar(Autor::Pessoa, plano.clone())?;
+    let plano = com_aula(plano);
     assert_eq!(banco.recarregar()?, &plano);
     assert_eq!(plano.rotinas, []);
 
@@ -259,6 +266,88 @@ fn importar_com_rotinas() -> Result<(), Box<dyn Error>> {
     com.rotinas = vec![rotina];
     banco.importar(Autor::Pessoa, com.clone())?;
     assert_eq!(banco.recarregar()?, &com);
+    drop(banco);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+/// Importar tira os lembretes, as vezes feitas e as categorias e põe os do plano novo, num lote só: o
+/// número de uma matéria pode ser de outra no plano novo.
+#[test]
+fn importar_troca_os_lembretes() -> Result<(), Box<dyn Error>> {
+    let pasta =
+        std::env::temp_dir().join(format!("bosco-importar-lembretes-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    std::fs::create_dir_all(&pasta)?;
+    let mut banco = Banco::abrir(&pasta.join("bosco.db"))?;
+    banco.semear_exemplo()?;
+    let categoria = |nome: &str| Categoria {
+        nome: nome.into(),
+        icone: "flag".into(),
+    };
+    let lembrete = |texto: &str, materia: u32, categoria: Option<u32>| Lembrete {
+        texto: texto.into(),
+        referencia: String::new(),
+        materia: Some(MateriaId(materia)),
+        criado: date(2027, 1, 6),
+        tipo: categoria.map_or(TipoDeLembrete::Questao, |c| TipoDeLembrete::Tarefa {
+            categoria: CategoriaId(c),
+            desde: date(2027, 1, 8),
+            repete: Repeticao::TodaSemana,
+            ate: None,
+        }),
+        apagado: None,
+    };
+    let feito = |id, vez, errou| LembreteFeito {
+        lembrete: LembreteId(id),
+        vez: date(2027, 1, vez),
+        dia: date(2027, 1, 16),
+        errou,
+    };
+    banco.aplicar(Lote {
+        id: 0,
+        autor: Autor::Pessoa,
+        operacoes: vec![
+            Operacao::CriarCategoria(CategoriaId(1), categoria("Aula")),
+            Operacao::CriarCategoria(CategoriaId(2), categoria("Lista")),
+            Operacao::CriarLembrete(LembreteId(1), lembrete("Questão 12", 3, None)),
+            Operacao::CriarLembrete(LembreteId(2), lembrete("Lista 3", 1, Some(2))),
+            Operacao::MarcarLembrete(feito(1, 15, true)),
+            Operacao::MarcarLembrete(feito(2, 8, false)),
+        ],
+    })?;
+    let antes = banco.estado().clone();
+
+    // os mesmos números, de outras coisas; a matéria 8 só existe no plano novo, e um está apagado
+    let mut plano: Plano = include_str!("fixtures/enem_medicina.json").parse()?;
+    plano.categorias = [(CategoriaId(2), categoria("Aula"))].into();
+    let mut apagado = lembrete("Redação", 8, Some(2));
+    apagado.apagado = Some(date(2027, 1, 16));
+    plano.lembretes = [
+        (LembreteId(1), apagado),
+        (LembreteId(5), lembrete("Questão 7", 8, None)),
+    ]
+    .into();
+    plano.lembretes_feitos = [feito(1, 15, false), feito(5, 15, true)].into();
+    let lote = banco.importar(Autor::Pessoa, plano.clone())?;
+    assert_eq!(banco.recarregar()?, &plano);
+
+    // um desfazer devolve tudo, e o refazer, o importado
+    assert_eq!(banco.desfazer()?, Some(lote));
+    assert_eq!(banco.recarregar()?, &antes);
+    assert_eq!(banco.refazer()?, Some(lote));
+    assert_eq!(banco.recarregar()?, &plano);
+    banco.desfazer()?;
+
+    // o JSON antigo não os tem: saem os de agora, e fica só a "Aula"
+    let antigo: Plano = include_str!("fixtures/enem_medicina_plano1.json").parse()?;
+    assert!(antigo.categorias.is_empty());
+    banco.importar(Autor::Pessoa, antigo)?;
+    let depois = banco.recarregar()?.clone();
+    assert_eq!(depois, com_aula(depois.clone()));
+    assert!(depois.lembretes.is_empty() && depois.lembretes_feitos.is_empty());
+    banco.desfazer()?;
+    assert_eq!(banco.recarregar()?, &antes);
     drop(banco);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())

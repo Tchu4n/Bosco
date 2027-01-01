@@ -37,7 +37,7 @@ export function Hoje({ dados, aoDesfazer, aoRefazer, aviso, aoNavegar, aoEscolhe
       ]
     : [];
   return (
-    <Casca pilulas={pilulas} naoLidas={dados.naoLidas} aoNavegar={aoNavegar} aoEscolherDia={aoEscolherDia} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
+    <Casca pilulas={pilulas} aoNavegar={aoNavegar} aoEscolherDia={aoEscolherDia} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
       <div className={c.cabecalho}>
         <div>
           <div className={d.comTitulo}>

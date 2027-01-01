@@ -7,7 +7,7 @@ tags: [sistema, dados]
 # Modelo de dados
 
 > [!NOTE]
-> **Situação em 2026-12-26:** **pronto**, com o banco na versão 8. O que está em "Planejado" ainda não existe.
+> **Situação em 2026-12-28:** **pronto**, com o banco na versão 9. O que está em "Planejado" ainda não existe.
 
 ## O que existe hoje
 
@@ -37,6 +37,27 @@ erDiagram
 
 A **tarefa** do dia não está no diagrama porque não é guardada: o [motor](motor.md) a calcula a cada leitura. A **data limite** é um campo do plano.
 
+## Lembretes
+
+Desde a versão 9 do banco ([Pendências e notificações](pendencias-notificacoes.md)).
+
+```mermaid
+erDiagram
+    PLANO ||--o{ CATEGORIA_DE_LEMBRETE : tem
+    PLANO ||--o{ LEMBRETE : tem
+    LEMBRETE }o--o| CATEGORIA_DE_LEMBRETE : "agrupado em"
+    LEMBRETE }o--o| MATERIA : "pode ligar"
+    LEMBRETE ||--o{ LEMBRETE_FEITO : "vezes feitas"
+```
+
+| Tabela | O que guarda |
+|---|---|
+| `categoria_de_lembrete` | nome e ícone |
+| `lembrete` | tipo (questão ou tarefa), texto, link ou referência, matéria (obrigatória na questão), dia em que foi criado e dia em que foi apagado. Só a tarefa tem categoria, prazo de começo da série, repetição e até quando vale |
+| `lembrete_feito` | o lembrete, a vez, o dia em que foi marcado e o resultado (feito ou errou de novo). Uma linha por lembrete e vez |
+
+A **vez de agora** e os cartões não são guardados: o núcleo calcula a cada leitura.
+
 ## Planejado
 
 Ainda não existe no código nem no banco.
@@ -48,9 +69,6 @@ erDiagram
     PLANO ||--o{ META : tem
     META }o--o| MATERIA : "pode apontar"
     META }o--o| EVENTO : "prazo pode ser"
-    PLANO ||--o{ PENDENCIA : tem
-    PENDENCIA }o--|| CATEGORIA_PENDENCIA : "agrupada em"
-    PENDENCIA }o--o| MATERIA : "pode ligar"
     CATEGORIA_SIMULADO ||--o{ PARTE : "a prova tem"
     CATEGORIA_SIMULADO ||--o{ SIMULADO : registra
     SIMULADO ||--o{ RESULTADO_PARTE : "por parte"
@@ -86,18 +104,19 @@ Planejadas:
 |---|---|
 | **Evento** | nome, data, ícone, escopo (plano todo ou uma matéria). A **data limite** é o evento obrigatório que fecha o plano |
 | **Meta** | tipo, nome (até 40 caracteres), alvo, período, matéria ou evento |
-| **Pendência** | lembrete com categoria, data limite, recorrência, link ou anexo, matéria opcional |
 | **Categoria de simulado** | nome, nível, partes da prova, forma de nota, dias de prova, meta de tempo |
 
 ## No banco
 
-A linha do bloco na grade nunca muda; a posição é traduzida dia a dia ([Motor](motor.md#rotina-blocos-dias-e-tempo-livre)). Um banco de versão anterior abre e migra sem perder nada. O código de hoje está na **versão 8**.
+A linha do bloco na grade nunca muda; a posição é traduzida dia a dia ([Motor](motor.md#rotina-blocos-dias-e-tempo-livre)). Um banco de versão anterior abre e migra sem perder nada. O código de hoje está na **versão 9**.
 
-- **Tabelas do plano:** `plano`, `perfil`, `bloco_inicial`, `dia_ativo`, `rotina`, `bloco_da_rotina`, `dia_da_rotina`, `fase`, `celula`, `materia`, `fila`, `assunto`, `feita`, `agendada` (a tarefa presa), `dia_completo`, `atividade_feita`, `mudanca_na_grade` e `dia_especial`. São regravadas por inteiro na transação de cada lote.
+- **Tabelas do plano:** `plano`, `perfil`, `bloco_inicial`, `dia_ativo`, `rotina`, `bloco_da_rotina`, `dia_da_rotina`, `fase`, `celula`, `materia`, `fila`, `assunto`, `feita`, `agendada` (a tarefa presa), `dia_completo`, `atividade_feita`, `mudanca_na_grade`, `dia_especial`, `categoria_de_lembrete`, `lembrete` e `lembrete_feito`. São regravadas por inteiro na transação de cada lote.
 - **Histórico:** `operacao`, com a operação e a inversa de cada uma.
 - **Por que a versão 6** (2026-12-24), se ela não cria tabela nem coluna: para um `bosco-mcp` antigo recusar o banco em vez de desfazer errado as operações com posição. Por isso o app e o conector são trocados juntos. O histórico gravado antes continua sendo lido, desfeito e refeito igual.
 - **Versão 7** (2026-12-24): a coluna `materia.apagada` e a tabela `atividade_feita` (chave: dia e bloco). O `bosco-mcp` antigo recusa o banco; o app e o conector são trocados juntos.
 - **Versão 8** (2026-12-26): as tabelas `rotina`, `bloco_da_rotina` e `dia_da_rotina`, a coluna `feita.minutos`, e `bloco` passou a se chamar `bloco_inicial`. A troca de nome é de propósito: um `bosco-mcp` da versão 7 ainda aberto falha antes de gravar, em vez de regravar o plano sem os minutos. A versão do banco é conferida dentro de cada gravação. Um banco sem dias de estudo gravados continua sem: vazio quer dizer todos os dias. O arquivo de `bosco-mcp --importar` não muda de formato, e importar um plano põe as rotinas do arquivo no lugar das que havia, no mesmo lote, para o Desfazer devolver as duas coisas.
+
+- **Versão 9** (2026-12-28): as três tabelas de [lembretes](#lembretes). Nenhuma tabela existente muda. Um banco anterior migra sem perder nada. O de qualquer versão com plano, mesmo desfeito, ganha a categoria "Aula" (nos das versões 1 e 2, depois de o estado antigo ir para as tabelas); por isso o Começar só cria as categorias cujo nome ainda não existe. O `bosco-mcp` antigo recusa o banco; o app e o conector são trocados juntos. Importar um plano troca os lembretes, as vezes feitas e as categorias no mesmo lote; o arquivo sem categorias ganha "Aula".
 
 O rascunho do assistente não entra no banco: fica em `rascunho.json`, ao lado dele, e some no Começar (D4, 2026-12-18).
 

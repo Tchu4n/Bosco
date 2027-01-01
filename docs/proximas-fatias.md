@@ -1,6 +1,6 @@
 ---
 title: Próximas fatias
-date: 2026-12-27
+date: 2027-01-01
 tags: [planos, caminho]
 ---
 
@@ -11,18 +11,16 @@ O que já foi entregue, o que falta e em que ordem. Cada fatia vai de ponta a po
 ```mermaid
 flowchart LR
     subgraph PRONTO[Pronto]
-        F1[Assistente inicial<br/>e o Hoje] --> F2[O dia se<br/>reorganiza] --> F3[Semana] --> F4A[Configuração A<br/>filas e Histórico] --> F4B1[Configuração B1<br/>perfil, matérias e grade] --> F4B2[Configuração B2<br/>datas, blocos e dias]
+        F1[Assistente inicial<br/>e o Hoje] --> F2[O dia se<br/>reorganiza] --> F3[Semana] --> F4A[Configuração A<br/>filas e Histórico] --> F4B1[Configuração B1<br/>perfil, matérias e grade] --> F4B2[Configuração B2<br/>datas, blocos e dias] --> F5[Pendências, sino e<br/>questão errada]
     end
-    F4B2 --> W{{Teste no Windows<br/>feito em 27/12}}
-    W --> F4C[Configuração C<br/>extras]
-    F4C --> F5[Pendências<br/>e sino] --> F6[Revisão e<br/>assunto adiado] --> F7[Metas<br/>e fases]
+    F5 --> F4C[Configuração C<br/>extras]
+    F4C --> F6[Revisão e<br/>assunto adiado] --> F7[Metas<br/>e fases]
     F7 --> F8[Simulados e<br/>cronômetro] --> F9[Desempenho] --> F10[IA completa]
 ```
 
 | Fatia | O que a pessoa passa a fazer | Regras |
 |---|---|---|
 | **Configuração C: extras** | criar eventos, importar planilha e PDF, duplicar e arquivar planos, ajuda; material, link, anexo e prazo do assunto | [Plano e eventos](sistema/plano-fases-eventos.md), [Diagnóstico](sistema/diagnostico.md) |
-| **Pendências e sino** | criar lembretes que insistem até serem feitos; a mensagem de aniversário | [Pendências](sistema/pendencias-notificacoes.md) |
 | **Revisão** | receber sugestões do que revisar; tratar o assunto adiado 3 vezes | [Revisão](sistema/revisao.md) |
 | **Metas e fases** (tela Planejamento) | ver se o que quer cabe no plano; dividir e mudar as fases. Hoje só a primeira fase pode ter grade própria; quando outra puder, conferir o trecho de Conteúdo que nasce depois de uma Folga: ele herda a grade da fase anterior | [Metas](sistema/metas.md), [Plano e fases](sistema/plano-fases-eventos.md) |
 | **Simulados** | registrar provas e listas, com cronômetro | [Simulados](sistema/simulados-e-provas.md) |
@@ -36,6 +34,7 @@ Feito em 2026-12-27, por cima da versão anterior: [o que passou e o que não](a
 - [ ] O aviso "Mudanças não salvas" em Configuração > Blocos e dias, agora em amarelo: a pessoa vê?
 - [ ] O assistente inicial, do começo ao fim.
 - [ ] Um assunto criado pela IA aparece com o app aberto, sem fechar.
+- [ ] Pendências, o sino e a questão errada ([Plano 12](planos/2026-12-27-pendencias.md)), ainda sem teste no Windows. O banco passa à versão 9.
 
 Em toda entrega, trocar o app e o `bosco-mcp.exe` juntos: os dois precisam conhecer a mesma versão do banco.
 
@@ -51,6 +50,7 @@ Em toda entrega, trocar o app e o `bosco-mcp.exe` juntos: os dois precisam conhe
 - A seção Temas da Configuração ([decisão](decisoes/2026-12-08-temas-futuros.md)).
 - Na prévia do assistente inicial, os meses "Dez" e "Jan" se sobrepõem quando o plano começa nos últimos dias do mês (visto em 2026-12-27, início em 28/12; `Previa.tsx`).
 - O "Mais detalhes" do assistente inicial.
+- A mensagem de aniversário no Hoje.
 - O "Não perguntar de novo" da janela "Ficou de ontem".
 - As pílulas do topo e o relógio grande do Hoje.
 - Medir o encaixe no CI (meta de 50 ms) e o teste de mutação (`cargo mutants`), previstos na auditoria de 2026-12-14 e nunca ligados.

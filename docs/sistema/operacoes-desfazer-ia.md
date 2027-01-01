@@ -7,7 +7,7 @@ tags: [sistema, desfazer, ia, mcp]
 # Operações, desfazer e IA
 
 > [!NOTE]
-> **Situação em 2026-12-26:** **em parte.** Operações, Desfazer e Histórico estão prontos. A IA já lista matérias e assuntos, cria assuntos e desfaz o último passo. Ainda não existem as outras ferramentas dela, o assistente que a liga, a seção IA da Configuração e o relatório.
+> **Situação em 2026-12-28:** **em parte.** Operações, Desfazer e Histórico estão prontos, também para [lembretes](#lembretes-e-categorias). A IA já lista matérias e assuntos, cria assuntos e desfaz o último passo. Ainda não existem as outras ferramentas dela, o assistente que a liga, a seção IA da Configuração e o relatório.
 
 Toda mudança no plano, venha da tela ou da IA, passa por uma **camada única de operações**. Cada operação vai para o **Histórico** e pode ser desfeita.
 
@@ -37,6 +37,7 @@ sequenceDiagram
 - O recálculo do motor não é passo próprio: desfazer a causa desfaz o recálculo.
 - Desfazer e refazer ficam no rodapé do menu lateral; o Histórico (Configuração) lista cada mudança com Desfazer na linha e quem fez (você ou a IA via MCP).
 - Os toasts que confirmam uma mudança trazem **Desfazer** na hora.
+- **O Desfazer de um aviso é sempre o da última gravação**: quem grava fecha os avisos das outras partes. Marcar um lembrete pelo sino fecha o aviso da troca de dias, e trocar dias fecha o do lembrete. No painel do sino não há aviso: o próprio círculo desmarca.
 - A **IA via MCP** é a IA da própria pessoa (Claude, Gemini): manipula os dados do app, nunca o código. Chat dentro do app fica para o futuro.
 - Gerar relatório (Desempenho) produz um texto para levar a uma IA.
 - **Ligar a IA:** a IA roda no computador da pessoa (Gemini pelo Antigravity, grátis, ou Claude a partir do Pro, em app ou terminal) e se liga ao Bosco por um conector local, sem conta nem servidor. O assistente que ensina a instalar e ligar está na [spec](../specs/2026-12-14-assistente-ia-design.md); depois, a ligação fica em Configuração → IA. Uma IA ligada por vez.
@@ -84,7 +85,7 @@ A mudança de grade feita na Configuração aparece no Histórico separada da fe
 | Caso | Frase |
 |---|---|
 | a matéria foi editada ou apagada depois | "Esta matéria mudou depois" |
-| criou uma matéria que já tem assunto ou bloco | "Esta matéria já está em uso" |
+| criou uma matéria que já tem assunto, bloco ou lembrete (mesmo apagado) | "Esta matéria já está em uso" |
 | a linha é de assunto ou tarefa de matéria apagada, ou poria a matéria apagada de volta na grade | "A matéria foi apagada" |
 | trazer de volta uma matéria cujo nome já é de outra | "Já existe outra matéria com este nome" |
 | o perfil mudou depois | "O perfil mudou depois" |
@@ -107,6 +108,38 @@ A mudança de grade feita na Configuração aparece no Histórico separada da fe
 - A mudança só de nomes de blocos se desfaz sempre que ninguém mudou os blocos depois.
 - A mudança de blocos com "Hoje" só se desfaz enquanto é a última: depois de outra mudança, o Histórico diz "Já começou a valer" ou, se a outra também foi de blocos, "Os blocos mudaram depois". A mudança só do tempo livre se desfaz até a véspera da segunda em que ele passa a valer.
 - Desfazer as datas recusa com "A grade mudou depois" quando uma troca feita depois, "Até o fim da fase", segue uma fase que não existia antes delas.
+
+### Lembretes e categorias
+
+| Mudança | Linha no Histórico |
+|---|---|
+| criar | "Criou o lembrete Lista", "Anotou a questão Questão 12" |
+| editar, apagar | "Editou Lista", "Apagou Lista" |
+| concluir | "Concluiu Lista", "Refez Questão 12", "Errou de novo Questão 12" |
+| desmarcar | "Desmarcou Lista" |
+| desfazer ou refazer a linha da questão refeita | "Desfez: Concluiu Questão 12", "Refez: Concluiu Questão 12" |
+| categoria | "Criou a categoria Anki", "Editou a categoria Anki" |
+
+A linha usa o nome da época.
+
+- A linha de **concluir** se desfaz sozinha, olhando só a vez dela, mesmo com o lembrete editado ou apagado depois. Não se desfaz se a vez já foi desmarcada.
+- A de **criar, editar ou apagar** só se desfaz se o lembrete continua como ela o deixou. A de criar também é recusada se já há vez feita.
+- Desfazer pelo Histórico a criação que já não é a linha mais nova deixa o lembrete **apagado**, sem liberar o número: senão uma linha antiga mexeria em outro lembrete. O Desfazer comum, também o da linha mais nova, tira de vez.
+- A edição não se desfaz se a matéria, ou a categoria, que o lembrete teria de volta já saiu do plano, mesmo que outra tenha hoje o número dela.
+- Se a edição desfeita volta a "Não repete" numa data já feita, o lembrete sai dos cartões, como todo lembrete de uma vez só já feito.
+- A linha antiga não alcança o lembrete de outro plano importado, mesmo com o mesmo número.
+- Desfazer uma linha que só mexe em lembrete ou categoria não passa pelas proteções da fila nem espera o "Ficou de ontem".
+
+| Caso | Frase |
+|---|---|
+| o lembrete mudou depois, ou a questão ficaria refeita com outra resposta depois | "Este lembrete mudou depois" |
+| a vez concluída já foi desmarcada | "Esta marcação já foi desfeita" |
+| a matéria, ou a categoria, que o lembrete teria de volta saiu do plano | "A matéria de antes saiu do plano", "A categoria de antes saiu do plano" |
+| criou uma categoria que um lembrete usa, mesmo apagado | "Esta categoria está em uso" |
+| a categoria mudou depois | "Esta categoria mudou depois" |
+| o nome que a categoria teria de volta já é de outra | "Já existe outra categoria com este nome" |
+
+Aqui, "mudou depois" vale também para o lembrete, ou a categoria, que mudou e voltou a ficar igual: a escolha que vale é a de depois, como na matéria. A exceção é quando voltou por um Desfazer: aí a linha antiga se desfaz.
 
 ## Estudar num dia livre
 

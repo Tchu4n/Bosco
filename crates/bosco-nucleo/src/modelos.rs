@@ -9,7 +9,7 @@ use jiff::civil::{Date, Weekday, time};
 use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
-use crate::modelo::{Bloco, Celula, Conteudo, Fase, Materia, MateriaId, TipoFase};
+use crate::modelo::{Bloco, Categoria, Celula, Conteudo, Fase, Materia, MateriaId, TipoFase};
 
 /// Os blocos padrão: Manhã 06:00–10:50, Tarde 14:00–18:00, Noite 19:00–21:00.
 #[must_use]
@@ -254,6 +254,39 @@ pub fn materias_enem() -> Vec<Materia> {
         apagada: None,
     })
     .collect()
+}
+
+/// Os ícones de uma categoria de lembrete, na ordem da janela "Nova categoria" (nomes do Phosphor).
+pub const ICONES_DE_CATEGORIA: [&str; 8] = [
+    "pencil-simple",
+    "book-open",
+    "arrows-clockwise",
+    "pen-nib",
+    "file-text",
+    "star",
+    "bell",
+    "flag",
+];
+
+/// As categorias de lembrete com que o plano começa: "Aula" e, no ENEM, também "Anki" e "Isolada".
+#[must_use]
+pub fn categorias(modelo: Modelo) -> Vec<Categoria> {
+    let todas = [
+        ("Aula", "book-open"),
+        ("Anki", "star"),
+        ("Isolada", "pen-nib"),
+    ];
+    let quantas = match modelo {
+        Modelo::Enem => todas.len(),
+        Modelo::DoZero => 1,
+    };
+    todas[..quantas]
+        .iter()
+        .map(|(nome, icone)| Categoria {
+            nome: (*nome).into(),
+            icone: (*icone).into(),
+        })
+        .collect()
 }
 
 /// O período em que um bloco começa: Manhã antes das 12:00, Tarde antes das 18:00, Noite depois.

@@ -1,9 +1,10 @@
 import { Badge, Checkbox } from '@mantine/core';
 import { PersonSimpleRunIcon, TimerIcon } from '@phosphor-icons/react';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { DadosTarefa } from '../telas/tipos';
+import { BotaoRedondo } from './BotaoRedondo';
 import { Tarefa } from './Tarefa';
 
 // Sem jsdom (nenhuma dependência nova): o componente é função pura; o teste desce pela árvore.
@@ -40,6 +41,18 @@ describe('Tarefa', () => {
     expect(achar(arvore, (e) => e.props.Icone === TimerIcon)).toHaveLength(1);
     expect(achar(arvore, (e) => e.type === Badge)).toHaveLength(0);
     expect(texto(arvore)).toContain('2h00');
+  });
+
+  it('tem o botão "Anotar questão errada em <assunto>", também na concluída; a atividade fixa não', () => {
+    const aoClicar = vi.fn();
+    const botoes = (t: DadosTarefa) => achar(Tarefa(t), (e) => e.type === BotaoRedondo);
+    for (const estado of ['pendente', 'atual', 'feita', 'atrasada'] as const) {
+      const [botao] = botoes({ ...base, estado, anotar: { assunto: 'Cálculo mental', aoClicar } });
+      expect(botao.props.rotulo).toBe('Anotar questão errada em Cálculo mental');
+      expect(botao.props.aoClicar).toBe(aoClicar);
+    }
+    expect(botoes(base)).toHaveLength(0);
+    expect(botoes({ titulo: 'Treino', detalhe: 'Atividade fixa', duracao: '2h00', estado: 'pendente', anotar: { assunto: 'Treino', aoClicar } })).toHaveLength(0);
   });
 
   it('a Atual mostra "ATUAL · 0:05 de 2h30"', () => {

@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Arrasto, BlocoDoDia, Hoje, TarefaDeHoje } from '../bindings';
-import type { Materia } from './tipos';
+import type { DadosQuestoes, Materia } from './tipos';
 import { agoraLocal, alternar, alternarFixa, arrastosVigentes, chaveDeLeitura, dadosDoDia, fechouODia, ficouAoMudarODia, novosArrastos, prenderArrasto, marcarDesfeito } from './hoje-do-banco';
 
 const tarefa: TarefaDeHoje = {
   bloco: 0,
   assunto: 1,
   nome: 'Razão e proporção',
+  materia_id: 1,
   materia: 'Matemática',
   materia_cor: 'materia/mat',
   materia_icone: 'sigma',
@@ -19,7 +20,7 @@ const tarefa: TarefaDeHoje = {
   origem: null,
   minutos: 0,
 };
-const bloco = (nome: string, inicio: string, fim: string, extra: Partial<BlocoDoDia> = {}): BlocoDoDia => ({ nome, inicio, fim, agora: false, tarefas: [], atividade: null, sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0, ...extra });
+const bloco = (nome: string, inicio: string, fim: string, extra: Partial<BlocoDoDia> = {}): BlocoDoDia => ({ nome, inicio, fim, agora: false, revisao: false, tarefas: [], atividade: null, sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0, ...extra });
 
 describe('dadosDoDia', () => {
   it('monta os blocos do núcleo na ordem, com o nome, o horário e o período vindos dele', () => {
@@ -67,6 +68,29 @@ describe('dadosDoDia', () => {
     expect([com.cor, com.corTexto]).toEqual(['var(--materia-mat)', 'var(--materia-mat-texto)']);
     expect(sem.cor).not.toContain('materia-)');
     expect(sem.corTexto).not.toContain('materia-');
+  });
+
+  it('a marca de Revisão é a do núcleo, e as questões vão só ao bloco que ele diz', () => {
+    const hoje: Hoje = { situacao: 'DiaDeEstudo', inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '', blocos: [bloco('Manhã', '06:00:00', '10:50:00', { revisao: true }), bloco('Tarde', '14:00:00', '18:00:00'), bloco('Noite', '19:00:00', '21:00:00', { revisao: true })] };
+    const questoes = { noHoje: { bloco: 2, abertas: [], mais: 0, respondidas: [] }, aberto: false } as unknown as DadosQuestoes;
+    const { blocos } = dadosDoDia(hoje, '2027-01-11', undefined, undefined, questoes);
+    expect(blocos.map((b) => b.revisao)).toEqual([true, false, true]);
+    expect(blocos.map((b) => b.questoes)).toEqual([undefined, undefined, questoes]);
+    // o número de um bloco que não é de Revisão não recebe a lista
+    const fora = { ...questoes, noHoje: { ...questoes.noHoje, bloco: 1 } };
+    expect(dadosDoDia(hoje, '2027-01-11', undefined, undefined, fora).blocos.map((b) => b.questoes)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('anotar leva a matéria da tarefa e o nome do assunto, sem a parte; a atividade fixa não tem', () => {
+    const anotar = vi.fn();
+    const hoje: Hoje = { situacao: 'DiaDeEstudo', inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '', blocos: [bloco('Manhã', '06:00:00', '10:50:00', { tarefas: [{ ...tarefa, materia_id: 7 }], atividade: { bloco: 0, nome: 'Treino', minutos: 120, feita: false } })] };
+    const [t, atividade] = dadosDoDia(hoje, '2027-01-11', { alternar: vi.fn(), alternarAtividade: vi.fn(), anotar }).blocos[0].tarefas;
+    expect(t.anotar?.assunto).toBe('Razão e proporção');
+    t.anotar?.aoClicar();
+    expect(anotar).toHaveBeenCalledWith(7, 'Razão e proporção');
+    expect(atividade.anotar).toBeUndefined();
+    // sem a janela, não há botão
+    expect(dadosDoDia(hoje, '2027-01-11', { alternar: vi.fn(), alternarAtividade: vi.fn() }).blocos[0].tarefas[0].anotar).toBeUndefined();
   });
 
   it('as ações recebem a tarefa do núcleo e a matéria sem assuntos', () => {

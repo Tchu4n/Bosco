@@ -1,13 +1,14 @@
 import { Badge, Checkbox, Paper, Text } from '@mantine/core';
-import { CheckIcon, PersonSimpleRunIcon, TimerIcon } from '@phosphor-icons/react';
+import { BookmarkSimpleIcon, CheckIcon, PersonSimpleRunIcon, TimerIcon } from '@phosphor-icons/react';
 
 import type { DadosTarefa } from '../telas/tipos';
 import a from './adesivo.module.css';
+import { BotaoRedondo } from './BotaoRedondo';
 import { Selo } from './Selo';
 import c from './Tarefa.module.css';
 
 /** Tarefa (Estado × Matéria): a matéria chega como propriedade, nunca como variante. */
-export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro, aoAlternar }: DadosTarefa) {
+export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro, aoAlternar, anotar }: DadosTarefa) {
   const atual = estado === 'atual';
   return (
     <Paper
@@ -69,6 +70,7 @@ export function Tarefa({ titulo, detalhe, materia, duracao, estado, cronometro, 
           {materia.nome}
         </Badge>
       )}
+      {materia && anotar && <BotaoRedondo rotulo={`Anotar questão errada em ${anotar.assunto}`} Icone={BookmarkSimpleIcon} tamanho={28} icone={16} aoClicar={anotar.aoClicar} />}
       {duracao && <Text className={c.duracao}>{duracao}</Text>}
     </Paper>
   );

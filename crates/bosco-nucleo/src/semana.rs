@@ -165,7 +165,7 @@ fn tarefa_da_semana(
 
 /// As pílulas (D8): o evento da semana mostrada, N, M e K. A reta final só vale se começa em
 /// semana depois da mostrada.
-fn pilulas(plano: &Plano, segunda: Date) -> (EventoRelevante, u32, u32, u32) {
+pub(crate) fn pilulas(plano: &Plano, segunda: Date) -> (EventoRelevante, u32, u32, u32) {
     let si = motor::segunda_de(plano.inicio);
     let numero = semanas_entre(si, segunda) + 1;
     let reta = plano

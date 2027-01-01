@@ -10,8 +10,9 @@ use bosco_nucleo::dia_livre::{self, DiaLivre, Escolha};
 use bosco_nucleo::fila::{self, EfeitoNaFila, MudancaNaFila};
 use bosco_nucleo::historico::Historico;
 use bosco_nucleo::horarios::{self, EfeitoNosHorarios, Horarios, PedidoDeHorarios};
+use bosco_nucleo::lembretes::{self, DadosDoLembrete, Mostrado, Pendencias, VoltaNaRevisao};
 use bosco_nucleo::mes::Mes;
-use bosco_nucleo::modelo::{Bloco, MateriaId, Tarefa};
+use bosco_nucleo::modelo::{Bloco, Categoria, CategoriaId, LembreteId, MateriaId, Tarefa};
 use bosco_nucleo::modelos::{self, Modelo, SugestaoDeMateria};
 use bosco_nucleo::motor::Hoje;
 use bosco_nucleo::ontem::{self, Destino, Efeito, Efeitos, FicouDeOntem};
@@ -99,12 +100,33 @@ fn registrar_codigo(comando: &str, o_que: &str, e: &Erro) -> String {
             | Erro::RetaFinalInvalida
             | Erro::LimiteAntesDoInicio
             | Erro::LimiteLongeDemais
+            | Erro::LembreteMudou
+            | Erro::LembreteSemMateria
+            | Erro::TextoDeLembreteInvalido
+            | Erro::ReferenciaLonga
+            | Erro::NomeDeCategoriaInvalido
+            | Erro::NomeDeCategoriaRepetido
+            | Erro::PrazoInvalido
+            | Erro::PrazoJaFeito
     ) {
         tracing::debug!(comando, tipo = e.tipo(), "{o_que}");
     } else {
         registrar(comando, o_que, e);
     }
     e.tipo().to_owned()
+}
+
+/// `registrar_codigo` dos comandos de lembrete e de categoria: ali a matéria apagada e a categoria
+/// desfeita noutro lugar, com a janela aberta, também são recusa do dia a dia.
+fn registrar_de_lembrete(comando: &str, o_que: &str, e: &Erro) -> String {
+    if matches!(
+        e,
+        Erro::MateriaInexistente(_) | Erro::CategoriaInexistente(_)
+    ) {
+        tracing::debug!(comando, tipo = e.tipo(), "{o_que}");
+        return e.tipo().to_owned();
+    }
+    registrar_codigo(comando, o_que, e)
 }
 
 // Os comandos não são `pub` porque o Tauri não aceita comando público no `lib.rs`, e levam
@@ -756,6 +778,139 @@ fn mudar_plano(
     Ok(())
 }
 
+/// Tudo o que as telas mostram de lembretes em `agora`; não grava.
+///
+/// # Errors
+/// O banco não pôde ser lido.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn pendencias(agora: DateTime, dados: State<'_, Dados>) -> Result<Pendencias, String> {
+    let mut banco = travar("pendencias", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("pendencias", "ler o plano", &e))?;
+    Ok(lembretes::ler(plano, agora))
+}
+
+/// O bloco de Revisão em que volta uma questão anotada em `agora`; `None` se não há até a data
+/// limite. Não grava.
+///
+/// # Errors
+/// O banco não pôde ser lido.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn volta_na_revisao(
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<Option<VoltaNaRevisao>, String> {
+    let mut banco = travar("volta_na_revisao", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("volta_na_revisao", "ler o plano", &e))?;
+    Ok(lembretes::volta(plano, agora.date()))
+}
+
+/// Cria (sem `mostrado`) ou edita um lembrete, num lote da pessoa.
+///
+/// # Errors
+/// O código (`Erro::tipo`) que a janela traduz: `lembrete_mudou`, `lote_vazio` quando nada
+/// mudaria, `prazo_ja_feito` e os demais de `lembretes::salvar`; ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn salvar_lembrete(
+    mostrado: Option<Mostrado>,
+    dados: DadosDoLembrete,
+    agora: DateTime,
+    app: State<'_, Dados>,
+) -> Result<(), String> {
+    travar("salvar_lembrete", &app)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            lembretes::salvar(p, mostrado, dados, agora.date())
+        })
+        .map(|_| ())
+        .map_err(|e| registrar_de_lembrete("salvar_lembrete", "salvar o lembrete", &e))
+}
+
+/// Apaga o lembrete, num lote da pessoa: as vezes feitas ficam.
+///
+/// # Errors
+/// O código `lembrete_mudou` se ele já não existe, ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn apagar_lembrete(id: LembreteId, agora: DateTime, dados: State<'_, Dados>) -> Result<(), String> {
+    travar("apagar_lembrete", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| lembretes::apagar(p, id, agora.date()))
+        .map(|_| ())
+        .map_err(|e| registrar_de_lembrete("apagar_lembrete", "apagar o lembrete", &e))
+}
+
+/// Conclui a `vez` que a tela mostrava ou, com `errou`, grava o "Errei de novo", num lote da pessoa.
+///
+/// # Errors
+/// O código `lembrete_mudou` se a vez já não vale, ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn marcar_lembrete(
+    id: LembreteId,
+    vez: Date,
+    errou: bool,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<(), String> {
+    travar("marcar_lembrete", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            lembretes::marcar(p, id, vez, errou, agora.date())
+        })
+        .map(|_| ())
+        .map_err(|e| registrar_de_lembrete("marcar_lembrete", "marcar o lembrete", &e))
+}
+
+/// Desmarca a `vez`, num lote da pessoa.
+///
+/// # Errors
+/// O código `lembrete_mudou` se ela já não está marcada, ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn desmarcar_lembrete(
+    id: LembreteId,
+    vez: Date,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<(), String> {
+    travar("desmarcar_lembrete", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            lembretes::desmarcar(p, id, vez, agora.date())
+        })
+        .map(|_| ())
+        .map_err(|e| registrar_de_lembrete("desmarcar_lembrete", "desmarcar o lembrete", &e))
+}
+
+/// Cria (sem `id`) ou muda uma categoria, num lote da pessoa, e devolve o número dela.
+///
+/// # Errors
+/// O código (`Erro::tipo`) que a janela traduz: `lote_vazio` quando nada mudaria,
+/// `nome_de_categoria_invalido`, `nome_de_categoria_repetido` e `categoria_inexistente`; ou a
+/// falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn salvar_categoria(
+    id: Option<CategoriaId>,
+    categoria: Categoria,
+    dados: State<'_, Dados>,
+) -> Result<CategoriaId, String> {
+    let mut gravada = id;
+    travar("salvar_categoria", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            let ops = lembretes::salvar_categoria(p, id, categoria)?;
+            if let Some(Operacao::CriarCategoria(nova, _)) = ops.first() {
+                gravada = Some(*nova);
+            }
+            Ok(ops)
+        })
+        .map_err(|e| registrar_de_lembrete("salvar_categoria", "salvar a categoria", &e))?;
+    gravada.ok_or_else(|| TRAVADO.to_owned())
+}
+
 /// As `quantas` linhas mais novas do Histórico.
 ///
 /// # Errors
@@ -851,6 +1006,13 @@ pub fn construtor<R: Runtime>() -> tauri_specta::Builder<R> {
         dados_do_plano,
         efeito_no_plano,
         mudar_plano,
+        pendencias,
+        volta_na_revisao,
+        salvar_lembrete,
+        apagar_lembrete,
+        marcar_lembrete,
+        desmarcar_lembrete,
+        salvar_categoria,
         historico,
         desfazer_lote,
         desfazer,

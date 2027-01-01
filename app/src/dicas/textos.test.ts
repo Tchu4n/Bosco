@@ -49,6 +49,29 @@ describe.each(Object.entries(PAINEIS))('o painel %s', (id, { itens, comMenu }) =
   });
 });
 
+it('o "?" de Pendências e a palavra Revisão são os da spec, palavra por palavra', () => {
+  expect(PAINEIS.pendencias).toEqual({
+    comMenu: true,
+    itens: [
+      ['Errou uma questão?', 'Clique em +\u00a0Lembrete e escolha Refazer questão. Ela volta na {revisao:Revisão}.'],
+      ['Tem data para fazer?', 'Crie um lembrete. O sino avisa no dia.'],
+      ['Repete toda semana?', 'Escolha em Repetir. Se você pular uma vez, ela não acumula.'],
+      ['Terminou?', 'Clique no círculo. Errou a questão outra vez? Clique em Errei de novo.'],
+      ['Passou da validade?', 'Fica em Encerrados, no fim da página.'],
+    ],
+  });
+  expect(PALAVRAS.revisao).toBe('Um {bloco:bloco} da semana sem assunto novo, para refazer o que você errou. O Bosco mostra as questões que você anotou.');
+});
+
+it('o "?" do Hoje troca o "Dia dourado" pela questão errada, e o do Calendário o ganha (spec de Pendências)', () => {
+  const dourado = ['Dia dourado, no Mês:', 'você concluiu tudo naquele dia.'];
+  expect(PAINEIS.hoje.itens).toHaveLength(5);
+  expect(PAINEIS.hoje.itens[4]).toEqual(['Errou uma questão?', 'Clique no marcador da tarefa. Ela volta na {revisao:Revisão} da semana seguinte.']);
+  expect(PAINEIS.hoje.itens).not.toContainEqual(dourado);
+  expect(PAINEIS.calendario.itens).toHaveLength(5);
+  expect(PAINEIS.calendario.itens[4]).toEqual(dourado);
+});
+
 /** Marcadas nas telas e janelas, fora do painel (tarefa 4). */
 const NAS_TELAS = ['grade', 'ritmo', 'tempo-livre', 'historico', 'alcance', 'ontem'];
 

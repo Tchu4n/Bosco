@@ -189,15 +189,24 @@ fn importar(arquivo: &Path, caminho: &Path) -> Result<String, Box<dyn Error>> {
         .map_err(|e| no_arquivo(&registrar("--importar", "ler o plano do arquivo", &e)))?;
     let materias = plano.materias.len();
     let assuntos: usize = plano.filas.values().map(Vec::len).sum();
-    let lote = Banco::abrir(caminho)
-        .map_err(|e| {
-            registrar("--importar", "abrir o banco", &e);
-            format!("{}: {e}", caminho.display())
-        })?
+    // os apagados não contam: a pessoa já não os vê
+    let vivos = |p: &Plano| p.lembretes.values().filter(|l| l.apagado.is_none()).count();
+    let entraram = vivos(&plano);
+    let mut banco = Banco::abrir(caminho).map_err(|e| {
+        registrar("--importar", "abrir o banco", &e);
+        format!("{}: {e}", caminho.display())
+    })?;
+    let sairam = vivos(banco.estado());
+    let lote = banco
         .importar(Autor::Pessoa, plano)
         .map_err(|e| registrar("--importar", "gravar o plano", &e))?;
+    let lembretes = if sairam + entraram > 0 {
+        format!(". Lembretes: saíram {sairam}, entraram {entraram}")
+    } else {
+        String::new()
+    };
     Ok(format!(
-        "{materias} matérias, {assuntos} assuntos (lote {lote})"
+        "{materias} matérias, {assuntos} assuntos (lote {lote}){lembretes}"
     ))
 }
 

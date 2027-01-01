@@ -7,7 +7,7 @@ tags: [design, v2, configuracao, metas, fases]
 # Mapa da configuração e do planejamento
 
 > [!NOTE]
-> **Situação em 2026-12-26:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês) e, na Configuração, Perfil, "Plano", "Blocos e dias", "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
+> **Situação em 2026-12-28:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês), [Pendências](#pendências) com o sino e, na Configuração, Perfil, "Plano", "Blocos e dias", "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
 
 Regras que cada tela fixou. Este mapa é vivo: cada tarefa do plano acrescenta a sua parte. A origem das regras está na spec.
 
@@ -23,8 +23,8 @@ Regras que cada tela fixou. Este mapa é vivo: cada tarefa do plano acrescenta a
 
 (≠) As imagens não têm o "?" nem o sublinhado. Pedido do dono em 2026-12-26; textos e regras no [desenho das dicas](../specs/2026-12-27-dicas-design.md).
 
-- **"?" ao lado do título:** Hoje, Calendário, Configuração (o painel segue a seção aberta) e passos 2 a 5 do assistente. Não há "?" no Hoje e no Calendário sem plano, no passo 1 e no Resumo.
-- **Palavras marcadas:** simulado e folga (Calendário, frase abaixo do título); Grade semanal e No ritmo atual (cartão Grade semanal); Tempo livre planejado (cartão Blocos e dias e passo 4); Histórico de alterações (título do cartão); "Até quando vale cada opção?" (janela Aplicar a troca, à esquerda do Cancelar); Ficou de ontem (título da janela).
+- **"?" ao lado do título:** Hoje, Calendário, Configuração (o painel segue a seção aberta), Pendências e passos 2 a 5 do assistente. Não há "?" no Hoje, no Calendário e em Pendências sem plano, no passo 1 e no Resumo.
+- **Palavras marcadas:** simulado e folga (Calendário, frase abaixo do título); Grade semanal e No ritmo atual (cartão Grade semanal); Tempo livre planejado (cartão Blocos e dias e passo 4); Histórico de alterações (título do cartão); "Até quando vale cada opção?" (janela Aplicar a troca, à esquerda do Cancelar); Ficou de ontem (título da janela); Revisão (no "?" do Hoje e de Pendências).
 - **Desligar:** a caixinha "Sublinhar as palavras com explicação", no pé do painel do "?", vale para todas as telas e fica guardada no computador, fora do Desfazer. Desligada, a pergunta da janela Aplicar a troca também some.
 
 ## Metas
@@ -97,6 +97,35 @@ Regras em [Dia e tarefas](../sistema/dia-e-tarefas.md#estudar-num-dia-livre). (�
 - **Falhas:** "Não deu para ler o dia. Tente de novo.", com **Tentar de novo** e sem o efeito; e "Não deu para gravar. Tente de novo.". Em nenhuma as escolhas se perdem.
 - **"Ficou de ontem" sem resposta:** a janela abre. Só a escolha que mexeria nele mostra "Primeiro responda o que ficou de ontem.", com o botão **Ir para o Hoje**, e apaga o Aplicar. As escolhas continuam na tela, mas ir para o Hoje fecha a janela sem gravá-las.
 - **Depois de aplicar:** a janela fecha, o foco volta ao nome do dia e o aviso diz "3 tarefas no sábado 26" ("1 tarefa…", ou "Nenhuma tarefa…" se o dia ficou vazio), com Desfazer. O cartão "Semana reorganizada" repete o efeito. Na coluna, o "Livre" tracejado sai enquanto o dia tiver tarefa.
+
+## Pendências
+Telas: "Pendências", "… vazio", "… novo lembrete", "… nova categoria" e "Hoje — notificações abertas". Regras em [Pendências e notificações](../sistema/pendencias-notificacoes.md); o botão e as questões do Hoje, em [Dia e tarefas](../sistema/dia-e-tarefas.md#questões-no-hoje). Diferenças do desenho estão marcadas com (≠).
+
+### A página
+- Abre pelo menu lateral.
+- **Topo:** pílulas "Semana 2 de 34" (só dentro do plano), "9 pendências" (tudo o que está aberto) e "2 para hoje" (as abertas do primeiro cartão), o botão **+ Lembrete** e o sino.
+- **Filtros:** Todas, Questão e as categorias com algo aberto, com a contagem; a escolhida, ou com algo feito hoje, fica com "0" até o dia virar. Passam para a linha de baixo se não couberem. O filtro vale para todos os cartões, também Encerrados. À direita, **Categorias** (≠, no desenho é "Nova categoria"). Filtro sem nada diz "Nada pendente em <filtro>".
+- **Cartões** (o vazio não aparece): (≠) **Para hoje**, com o vencido em vermelho (o desenho diz "Vencem hoje"); (≠) **Questões para refazer**, cartão próprio; **Esta semana**; **Com prazo longo**. **Encerrados** é uma linha fechada no fim, com a contagem. (≠) Sem o cartão "Assunto adiado" (fatia Revisão) e sem a frase no rodapé (vai para o "?").
+- **Linha:** (≠) círculo de concluir à esquerda, texto, detalhes embaixo, pílula da matéria à direita e menu com Editar e Apagar. A questão tem também **Errei de novo**.
+- **Detalhes,** nesta ordem: a categoria ou "Questão"; o link ou referência; o prazo ("vence hoje", "até sex 8", "venceu sáb 9", com o ano quando for outro); a repetição ou, sem ela, "aberta há 3 dias", contados da criação. O ícone da categoria abre a linha; no que venceu, entra o triângulo de aviso, para não depender só da cor. Exemplos: "Questão · PDF, página 4 · aberta há 3 dias", "Isolada · até sex 8 · toda sexta", "Aula · venceu sáb 9 · aberta há 9 dias".
+- **Avisos,** também no [bloco do Hoje](../sistema/revisao.md#a-questão-errada): concluir diz "Feita: Questão 12"; Errei de novo, "Volta na semana seguinte: Questão 12". Os dois com Desfazer.
+- **Foco:** se a linha some, vai para a seguinte ou, sem ela, para a anterior; sem nenhuma, para o título. Se fica riscada, continua nela.
+- **Vazia:** "Nada pendente" com **+ Lembrete**. (≠) Sem plano: o mesmo quadro, com o botão que leva a montar o plano.
+
+### A janela Novo lembrete
+- No alto, **Lembrete** ou **Refazer questão** (≠, o desenho tem um tipo só). Ao editar, o tipo aparece e não se troca. Campos em duas colunas; em 1280×720, se não couber, rola por dentro com os botões à vista.
+- **Refazer questão:** "Qual questão?", "Matéria", "Link ou referência (opcional)", a linha da volta e **Cancelar | Salvar questão**.
+- **Lembrete:** "O que precisa fazer?", "Categoria" e "Matéria (opcional)", "Prazo" e "Repetir", "Repetir até (opcional)" e "Link ou referência (opcional)", **Cancelar | Salvar lembrete**. (≠) Sem anexo nem hora.
+- **Repetir:** Não repete, Todo dia, Toda <dia da semana do prazo>, Todo dia <número> do mês. Sem repetição, no lugar de "Repetir até" aparece a chave **Depois do prazo, não vale mais**, desligada.
+- **A volta**, só ao criar: "Volta na Revisão: sex 15 jan, Noite.". Sem bloco de Revisão à frente: "Fica em Pendências: não há bloco de Revisão daqui até o fim do plano."
+- **Começa com** o Prazo de hoje, a primeira categoria e Não repete. Pelo Hoje, com a matéria da tarefa.
+- Salvar avisa "Lembrete salvo" ou "Questão anotada", com Desfazer. Se o lembrete mudou com a janela aberta: "Este lembrete mudou. Confira de novo.".
+- **Categorias:** a lista, um lápis para mudar nome e ícone, e **Nova categoria**, com o nome (contador de 24) e um dos oito ícones. Sem apagar.
+
+### Painel do sino
+- Em qualquer tela. Os itens para hoje com o círculo, a linha "3 questões para refazer", que leva à página, e os botões **+ Lembrete** e **Pendências**. Lista longa rola por dentro. Sem nada, "Nada para hoje"; antes de haver plano, só isso, sem botões. (≠) Sem abas nem "marcar como lida".
+- O que se conclui ali fica riscado até o painel fechar, sem aviso: o círculo desmarca. O que já estava feito antes de abrir não aparece.
+- Esc fecha e devolve o foco ao sino, também ao fechar a janela aberta pelo painel.
 
 ## Configuração
 Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "… nova matéria" (modal), "… filas e histórico" e "… revisão".
@@ -235,7 +264,7 @@ Pedido do dono: fechar todas as telas do computador.
 
 - **Mais detalhes, uma tela por seção:** Fases, Metas, Atividades fixas, Simulados, Lembretes e Revisão, além de Eventos. Todas usam o molde do assistente: topo "Mais detalhes · <seção>", Voltar, Pular por enquanto e Salvar. A prévia destaca a parte que a seção muda: a faixa do plano em Fases e Eventos, a semana em Atividades fixas (a atividade fica escura, como a pílula Treino). Nas outras seções, nada fica em destaque.
   - Metas começa vazia, com os 4 tipos e um exemplo de cada; Criar abre a janela Nova meta já com o tipo.
-  - Lembretes traz as categorias do modelo ENEM (Questão, Aula, Anki, Isolada) já ligadas; quem não usar desliga.
+  - Lembretes traz as categorias do modelo ENEM (Aula, Anki, Isolada) já ligadas; quem não usar desliga (planejado: hoje categoria não se desliga nem se apaga).
   - Simulados traz as categorias do modelo (ENEM e Treinamento Enem), com Editar.
 - **Ficou de ontem:**
   - "dia escolhido": abaixo da opção aparecem o dia (campo de data) e o bloco. Se o bloco estourar, aparece um aviso vermelho, mas a escolha continua possível (avisa, não bloqueia);
@@ -247,7 +276,7 @@ Pedido do dono: fechar todas as telas do computador.
 - **Calendário do Mês (e o do "Ficou de ontem"):** o dia sob o mouse fica em `ligado`, para mostrar qual será escolhido; o dia que não se escolhe não muda.
 - **Semana — dois dias trocados:** depois de arrastar um dia sobre outro, a janela "Aplicar a troca" pergunta o alcance ([edição em níveis](../sistema/edicao-em-niveis.md)); aplicada, um toast traz Desfazer. O dia se pega por qualquer parte (nome, cartão ou espaço vazio); os seis pontinhos são a dica e o caminho pelo teclado. Hoje e os dias que passaram não se arrastam.
 - **Nova atividade fixa:** nome, dias e bloco, com o efeito na matéria que perde o tempo. (≠) Sem duração nem "Vale em", que estão no desenho (2026-12-24).
-- **Nova categoria de lembrete:** nome e ícone; a categoria vira um filtro em Pendências.
+- **Nova categoria de lembrete:** nome e ícone; a categoria vira um filtro em [Pendências](#pendências).
 - **Gerar relatório:** período, o que entra (caixas), a prévia do texto, e os botões Copiar texto e Baixar arquivo. Nada sai do Bosco sem a pessoa copiar ou baixar.
 
 ## Assistente de conectar a IA (2026-12-14)

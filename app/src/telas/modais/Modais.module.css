@@ -38,6 +38,46 @@
   margin-top: 4px;
 }
 
+/* O contador dos campos com limite. */
+.contador {
+  display: block;
+  text-align: right;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--texto-secundario);
+}
+
+/* "Categorias": a lista, um lápis em cada linha. */
+.categorias {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.categoria {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 3px; /* a sombra do lápis */
+}
+
+.categoriaNome {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--mantine-font-size-md);
+  font-weight: 700;
+}
+
+.chaveDoPrazo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
 /* "Apagar assunto" fica do lado oposto ao de salvar. */
 .rodape > .apagar {
   margin-right: auto;
@@ -320,6 +360,17 @@
 
 .ontemDiaLinha > :first-child {
   flex: 1;
+}
+
+/* O Prazo do lembrete: a frase de erro cresce para baixo sem levar o botão do calendário. */
+.prazoLinha {
+  composes: ontemDiaLinha;
+  align-items: flex-start;
+}
+
+.prazoLinha > :last-child {
+  /* o rótulo, mais 3px: o campo é um pouco mais alto que o botão */
+  margin-top: calc(var(--mantine-font-size-sm) * var(--mantine-line-height) + 3px);
 }
 
 .ontemInfo,

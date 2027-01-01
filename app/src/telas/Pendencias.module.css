@@ -1,0 +1,64 @@
+/* "Pendências.png" (1440 × 900): os filtros a 10 do título, os cartões de 754 a 30 um do outro. */
+.barra {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+/* o que não cabe numa linha passa para a de baixo */
+.filtros {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 9px 8px;
+  min-width: 0;
+}
+
+.categorias {
+  flex: none;
+}
+
+.cartoes {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  max-width: 754px;
+  margin-top: 28px;
+  padding-bottom: 6px;
+
+  & h2 {
+    margin: 0;
+  }
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.encerradosBotao {
+  align-self: flex-start;
+}
+
+/* sem etiqueta na borda: o nome já está no botão que abre */
+.semEtiqueta {
+  margin-top: -18px;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+/* o quadro do Hoje vazio, sem a frase: a altura é a do que há nele */
+.vazio {
+  height: auto;
+  padding-bottom: 40px;
+}
+
+.semNada {
+  margin-top: 28px;
+  color: var(--texto-secundario);
+}

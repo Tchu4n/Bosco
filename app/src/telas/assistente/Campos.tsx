@@ -1,5 +1,5 @@
 import { TextInput } from '@mantine/core';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { DATA, DIA_MES, editar, HORA, lerData, lerDiaMes, lerHora, parteEm, type Formato } from './formato-data';
 
@@ -8,7 +8,7 @@ type Base = {
   /** O texto que o rascunho tem agora (só vale na primeira vez: depois o campo guarda o que a pessoa digita). */
   valor: string;
   /** Erro vindo do núcleo, embaixo do campo. */
-  erro?: string;
+  erro?: ReactNode;
   descricao?: string;
   /** Diz à tela se o texto do campo vale; enquanto não vale, Continuar espera. */
   marcar: (id: string, ruim: boolean) => void;
@@ -17,6 +17,8 @@ type Base = {
   className?: string;
   desligado?: boolean;
   'aria-label'?: string;
+  /** Um texto curto dentro do campo, antes do que se digita ("sex,"). */
+  antes?: string;
 };
 
 type Lido<T> = { aoLer: (v: T | null) => void; opcional?: boolean };
@@ -25,7 +27,7 @@ type Config<T> = { formato: Formato; ler: (t: string) => T | undefined; aviso: s
 
 /** Campo de texto com máscara (D7: sem calendário, sem dependência nova). O que vale vai ao
  *  rascunho; o que ainda não vale fica só aqui, marcado, e a tela espera. Clicar seleciona só o dia, o mês ou o ano. */
-function CampoMascarado<T>({ valor, erro, descricao, marcar, id, rotulo, placeholder, className, desligado, aoLer, opcional, config, 'aria-label': ariaLabel }: Base & Lido<T> & { config: Config<T> }) {
+function CampoMascarado<T>({ valor, erro, descricao, marcar, id, rotulo, placeholder, className, desligado, antes, aoLer, opcional, config, 'aria-label': ariaLabel }: Base & Lido<T> & { config: Config<T> }) {
   const { formato } = config;
   const campo = useRef<HTMLInputElement>(null);
   // objeto novo a cada edição: o cursor vai para o lugar mesmo quando o texto não muda
@@ -57,6 +59,8 @@ function CampoMascarado<T>({ valor, erro, descricao, marcar, id, rotulo, placeho
       label={rotulo}
       aria-label={ariaLabel}
       description={descricao}
+      leftSection={antes}
+      leftSectionWidth={antes ? 44 : undefined}
       placeholder={placeholder}
       disabled={desligado}
       inputMode="numeric"

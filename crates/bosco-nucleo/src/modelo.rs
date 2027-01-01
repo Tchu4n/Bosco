@@ -13,6 +13,14 @@ pub struct MateriaId(pub u32);
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct AssuntoId(pub u32);
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct CategoriaId(pub u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct LembreteId(pub u32);
+
 /// Quem estuda: o nome e, se a pessoa quiser, o aniversário (`docs/sistema/modelo-de-dados.md`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -195,6 +203,68 @@ pub struct Agendada {
     pub minutos: u16,
 }
 
+/// A categoria de um lembrete, criada pela pessoa ou pelo modelo do plano.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Categoria {
+    pub nome: String,
+    /// Um dos `modelos::ICONES_DE_CATEGORIA`.
+    pub icone: String,
+}
+
+/// O que a pessoa anotou em Pendências (`docs/sistema/pendencias-notificacoes.md`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Lembrete {
+    pub texto: String,
+    /// O "Link ou referência"; vazio se não há.
+    pub referencia: String,
+    /// Obrigatória na questão.
+    pub materia: Option<MateriaId>,
+    pub criado: Date,
+    pub tipo: TipoDeLembrete,
+    /// O dia em que foi apagado: some das telas, e as vezes feitas ficam.
+    pub apagado: Option<Date>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum TipoDeLembrete {
+    /// Uma questão errada, que volta nos blocos de Revisão.
+    Questao,
+    Tarefa {
+        categoria: CategoriaId,
+        /// O prazo; com repetição, a primeira data da série.
+        desde: Date,
+        repete: Repeticao,
+        /// O último dia em que vale. Sem repetição, só pode ser o próprio `desde` (D3 do plano 12).
+        ate: Option<Date>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum Repeticao {
+    Nao,
+    TodoDia,
+    /// No dia da semana de `desde`.
+    TodaSemana,
+    /// No dia do mês de `desde`; num mês mais curto, no último.
+    TodoMes,
+}
+
+/// Uma vez concluída de um lembrete.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct LembreteFeito {
+    pub lembrete: LembreteId,
+    /// A data em que ele caiu; na questão, o dia que a tela mostrava ao marcar (D1 do plano 12).
+    pub vez: Date,
+    /// O dia em que foi marcado.
+    pub dia: Date,
+    /// "Errei de novo": a questão volta na semana seguinte.
+    pub errou: bool,
+}
+
 /// Até quando uma `MudancaNaGrade` vale (decisão D1 do plano 4).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -349,6 +419,14 @@ pub struct Plano {
     /// dela.
     #[serde(default)]
     pub rotinas: Vec<RotinaDoPlano>,
+    #[serde(default)]
+    pub categorias: BTreeMap<CategoriaId, Categoria>,
+    /// Todos, também os apagados.
+    #[serde(default)]
+    pub lembretes: BTreeMap<LembreteId, Lembrete>,
+    /// No máximo um por (lembrete, vez).
+    #[serde(default)]
+    pub lembretes_feitos: BTreeSet<LembreteFeito>,
 }
 
 impl Plano {

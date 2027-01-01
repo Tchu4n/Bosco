@@ -7,7 +7,7 @@ tags: [sistema, hoje, tarefas]
 # Dia e tarefas
 
 > [!NOTE]
-> **Situação em 2026-12-26:** **pronto.** Faltam as pílulas do topo, o relógio grande, a mensagem de aniversário, o aviso da semana de evento, a revisão sugerida e o "Não perguntar de novo".
+> **Situação em 2026-12-28:** **pronto**, também [as questões no Hoje](#questões-no-hoje). Faltam as pílulas do topo, o relógio grande, a mensagem de aniversário, o aviso da semana de evento, a revisão sugerida e o "Não perguntar de novo".
 
 O Hoje mostra os blocos do dia (ex.: Manhã, Tarde, Noite), cada um com suas tarefas. O bloco em andamento fica em destaque ("agora").
 
@@ -84,6 +84,13 @@ Vale quando a pessoa muda os blocos e escolhe **Hoje** ([rotina](motor.md#rotina
 - Sem marcar, não vira Atrasada, não é a Atual, não entra no "Ficou de ontem" e não impede o dia dourado. Marcada, também não doura um dia sem tarefa.
 - Marcada, continua no Hoje mesmo que a grade mude ou o dia vire folga. Em dia de folga, de simulado ou livre, só aparece a marcada.
 - Marcar e desmarcar entram no Histórico ("Fez Treino", "Desmarcou Treino") e se desfazem.
+
+## Questões no Hoje
+
+- **Botão Anotar questão errada:** um círculo pequeno com um marcador de página, à direita da matéria, em cada tarefa. Abre a janela já em "Refazer questão", com a matéria preenchida. Continua na tarefa concluída, porque muitas vezes o erro só aparece na correção. A atividade fixa não tem.
+- O marcador de página é o ícone da questão no app inteiro: o sino já é o das notificações, e o lápis já quer dizer "editar".
+- A etiqueta do bloco de Revisão diz "Noite · Revisão" (ou "Noite · Revisão · agora"), e dentro dele aparecem as questões que voltaram ([Revisão](revisao.md#a-questão-errada)).
+- A questão não é tarefa: não vira Atrasada, não entra no "Ficou de ontem", não impede o dia dourado e não doura um dia sem tarefa.
 
 ## Dia de folga, de simulado e dia trocado
 

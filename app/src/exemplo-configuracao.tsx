@@ -28,6 +28,7 @@
 // No cartão Plano: `?inicio=`, `?limite=` e `?reta-em=` (AAAA-MM-DD, ou `sem`) são as datas gravadas;
 // `?efeito-tudo`: o efeito traz fase, tarefas, dias e troca que saem; `?recusa` recusa o efeito e a gravação,
 // `?falha-gravar` só o `mudar_plano`, e `?lento-gravar` o atrasa. `window.__iaPlano(dados)`: a IA muda o plano.
+// `?lembretes`: dois para hoje, no sino; marcar entra no Histórico.
 // `?janela`: há uma janela do Tauri, e `window.__fechar()` é o sistema pedindo para fechá-la (Alt+F4).
 import { emit } from '@tauri-apps/api/event';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
@@ -35,6 +36,7 @@ import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import type { Acao_Serialize, Configuracao_Serialize, Conteudo, DadosDoPlano_Serialize, EfeitoNaRotina_Serialize, EfeitoNoPlano_Serialize, EfeitoNosHorarios_Serialize, MudancaNoPlano, Hoje_Serialize, Horarios_Serialize, PedidoDeHorarios_Serialize, LinhaDaFila, LinhaDoHistorico_Serialize, Lugar, MateriaDaRotina_Serialize, MateriaId, MudancaNaFila_Serialize, MudancaNaRotina_Serialize, Rotina_Serialize } from './bindings';
 import { diasEntre } from './telas/assistente/formato-data';
 import { configuracaoExemplo } from './telas/configuracao-exemplo';
+import { criarFalso } from './telas/pendencias-exemplo';
 import { semanaExemplo } from './telas/semana-exemplo';
 
 type Chamada = { cmd: string; args: Record<string, unknown> };
@@ -431,6 +433,11 @@ janela.__iaPlano = (dados) => {
   versao++;
 };
 
+const lembretes = criarFalso({
+  quantas: consulta.has('lembretes') ? 2 : 0,
+  gravou: (texto, voltar) => gravarLote({ ConcluiuLembrete: { texto, questao: false, errou: false } }, 'Pessoa', daQuimica, undefined, voltar),
+});
+
 if (consulta.has('janela')) mockWindows('main');
 janela.__fechar = () => emit('tauri://close-requested');
 
@@ -445,6 +452,12 @@ mockIPC(async (cmd, args) => {
       if (iaNoMeio) janela.__ia();
       iaNoMeio = false;
       return hoje;
+    case 'pendencias':
+      return lembretes.ler(a.agora as string);
+    case 'marcar_lembrete':
+      return lembretes.marcar(a as { id: number; vez: string }, true);
+    case 'desmarcar_lembrete':
+      return lembretes.marcar(a as { id: number; vez: string }, false);
     case 'versao_dados':
       return String(versao);
     case 'configuracao':

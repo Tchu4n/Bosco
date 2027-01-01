@@ -16,6 +16,7 @@ import { createRoot } from 'react-dom/client';
 import { recusarArrastos } from './arrasto';
 import { commands, type DiaLivre_Serialize, type Efeito_Serialize, type Escolha_Deserialize, type MateriaParaODia_Serialize, type MudancaNaSemana, type OpcaoDeAlcance_Serialize, type ParteDoAssunto_Serialize, type Semana_Serialize } from './bindings';
 import { tema, variaveisMantine } from './tema/mantine';
+import { semPendencias } from './telas/pendencias-exemplo';
 import { SemanaDoBanco } from './telas/Semana';
 import { criarSemana } from './telas/semana-do-banco';
 import { semanaExemplo, semanaTrocadaExemplo } from './telas/semana-exemplo';
@@ -111,6 +112,8 @@ mockIPC((cmd, args) => {
       const s = semanaDe(a.dia as string);
       return consulta.has('fim') ? { ...s, dias: s.dias.map((d) => (d.estudar === 'Sim' ? { ...d, estudar: 'JaAcabou' } : d)) } : s;
     }
+    case 'pendencias':
+      return semPendencias;
     case 'versao_dados':
       return '1';
     case 'alcances':

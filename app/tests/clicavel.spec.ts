@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 // Passa o mouse em cada peça clicável à vista e devolve as que não sobem. Ficam de fora: a palavra
 // marcada (é texto), os campos de escrever, o que está desligado e os itens do menu que ainda não abrem nada.
 const CLICAVEIS = 'button, a[href], [role="button"], [role="menuitem"], [role="option"], input[type="checkbox"], input[type="radio"]';
-const SEM_TELA = ['Planejamento', 'Pendências', 'Simulados', 'Desempenho'];
+const SEM_TELA = ['Planejamento', 'Simulados', 'Desempenho'];
 const FORA = ':disabled, [aria-disabled="true"], [data-disabled], [class*="palavra"], [aria-readonly="true"], [readonly]';
 
 async function parados(page: Page, dentro = 'body') {
@@ -89,11 +89,15 @@ for (const [nome, pagina, abrir] of [
   ['o menu da matéria', '/exemplo-semana.html', (p) => terca(p).locator('[role="button"]:has([data-cartao])').first().click()],
   ['o menu "Trocar com"', '/exemplo-semana.html', (p) => p.getByRole('button', { name: 'Trocar terça, 12 de janeiro com…' }).click()],
   ['o calendário do botão Mês', '/exemplo-hoje.html', (p) => p.getByRole('button', { name: 'Mês', exact: true }).click()],
+  ['o painel do sino', '/exemplo.html?cena=sino', () => Promise.resolve()],
   ['a lista de matérias da fila', '/exemplo-configuracao.html', async (p) => { await configuracao(p); await p.getByRole('button', { name: /^Cursos e filas ·/ }).click(); }],
   ['o menu de mover o assunto', '/exemplo-configuracao.html', async (p) => { await configuracao(p); await p.getByRole('button', { name: /^Mover / }).first().click(); }],
   ['o menu da grade semanal', '/exemplo-configuracao.html', async (p) => { await configuracao(p, 'Grade semanal'); await p.getByRole('table').getByRole('button').first().click(); }],
   ['a janela da matéria', '/exemplo-configuracao.html', async (p) => { await configuracao(p, 'Matérias e cores'); await p.getByRole('button', { name: 'Editar Física' }).click(); }],
   ['a janela do assunto', '/exemplo-modais.html', (p) => p.locator('button').first().click()],
+  ['a janela Novo lembrete', '/exemplo-modais.html?lembretes', (p) => p.getByRole('button', { name: 'Abrir Novo lembrete' }).click()],
+  ['a janela Categorias', '/exemplo-modais.html?lembretes', (p) => p.getByRole('button', { name: 'Abrir Categorias' }).click()],
+  ['a janela Nova categoria', '/exemplo-modais.html?lembretes', async (p) => { await p.getByRole('button', { name: 'Abrir Categorias' }).click(); await p.getByRole('button', { name: 'Nova categoria' }).click(); await p.getByRole('textbox', { name: 'Nome' }).fill('Redação'); }],
 ] as [string, string, (p: Page) => Promise<void>][]) {
   test(`tudo que se clica se move: ${nome}`, async ({ page }) => {
     await page.goto(pagina);
@@ -103,6 +107,43 @@ for (const [nome, pagina, abrir] of [
   });
 }
 
+const pendencias = async (p: Page) => {
+  await p.getByRole('link', { name: 'Pendências', exact: true }).click();
+  await expect(p.getByRole('heading', { level: 1, name: 'Pendências' })).toBeFocused();
+};
+for (const [nome, consulta, abrir] of [
+  ['cheia, com Encerrados aberto', 'pendencias=cheio', (p) => p.getByRole('button', { name: /^Encerrados/ }).click()],
+  ['com muitas categorias', 'pendencias=muitas', () => Promise.resolve()],
+  ['vazia', 'pendencias=vazio', () => Promise.resolve()],
+  ['sem plano', 'situacao=SemPlano', () => Promise.resolve()],
+] as [string, string, (p: Page) => Promise<void>][]) {
+  test(`tudo que se clica se move: Pendências, ${nome}`, async ({ page }) => {
+    await page.goto(`/exemplo-hoje.html?${consulta}`);
+    await pendencias(page);
+    await abrir(page);
+    expect(await parados(page)).toEqual([]);
+  });
+}
+for (const [nome, abrir] of [
+  ['o menu da linha', () => Promise.resolve()],
+  ['a janela aberta pela linha', (p) => p.getByRole('menuitem', { name: 'Editar' }).click()],
+] as [string, (p: Page) => Promise<void>][]) {
+  test(`tudo que se clica se move: Pendências, ${nome}`, async ({ page }) => {
+    await page.goto('/exemplo-hoje.html?pendencias=cheio');
+    await pendencias(page);
+    await page.getByRole('button', { name: 'Opções de Fazer Anki' }).click();
+    await abrir(page);
+    await expect(page.locator(MENU).first()).toBeVisible();
+    expect(await parados(page, MENU)).toEqual([]);
+  });
+}
+
+test('tudo que se clica se move: Hoje, as questões do bloco de Revisão', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?pendencias=revisao');
+  await page.getByRole('button', { name: '3 respondidas hoje' }).click();
+  await expect(page.locator('[data-lista="respondidas"] > li')).toHaveCount(3);
+  expect(await parados(page)).toEqual([]);
+});
 test('o item do menu do dia sobe com sombra, afunda ao pressionar e, parado, fica sem contorno', async ({ page }) => {
   await page.goto('/exemplo-semana.html');
   await terca(page).getByRole('button', { name: /^Ter 12/ }).click();

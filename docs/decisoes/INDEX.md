@@ -26,3 +26,4 @@ Uma nota por decisão, nomeada `AAAA-MM-DD-assunto.md`. Uma decisão nunca é ed
 - [Configuração, parte B2 (plano, blocos e dias)](2026-12-26-configuracao-plano-e-blocos.md): o dia em andamento, as fases que esticam e os casos raros aceitos
 - [Quem monta o tempo é a pessoa](2026-12-26-tempo-e-caso-2026.md): tarde com várias matérias ou com uma só; blocos e durações são da pessoa; o cronograma de 2026 é o caso de teste
 - [Gravar sem esperar o disco](2026-12-27-gravar-sem-esperar-o-disco.md): evita o "banco ocupado" com a IA e o app gravando juntos; uma queda de energia pode levar as últimas mudanças
+- [Pendências, sino e questão errada](2027-01-01-pendencias.md): a última resposta vale no Histórico; uma gravação espera a outra; banco na versão 9

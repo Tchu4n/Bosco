@@ -20,5 +20,6 @@ Um plano por fatia de trabalho, na ordem em que foram feitos. Cada um tem tarefa
 - [Plano 9: auditoria do projeto](2026-12-26-auditoria-do-projeto.md): do início até aqui, contra a entrevista, as decisões, o código e as notas; concluído em 2026-12-26; o resultado está no [relatório](../auditorias/2026-12-26-estado-do-projeto.md)
 - [Plano 10: o plano cabe](2026-12-26-o-plano-cabe.md): dividir os blocos no assistente, grade do ENEM que segue os blocos da pessoa e aviso quando a lista não couber; construído e testado no Linux em 2026-12-26; o assistente inicial ainda não foi testado no Windows
 - [Plano 11: dicas que ensinam o app](2026-12-27-dicas.md): o "?" de cada tela e as palavras marcadas; construído e testado no Linux em 2026-12-27; testado no Windows em 2026-12-27
+- [Plano 12: Pendências, sino e questão errada](2026-12-27-pendencias.md): anotar a questão errada e os lembretes, e trazê-los de volta; construído e testado no Linux em 2027-01-01; ainda sem teste no Windows
 
 Related: [Índice](../INDEX.md) · [Workflow](../workflow.md)

@@ -262,5 +262,8 @@
   "mudancas": [],
   "dias_especiais": [],
   "atividades_feitas": [],
-  "rotinas": []
+  "rotinas": [],
+  "categorias": {},
+  "lembretes": {},
+  "lembretes_feitos": []
 }

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::modelo::{Ate, Conteudo, Linha, MateriaId, MudancaNaGrade};
 use bosco_nucleo::operacoes::{Autor, Operacao};
-use bosco_nucleo::{datas, horarios, motor, rotina};
+use bosco_nucleo::{datas, horarios, lembretes, motor, rotina};
 use jiff::civil::{date, datetime};
 use serde_json::{Value, json};
 use tauri::http::HeaderMap;
@@ -1409,6 +1409,78 @@ fn dia_livre_nao_grava_e_planejar_dia_faz_o_que_ele_mostrou() -> R {
         );
     }
     assert_eq!(fora.versao_dados()?, versao);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+/// O que as telas leem de Pendências em `agora`.
+fn pendencias(janela: &WebviewWindow<MockRuntime>, agora: &str) -> R<Value> {
+    invocar(janela, "pendencias", json!({ "agora": agora }))
+}
+
+/// O que a janela "Novo lembrete" manda para uma tarefa de uma vez só.
+fn tarefa(texto: &str, categoria: &Value, desde: &str) -> Value {
+    let tipo = json!({ "Tarefa": {
+        "categoria": categoria, "desde": desde, "repete": "Nao", "ate": null,
+    } });
+    json!({ "texto": texto, "referencia": "", "materia": null, "tipo": tipo })
+}
+
+#[test]
+fn lembrete_de_ponta_a_ponta() -> R {
+    let (pasta, _app, janela) = app_da_semana("lembrete")?;
+    let salvar = |mostrado: Value, dados: Value| json!({ "mostrado": mostrado, "dados": dados, "agora": INICIO });
+    let anki = json!({ "id": null, "categoria": { "nome": "Anki", "icone": "star" } });
+    let anki = invocar(&janela, "salvar_categoria", anki)?;
+    // mudar devolve o mesmo número
+    let mudar = json!({ "id": anki, "categoria": { "nome": "Cartões", "icone": "star" } });
+    assert_eq!(invocar(&janela, "salvar_categoria", mudar)?, anki);
+    let dados = tarefa("Fazer cartões", &anki, "2027-01-04");
+    invocar(&janela, "salvar_lembrete", salvar(Value::Null, dados))?;
+    let questao =
+        json!({ "texto": "Questão 12", "referencia": "", "materia": 1, "tipo": "Questao" });
+    invocar(&janela, "salvar_lembrete", salvar(Value::Null, questao))?;
+
+    // ler não grava
+    let fora = Banco::abrir(&pasta.join("bosco.db"))?;
+    let versao = fora.versao_dados()?;
+    let lidas = pendencias(&janela, INICIO)?;
+    let volta = invocar(&janela, "volta_na_revisao", json!({ "agora": INICIO }))?;
+    assert_eq!(fora.versao_dados()?, versao);
+    // os dois comandos só convertem: a resposta é a conta do núcleo, serializada
+    let agora = date(2027, 1, 4).at(5, 0, 0, 0);
+    let plano = fora.estado();
+    assert_eq!(lidas, serde_json::to_value(lembretes::ler(plano, agora))?);
+    assert_eq!(
+        volta,
+        serde_json::to_value(lembretes::volta(plano, agora.date()))?
+    );
+    assert_eq!(lidas["sino"]["lembretes"], 1);
+    assert_eq!(lidas["questoes"][0]["lembrete"]["texto"], "Questão 12");
+
+    let linha = lidas["hoje"][0].clone();
+    let vez = json!({ "id": linha["id"], "vez": linha["vez"], "agora": INICIO });
+    let mut marcar = vez.clone();
+    marcar["errou"] = json!(false);
+    invocar(&janela, "marcar_lembrete", marcar.clone())?;
+    assert_eq!(pendencias(&janela, INICIO)?["hoje"][0]["estado"], "Feita");
+    // a segunda marcação e a janela que leu outro lembrete recebem o código, sem gravar
+    let versao = fora.versao_dados()?;
+    let codigo = json!("lembrete_mudou");
+    assert_eq!(recusa(&janela, "marcar_lembrete", marcar)?, codigo);
+    let mut mostrado = linha.clone();
+    mostrado["lembrete"]["texto"] = json!("Outro");
+    let dados = tarefa("Novo", &anki, "2027-01-04");
+    let velho = salvar(mostrado, dados);
+    assert_eq!(recusa(&janela, "salvar_lembrete", velho)?, codigo);
+    assert_eq!(fora.versao_dados()?, versao);
+
+    invocar(&janela, "desmarcar_lembrete", vez)?;
+    assert_eq!(pendencias(&janela, INICIO)?["hoje"][0], linha);
+    let id = json!({ "id": linha["id"], "agora": INICIO });
+    invocar(&janela, "apagar_lembrete", id.clone())?;
+    assert_eq!(pendencias(&janela, INICIO)?["hoje"], json!([]));
+    assert_eq!(recusa(&janela, "apagar_lembrete", id)?, codigo);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }

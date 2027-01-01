@@ -99,6 +99,11 @@ fn sem_erro_de_recusa(linhas: &[Value], texto: &str) {
         "desfazer_lote",
         "dia_livre",
         "planejar_dia",
+        "salvar_lembrete",
+        "marcar_lembrete",
+        "desmarcar_lembrete",
+        "apagar_lembrete",
+        "salvar_categoria",
     ];
     let erro = linhas.iter().find(|v| {
         v["level"] == "ERROR"
@@ -175,6 +180,66 @@ fn recusar_na_fila(pasta: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// As recusas de Pendências, com o texto da pessoa em cada pedido. A matéria apagada e a categoria
+/// desfeita noutro lugar, com a janela aberta, também são recusa comum.
+fn recusar_lembretes(janela: &WebviewWindow<MockRuntime>) -> Result<(), Box<dyn Error>> {
+    let agora = "2027-01-11T08:00:00";
+    let salvar = |materia: Value, categoria: u32, texto: &str| {
+        let tipo = serde_json::json!({ "Tarefa": {
+            "categoria": categoria, "desde": "2027-01-11", "repete": "Nao", "ate": null,
+        } });
+        let dados = serde_json::json!({
+            "texto": texto, "referencia": "SegredoDoLink", "materia": materia, "tipo": tipo,
+        });
+        let args = serde_json::json!({ "mostrado": null, "dados": dados, "agora": agora });
+        chamar(janela, "salvar_lembrete", args)
+    };
+    let recusada = |r: Result<(), String>, codigo: &str| {
+        assert!(
+            r.as_ref().is_err_and(|e| e.contains(codigo)),
+            "{codigo}: {r:?}"
+        );
+    };
+    let categoria = |id: Value, nome: &str| {
+        let categoria = serde_json::json!({ "nome": nome, "icone": "star" });
+        let args = serde_json::json!({ "id": id, "categoria": categoria });
+        chamar(janela, "salvar_categoria", args)
+    };
+    categoria(Value::Null, "SegredoDaCategoria")?;
+    recusada(
+        categoria(Value::Null, "SegredoDaCategoria"),
+        "nome_de_categoria_repetido",
+    );
+    recusada(
+        categoria(999.into(), "SegredoDaCategoria"),
+        "categoria_inexistente",
+    );
+    salvar(Value::Null, 1, "SegredoDoLembrete")?;
+    recusada(
+        salvar(999.into(), 1, "SegredoDoLembrete"),
+        "materia_inexistente",
+    );
+    recusada(
+        salvar(Value::Null, 999, "SegredoDoLembrete"),
+        "categoria_inexistente",
+    );
+    let longo = "SegredoDoLembrete".repeat(20);
+    recusada(salvar(Value::Null, 1, &longo), "texto_de_lembrete_invalido");
+    // a vez que não é a da linha
+    let marcar =
+        serde_json::json!({ "id": 1, "vez": "2027-01-01", "errou": false, "agora": agora });
+    recusada(chamar(janela, "marcar_lembrete", marcar), "lembrete_mudou");
+    // a que não está marcada, e o lembrete que não existe
+    let desmarcar = serde_json::json!({ "id": 1, "vez": "2027-01-11", "agora": agora });
+    recusada(
+        chamar(janela, "desmarcar_lembrete", desmarcar),
+        "lembrete_mudou",
+    );
+    let apagar = serde_json::json!({ "id": 999, "agora": agora });
+    recusada(chamar(janela, "apagar_lembrete", apagar), "lembrete_mudou");
+    Ok(())
+}
+
 /// Um panic com o banco travado o deixa envenenado: o comando passa a falhar.
 fn envenenar(app: &tauri::App<MockRuntime>) {
     let estado = app.state::<bosco_app::Dados>();
@@ -208,6 +273,7 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
     chamar(&janela, "rascunho", serde_json::json!({}))?;
     recusar_lote_vazio(&janela)?;
     recusar_na_fila(&pasta)?;
+    recusar_lembretes(&janela)?;
     envenenar(&app);
     assert!(
         chamar(
@@ -289,7 +355,8 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
     let aviso = achar("rascunho", "rascunho_ilegivel")?;
     assert_eq!(aviso["level"], "WARN");
     sem_erro_de_recusa(&linhas, &texto);
-    assert!(!texto.contains("SegredoDaPessoa"), "{texto}");
+    // "SegredoDaPessoa", "SegredoDoLembrete", "SegredoDoLink", "SegredoDaCategoria"
+    assert!(!texto.contains("Segredo"), "{texto}");
     // nenhum nome do plano de exemplo
     assert!(
         !texto.contains("Alquimia") && !texto.contains("Razão") && !texto.contains("proporção"),

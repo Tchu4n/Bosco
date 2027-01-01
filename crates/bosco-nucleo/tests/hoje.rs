@@ -1185,3 +1185,74 @@ fn bloco_sem_atividade_e_recusado() -> R {
     assert_eq!(motor::hoje(&folga, as_9h()).blocos, []);
     Ok(())
 }
+
+/// A Revisão de um bloco (D6 do plano 12): a da grade do dia de estudo, com ou sem tarefa presa; um
+/// dia livre ou de folga não tem, mesmo com tarefa presa ali.
+#[test]
+fn bloco_de_revisao() -> R {
+    let mut plano = plano_sem_assuntos();
+    let (seg, dom) = (date(2026, 12, 14), date(2026, 12, 20));
+    if let Some(grade) = plano.fases[0].grade.as_mut() {
+        for dia_semana in [Weekday::Monday, Weekday::Sunday] {
+            grade.push(Celula {
+                dia_semana,
+                bloco: 2,
+                conteudo: Conteudo::Revisao,
+            });
+        }
+    }
+    let assunto = Assunto {
+        id: AssuntoId(1),
+        materia: MateriaId(2),
+        nome: "Tese".into(),
+        blocos: 2,
+        adiamentos: 0,
+        tipo: TipoAssunto::Aula,
+    };
+    plano.filas.insert(MateriaId(2), vec![assunto]);
+    for (parte, dia) in [(1, seg), (2, dom)] {
+        plano.agendadas.push(Agendada {
+            assunto: AssuntoId(1),
+            parte,
+            dia,
+            bloco: 2,
+            minutos: 60,
+        });
+    }
+    let revisoes = |plano: &Plano, dia: Date| -> Vec<(String, bool)> {
+        let blocos = motor::hoje(plano, dia.at(7, 0, 0, 0)).blocos;
+        blocos.into_iter().map(|b| (b.nome, b.revisao)).collect()
+    };
+    let noite = |revisao| ("Noite".to_owned(), revisao);
+    assert_eq!(
+        revisoes(&plano, seg),
+        [
+            ("Manhã".into(), false),
+            ("Tarde".into(), false),
+            noite(true)
+        ]
+    );
+    assert_eq!(revisoes(&plano, dom), [noite(false)]);
+    let presa = &motor::hoje(&plano, seg.at(7, 0, 0, 0)).blocos[2].tarefas[0];
+    assert_eq!(presa.materia_id, MateriaId(2));
+
+    let mut folga = plano.clone();
+    Operacao::DefinirTipoDia {
+        dia: seg,
+        tipo: TipoDia::Folga,
+    }
+    .aplicar(&mut folga)?;
+    assert_eq!(revisoes(&folga, seg), [noite(false)]);
+
+    // a segunda trocada com a terça leva a Revisão
+    plano.agendadas.clear();
+    plano.mudancas = vec![MudancaNaGrade::Troca {
+        desde: seg,
+        ate: Ate::Dia(date(2026, 12, 15)),
+        a: Weekday::Monday,
+        b: Weekday::Tuesday,
+    }];
+    assert_eq!(revisoes(&plano, seg)[2], noite(false));
+    assert_eq!(revisoes(&plano, date(2026, 12, 15))[2], noite(true));
+    Ok(())
+}

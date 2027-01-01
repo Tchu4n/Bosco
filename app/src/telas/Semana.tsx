@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, type ReactNode, type Ref } fro
 
 import { usarAtalhosDeHistorico } from '../atalhos';
 import { commands, type Mes, type Semana_Serialize, type TipoDia } from '../bindings';
-import { Aviso } from '../componentes/Aviso';
 import { BotaoAdesivo } from '../componentes/BotaoAdesivo';
 import { BotaoRedondo } from '../componentes/BotaoRedondo';
 import { CalendarioDoMes } from '../componentes/CalendarioDoMes';
@@ -22,6 +21,7 @@ import { AplicarATroca } from './modais/AplicarATroca';
 import { EstudarNoDia } from './modais/EstudarNoDia';
 import c from './Semana.module.css';
 import { alvoDoFoco, pilulasDaSemana, usarSemana, type LojaDaSemana } from './semana-do-banco';
+import { AvisoDaTela } from './PendenciasContexto';
 
 const ICONES_DAS_PILULAS: Icon[] = [CalendarBlankIcon, CalendarDotsIcon, TimerIcon];
 const selo = (Icone: Icon) => <Selo Icone={Icone} cor="var(--fundo-superficie)" tamanho={22} />;
@@ -35,7 +35,6 @@ type Props = {
   sentido?: 'antes' | 'depois';
   /** O texto do cartão "Semana reorganizada"; sem ele, o cartão não existe. */
   cartao?: string;
-  naoLidas: number;
   /** Hoje (AAAA-MM-DD), para o calendário do Mês. */
   hoje: string;
   carregarMes: (ano: number, mes: number, hoje: string) => Promise<Mes>;
@@ -60,10 +59,10 @@ type Props = {
 };
 
 /** Tela Semana (docs/design/telas/Semana*.png). Só mostra o que recebe; nada é calculado aqui. */
-export function Semana({ semPlano, semana: s, sentido, cartao, naoLidas, hoje, carregarMes, aoIr, aoEstaSemana, aoMontarGrade, aoNavegar, aoEscolherDia, refDoTitulo, aoDesfazer, aoRefazer, aviso, metas, edicao }: Props) {
+export function Semana({ semPlano, semana: s, sentido, cartao, hoje, carregarMes, aoIr, aoEstaSemana, aoMontarGrade, aoNavegar, aoEscolherDia, refDoTitulo, aoDesfazer, aoRefazer, aviso, metas, edicao }: Props) {
   if (semPlano)
     return (
-      <Casca larga ativo="Calendário" aoNavegar={aoNavegar} pilulas={[['Plano ainda não criado', InfoIcon]]} naoLidas={0} atalhos={false} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
+      <Casca larga ativo="Calendário" aoNavegar={aoNavegar} pilulas={[['Plano ainda não criado', InfoIcon]]} atalhos={false} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
         <Title order={1} className={v.titulo}>
           Semana
         </Title>
@@ -110,7 +109,7 @@ export function Semana({ semPlano, semana: s, sentido, cartao, naoLidas, hoje, c
   );
 
   return (
-    <Casca larga ativo="Calendário" aoNavegar={aoNavegar} pilulas={pilulas} acoes={acoes} naoLidas={naoLidas} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
+    <Casca larga ativo="Calendário" aoNavegar={aoNavegar} pilulas={pilulas} acoes={acoes} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
       <div className={d.comTitulo}>
         <Title order={1} className={`${c.titulo} foco`} ref={refDoTitulo} tabIndex={-1}>
           {s ? `Semana ${s.numero}` : 'Semana'}
@@ -188,7 +187,6 @@ export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGr
         semana={semana}
         sentido={sentido}
         cartao={cartao}
-        naoLidas={0}
         hoje={dataLocal()}
         carregarMes={commands.mes}
         aoIr={(passo) => void loja.ir(passo)}
@@ -218,7 +216,7 @@ export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGr
           aoEstudar: loja.abrirEstudar,
         }}
       />
-      <Aviso aviso={dadosDoToast} aoFechar={loja.fecharToast} />
+      <AvisoDaTela aviso={dadosDoToast} aoFechar={loja.fecharToast} />
       {troca && (
         <AplicarATroca
           troca={troca.troca}

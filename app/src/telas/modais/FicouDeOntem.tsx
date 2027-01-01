@@ -165,7 +165,7 @@ export function JanelaFicouDeOntem(p: Props) {
       }
       classNames={{ title: c.ontemTituloCaixa, content: c.ontemJanela, header: c.ontemTopo, body: c.ontemCorpoJanela, close: c.ontemFechar }}
     >
-      <div className={c.ontemCorpo}>
+      <div className={c.ontemCorpo} data-janela-por-cima>
         <div className={c.ontemSub} data-varias={!unica || undefined}>
           <Text className={c.dica}>
             {tituloDoDia(dados.dia).split(',')[0]} terminou com {n} {n === 1 ? 'tarefa aberta' : 'tarefas abertas'}.{unica && ' Para onde ela vai?'}
@@ -250,6 +250,15 @@ export function FicouDeOntem({ dados, aoResolvido }: ContainerProps) {
   const [erro, setErro] = useState<string>();
   const [falha, setFalha] = useState<string>(); // a leitura do banco para o efeito falhou
   const [aplicando, setAplicando] = useState(false);
+
+  // a janela é desmontada ao fechar, sem o `returnFocus` do Mantine: se abriu por cima de outra, o foco volta para dentro dela
+  useEffect(() => {
+    const antes = document.activeElement;
+    return () =>
+      void setTimeout(() => {
+        if (!document.querySelector('[data-janela-por-cima]') && antes instanceof HTMLElement && antes.closest('[aria-modal="true"]')) antes.focus();
+      });
+  }, []);
 
   const marcar = useCallback(
     (id: string, ruim: boolean) =>

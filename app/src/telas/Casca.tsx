@@ -1,4 +1,4 @@
-import { Alert, AppShell, Badge, Indicator, NavLink, ScrollArea, Text, Tooltip } from '@mantine/core';
+import { Alert, AppShell, Badge, NavLink, ScrollArea, Text, Tooltip } from '@mantine/core';
 import { useLocalStorage } from '@mantine/hooks';
 import {
   ArrowUUpLeftIcon,
@@ -22,6 +22,7 @@ import { BotaoAdesivo } from '../componentes/BotaoAdesivo';
 import { CalendarioDoMes } from '../componentes/CalendarioDoMes';
 import { MarcaDoItem } from '../componentes/MarcaDoItem';
 import m from '../componentes/MarcaDoItem.module.css';
+import { Sino } from '../componentes/Sino';
 import { commands } from '../bindings';
 import { dataLocal } from './hoje-do-banco';
 import c from './Hoje.module.css';
@@ -31,8 +32,8 @@ const calendarioCor = new URL('../assets/icones/calendario-cor.svg', import.meta
 const metasCor = new URL('../assets/icones/metas-cor.svg', import.meta.url).href;
 
 /** Os itens do menu que já abrem uma tela; os outros chegam com as próximas fatias. */
-export type ItemDoMenu = 'Hoje' | 'Calendário' | 'Configuração';
-const navegavel = (rotulo: string): rotulo is ItemDoMenu => rotulo === 'Hoje' || rotulo === 'Calendário' || rotulo === 'Configuração';
+export type ItemDoMenu = 'Hoje' | 'Calendário' | 'Pendências' | 'Configuração';
+const navegavel = (rotulo: string): rotulo is ItemDoMenu => rotulo === 'Hoje' || rotulo === 'Calendário' || rotulo === 'Pendências' || rotulo === 'Configuração';
 
 const menu: [string, Icon][] = [
   ['Hoje', HouseIcon],
@@ -55,14 +56,13 @@ function SeloImagem({ src }: { src: string }) {
 type Props = {
   /** As pílulas da barra superior, à esquerda. */
   pilulas: [string, Icon][];
-  naoLidas: number;
   /** Os atalhos Mês e Metas da semana; a tela sem plano não os tem. */
   atalhos?: boolean;
   /** As ações da barra da tela (antes do sino); quando vêm, substituem os atalhos do Hoje. */
   acoes?: ReactNode;
   /** O item do menu da tela aberta (padrão: Hoje). */
   ativo?: ItemDoMenu;
-  /** Clicar em Hoje, Calendário ou Configuração no menu; os outros itens não fazem nada. */
+  /** Clicar em Hoje, Calendário, Pendências ou Configuração no menu; os outros itens não fazem nada. */
   aoNavegar?: (item: ItemDoMenu) => void;
   /** Clicar num dia do Mês do Hoje: abre a Semana desse dia. */
   aoEscolherDia?: (dia: string) => void;
@@ -84,7 +84,7 @@ export function Casca(props: Props) {
 }
 
 /** Menu lateral, barra superior e a coluna central de 920 (ou larga). */
-export function CascaView({ recolhido, aoRecolher, pilulas, naoLidas, atalhos = true, acoes, ativo = 'Hoje', aoNavegar, aoEscolherDia, larga, aoDesfazer, aoRefazer, aviso, children }: Props & { recolhido: boolean; aoRecolher: () => void }) {
+export function CascaView({ recolhido, aoRecolher, pilulas, atalhos = true, acoes, ativo = 'Hoje', aoNavegar, aoEscolherDia, larga, aoDesfazer, aoRefazer, aviso, children }: Props & { recolhido: boolean; aoRecolher: () => void }) {
   return (
     // o Mantine anima o recuo do conteúdo; a largura do menu e o resto vão junto pelo Hoje.module.css
     <AppShell className={c.casca} navbar={{ width: recolhido ? 72 : 232, breakpoint: 0 }} transitionDuration={200} transitionTimingFunction="ease-out" withBorder={false}>
@@ -154,18 +154,7 @@ export function CascaView({ recolhido, aoRecolher, pilulas, naoLidas, atalhos = 
                       <BotaoAdesivo selo={<SeloImagem src={metasCor} />}>Metas da semana</BotaoAdesivo>
                     </>
                   ))}
-                <Indicator
-                  label={naoLidas}
-                  disabled={naoLidas === 0}
-                  size={14}
-                  offset={3}
-                  color="var(--alerta-cor)"
-                  className={c.sino}
-                  data-quieto={naoLidas === 0 || undefined}
-                  classNames={{ indicator: c.sinoContador }}
-                >
-                  <BotaoRedondo rotulo={`Notificações, ${naoLidas} não lidas`} Icone={BellIcon} cor="var(--selo-pendencia)" tamanho={28} icone={16} />
-                </Indicator>
+                <Sino />
                 <BotoesDaJanela />
               </div>
             </header>
