@@ -1,6 +1,6 @@
 import { Button, type ButtonProps } from '@mantine/core';
 import type { Icon } from '@phosphor-icons/react';
-import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import type { ComponentPropsWithoutRef, ReactNode, Ref } from 'react';
 
 import a from './adesivo.module.css';
 import c from './BotaoAdesivo.module.css';
@@ -19,6 +19,7 @@ const fundo: Record<TipoBotao, string> = {
 
 type Props = Omit<ButtonProps, 'variant' | 'leftSection'> &
   Omit<ComponentPropsWithoutRef<'button'>, keyof ButtonProps> & {
+    ref?: Ref<HTMLButtonElement>;
     tipo?: TipoBotao;
     /** O ícone vai num selo à esquerda; `selo` troca o selo inteiro (ícones coloridos). */
     Icone?: Icon;

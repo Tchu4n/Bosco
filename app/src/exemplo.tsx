@@ -6,7 +6,7 @@ import './global.css';
 
 import { MantineProvider } from '@mantine/core';
 import { mockIPC } from '@tauri-apps/api/mocks';
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
@@ -23,6 +23,8 @@ import { DiaCompleto } from './telas/modais/DiaCompleto';
 import { JanelaFicouDeOntem } from './telas/modais/FicouDeOntem';
 import { hojeAtrasadaExemplo, hojeExemplo } from './telas/hoje-exemplo';
 import { Casca, type ItemDoMenu } from './telas/Casca';
+import { PendenciasContexto } from './telas/PendenciasContexto';
+import { linhasDoExemplo, pendenciasExemplo } from './telas/pendencias-exemplo';
 import { Semana } from './telas/Semana';
 import { semanaCheiaExemplo, semanaEditarExemplo, semanaExemplo, semanaTrocadaExemplo } from './telas/semana-exemplo';
 import { JanelaAplicarATroca } from './telas/modais/AplicarATroca';
@@ -39,7 +41,7 @@ const ficouExemplo = {
   dia: '2027-01-11',
   tarefas: [{ tarefa: { dia: '2027-01-11', bloco: 0, assunto: 1, parte: 1 }, nome: 'Razão e proporção — 15 questões', materia: 'Matemática', materia_cor: 'materia/mat', minutos: 70, padrao: 'TempoLivre' as const, tempo_livre: ['2027-01-16', 1] satisfies [string, number] }],
   tempo_livre: ['2027-01-16', 1] satisfies [string, number],
-  blocos: ['Manhã', 'Tarde', 'Noite'],
+  blocos: [{ desde: '2027-01-12', nomes: ['Manhã', 'Tarde', 'Noite'] }],
   blocos_acabados: [],
   limite: '2027-08-08',
 };
@@ -85,7 +87,7 @@ const ficouVarias = {
     { tarefa: { dia: '2027-01-11', bloco: 1, assunto: 3, parte: 1 }, nome: 'Citoplasma 1 e 2', materia: 'Biologia', materia_cor: 'materia/bio', minutos: 90, padrao: 'TempoLivre' as const, tempo_livre: ['2027-01-16', 1] satisfies [string, number] },
   ],
   tempo_livre: ['2027-01-16', 1] satisfies [string, number],
-  blocos: ['Manhã', 'Tarde', 'Noite'],
+  blocos: [{ desde: '2027-01-12', nomes: ['Manhã', 'Tarde', 'Noite'] }],
   blocos_acabados: [],
   limite: '2027-08-08',
 };
@@ -153,7 +155,6 @@ const telaDaSemana = cenaSemana && (
       semana={cenaSemana}
       cartao="Sábado virou folga na semana 1: Química foi adiada 1 semana."
       metas={<MetasDoExemplo />}
-      naoLidas={3}
       hoje="2027-01-11"
       carregarMes={() => new Promise(() => undefined)}
       aoIr={() => undefined}
@@ -172,6 +173,7 @@ const telaDaSemana = cenaSemana && (
         aoAbrirDoDia: nada,
         aoEscolherTipo: nada,
         aoTrocar: nada,
+        aoEstudar: nada,
       }}
     />
     {cena === 'semana-trocados' && <Aviso aviso={{ texto: 'Terça e quinta trocaram de lugar', aoDesfazer: nada }} aoFechar={nada} />}
@@ -195,7 +197,7 @@ const telaDaSemana = cenaSemana && (
 // existem nos dados, D8). `&vivo` responde aos botões, para o teste de teclado: a 3ª linha não desfaz e há mais uma.
 const linha = (lote: number, autor: LinhaDoHistorico['autor'], dia: number, hora: number, minuto: number, acao: Acao): LinhaDoHistorico => ({ lote, autor, quando: new Date(2027, 0, dia, hora, minuto).toISOString(), acao, impedimento: null });
 const linhasDoHistorico: [LinhaDoHistorico, string][] = [
-  [linha(5, 'Pessoa', 9, 8, 12, { MudouDia: { dia: '2027-01-09', tipo: 'Folga' } }), 'Sábado 9 virou folga · Química foi adiada 1 semana'],
+  [linha(5, 'Pessoa', 9, 8, 12, { MudouDia: { dia: '2027-01-09', tipo: 'Folga', livre: false } }), 'Sábado 9 virou folga · Química foi adiada 1 semana'],
   [linha(4, 'IaMcp', 8, 21, 40, { ImportouAssuntos: { quantos: 44, materia: 'Física' } }), 'Importou 44 semanas do cronograma Ferretto (Física)'],
   [linha(3, 'Pessoa', 8, 21, 55, { ReordenouFila: { materia: 'Química' } }), 'Reordenou fila de Química'],
   [linha(2, 'Pessoa', 11, 8, 1, { Concluiu: { nome: 'Razão e proporção — aulas 1 a 4' } }), 'Concluiu "Razão e proporção — aulas 1 a 4"'],
@@ -208,7 +210,7 @@ function CenaDoHistorico() {
   const [linhas, setLinhas] = useState(() => linhasDoHistorico.map(([l], i) => (vivo && i === 2 ? { ...l, impedimento: 'AssuntoMudou' as const } : l)));
   const [temMais, setTemMais] = useState(vivo);
   return (
-    <Casca larga pilulas={[]} naoLidas={3} atalhos={false}>
+    <Casca larga pilulas={[]} atalhos={false}>
       <div style={{ margin: '87px 0 0 718px', width: 420 }}>
         <HistoricoDeAlteracoes
           historico={{ linhas, tem_mais: temMais }}
@@ -228,24 +230,42 @@ function CenaDoHistorico() {
 // `?cena=paginas`: só a casca, que se refaz a cada página como no app, para o teste da marca do menu.
 function CenaDasPaginas() {
   const [ativo, setAtivo] = useState<ItemDoMenu>('Hoje');
-  return <Casca key={ativo} ativo={ativo} aoNavegar={setAtivo} pilulas={[]} naoLidas={0} atalhos={false} />;
+  return <Casca key={ativo} ativo={ativo} aoNavegar={setAtivo} pilulas={[]} atalhos={false} />;
 }
 
 // `?cena=configuracao`: "Configuração — filas e histórico", em 11/01/2027, com as linhas de `?cena=historico`.
 const telaDaConfiguracao = cena === 'configuracao' && (
-  <Configuracao config={configuracaoExemplo} hoje="2027-01-11" naoLidas={3} tipoComo="Ferretto" aoNavegar={nada} aoEscolherMateria={nada} aoImportar={nada} aoNovoAssunto={nada} historico={{ linhas: linhasDoHistorico.map(([l]) => l), tem_mais: false }} fraseComo={(acao) => textoDoPng.get(acao) ?? ''} aoDesfazerLote={async () => undefined} aoMostrarMais={async () => undefined} />
+  <Configuracao config={configuracaoExemplo} hoje="2027-01-11" tipoComo="Ferretto" aoNavegar={nada} aoEscolherMateria={nada} aoImportar={nada} aoNovoAssunto={nada} historico={{ linhas: linhasDoHistorico.map(([l]) => l), tem_mais: false }} fraseComo={(acao) => textoDoPng.get(acao) ?? ''} aoDesfazerLote={async () => undefined} aoMostrarMais={async () => undefined} />
 );
+
+// O sino com 3, como nas telas do FigCraft. `?cena=sino`: "Hoje — notificações abertas", com o que a janela e a
+// página (de outras fatias) ainda não ligam no app; `&muitas`: com 22 linhas, para a rolagem. O que se clica
+// fica anotado em `window.__sino`.
+const muitas = new URLSearchParams(window.location.search).has('muitas');
+const doSino = muitas ? { ...pendenciasExemplo, hoje: linhasDoExemplo('2027-01-11', 20) } : pendenciasExemplo;
+function ComPendencias({ children }: { children: ReactNode }) {
+  const [aberto, setAberto] = useState(cena === 'sino');
+  const anotar = (oQue: string) => () => void ((window as unknown as { __sino?: string }).__sino = oQue);
+  const gravou = async () => true;
+  return (
+    <PendenciasContexto value={{ pendencias: doSino, hoje: '2027-01-11', aberto, abrir: () => setAberto(true), fechar: () => setAberto(false), marcar: gravou, desmarcar: gravou, apagar: gravou, abrirLembrete: anotar('lembrete'), abrirPagina: anotar('pagina'), fecharAviso: nada, fecharDoDia: nada }}>
+      {children}
+    </PendenciasContexto>
+  );
+}
 
 const raiz = document.getElementById('root');
 if (raiz) {
   createRoot(raiz).render(
     <StrictMode>
       <MantineProvider theme={tema} cssVariablesResolver={variaveisMantine} forceColorScheme="light">
-        {telaDaSemana}
-        {cena === 'historico' && <CenaDoHistorico />}
+        {cena === 'semana-vazio' ? telaDaSemana : <ComPendencias>{telaDaSemana}</ComPendencias>}
         {cena === 'paginas' && <CenaDasPaginas />}
-        {telaDaConfiguracao}
-        {!cenaSemana && !telaDaConfiguracao && cena !== 'historico' && cena !== 'paginas' && <Hoje dados={cena1405 ? hojeAtrasadaExemplo : cenaFicou || cena === 'ficouvarias' ? { ...hojeExemplo, data: 'Terça, 12 de janeiro' } : hojeExemplo} />}
+        <ComPendencias>
+          {cena === 'historico' && <CenaDoHistorico />}
+          {telaDaConfiguracao}
+          {!cenaSemana && !telaDaConfiguracao && cena !== 'historico' && cena !== 'paginas' && <Hoje dados={cena1405 ? hojeAtrasadaExemplo : cenaFicou || cena === 'ficouvarias' ? { ...hojeExemplo, data: 'Terça, 12 de janeiro' } : hojeExemplo} />}
+        </ComPendencias>
         {cena === 'janela' && <BotoesNoCabecalho />}
         {cena === 'completo' && <DiaCompleto aberto nome="Fulana" frase={frases[1]} dia="Segunda, 11 de janeiro" aoFechar={() => undefined} />}
         {cena === 'ficouvarias' && (

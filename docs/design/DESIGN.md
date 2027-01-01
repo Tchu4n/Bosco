@@ -55,7 +55,7 @@ Card com 30 de espaço em cima (a etiqueta sai da borda) e 16 nas laterais e emb
 | Ícone | 107, Phosphor regular (`sparkle` marca a IA) (inclui 48 ícones de matéria em 8 campos do conhecimento), e 2 coloridos desenhados à mão para a barra do Hoje: `calendario-cor` (calendário com marquinhas das matérias) e `metas-cor` (três barras nas cores das matérias) |
 | Selo | Cor (Manhã, Tarde, Noite, Pendência, Calendário, Metas, Seta, Branco, Ligado) × Tamanho (PP 16, P 22, M 26, G 28, XG 34). PP é o selo de período dentro da célula da grade (ícone 10, traço 1) |
 | Pílula de matéria | Matéria (Mat, Fís, Quí, Bio, Lin, Hum, Nat) × Invertida. Quando a cor sobre o branco não passa AA (Fís e Lin), a invertida usa o texto escuro |
-| Tarefa | Estado (Pendente, Atual, Feita, Atrasada) × Matéria. A Atual é pintada na matéria e traz a pílula ATUAL com o cronômetro. A Atrasada, que foi arrastada de outro bloco, tem contorno laranja e o bonequinho correndo num selo redondo de 22 px, como o cronômetro da Atual |
+| Tarefa | Estado (Pendente, Atual, Feita, Atrasada) × Matéria. A Atual é pintada na matéria e traz a pílula ATUAL com o cronômetro. A Atrasada, que foi arrastada de outro bloco, tem contorno laranja e o bonequinho correndo num selo redondo de 22 px, como o cronômetro da Atual. Nos quatro estados, depois da matéria vem o botão redondo de anotar questão errada (marcador, 28 px), que nas janelas fica escondido |
 | Etiqueta | Normal, Agora |
 | Botão adesivo | Tipo: Ligado (selecionado), Normal, Aceitar (verde: criar, salvar, confirmar), Cancelar (vermelho, com X), Perigo; todos com selo de ícone. Estado: Padrão, **Hover** (sombra de 3), **Pressionado** (sem sombra, 2 px para baixo e para a direita), **Foco** (anel navy tracejado de 2,5, 3 px por fora) e **Desabilitado** (50%, sem sombra) |
 | Foco de teclado | Regra para **toda** peça clicável, não é componente: o mesmo anel navy tracejado, no raio da peça. Exemplos na folha (selo, botão de ícone, caixa, item de menu) |
@@ -94,7 +94,7 @@ Hoje são 84 telas (imagens em [telas/](telas)). Em 2026-12-13 eram 53: as 19 qu
 - **Hoje:**
   - Sem painel lateral. Uma barra superior (pílula branca de 50 px) traz as pílulas de contexto à esquerda e Calendário, Metas e o sino à direita.
   - Cada botão abre o seu card como popup, alinhado à borda direita do botão.
-  - O sino substitui o "Vencem hoje": pulsa quando algo vence hoje e conta as não lidas. As notificações têm Não lidas/Todas, ✓ para marcar uma como lida, ✓✓ para marcar todas, e os botões Lembrete e Pendências.
+  - O sino substitui o "Vencem hoje" e abre o painel, com os botões Lembrete e Pendências. (≠) Os desenhos têm Não lidas/Todas e marcar como lida, que saíram: ver o [painel do sino](mapa-telas.md#painel-do-sino).
   - Barra, cabeçalho e blocos ficam numa coluna centralizada de 920 px.
   - A rolagem é a da janela: uma barra fina na borda direita da tela.
 - **Cores de resultado:** os diagnósticos e o tempo por lista usam o semáforo (verde bom, amarelo na tolerância, vermelho ruim).
@@ -103,12 +103,22 @@ Hoje são 84 telas (imagens em [telas/](telas)). Em 2026-12-13 eram 53: as 19 qu
 ## Para o código (não aparece no FigCraft)
 - **Matéria é dado, não variante:** a Tarefa e a Pílula de matéria do arquivo têm variantes por matéria só como exemplo. No código, recebem a matéria como propriedade (nome, ícone, cor), porque as matérias são criadas pela pessoa (auditoria A-06).
 - **Nome cortado com "…"** (matéria na célula da Semana, título de tarefa): o nome inteiro aparece no hover, como tooltip (auditoria A-13).
-- **Botão de verdade (hover e pressionar)**, em toda peça com a sombra de adesivo (botões, selos clicáveis, botão de ícone, caixa, opções; cards e pílulas que não clicam ficam parados). Pedido do dono em 2026-12-14:
+- **Dicas: o "?" da tela e a palavra marcada** (≠, fora do FigCraft). Pedido do dono em 2026-12-26; regras no [desenho](../specs/2026-12-27-dicas-design.md):
+  - **"?"**: botão adesivo redondo de 28 px, ao lado do título e fora dele. Abre só com clique, Enter ou Espaço; o painel tem 340 px;
+  - **palavra marcada**: sublinhado pontilhado, na cor do texto, sem mudar o tamanho nem o lugar da frase. Vai em título ou frase, nunca em botão, item de menu, rótulo de campo ou coisa que se arrasta. Até cinco por tela;
+  - **caixa**: 280 px, superfície branca, contorno de 1 px; presa, 2 px. Com o mouse, abre em 500 ms e some 300 ms depois que ele sai. Clique, Enter ou Espaço prendem;
+  - até três caixas abertas, contando o painel. O Esc fecha só a última;
+  - **sem frase solta explicando a tela** (dono, 2026-12-27): a explicação mora no "?" e nas palavras. Na tela ficam aviso, erro, motivo de algo apagado, e número ou data calculados.
+- **Botão de verdade (hover e pressionar)**, em **tudo que se clica**. O que não se clica fica parado. Pedidos do dono em 2026-12-14 (peças com a sombra de adesivo) e em 2026-12-27 (todas):
   - **hover:** sobe 1 px (`translate(-1px, -1px)`) e a sombra vai de 2 para 3 px, em 120 ms, `ease-out`;
   - **pressionado:** desce 2 px (`translate(2px, 2px)`) e a sombra vai a 0, em 80 ms, `ease-out`. O botão ocupa o lugar da sombra, como uma tecla;
   - **soltar:** volta ao hover em 160 ms, com um pequeno quique (`cubic-bezier(.34, 1.56, .64, 1)`);
   - só `transform` e `box-shadow`, para rodar leve; desabilitado não se mexe;
-  - com `prefers-reduced-motion`, nada se desloca: só a sombra muda, sem transição.
+  - com `prefers-reduced-motion`, nada se desloca: só a sombra muda, sem transição;
+  - **parada, a peça continua como no desenho.** Se ela não tem sombra (nome do dia, bloco da Semana, pílula de matéria), a sombra só aparece no hover. Se não tem nem contorno (item de menu, alça ⠿, dia do mês, linha da fila, opção de lista), os dois aparecem no hover;
+  - **cartão que é a opção** ("Só esta semana", "A fila anda"): move-se inteiro e se clica inteiro;
+  - **não se movem:** a palavra marcada (é texto), os campos de escrever, o que está desligado, o dia que passou, o bloco que já começou e os itens do menu que ainda não abrem tela;
+  - **no código:** as classes de `adesivo.module.css` (`adesivo`, com `rente`, `liso` ou `vazado`). O que vem pronto do Mantine (item de menu, "Fechar" da janela, opção de lista, setas do número) recebe isso no tema, por `scripts/gerar-tema.ts`. O teste `clicavel.spec.ts` passa o mouse em cada peça e acusa a que ficou parada.
 - **Painel de seleção: a marca desliza.** Vale para lista ou troca em que um só item fica marcado e escolher outro muda o que a tela mostra, como o menu lateral e o cartão "Seções" da Configuração. Pedido do dono em 2026-12-24:
   - a marca (fundo, contorno e sombra) é uma peça só, que vai do item de antes até o novo em 200 ms, `ease-out`, por trás dos nomes. O conteúdo troca na hora, sem esperar a marca;
   - outra escolha no meio do caminho: ela segue de onde está, sem pular;

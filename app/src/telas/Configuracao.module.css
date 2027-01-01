@@ -99,14 +99,6 @@ div:has(> .grade) {
   }
 }
 
-.nota {
-  margin-top: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  color: var(--texto-secundario);
-}
-
 .ontem {
   margin-top: 12px;
   border: 1.5px solid var(--alerta-cor);
@@ -183,6 +175,11 @@ div:has(> .grade) {
   justify-content: flex-end;
   gap: 9px;
   margin-top: 8px;
+  scroll-margin-bottom: 4px; /* trazidos à vista, com a sombra */
+}
+
+h2 + .botoes {
+  margin-top: 0;
 }
 
 .lista {
@@ -206,8 +203,8 @@ div:has(> .grade) {
   background: var(--calendario-dia);
 
   &[data-destaque] {
+    --linha: 1.5px;
     padding: 1.5px;
-    box-shadow: inset 0 0 0 1.5px var(--contorno);
     background: var(--agora-fundo-bloco);
   }
 }
@@ -322,6 +319,40 @@ div:has(> .grade) {
   flex: 1;
 }
 
+/* o cartão Plano: os três campos numa linha, como no desenho, e a reta final com o "Sem" embaixo */
+.plano > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.reta {
+  align-items: flex-end;
+  margin-top: 12px;
+
+  & > :first-child {
+    width: calc((100% - 24px) / 3);
+  }
+
+  /* o quadro do efeito não encosta no campo */
+  & + :not(:empty) {
+    margin-top: 12px;
+  }
+}
+
+/* a data que não muda mais: só leitura, com o motivo embaixo */
+.fechado {
+  & :global(.mantine-Input-input) {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  & :global(.mantine-InputWrapper-description) {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+}
+
 .apoio {
   margin-top: 12px;
   font-size: 12px;
@@ -426,8 +457,11 @@ div:has(> .grade) {
 .topoDaGrade {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
+}
+
+.topoDaGrade > :last-child {
+  margin-left: auto;
 }
 
 /* a célula que abre (o alvo do menu) e a que não abre: o anel, na pílula, é o do cartão da Semana */
@@ -450,8 +484,26 @@ div:has(> .grade) {
     cursor: default;
   }
 
-  &:hover:not([aria-disabled]) > *,
-  &[data-aberta] > * {
+  /* a célula se desloca e a sombra sai da pílula, no tempo dela */
+  & > * {
+    transition: inherit;
+  }
+
+  & > .pilulaDaGrade {
+    box-shadow: var(--sombra, 0px) var(--sombra, 0px) 0 0 var(--contorno);
+  }
+
+  & > .marca {
+    box-shadow:
+      inset 0 0 0 1.5px var(--contorno),
+      var(--sombra, 0px) var(--sombra, 0px) 0 0 var(--contorno);
+
+    &[data-tipo='Revisao'] {
+      box-shadow: var(--sombra, 0px) var(--sombra, 0px) 0 0 var(--contorno);
+    }
+  }
+
+  &[data-aberta] > :nth-child(n) {
     box-shadow:
       0 0 0 2px var(--fundo-superficie),
       0 0 0 3.5px var(--contorno);
@@ -529,11 +581,42 @@ div:has(> .grade) {
   font-weight: 600;
   line-height: 20px;
 
-  & p {
+  & dl,
+  & dd,
+  & ul {
     margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & dl {
+    display: grid;
+    gap: 6px;
+  }
+
+  /* o rótulo numa coluna e o que ele diz na outra, alinhados de linha a linha */
+  & dl > div {
+    display: grid;
+    grid-template-columns: 190px minmax(0, 1fr);
+    column-gap: 16px;
+  }
+
+  & dt {
+    color: var(--texto-secundario);
+  }
+
+  & ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 2px 16px;
+  }
+
+  & li {
+    overflow-wrap: anywhere;
   }
 
   & [data-vermelha] {
+    white-space: nowrap;
     color: var(--alerta-cor);
 
     & svg {
@@ -566,4 +649,73 @@ div:has(> .grade) {
   .colunaDosBlocos {
     width: 52px;
   }
+}
+
+/* O cartão Blocos e dias: os campos do passo "Dia", com as pílulas que o assistente dá a eles. */
+.blocosEDias {
+  margin-top: 12px;
+
+  & :global(.mantine-Input-input) {
+    height: 43px;
+    border: 0;
+    border-radius: 99px;
+    box-shadow: inset 0 0 0 1.5px var(--contorno);
+    font-size: 15px;
+  }
+
+  & :global(.mantine-InputWrapper-label) {
+    margin-bottom: 4px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  & :global(.mantine-InputWrapper-error) {
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--alerta-cor);
+  }
+}
+
+.naoSalvo {
+  /* o cartão é mais alto que a tela pequena: o aviso fica à vista até a pessoa chegar aos botões */
+  position: sticky;
+  bottom: -6px; /* cobre a folga do `.grupo`, senão o texto de baixo aparece nela */
+  z-index: 1;
+  padding-block: 6px;
+  margin-top: 6px;
+  background: var(--fundo-superficie);
+  font-size: 13px;
+  font-weight: 800;
+
+  /* sem a sombra dos botões: não se clica */
+  & > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px 5px 9px;
+    border-radius: 99px;
+    background: var(--selo-manha);
+    box-shadow: inset 0 0 0 1.5px var(--contorno);
+  }
+
+  &:empty {
+    padding: 0;
+    margin: 0;
+  }
+}
+
+.desde {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 18px;
+  margin-top: 6px;
+}
+
+.bolinha {
+  border-radius: 99px;
+}
+
+.desde :global(.mantine-Radio-description) {
+  color: var(--texto-secundario);
 }

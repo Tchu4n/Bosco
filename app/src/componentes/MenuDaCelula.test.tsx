@@ -102,7 +102,6 @@ describe('MenuDaCelula: as opções (D6)', () => {
     const atual = achar(d, (e) => e.type === 'button' && e.props['aria-pressed'] === true);
     expect(atual.map(nomeDo)).toEqual(['Química']);
     for (const nome of ['Treinamento ENEM 3', 'Revisão', 'Simulado', 'Livre']) expect(t).toContain(nome);
-    expect(t).toContain('Ao aplicar, você escolhe até quando vale.');
   });
 
   it('escolher chama a troca com o conteúdo', () => {
@@ -129,5 +128,10 @@ describe('MenuDaCelula: as opções (D6)', () => {
     (botao('+ atividade fixa').props.onClick as () => void)();
     expect(p.aoNovaAtividade).toHaveBeenCalledTimes(1);
     expect(p.aoEscolher).not.toHaveBeenCalled();
+  });
+
+  it('sem o bloco na grade da Configuração, não oferece "+ atividade fixa"', () => {
+    const d = dropdown(MenuDaCelula({ ...props(), aoNovaAtividade: undefined }));
+    expect(achar(d, (e) => e.type === 'button' && texto(e) === '+ atividade fixa')).toHaveLength(0);
   });
 });

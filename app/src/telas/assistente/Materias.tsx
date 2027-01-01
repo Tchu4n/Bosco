@@ -2,6 +2,7 @@ import { Checkbox, Text } from '@mantine/core';
 import { CheckIcon, PencilSimpleIcon, PlusIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
 
+import a from '../../componentes/adesivo.module.css';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { PilulaMateria } from '../../componentes/PilulaMateria';
 import c from './Assistente.module.css';
@@ -32,11 +33,6 @@ export function Materias({ r, mudar, erros, materiasComErro, avisar }: PropsPass
 
   return (
     <div className={c.campos}>
-      <Text className={c.dica}>
-        {r.modelo === 'Enem'
-          ? 'Modelo ENEM: as matérias já vêm marcadas, com ícone e cor sugeridos. Desmarque o que não for estudar; o lápis troca ícone e cor.'
-          : 'Do zero: escreva o nome de cada matéria. O ícone e a cor vêm sugeridos; o lápis troca.'}
-      </Text>
       <div className={c.lista}>
         {r.materias.map((m, i) => {
           const problema = materiasComErro.find(([k]) => k === i)?.[1];
@@ -49,7 +45,7 @@ export function Materias({ r, mudar, erros, materiasComErro, avisar }: PropsPass
                 color="var(--ligado)"
                 iconColor="var(--contorno)"
                 icon={({ className }) => <CheckIcon className={className} weight="light" />}
-                classNames={{ input: c.caixa }}
+                classNames={{ inner: `${c.caixaInteira} ${a.adesivo} ${a.vazado}`, input: c.caixa }}
                 onChange={(e) => {
                   const marcada = e.currentTarget.checked;
                   mudar((x) => trocarMateria(x, i, { marcada }));
@@ -59,7 +55,7 @@ export function Materias({ r, mudar, erros, materiasComErro, avisar }: PropsPass
               {problema && (
                 <Text className={c.erroDaLinha}>{mensagemDoErro(problema)}</Text>
               )}
-              <button type="button" className={`${c.lapis} foco`} aria-label={`Editar ${m.nome}`} onClick={() => setEditando(i)}>
+              <button type="button" className={`${c.lapis} ${a.adesivo} foco`} aria-label={`Editar ${m.nome}`} onClick={() => setEditando(i)}>
                 <PencilSimpleIcon size={18} />
               </button>
             </div>

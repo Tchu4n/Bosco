@@ -13,6 +13,12 @@ describe('frases do efeito na fila', () => {
     expect(uma({}, '2027-01-09').texto).toBe('Química termina 1 semana depois (1º set)');
   });
 
+  it('a mesma data que passou a não caber diz a data, e não "0 semanas antes"', () => {
+    expect(frasesDaFila([{ materia: 1, nome: 'Matemática', antes: '2027-02-23', termina: '2027-02-23', vazia: false, evento: 'DataLimite', vermelho: true }], '2027-01-11')).toEqual([
+      { texto: 'Matemática termina em 23 fev, depois da data limite', vermelha: true },
+    ]);
+  });
+
   it('termina mais cedo', () => {
     expect(uma({ antes: '2027-09-01', termina: '2027-08-30' }, '2027-01-09').texto).toBe('Química termina 2 dias antes (30 ago)');
   });

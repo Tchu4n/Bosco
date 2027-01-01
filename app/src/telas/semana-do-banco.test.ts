@@ -494,6 +494,17 @@ describe('a edição da célula (D6, D7)', () => {
   });
 });
 
+describe('a célula de um dia com outros blocos', () => {
+  it('a janela "Aplicar a troca" leva o nome do bloco daquele dia', async () => {
+    const dias = semanaExemplo.dias.map((d) => (d.dia === '2027-01-14' ? { ...d, blocos: [d.blocos[0], d.blocos[2]], celulas: d.celulas.slice(0, 2) } : d));
+    const loja = criarSemana(falso([{ ...semanaExemplo, dias }]).c, relogio);
+    await loja.estaSemana();
+    loja.abrirMenu('2027-01-14', 1);
+    loja.escolher({ Materia: 2 });
+    expect(loja.estado().troca).toMatchObject({ troca: { Celula: { dia: '2027-01-14', bloco: 1 } }, bloco: 'Noite' });
+  });
+});
+
 describe('o tipo do dia e a troca de dias (D3, D4)', () => {
   const quimica: Efeito_Serialize = { materia: 3, nome: 'Química', dias: 7, blocos: 0, termina: '2027-09-01', passa_do_limite: false, passa_do_evento: false, apertada: true, perde: true };
   const montar = async () => {
@@ -749,5 +760,46 @@ describe('durante a gravação, o Desfazer não vale (seria de outra mudança)',
     await folga(m);
     expect(m.loja.estado().cartao).toBe(CARTAO);
     await desfazVale(m);
+  });
+});
+
+describe('criarSemana: "Estudar neste dia" (Plano 8)', () => {
+  async function aberta() {
+    const f = falso();
+    const loja = criarSemana(f.c, relogio);
+    await loja.consultar();
+    loja.abrirMenuDoDia('2027-01-17', 'tipo');
+    loja.abrirEstudar('2027-01-17');
+    return { ...f, loja };
+  }
+
+  it('abrir fecha o menu; fechar devolve o foco ao nome do dia', async () => {
+    const { loja } = await aberta();
+    expect(loja.estado()).toMatchObject({ estudando: '2027-01-17', menu: undefined });
+    loja.fecharEstudar();
+    expect(loja.estado()).toMatchObject({ estudando: undefined, focarCelula: '2027-01-17:tipo' });
+  });
+
+  it('com a janela aberta, o Desfazer não age', async () => {
+    const { loja, c } = await aberta();
+    await loja.voltar('desfazer');
+    expect(c.desfazer).not.toHaveBeenCalled();
+  });
+
+  it('a mudança gravada fecha a janela, com o foco no nome do dia, o cartão e o toast', async () => {
+    const { loja } = await aberta();
+    await loja.reorganizada('Nenhuma matéria muda de data.', '1 tarefa no domingo 17');
+    expect(loja.estado()).toMatchObject({ estudando: undefined, focarCelula: '2027-01-17:tipo', cartao: 'Nenhuma matéria muda de data.', toast: '1 tarefa no domingo 17' });
+  });
+
+  it('com uma gravação a caminho, abrir não faz nada', async () => {
+    const f = falso();
+    const loja = criarSemana(f.c, relogio);
+    await loja.consultar();
+    loja.abrirMenuDoDia('2027-01-16', 'tipo');
+    const gravando = loja.mudarTipo('Folga');
+    loja.abrirEstudar('2027-01-17');
+    expect(loja.estado().estudando).toBeUndefined();
+    await gravando;
   });
 });

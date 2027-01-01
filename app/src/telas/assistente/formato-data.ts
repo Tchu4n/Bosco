@@ -10,10 +10,56 @@ const emDias = (iso: string) => {
   return Date.UTC(a, m - 1, d) / 86_400_000;
 };
 
-/** A máscara `DD / MM / AAAA` (3 partes) ou `DD / MM` (2): fica só com os dígitos e põe as barras. */
-export function mascara(texto: string, quantas: 2 | 3): string {
-  const d = texto.replace(/\D/g, '').slice(0, quantas === 3 ? 8 : 4);
-  return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter((p) => p !== '').join(' / ');
+/** Quantos dígitos tem cada parte e o que vai entre elas. */
+export type Formato = { tamanhos: number[]; junta: string };
+export const DATA: Formato = { tamanhos: [2, 2, 4], junta: ' / ' };
+export const DIA_MES: Formato = { tamanhos: [2, 2], junta: ' / ' };
+export const HORA: Formato = { tamanhos: [2, 2], junta: ':' };
+
+const digitos = (t: string) => t.replace(/\D/g, '');
+const separadores = (t: string, f: Formato) => t.split(f.junta.trim()).length - 1;
+
+/** O que o campo mostra depois de uma edição, e onde fica o cursor. Cada parte muda sozinha: apagar o dia não puxa o
+ *  mês para o lugar dele. A parte que se completa passa para a seguinte, já selecionada para escrever por cima.
+ *  `novo` e `cursor` são os do campo logo após a tecla; `paraFrente`, se foi o Delete. */
+export function editar(antes: string, novo: string, cursor: number, f: Formato, paraFrente = false): { texto: string; selecao: [number, number] } {
+  const ultima = f.tamanhos.length - 1;
+  const depois = novo.length - cursor;
+  let i = 0;
+  while (i < cursor && i < antes.length - depois && antes[i] === novo[i]) i++;
+  const posto = novo.slice(i, cursor);
+  // a barra apagada volta: é ela que separa as partes
+  const faltam = separadores(antes.slice(i, Math.max(i, antes.length - depois)), f) - separadores(posto, f);
+  const lidas = (novo.slice(0, cursor) + f.junta.repeat(Math.max(0, faltam)) + novo.slice(cursor)).split(f.junta.trim()).map(digitos);
+  const partes = f.tamanhos.map((_, k) => lidas[k] ?? '');
+  f.tamanhos.forEach((n, k) => {
+    // o que não coube segue para a parte de depois, se ela está vazia
+    if (k < ultima && partes[k + 1] === '') partes[k + 1] = partes[k].slice(n);
+    partes[k] = partes[k].slice(0, n);
+  });
+  const texto = partes.slice(0, partes.findLastIndex((p) => p !== '') + 1).join(f.junta);
+
+  if (texto === antes && novo.length < antes.length) {
+    // só a barra foi apagada: o cursor passa para o outro lado dela
+    const x = paraFrente ? i + antes.slice(i).search(/\d|$/) : antes.slice(0, i).replace(/\D+$/, '').length;
+    return { texto, selecao: [x, x] };
+  }
+  const comeco = (k: number) => partes.slice(0, k).reduce((soma, p) => soma + p.length + f.junta.length, 0);
+  const atras = novo.slice(0, cursor).split(f.junta.trim());
+  let parte = Math.min(atras.length - 1, ultima);
+  let dentro = digitos(atras[parte]).length;
+  if (posto !== '' && parte < ultima && dentro >= f.tamanhos[parte] && lidas[parte + 1]) return { texto, selecao: [comeco(parte + 1), comeco(parte + 1) + partes[parte + 1].length] };
+  while (parte < ultima && dentro > f.tamanhos[parte]) dentro -= f.tamanhos[parte++];
+  const x = Math.min(comeco(parte) + Math.min(dentro, partes[parte].length), texto.length);
+  return { texto, selecao: [x, x] };
+}
+
+/** A parte (dia, mês, ano, hora ou minuto) onde está o cursor. */
+export function parteEm(texto: string, cursor: number, f: Formato): [number, number] {
+  const partes = texto.split(f.junta);
+  const k = Math.min(separadores(texto.slice(0, cursor), f), partes.length - 1);
+  const comeco = partes.slice(0, k).reduce((soma, p) => soma + p.length + f.junta.length, 0);
+  return [comeco, comeco + partes[k].length];
 }
 
 /** `DD / MM / AAAA` completo e que existe no calendário → `AAAA-MM-DD`. */
@@ -43,12 +89,6 @@ export function lerHora(texto: string): string | undefined {
   return m && Number(m[1]) <= 23 && Number(m[2]) <= 59 ? `${texto}:00` : undefined;
 }
 
-/** A máscara `HH:MM`. */
-export function mascaraHora(texto: string): string {
-  const d = texto.replace(/\D/g, '').slice(0, 4);
-  return d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d;
-}
-
 /** "4 jan"; com a data de `hoje`, "4 jan 2028" quando o ano é outro. */
 export function rotuloCurto(iso: string, hoje?: string): string {
   const [a, m, d] = partes(iso);
@@ -59,6 +99,12 @@ export function rotuloCurto(iso: string, hoje?: string): string {
 export function tituloDoDia(iso: string): string {
   const [a, m, d] = partes(iso);
   return `${SEMANA[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]}, ${d} de ${MESES_POR_EXTENSO[m - 1]}`;
+}
+
+/** "4 de setembro" (o dia 1 é "1º"); com `comAno`, "4 de setembro de 2027". */
+export function diaPorExtenso(iso: string, comAno: boolean): string {
+  const [a, m, d] = partes(iso);
+  return `${d === 1 ? '1º' : d} de ${MESES_POR_EXTENSO[m - 1]}${comAno ? ` de ${a}` : ''}`;
 }
 
 export const mesDoRotulo = (m: number) => MESES[m - 1];

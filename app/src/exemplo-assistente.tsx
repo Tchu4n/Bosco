@@ -1,7 +1,9 @@
 // Página de exemplo (exemplo-assistente.html): o assistente com os comandos trocados por um falso
 // (mockIPC), para o teste de interação e o teste visual do Playwright. Fica fora do app.
 // Parâmetros: modelo=Enem|DoZero, passo=1..6, nome=, limite=AAAA-MM-DD|nenhum, falha-comecar,
-// falha-salvar, sem-materias.
+// falha-salvar, sem-materias,
+// segura-divisao, fim=passa|passam|nao-termina|misto|limite|longo (o que não cabe; com
+// window.__cabe = true a próxima prévia volta sem nada).
 import '@mantine/core/styles.css';
 import './tema/variaveis.css';
 import './global.css';
@@ -11,9 +13,10 @@ import { mockIPC } from '@tauri-apps/api/mocks';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import type { Celula_Serialize, Conferencia_Serialize, Fase_Serialize, MateriaDoRascunho_Serialize, Previa_Serialize, Rascunho_Serialize } from './bindings';
+import type { Bloco, Celula_Serialize, Conferencia_Serialize, Fase_Serialize, FimDoPlano_Serialize, MateriaDoRascunho_Serialize, Previa_Serialize, Rascunho_Serialize } from './bindings';
 import { tema, variaveisMantine } from './tema/mantine';
 import { Assistente } from './telas/assistente/Assistente';
+import { semPendencias } from './telas/pendencias-exemplo';
 
 type Chamada = { cmd: string; args: Record<string, unknown> };
 const janela = window as unknown as { __chamadas: Chamada[]; __saidas: Rascunho_Serialize[]; __comecou: number };
@@ -53,6 +56,7 @@ const inicial: Rascunho_Serialize = {
   ],
   dias_ativos: [1, 2, 3, 4, 5, 6],
   tempo_livre_minutos_semana: modelo === 'Enem' ? 240 : 0,
+  uso_do_periodo: 'Variado',
 };
 
 // O falso do núcleo: só as regras que o teste precisa, na forma que o núcleo devolve.
@@ -63,6 +67,7 @@ function conferir(r: Rascunho_Serialize): Conferencia_Serialize {
   if ((todos || r.passo === 1) && r.perfil.nome.length > 40) erros.push('nome_longo');
   if (todos || r.passo === 2) {
     if (!r.limite) erros.push('sem_data_limite');
+    else if (r.limite > '2150-12-31') erros.push('limite_longe_demais');
     else if (r.limite <= r.inicio) erros.push('limite_antes_do_inicio');
     else {
       const dias = (Date.parse(r.limite) - Date.parse(r.inicio)) / 86_400_000;
@@ -98,7 +103,31 @@ function conferir(r: Rascunho_Serialize): Conferencia_Serialize {
   return { erros, avisos, materias_com_erro: materiasComErro };
 }
 
-const GRADE = ['11111S', '23R46S', '54235.'];
+// Grades fixas, copiadas de crates/bosco-nucleo/tests/modelos.rs: uma palavra por dia, de segunda a sábado. A regra fica
+// só no núcleo; com outra quantidade de blocos, o que não está aqui fica livre.
+const TRES_BLOCOS = ['125', '134', '162', '143', '15R', 'SS.'];
+const CINCO_BLOCOS = {
+  Variado: ['13265', '14324', '16342', '12636', '1R656', 'SSSS.'],
+  UmaMateria: ['13335', '12223', '16662', '14446', '1R656', 'SSSS.'],
+};
+// a Noite dividida em 2 (Manhã, Tarde e duas noites)
+const DUAS_NOITES = {
+  Variado: ['1335', '1226', '1634', '1426', '1R65', 'SS..'],
+  UmaMateria: ['1335', '1222', '1666', '1433', '1R65', 'SS..'],
+};
+const SEIS_BLOCOS = {
+  Variado: ['153264', '114322', '116346', '112633', '11R656', 'SSSSS.'],
+  UmaMateria: ['153333', '112222', '116666', '114443', '11R656', 'SSSSS.'],
+};
+// `fim=`: o que não cabe, em valores fixos (a conta é só do núcleo).
+const FINS: Record<string, Partial<FimDoPlano_Serialize>> = {
+  passa: { passam: ['Física'] },
+  passam: { passam: ['Física', 'Química'] },
+  'nao-termina': { nao_terminam: ['Humanas'] },
+  misto: { passam: ['Física', 'Química'], nao_terminam: ['Humanas'] },
+  limite: { evento: 'DataLimite', ultimo_dia: '2027-11-07', passam: ['Física'] },
+  longo: { passam: ['W'.repeat(24), 'Literatura Portuguesa II'], nao_terminam: ['Atualidades e Geopolítica'] },
+};
 function previa(r: Rascunho_Serialize): Previa_Serialize {
   const marcadas = r.materias.filter((m) => m.marcada);
   const valido = r.limite !== null && r.limite > r.inicio;
@@ -109,10 +138,13 @@ function previa(r: Rascunho_Serialize): Previa_Serialize {
     : r.modelo === 'Enem' && longo
       ? [fase('1º semestre', '2027-01-04', '2027-06-30', 'Conteudo'), fase('2º semestre', '2027-07-01', '2027-08-31', 'Conteudo'), fase('Reta final', '2027-09-01', '2027-11-07', 'SoSimulados')]
       : [fase('Conteúdo', r.inicio, r.limite ?? r.inicio, 'Conteudo')];
+  const duasNoites = r.blocos.length === 4 && r.blocos.filter((b) => b.inicio >= '18').length === 2;
+  const porUso = r.blocos.length === 5 ? CINCO_BLOCOS : r.blocos.length === 6 ? SEIS_BLOCOS : duasNoites ? DUAS_NOITES : undefined;
+  const grade = porUso?.[r.uso_do_periodo] ?? TRES_BLOCOS;
   const semana: Celula_Serialize[] = [];
   r.dias_ativos.forEach((dia) =>
     r.blocos.forEach((_, bloco) => {
-      const letra = GRADE[bloco]?.[dia - 1] ?? '.';
+      const letra = grade[dia - 1]?.[bloco] ?? '.';
       const n = Number(letra);
       semana.push({ dia_semana: dia, bloco, conteudo: letra === 'S' ? 'Simulado' : letra === 'R' ? 'Revisao' : n >= 1 && n <= marcadas.length ? { Materia: n } : 'Livre' });
     }),
@@ -128,12 +160,28 @@ function previa(r: Rascunho_Serialize): Previa_Serialize {
     materias: marcadas,
     semana,
     assuntos_por_materia: marcadas.map((m) => [m.nome, m.assuntos.length]),
+    // valor fixo (sem `fim=`, o de um plano sem assuntos): a conta de verdade é só do núcleo
+    fim:
+      r.limite === null || conferir({ ...r, passo: 0 }).erros.length > 0
+        ? null
+        : {
+            evento: reta ? 'RetaFinal' : 'DataLimite',
+            ultimo_dia: reta ? '2027-08-31' : r.limite,
+            termina: null,
+            dias: 0,
+            passam: [],
+            nao_terminam: [],
+            ...((window as unknown as { __cabe?: boolean }).__cabe ? {} : FINS[consulta.get('fim') ?? '']),
+          },
+    // o núcleo compara as duas grades; aqui, só as fixas que mudam com o uso
+    escolhe_uso: r.modelo === 'Enem' && porUso !== undefined,
   };
 }
 
 mockIPC(async (cmd, args) => {
   janela.__chamadas.push({ cmd, args: args as Record<string, unknown> });
   const r = (args as { r?: Rascunho_Serialize }).r;
+  if (cmd === 'pendencias') return semPendencias;
   if (cmd === 'salvar_rascunho' && r) {
     if (consulta.has('falha-salvar') && (window as unknown as { __falhaSalvar?: boolean }).__falhaSalvar !== false) throw 'io';
     return conferir(r);
@@ -152,6 +200,20 @@ mockIPC(async (cmd, args) => {
     const blocos = (args as { blocos: { fim: string }[] }).blocos;
     const inicio = blocos.at(-1)?.fim ?? '08:00:00';
     return { nome: `Bloco ${blocos.length + 1}`, inicio, fim: `${String(Number(inicio.slice(0, 2)) + 1).padStart(2, '0')}${inicio.slice(2)}` };
+  }
+  if (cmd === 'dividir_bloco') {
+    // segura-divisao: a resposta espera o teste chamar __soltar
+    if (consulta.has('segura-divisao')) await new Promise<void>((solta) => ((window as unknown as { __soltar: () => void }).__soltar = solta));
+    if (consulta.has('falha-comando')) throw 'io';
+    const { bloco, partes } = args as { bloco: Bloco; partes: number };
+    const minutos = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+    const texto = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00`;
+    const passo = Math.floor((minutos(bloco.fim) - minutos(bloco.inicio)) / partes);
+    return Array.from({ length: partes }, (_, i) => ({
+      nome: `${bloco.nome} ${i + 1}`,
+      inicio: texto(minutos(bloco.inicio) + i * passo),
+      fim: i + 1 === partes ? bloco.fim : texto(minutos(bloco.inicio) + (i + 1) * passo),
+    }));
   }
   if (cmd === 'data_da_reta_final') {
     const { limite, semanas } = args as { limite: string; semanas: number };

@@ -7,7 +7,7 @@ tags: [sistema, desempenho, dados]
 # Desempenho
 
 > [!NOTE]
-> **Situação em 2026-12-24:** **planejado.** Não há tela nem código. Esta nota diz que dados ela e outras telas vão precisar, para nada se perder antes (conferido contra os desenhos, a pedido do dono).
+> **Situação em 2026-12-26:** **planejado.** Não há tela nem código. A duração da feita já é guardada, desde a versão 8 do banco. Esta nota diz que dados ela e outras telas vão precisar, para nada se perder antes (conferido contra os desenhos, a pedido do dono).
 
 Telas: "Desempenho" e "Desempenho — gerar relatório". "Guardado" é o que o banco já guarda.
 
@@ -16,13 +16,12 @@ Telas: "Desempenho" e "Desempenho — gerar relatório". "Guardado" é o que o b
 | Ritmo: assuntos concluídos por semana | as feitas, com o dia | guardado, inclusive de matéria apagada |
 | Ritmo: ideal e total | assuntos do plano; o de matéria apagada só conta se foi concluído | guardado |
 | Previsão e dias de folga | o motor, matéria por matéria | pronto; é a mesma conta de [Quando termina](motor.md#quando-termina) |
-| Blocos por dia da semana (% concluídos) | o planejado de cada dia que passou | a mudança na grade tem data de início e a matéria, data de saída, então o planejado antigo não muda; o Histórico guarda cada mudança com a hora |
+| Blocos por dia da semana (% concluídos) | o planejado de cada dia que passou | a mudança na grade e a [rotina](motor.md#rotina-blocos-dias-e-tempo-livre) têm data de início e a matéria, data de saída, então o planejado antigo não muda; o Histórico guarda cada mudança com a hora |
 | Questões por semana | quantas questões por dia | não existe; chega com [Metas](metas.md) e [Simulados](simulados-e-provas.md) |
 | Acerto por assunto, simulados | erros por assunto | não existe; chega com Simulados. O assunto de matéria apagada continua no banco, então o acerto dele não se perde |
-| Horas estudadas (não está no desenho) | a duração do bloco no dia em que foi feito | a feita não guarda a duração |
+| Horas estudadas (não está no desenho) | os minutos de cada feita | [guardado](modelo-de-dados.md) na feita desde a versão 8; nas de antes, 0 quer dizer a duração do bloco dela naquele dia (uma Atrasada feita antes da versão 8 pode contar menos do que o Hoje mostrou) |
 
-> [!WARNING]
-> **A Configuração B2, que muda os horários dos blocos, precisa passar a guardar a duração da feita.** Sem isso, as horas do passado mudam junto. A atividade fixa feita já guarda a duração.
+Mudar o horário dos blocos não muda as horas do passado: a feita guarda a própria duração, como a atividade fixa.
 
 ## As outras telas que usam dados
 

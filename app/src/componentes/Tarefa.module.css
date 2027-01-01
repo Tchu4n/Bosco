@@ -31,6 +31,10 @@
   margin-right: 12px;
 }
 
+.caixaInteira {
+  border-radius: 99px;
+}
+
 .caixaEntrada {
   border: 0;
   box-shadow: inset 0 0 0 1.5px var(--contorno);
@@ -135,6 +139,11 @@
   text-transform: none;
   letter-spacing: 0;
   font-weight: 800;
+}
+
+/* o botão de anotar, logo depois da matéria */
+.materia + button {
+  margin-left: 8px;
 }
 
 .duracao {

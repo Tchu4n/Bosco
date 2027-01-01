@@ -1,0 +1,66 @@
+/* "Pendências.png": o texto de 15 em negrito com os detalhes embaixo; aqui com o círculo, a matéria e o menu. */
+.linha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+
+/* o lugar do círculo na encerrada: o texto alinha com as outras */
+.semCirculo {
+  flex: none;
+  width: 28px;
+}
+
+/* o círculo da tarefa traz margem própria: aqui o vão é o da linha */
+.linha > :first-child {
+  margin-right: 2px;
+}
+
+.textos {
+  flex: 1;
+  min-width: 0;
+}
+
+.texto {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 19px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  [data-estado='Feita'] &,
+  [data-estado='ErrouDeNovo'] & {
+    text-decoration: line-through;
+    color: var(--texto-secundario);
+  }
+}
+
+/* a referência pode ter 200 letras: duas linhas, e o inteiro ao parar o mouse */
+.detalhes {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--texto-secundario);
+
+  svg {
+    vertical-align: -2px;
+  }
+
+  [data-estado='Venceu'] & {
+    font-weight: 700;
+    color: var(--alerta-cor);
+  }
+}
+
+/* sem ícone: a folga do selo à esquerda do BotaoAdesivo deixaria o texto fora do meio */
+button.errei {
+  flex: none;
+  padding-inline: 13px;
+}

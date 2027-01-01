@@ -1,16 +1,28 @@
 //! O Histórico (tarefa 4 do plano 5): o que foi cada lote e o desfazer de um só, sem perder os
 //! outros.
 
+#[allow(dead_code)] // só o plano da fixture serve aqui
+mod comum;
+#[allow(dead_code)] // o sorteio só dos blocos roda em `horarios`
+#[path = "comum/horarios.rs"]
+mod sorteado;
+
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use bosco_nucleo::banco::{Banco, Erro};
+use bosco_nucleo::datas::{self, MudancaNoPlano, Reta};
+use bosco_nucleo::dia_livre::{self, DiaLivre, Escolha, EstadoDoBloco};
 use bosco_nucleo::fila::{self, DadosDoAssunto, Lugar, MudancaNaFila};
 use bosco_nucleo::historico::{Acao, Impedimento, LinhaDoHistorico};
+use bosco_nucleo::horarios::{self, BlocoPedido, PedidoDeHorarios, ValeDesde};
+use bosco_nucleo::lembretes::{self, DadosDoLembrete, EstadoDaLinha, Mostrado};
 use bosco_nucleo::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, Conteudo, Estado, MateriaId, MudancaNaGrade, Perfil, Plano,
-    Tarefa, TipoAssunto, TipoDia,
+    Agendada, Assunto, AssuntoId, Ate, Bloco, Categoria, CategoriaId, Conteudo, Estado, Feita,
+    Lembrete, LembreteFeito, LembreteId, Linha, MateriaId, MudancaNaGrade, Perfil, Plano,
+    Repeticao, Tarefa, TipoAssunto, TipoDeLembrete, TipoDia,
 };
 use bosco_nucleo::modelos::Modelo;
 use bosco_nucleo::motor;
@@ -19,8 +31,10 @@ use bosco_nucleo::operacoes::{self, Autor, Lote, Operacao};
 use bosco_nucleo::rascunho::Rascunho;
 use bosco_nucleo::rotina::{self, LugarNaGrade, MudancaNaRotina};
 use bosco_nucleo::semana::{self, Alcance, MudancaNaSemana, Troca};
-use jiff::civil::{Date, DateTime, Weekday, date as d};
+use jiff::civil::{Date, DateTime, Weekday, date as d, time};
 use proptest::prelude::*;
+
+use sorteado::{Conta, Historia, Sorte};
 
 type R = Result<(), Box<dyn Error>>;
 
@@ -117,7 +131,7 @@ fn livre(dia: Date, conteudo: Conteudo) -> MudancaNaGrade {
     MudancaNaGrade::Celula {
         desde: dia,
         ate: Ate::Sempre,
-        bloco: 0,
+        bloco: Linha(0),
         conteudo,
     }
 }
@@ -223,7 +237,7 @@ fn aberta(p: &Plano, agora: DateTime) -> Option<Tarefa> {
     motor::encaixar(p, agora.date())
         .tarefas
         .into_iter()
-        .find(|t| t.dia == agora.date() && !p.feitas.contains(t))
+        .find(|t| t.dia == agora.date() && !p.esta_feita(t))
 }
 
 #[test]
@@ -245,7 +259,8 @@ fn tira_so_aquela() -> R {
         t.linha(novo, terca)?.acao,
         Acao::Desfez(Box::new(Acao::MudouDia {
             dia: SABADO,
-            tipo: TipoDia::Folga
+            tipo: TipoDia::Folga,
+            livre: false,
         }))
     );
     t.banco.desfazer()?;
@@ -354,8 +369,8 @@ fn numero_reusado_na_tarefa() -> R {
         parte: 1,
     };
     t.gravar(vec![inserir(9000, MAT, "X", None)])?;
-    let concluiu = t.gravar(vec![Operacao::MarcarFeita(feita)])?;
-    let desmarcou = t.gravar(vec![Operacao::DesmarcarFeita(feita)])?;
+    let concluiu = t.gravar(vec![Operacao::MarcarFeita(feita.into())])?;
+    let desmarcou = t.gravar(vec![Operacao::DesmarcarFeita(feita.into())])?;
     let prendeu = t.gravar(vec![Operacao::Agendar(presa(9000, SABADO, 0))])?;
     t.gravar(vec![
         Operacao::Desagendar(presa(9000, SABADO, 0)),
@@ -364,7 +379,7 @@ fn numero_reusado_na_tarefa() -> R {
     t.recusa(desmarcou, segunda(), Impedimento::TarefaMudou)?;
     t.gravar(vec![inserir(9000, MAT, "Y", None)])?;
     t.recusa(desmarcou, segunda(), Impedimento::TarefaMudou)?;
-    t.gravar(vec![Operacao::MarcarFeita(feita)])?;
+    t.gravar(vec![Operacao::MarcarFeita(feita.into())])?;
     t.gravar(vec![mover(3001, None)])?;
     t.recusa(concluiu, segunda(), Impedimento::TarefaMudou)?;
     t.recusa(prendeu, segunda(), Impedimento::TarefaMudou)?;
@@ -439,12 +454,15 @@ fn reordenar_com_o_vizinho_fora_do_lugar() -> R {
         blocos: 2,
         ..novo_assunto(3002, QUI, "outro nome")
     })])?;
-    t.gravar(vec![Operacao::MarcarFeita(Tarefa {
-        dia: agora.date(),
-        bloco: 0,
-        assunto: AssuntoId(3002),
-        parte: 1,
-    })])?;
+    t.gravar(vec![Operacao::MarcarFeita(
+        Tarefa {
+            dia: agora.date(),
+            bloco: 0,
+            assunto: AssuntoId(3002),
+            parte: 1,
+        }
+        .into(),
+    )])?;
     t.gravar(vec![mover(3004, Some(3002))])?;
     t.desfazer(moveu, agora)?;
     assert_eq!(t.fila(QUI), [3004, 3001, 3002, 3003]);
@@ -540,12 +558,15 @@ fn parte_feita() -> R {
             .collect(),
     )?;
     for n in 1..=3 {
-        t.gravar(vec![Operacao::MarcarFeita(Tarefa {
-            dia: segunda().date(),
-            bloco: 0,
-            assunto: AssuntoId(9000 + n),
-            parte: 1,
-        })])?;
+        t.gravar(vec![Operacao::MarcarFeita(
+            Tarefa {
+                dia: segunda().date(),
+                bloco: 0,
+                assunto: AssuntoId(9000 + n),
+                parte: 1,
+            }
+            .into(),
+        )])?;
     }
     t.recusa(
         importou,
@@ -569,12 +590,15 @@ fn edicao_desfeita_solta_a_parte() -> R {
     assert_eq!(t.banco.estado().agendadas, []);
     assert_eq!(t.banco.estado().filas[&QUI][0].blocos, 1);
     t.banco.desfazer()?;
-    t.gravar(vec![Operacao::MarcarFeita(Tarefa {
-        dia: segunda().date(),
-        bloco: 0,
-        assunto: AssuntoId(3001),
-        parte: 2,
-    })])?;
+    t.gravar(vec![Operacao::MarcarFeita(
+        Tarefa {
+            dia: segunda().date(),
+            bloco: 0,
+            assunto: AssuntoId(3001),
+            parte: 2,
+        }
+        .into(),
+    )])?;
     t.recusa(
         editou,
         segunda(),
@@ -603,7 +627,8 @@ fn desfaz_e_volta() -> R {
         t.linha(refez, segunda())?.acao,
         Acao::Desfez(Box::new(Acao::Desfez(Box::new(Acao::MudouDia {
             dia: SABADO,
-            tipo: TipoDia::Normal
+            tipo: TipoDia::Normal,
+            livre: false,
         }))))
     );
     Ok(())
@@ -653,7 +678,7 @@ fn mudanca_vencida() -> R {
     let so_nesta = t.gravar(vec![Operacao::MudarGrade(MudancaNaGrade::Celula {
         desde: SABADO,
         ate: Ate::Dia(SABADO),
-        bloco: 0,
+        bloco: Linha(0),
         conteudo: Conteudo::Livre,
     })])?;
     let sempre = t.gravar(vec![Operacao::MudarGrade(livre(SABADO, Conteudo::Revisao))])?;
@@ -713,6 +738,8 @@ fn desmarcada_volta_a_feita() -> R {
     let (_, x) = t.concluir(agora)?;
     let (_, y) = t.concluir(agora)?;
     assert_eq!(t.banco.estado().dias_completos, [agora.date()]);
+    let feitas = t.banco.estado().feitas.clone();
+    assert!(feitas.iter().all(|f| f.minutos > 0));
     let desmarcar = |t: &mut Teste, qual| {
         t.banco.aplicar_montando(Autor::Pessoa, |p| {
             Ok(operacoes::desmarcar_feita(p, qual, agora))
@@ -722,7 +749,8 @@ fn desmarcada_volta_a_feita() -> R {
     t.gravar(vec![mover(3001, None)])?;
     t.desfazer(desmarcou, agora)?;
     assert_eq!(t.banco.estado().dias_completos, [agora.date()]);
-    assert!(t.banco.estado().feitas.contains(&x));
+    // com os minutos que tinha
+    assert_eq!(t.banco.estado().feitas, feitas);
     // com outra do dia reaberta depois, o dourado não volta
     t.banco.desfazer()?;
     desmarcar(&mut t, y)?;
@@ -756,7 +784,7 @@ fn desmarcada_volta_sem_dourado_com_outra_aberta() -> R {
     };
     t.na_fila(&m, agora)?;
     t.desfazer(desmarcou, agora)?;
-    assert!(t.banco.estado().feitas.contains(&feita));
+    assert!(t.banco.estado().esta_feita(&feita));
     assert!(!tudo_feito(&t));
     assert_eq!(t.banco.estado().dias_completos, []);
     Ok(())
@@ -801,7 +829,7 @@ fn dourado_de_ontem_volta_com_a_fila_mudada() -> R {
         };
         t.na_fila(&m, terca)?;
         t.desfazer(desmarcou, terca)?;
-        assert!(t.banco.estado().feitas.contains(&x));
+        assert!(t.banco.estado().esta_feita(&x));
         assert_eq!(t.banco.estado().dias_completos, [ontem], "caso {caso}");
     }
     Ok(())
@@ -938,12 +966,15 @@ fn prendeu_tarefa() -> R {
     t.desfazer(prendeu, segunda())?;
     assert_eq!(t.banco.estado().agendadas, []);
     t.banco.desfazer()?;
-    t.gravar(vec![Operacao::MarcarFeita(Tarefa {
-        dia: segunda().date(),
-        bloco: 1,
-        assunto: AssuntoId(3002),
-        parte: 1,
-    })])?;
+    t.gravar(vec![Operacao::MarcarFeita(
+        Tarefa {
+            dia: segunda().date(),
+            bloco: 1,
+            assunto: AssuntoId(3002),
+            parte: 1,
+        }
+        .into(),
+    )])?;
     t.recusa(prendeu, segunda(), Impedimento::TarefaMudou)
 }
 
@@ -952,7 +983,7 @@ fn prendeu_tarefa() -> R {
 fn desmarcada_de_ontem_sem_resposta() -> R {
     let mut t = novo()?;
     let (_, feita) = t.concluir(segunda())?;
-    let desmarcou = t.gravar(vec![Operacao::DesmarcarFeita(feita)])?;
+    let desmarcou = t.gravar(vec![Operacao::DesmarcarFeita(feita.into())])?;
     t.gravar(vec![mover(3001, None)])?;
     let terca = segunda().tomorrow()?;
     let antes = t.banco.estado().clone();
@@ -1056,6 +1087,7 @@ fn um_de_cada_da_semana() -> R {
             Acao::MudouDia {
                 dia: SABADO,
                 tipo: TipoDia::Simulado,
+                livre: false,
             },
         ]
     );
@@ -1094,6 +1126,78 @@ fn um_de_cada_do_dia() -> R {
             Acao::RespondeuOntem,
         ]
     );
+    Ok(())
+}
+
+/// Plano 8, D2: o lote de "Estudar neste dia" leva o dia respondido logo antes das tarefas; o do
+/// "Ficou de ontem", no fim.
+#[test]
+fn planejou_o_dia() -> R {
+    let mut t = novo()?;
+    let agora = segunda();
+    let dia = SABADO.tomorrow()?;
+    let planejar = |t: &mut Teste, bloco, assunto: Option<u32>, agora| {
+        let assunto = assunto.map(AssuntoId);
+        t.banco.aplicar_montando(Autor::Pessoa, |p| {
+            Ok(dia_livre::mudar(p, dia, &[Escolha { bloco, assunto }], agora)?.0)
+        })
+    };
+    let planejou = Acao::PlanejouDia { dia };
+    // a primeira responde até ontem; nas outras, ele já está respondido
+    planejar(&mut t, 0, Some(3002), agora)?;
+    planejar(&mut t, 1, Some(3003), agora)?;
+    let tirou = planejar(&mut t, 0, None, agora)?;
+    assert_eq!(
+        t.acoes(3)?,
+        [planejou.clone(), planejou.clone(), planejou.clone()]
+    );
+
+    // segunda ficou aberta, e a tarefa escolhida não mexe nela
+    let terca = agora.tomorrow()?;
+    assert!(ontem::ficou_de_ontem(t.banco.estado(), terca).is_some());
+    let aberto = planejar(&mut t, 2, Some(3004), terca)?;
+    assert_eq!(t.linha(aberto, terca)?.acao, planejou);
+
+    // desfazer a que esvaziou o bloco prende de novo
+    let volta = t.desfazer(tirou, terca)?;
+    assert!(
+        gravadas(&t, volta)?
+            .iter()
+            .any(|op| matches!(op, Operacao::Agendar(_)))
+    );
+    assert_eq!(
+        t.linha(volta, terca)?.acao,
+        Acao::Desfez(Box::new(planejou))
+    );
+
+    // no domingo, uma fica aberta: respondê-la solta a presa e a prende de novo
+    let seguinte = dia.tomorrow()?.at(5, 0, 0, 0);
+    let respondeu = t.banco.aplicar_montando(Autor::Pessoa, |p| {
+        let abertas = ontem::ficou_de_ontem(p, seguinte).map(|f| f.tarefas);
+        let abertas = abertas.unwrap_or_default().into_iter();
+        let destino = Destino::Dia {
+            dia: seguinte.date(),
+            bloco: 2,
+        };
+        let escolhas: Vec<_> = abertas.map(|a| (a.tarefa, destino)).collect();
+        ontem::resolver(p, &escolhas, seguinte)
+    })?;
+    assert!(gravadas(&t, respondeu)?.len() > 2);
+    assert_eq!(t.linha(respondeu, seguinte)?.acao, Acao::RespondeuOntem);
+    Ok(())
+}
+
+/// Plano 8, D8: tirar a folga de um domingo, fora dos dias de estudo, volta a ser dia livre.
+#[test]
+fn voltou_a_ser_dia_livre() -> R {
+    let mut t = novo()?;
+    let domingo = SABADO.tomorrow()?;
+    let tipo = TipoDia::Normal;
+    for (dia, livre) in [(SABADO, false), (domingo, true)] {
+        t.tipo_do_dia(dia, TipoDia::Folga, segunda())?;
+        t.tipo_do_dia(dia, tipo, segunda())?;
+        assert_eq!(t.acoes(1)?, [Acao::MudouDia { dia, tipo, livre }]);
+    }
     Ok(())
 }
 
@@ -1187,6 +1291,31 @@ fn bloco_comecado_fica() -> R {
     Ok(())
 }
 
+/// Às 8:00, outro assunto vai para o começo da fila, e a tarefa da Manhã fica presa nela. Desfeito na
+/// hora, a presa de hoje sai junto: é apoio da linha, e não um pedido da pessoa.
+#[test]
+fn desfazer_na_hora_solta_a_de_apoio() -> R {
+    let mut t = novo()?;
+    let agora = segunda().date().at(8, 0, 0, 0);
+    let antes = nos_comecados(t.banco.estado(), agora);
+    let moveu = t.na_fila(
+        &MudancaNaFila::Mover {
+            assunto: AssuntoId(1002),
+            lugar: Lugar::Comeco,
+        },
+        agora,
+    )?;
+    let presas = t.banco.estado().agendadas.iter();
+    let presas: Vec<_> = presas.map(|a| (a.assunto.0, a.dia, a.bloco)).collect();
+    assert_eq!(presas, [(1001, agora.date(), 0)]);
+    t.outra()?;
+    t.desfazer(moveu, agora)?;
+    assert_eq!(t.banco.estado().agendadas, []);
+    assert_eq!(t.fila(MAT), [1001, 1002, 1003, 1004]);
+    assert_eq!(nos_comecados(t.banco.estado(), agora), antes);
+    Ok(())
+}
+
 /// Desfazer a troca de matéria depois que o bloco de hoje começou: hoje fica como está, os outros
 /// dias voltam, e a linha de desfazer ainda pode ser desfeita amanhã.
 #[test]
@@ -1250,7 +1379,7 @@ fn grade_volta_sem_mexer_no_bloco_comecado() -> R {
             assunto: AssuntoId(3001),
             parte: 1,
         };
-        t.gravar(vec![Operacao::MarcarFeita(feita)])?;
+        t.gravar(vec![Operacao::MarcarFeita(feita.into())])?;
         t.recusa(so_hoje, agora, Impedimento::BlocoComecou)?;
         t.banco.desfazer()?;
     }
@@ -1413,7 +1542,7 @@ fn remarcar_ontem_nao_mexe_no_bloco_comecado() -> R {
         inserir(9001, MAT, "Polinômios", None),
     ])?;
     let (_, feita) = t.concluir(segunda())?;
-    let desmarcou = t.gravar(vec![Operacao::DesmarcarFeita(feita)])?;
+    let desmarcou = t.gravar(vec![Operacao::DesmarcarFeita(feita.into())])?;
     let manha = segunda().date().tomorrow()?.at(8, 0, 0, 0);
     // terça e quinta trocadas: a terça vem depois na fila
     t.banco.aplicar_montando(Autor::Pessoa, |p| {
@@ -1442,7 +1571,8 @@ fn remarcar_ontem_nao_mexe_no_bloco_comecado() -> R {
 
     // sem blocos gravados (banco do plano 1) não há o que segurar, e a lista não promete à toa
     t.banco.desfazer()?;
-    rusqlite::Connection::open(t.pasta.join("bosco.db"))?.execute("DELETE FROM bloco", [])?;
+    rusqlite::Connection::open(t.pasta.join("bosco.db"))?
+        .execute("DELETE FROM bloco_inicial", [])?;
     t.banco.recarregar()?;
     t.desfazer(desmarcou, manha)?;
     Ok(())
@@ -1455,7 +1585,7 @@ fn duas_feitas_hoje() -> Result<(Teste, DateTime), Box<dyn Error>> {
     t.gravar(vec![Operacao::MudarGrade(MudancaNaGrade::Celula {
         desde: agora.date(),
         ate: Ate::Sempre,
-        bloco: 1,
+        bloco: Linha(1),
         conteudo: Conteudo::Materia(MAT),
     })])?;
     for (bloco, id) in [(0, 1001), (1, 1002)] {
@@ -1857,6 +1987,11 @@ fn desfaz_a_exclusao_antiga() -> R {
     assert_eq!(p.filas, antes.filas);
     assert_eq!(p.agendadas, antes.agendadas);
     assert_eq!(p.mudancas, antes.mudancas);
+    // com os minutos da Tarde, que o Hoje mostrava
+    let feita = Feita {
+        tarefa: feita,
+        minutos: 150,
+    };
     assert_eq!(p.feitas, [feita]);
     assert_eq!(
         t.na_tabela(Weekday::Monday, 1),
@@ -1963,7 +2098,7 @@ fn materia_volta_sem_gastar_o_tempo_livre() -> R {
     )?;
     t.concluir(agora)?;
     let antes = t.banco.estado().clone();
-    assert_eq!(antes.feitas[0].assunto, AssuntoId(2001));
+    assert_eq!(antes.feitas[0].tarefa.assunto, AssuntoId(2001));
     let apagou = t.na_rotina(&APAGAR_FIS, agora)?;
     t.outra()?;
     t.desfazer(apagou, agora)?;
@@ -2110,7 +2245,7 @@ fn refazer_nao_poe_materia_apagada_na_grade() -> R {
     let no_calendario = Operacao::MudarGrade(MudancaNaGrade::Celula {
         desde: d(2027, 1, 5),
         ate: Ate::Sempre,
-        bloco: 1,
+        bloco: Linha(1),
         conteudo: fisica.clone(),
     });
     for da_rotina in [true, false] {
@@ -2181,7 +2316,7 @@ fn linha_de_materia_apagada() -> R {
         assunto: AssuntoId(2001),
         parte: 1,
     };
-    let concluiu = t.gravar(vec![Operacao::MarcarFeita(feita)])?;
+    let concluiu = t.gravar(vec![Operacao::MarcarFeita(feita.into())])?;
     let de_outra = t.gravar(vec![mover(3001, None)])?;
     let apagou = t.na_rotina(&APAGAR_FIS, agora)?;
     t.outra()?;
@@ -2328,7 +2463,7 @@ fn uma_celula_em_dois_pontos_da_lista() -> R {
     let na_tarde = |desde, ate, conteudo| MudancaNaGrade::Celula {
         desde,
         ate,
-        bloco: 1,
+        bloco: Linha(1),
         conteudo,
     };
     let fisica = |desde, posicao| Operacao::InserirMudancaNaGrade {
@@ -2401,7 +2536,7 @@ fn volta_por_baixo_da_que_comeca_depois() -> R {
     let na_tarde = |desde, ate, conteudo| MudancaNaGrade::Celula {
         desde,
         ate,
-        bloco: 1,
+        bloco: Linha(1),
         conteudo,
     };
     let fisica = |desde| na_tarde(desde, Ate::Sempre, Conteudo::Materia(FIS));
@@ -2431,7 +2566,7 @@ fn volta_entre_duas_entradas_da_grade_semanal() -> R {
     let livre = |desde| MudancaNaGrade::Celula {
         desde,
         ate: Ate::Sempre,
-        bloco: 1,
+        bloco: Linha(1),
         conteudo: Conteudo::Livre,
     };
     let na_semana = |segunda, quarta| MudancaNaGrade::Troca {
@@ -2443,7 +2578,7 @@ fn volta_entre_duas_entradas_da_grade_semanal() -> R {
     let quimica = |desde| MudancaNaGrade::Celula {
         desde,
         ate: Ate::Sempre,
-        bloco: 1,
+        bloco: Linha(1),
         conteudo: Conteudo::Materia(QUI),
     };
     let mut t = novo()?;
@@ -2554,7 +2689,7 @@ fn sem_apagada_aberta(p: &Plano, hoje: Date) -> bool {
     };
     let feita = |t: &Tarefa| {
         let mut feitas = p.feitas.iter();
-        feitas.any(|f| (f.assunto, f.parte) == (t.assunto, t.parte))
+        feitas.any(|f| (f.tarefa.assunto, f.tarefa.parte) == (t.assunto, t.parte))
     };
     let tarefas = motor::encaixar(p, hoje).tarefas;
     !tarefas.iter().any(|t| apagada(t) && !feita(t))
@@ -2584,12 +2719,16 @@ enum Passo {
     /// atrasada acaba presa no bloco de origem (D3). Solto, o sorteio quase nunca chega lá.
     Atrasar(u8, u8),
     Desfazer(u8),
+    /// "Estudar neste dia": o dia livre e o que vai em cada bloco dele.
+    Estudar(u8, u8, u8),
     Perfil(u8),
     CriarMateria(u8),
     EditarMateria(u8, u8),
     ApagarMateria(u8),
     /// De uma a três células da Grade semanal.
     Grade(u8, u8, u8),
+    /// Cria, edita, apaga, conclui ou desmarca um lembrete, ou mexe numa categoria.
+    Lembrete(u8, u8, u8),
 }
 
 fn passo() -> impl Strategy<Value = Passo> {
@@ -2611,7 +2750,9 @@ fn passo() -> impl Strategy<Value = Passo> {
         2 => n().prop_map(Passo::Tempo),
         1 => (n(), n()).prop_map(|(a, b)| Passo::Atrasar(a, b)),
         4 => n().prop_map(Passo::Desfazer),
+        6 => (n(), n(), n()).prop_map(|(a, b, c)| Passo::Estudar(a, b, c)),
         6 => da_rotina(),
+        6 => (n(), n(), n()).prop_map(|(a, b, c)| Passo::Lembrete(a, b, c)),
     ]
 }
 
@@ -2636,7 +2777,7 @@ fn ativas(p: &Plano) -> Vec<MateriaId> {
 
 /// Os assuntos sem parte feita das matérias que a pessoa ainda vê.
 fn soltos(p: &Plano) -> Vec<Assunto> {
-    let com_feita = |id: AssuntoId| p.feitas.iter().any(|t| t.assunto == id);
+    let com_feita = |id: AssuntoId| p.feitas.iter().any(|f| f.tarefa.assunto == id);
     let ativas = ativas(p);
     let todos = p.filas.values().flatten();
     todos
@@ -2743,6 +2884,201 @@ fn mudanca_na_fila(p: &Plano, passo: &Passo) -> Option<MudancaNaFila> {
     })
 }
 
+/// A janela "Estudar neste dia" de um dia livre das próximas duas semanas.
+struct Janela<'a> {
+    p: &'a Plano,
+    dia: Date,
+    agora: DateTime,
+}
+
+impl Janela<'_> {
+    fn ler(&self, escolhas: &[Escolha]) -> DiaLivre {
+        let lido = dia_livre::ler(self.p, self.dia, escolhas, self.agora);
+        lido.unwrap_or_else(|e| panic!("{e:?} em {escolhas:?}"))
+    }
+
+    fn mudar(
+        &self,
+        escolhas: &[Escolha],
+    ) -> Result<(Vec<Operacao>, Vec<fila::EfeitoNaFila>), Erro> {
+        dia_livre::mudar(self.p, self.dia, escolhas, self.agora)
+    }
+
+    /// Bloco a bloco: deixar como está, esvaziar ou pôr um dos assuntos oferecidos.
+    fn sortear(&self, b: u8, c: u8) -> Vec<Escolha> {
+        let mut escolhas = Vec::new();
+        for bloco in 0..3u8 {
+            let n = b
+                .wrapping_mul(31)
+                .wrapping_add(c.rotate_left(u32::from(bloco) * 3));
+            let d = self.ler(&escolhas);
+            if d.blocos[usize::from(bloco)].estado != EstadoDoBloco::Aberto || n.is_multiple_of(4) {
+                continue;
+            }
+            let ofertas: Vec<_> = d.materias.iter().flat_map(|m| &m.assuntos).collect();
+            let assunto = escolher(&ofertas, n / 4).filter(|_| n % 4 > 1);
+            escolhas.push(Escolha {
+                bloco,
+                assunto: assunto.map(|x| x.assunto),
+            });
+        }
+        escolhas
+    }
+
+    /// O plano em que as tarefas que as escolhas mexeram já voltaram para a fila: tirar é vontade
+    /// da pessoa. `None` se nenhuma estava no dia.
+    fn sem_as_tiradas(&self, escolhas: &[Escolha]) -> Option<Result<Plano, Erro>> {
+        let d = self.ler(&[]);
+        let cheio = |e: &&Escolha| !d.blocos[usize::from(e.bloco)].tarefas.is_empty();
+        let vazias: Vec<Escolha> = escolhas
+            .iter()
+            .filter(cheio)
+            .map(|e| Escolha {
+                assunto: None,
+                ..*e
+            })
+            .collect();
+        (!vazias.is_empty()).then(|| Ok(com_lote(self.p, &self.mudar(&vazias)?.0)))
+    }
+
+    /// Nenhuma matéria termina mais tarde e nenhuma outra tarefa vai para depois. A matéria de uma
+    /// tarefa tirada pode terminar no próprio dia, se ela voltou para ele.
+    fn ninguem_vai_para_depois(&self, antes: &Plano, depois: &Plano, tirou: bool) {
+        let [era, ficou] = [antes, depois].map(|p| motor::encaixar(p, self.agora.date()));
+        for (m, d) in &era.previsao {
+            let termina = ficou.previsao.get(m);
+            assert!(
+                termina.is_some_and(|f| f <= d || (tirou && *f == self.dia)),
+                "a matéria {m:?} ia até {d} e vai até {termina:?}"
+            );
+        }
+        // na semana de dois dias trocados, a fila segue a ordem de antes da troca
+        let trocada = |d: Date| {
+            let fim = d.saturating_add(jiff::Span::new().days(6));
+            let mut mudancas = self.p.mudancas.iter();
+            mudancas.any(|m| matches!(m, MudancaNaGrade::Troca { desde, .. } if *desde <= fim))
+        };
+        for t in &era.tarefas {
+            let mut tarefas = ficou.tarefas.iter();
+            let x = tarefas.find(|x| (x.assunto, x.parte) == (t.assunto, t.parte));
+            let x = x.unwrap_or_else(|| panic!("sumiu {t:?}"));
+            // a que já estava no dia pode mudar de bloco (regra 2)
+            let nele = t.dia == self.dia && x.dia == self.dia;
+            let fora = nele || trocada(t.dia) || trocada(x.dia) || (tirou && x.dia == self.dia);
+            assert!(
+                fora || (x.dia, x.bloco) <= (t.dia, t.bloco),
+                "{t:?} foi para {x:?}"
+            );
+        }
+    }
+
+    /// A tarefa tirada do bloco continua na lista, e devolvê-la não muda nada.
+    fn a_tirada_continua(&self) {
+        for (bloco, b) in (0..).zip(self.ler(&[]).blocos) {
+            let Some(t) = b.tarefas.first() else { continue };
+            if b.estado != EstadoDoBloco::Aberto {
+                continue;
+            }
+            let com = |assunto| self.ler(&[Escolha { bloco, assunto }]);
+            let sem = com(None);
+            let mut ofertas = sem.materias.iter().flat_map(|m| &m.assuntos);
+            assert!(ofertas.any(|a| a.assunto == t.assunto), "sumiu {t:?}");
+            assert!(!com(Some(t.assunto)).muda, "devolver {t:?} mudou");
+        }
+    }
+
+    /// Escolhas quaisquer, oferecidas ou não: ler nunca falha, e o que sobra delas é o que se grava.
+    fn tolera_qualquer(&self, n: u8) {
+        let todos: Vec<AssuntoId> = self.p.filas.values().flatten().map(|a| a.id).collect();
+        let mut escolhas: Vec<Escolha> = (0..3u8)
+            .map(|bloco| Escolha {
+                bloco,
+                assunto: escolher(&todos, n.wrapping_add(bloco * 7)),
+            })
+            .collect();
+        let d = self.ler(&escolhas);
+        escolhas.retain(|e| !d.cairam.contains(&e.bloco));
+        match self.mudar(&escolhas) {
+            Ok((_, efeitos)) => assert_eq!(efeitos, d.efeitos),
+            Err(Erro::LoteVazio) => assert!(!d.muda),
+            Err(Erro::OntemSemResposta) => assert!(d.ontem_sem_resposta),
+            Err(e) => panic!("sobrou {e:?} em {escolhas:?}"),
+        }
+    }
+}
+
+fn com_lote(p: &Plano, ops: &[Operacao]) -> Plano {
+    let mut depois = p.clone();
+    for op in ops {
+        let foi = op.validar(&depois).and_then(|()| op.aplicar(&mut depois));
+        foi.unwrap_or_else(|e| panic!("{e:?} em {op:?}"));
+    }
+    depois
+}
+
+/// O lote de "Estudar neste dia", já conferido.
+fn estudar(p: &Plano, sorte: [u8; 3], agora: DateTime) -> Option<Vec<Operacao>> {
+    let [qual_dia, blocos, assuntos] = sorte;
+    let dias: Vec<Date> = (0..14)
+        .map(|n| agora.date().saturating_add(jiff::Span::new().days(n)))
+        .filter(|d| dia_livre::ler(p, *d, &[], agora).is_ok())
+        .collect();
+    let dia = escolher(&dias, qual_dia)?;
+    let janela = Janela { p, dia, agora };
+    assert!(!janela.ler(&[]).muda, "abrir já muda {dia}");
+    janela.a_tirada_continua();
+    janela.tolera_qualquer(assuntos);
+
+    let mut escolhas = janela.sortear(blocos, assuntos);
+    // a oferecida só cai se a pessoa devolveu ao dia uma que tinha tirado dele (D5)
+    let cairam = janela.ler(&escolhas).cairam;
+    let do_dia: Vec<(u8, AssuntoId)> = (0..)
+        .zip(janela.ler(&[]).blocos)
+        .flat_map(|(bloco, b)| b.tarefas.into_iter().map(move |t| (bloco, t.assunto)))
+        .collect();
+    let escolheu = |bloco: u8| escolhas.iter().find(|e| e.bloco == bloco);
+    // saiu do bloco dela e voltou em outro
+    let devolveu = |e: &Escolha| {
+        do_dia.iter().any(|(era, a)| {
+            *era != e.bloco
+                && e.assunto == Some(*a)
+                && escolheu(*era).is_some_and(|x| x.assunto != Some(*a))
+        })
+    };
+    assert!(
+        cairam.is_empty() || escolhas.iter().any(devolveu),
+        "{cairam:?} de {escolhas:?}"
+    );
+    escolhas.retain(|e| !cairam.contains(&e.bloco));
+    let (ops, efeitos) = match janela.mudar(&escolhas) {
+        Ok(x) => x,
+        Err(Erro::LoteVazio | Erro::OntemSemResposta) => return None,
+        Err(e) => panic!("{e:?} em {escolhas:?}"),
+    };
+    let depois = com_lote(p, &ops);
+    let mostrado = janela.ler(&escolhas);
+    assert_eq!(mostrado.efeitos, efeitos);
+    let no_dia = |d: &DiaLivre| -> Vec<Vec<(AssuntoId, u8)>> {
+        let blocos = d.blocos.iter().map(|b| b.tarefas.iter());
+        blocos
+            .map(|t| t.map(|t| (t.assunto, t.parte)).collect())
+            .collect()
+    };
+    let gravado = Janela {
+        p: &depois,
+        ..janela
+    }
+    .ler(&[]);
+    assert_eq!(no_dia(&mostrado), no_dia(&gravado), "o dia");
+    match janela.sem_as_tiradas(&escolhas) {
+        None => janela.ninguem_vai_para_depois(p, &depois, false),
+        Some(Ok(sem)) => janela.ninguem_vai_para_depois(&sem, &depois, true),
+        // só tirar mexeria no "Ficou de ontem": não há com o que comparar
+        Some(Err(_)) => {}
+    }
+    Some(ops)
+}
+
 /// As operações do passo, como o app as montaria; `None` se não há o que fazer.
 fn operacoes_do_passo(p: &Plano, passo: &Passo, agora: DateTime) -> Option<Vec<Operacao>> {
     let hoje = agora.date();
@@ -2804,6 +3140,8 @@ fn operacoes_do_passo(p: &Plano, passo: &Passo, agora: DateTime) -> Option<Vec<O
                 },
             })
         }
+        Passo::Estudar(a, b, c) => estudar(p, [a, b, c], agora),
+        Passo::Lembrete(a, b, c) => com_lembrete(p, [a, b, c], hoje),
         // como no Hoje: a Atrasada é marcada no bloco em que aparece, e não no de origem
         Passo::Marcar => {
             let blocos = motor::hoje(p, agora).blocos;
@@ -2818,7 +3156,12 @@ fn operacoes_do_passo(p: &Plano, passo: &Passo, agora: DateTime) -> Option<Vec<O
             Some(operacoes::marcar_feita(p, t, agora))
         }
         Passo::Desmarcar(n) => {
-            let de_hoje: Vec<Tarefa> = p.feitas.iter().filter(|t| t.dia == hoje).copied().collect();
+            let de_hoje: Vec<Tarefa> = p
+                .feitas
+                .iter()
+                .map(|f| f.tarefa)
+                .filter(|t| t.dia == hoje)
+                .collect();
             Some(operacoes::desmarcar_feita(p, escolher(&de_hoje, n)?, agora))
         }
         Passo::Prender(a, n) => {
@@ -2827,9 +3170,10 @@ fn operacoes_do_passo(p: &Plano, passo: &Passo, agora: DateTime) -> Option<Vec<O
                 p,
                 Tarefa {
                     dia: dia(n),
-                    bloco: n % 3,
+                    // `n / 36`: só com `n % 3`, cada dia teria sempre o mesmo bloco
+                    bloco: (n % 3 + n / 36) % 3,
                     assunto: a.id,
-                    parte: 1,
+                    parte: n / 6 % a.blocos + 1,
                 },
             ))
         }
@@ -2849,8 +3193,11 @@ fn nos_comecados(p: &Plano, agora: DateTime) -> Vec<(u8, AssuntoId, u8)> {
     motor::encaixar(p, agora.date())
         .tarefas
         .into_iter()
-        .filter(|t| t.dia == agora.date() && !p.feitas.contains(t))
-        .filter(|t| p.blocos[usize::from(t.bloco)].inicio <= agora.time())
+        .filter(|t| t.dia == agora.date() && !p.esta_feita(t))
+        .filter(|t| {
+            let blocos = sorteado::rotina_em(p, t.dia).map(|r| r.blocos);
+            blocos.is_ok_and(|b| b[usize::from(t.bloco)].bloco.inicio <= agora.time())
+        })
         .map(|t| (t.bloco, t.assunto, t.parte))
         .collect()
 }
@@ -2872,7 +3219,7 @@ fn coerente(p: &Plano) -> R {
             return Err(format!("presa órfã: {a:?}").into());
         }
     }
-    for t in &p.feitas {
+    for t in p.feitas.iter().map(|f| f.tarefa) {
         if assunto(t.assunto).is_none_or(|x| t.parte > x.blocos) {
             return Err(format!("feita órfã: {t:?}").into());
         }
@@ -2880,6 +3227,16 @@ fn coerente(p: &Plano) -> R {
     let ids: std::collections::BTreeSet<_> = p.filas.values().flatten().map(|a| a.id).collect();
     if ids.len() != p.filas.values().flatten().count() {
         return Err("número repetido".into());
+    }
+    for (id, l) in &p.lembretes {
+        let materia = l.materia.is_none_or(|m| p.materias.contains_key(&m));
+        if !materia || categoria_do(l).is_some_and(|c| !p.categorias.contains_key(&c)) {
+            return Err(format!("lembrete órfão: {id:?} {l:?}").into());
+        }
+    }
+    let mut feitos = p.lembretes_feitos.iter();
+    if feitos.any(|f| !p.lembretes.contains_key(&f.lembrete)) {
+        return Err("vez feita órfã".into());
     }
     Ok(())
 }
@@ -2893,15 +3250,116 @@ fn mexe(ops: &[Operacao], id: AssuntoId) -> bool {
     })
 }
 
-/// As feitas, a fila, a grade e os dias que não são do lote ficam iguais.
-fn so_ela_mudou(ops: &[Operacao], antes: &Plano, depois: &Plano, hoje: Date) {
-    let da_linha = |t: &Tarefa| {
-        ops.iter().any(
-            |op| matches!(op, Operacao::MarcarFeita(x) | Operacao::DesmarcarFeita(x) if x == t),
+/// O lote marca ou desmarca a parte; os blocos podem ter mudado depois, e com eles a posição.
+fn da_linha(ops: &[Operacao], assunto: AssuntoId, parte: u8) -> bool {
+    ops.iter().any(|op| {
+        matches!(op, Operacao::MarcarFeita(x) | Operacao::DesmarcarFeita(x)
+            if (x.tarefa.assunto, x.tarefa.parte) == (assunto, parte))
+    })
+}
+
+fn muda_o_plano(ops: &[Operacao]) -> bool {
+    let muda = |op: &Operacao| {
+        matches!(
+            op,
+            Operacao::DefinirRotinas(_) | Operacao::DefinirDatas { .. }
         )
     };
-    let feitas =
-        |p: &Plano| -> Vec<Tarefa> { p.feitas.iter().filter(|t| !da_linha(t)).copied().collect() };
+    ops.iter().any(muda)
+}
+
+/// O que vale com os blocos e as datas mudando: nenhuma tarefa sem bloco; os dias que passaram ficam
+/// como foram; e nenhuma feita muda de linha nem de minutos, fora a que a linha marcou ou desmarcou.
+fn dias_ficam(ops: &[Operacao], antes: &Plano, depois: &Plano, agora: DateTime) -> R {
+    let hoje = agora.date();
+    sorteado::vale(depois, hoje)?;
+    let [era, ficou] = [antes, depois].map(|p| sorteado::fotos(p, hoje));
+    let (era, ficou) = (era?, ficou?);
+    let do_plano = muda_o_plano(ops);
+    for (dia, mut foto) in era {
+        // adiado o início, os dias de antes dele saem
+        let Some(outra) = ficou.get(&dia) else {
+            assert!(antes.inicio > hoje || depois.inicio > hoje, "{dia} saiu");
+            continue;
+        };
+        let mut feitas = outra.feitas.clone();
+        if !do_plano {
+            feitas.retain(|f| !da_linha(ops, f.1, f.2));
+            foto.feitas.retain(|f| !da_linha(ops, f.1, f.2));
+        }
+        assert_eq!(feitas, foto.feitas, "as feitas de {dia}");
+        let atividade = |op: &Operacao| {
+            matches!(
+                op,
+                Operacao::MarcarAtividade(_) | Operacao::DesmarcarAtividade(_)
+            )
+        };
+        if do_plano || !ops.iter().any(atividade) {
+            assert_eq!(outra.atividades, foto.atividades, "as atividades de {dia}");
+        }
+        if (antes.inicio..=hoje).contains(&dia) {
+            // a célula de um dia que passou não aparece, e volta com a troca da grade ou a matéria
+            let mut blocos = outra.blocos.clone();
+            if !do_plano || dia == hoje {
+                for (nova, velha) in blocos.iter_mut().zip(&foto.blocos) {
+                    nova.3 = velha.3.clone();
+                }
+            }
+            assert_eq!(blocos, foto.blocos, "os blocos de {dia}");
+            assert!(
+                !do_plano || dia == hoje || outra.de_estudo == foto.de_estudo,
+                "{dia}"
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Desfeita a mudança dos blocos ou das datas, só isso volta: a fila, as matérias e a grade ficam,
+/// fora o "até o fim da fase" e o que só vale hoje.
+fn so_o_plano_mudou(ops: &[Operacao], antes: &Plano, depois: &Plano, hoje: Date) {
+    assert_eq!(depois.filas, antes.filas);
+    assert_eq!(depois.materias, antes.materias);
+    assert_eq!(depois.perfil, antes.perfil);
+    assert_eq!(depois.dias_completos, antes.dias_completos);
+    if blocos_e_dias(ops) {
+        let datas = |p: &Plano| (p.nome.clone(), p.inicio, p.limite, p.fases.clone());
+        assert_eq!(datas(depois), datas(antes));
+        assert_eq!(depois.dias_especiais, antes.dias_especiais);
+    } else {
+        assert_eq!(depois.rotinas, antes.rotinas);
+    }
+    let grade = |p: &Plano| -> Vec<MudancaNaGrade> {
+        let mut mudancas = p.mudancas.clone();
+        mudancas.retain(|m| {
+            !matches!(m, MudancaNaGrade::Celula { desde, ate: Ate::Dia(fim), .. }
+                if (*desde, *fim) == (hoje, hoje))
+        });
+        for m in &mut mudancas {
+            let (MudancaNaGrade::Celula { ate, .. } | MudancaNaGrade::Troca { ate, .. }) = m;
+            if !blocos_e_dias(ops) {
+                *ate = Ate::Sempre;
+            }
+        }
+        mudancas
+    };
+    assert_eq!(grade(depois), grade(antes), "a grade");
+}
+
+fn blocos_e_dias(ops: &[Operacao]) -> bool {
+    ops.iter()
+        .any(|op| matches!(op, Operacao::DefinirRotinas(_)))
+}
+
+/// As feitas, a fila, a grade e os dias que não são do lote ficam iguais.
+fn so_ela_mudou(ops: &[Operacao], antes: &Plano, depois: &Plano, hoje: Date) {
+    let feitas = |p: &Plano| -> Vec<Feita> {
+        p.feitas
+            .iter()
+            .filter(|f| !da_linha(ops, f.tarefa.assunto, f.tarefa.parte))
+            .copied()
+            .collect()
+    };
     assert_eq!(feitas(depois), feitas(antes), "as outras feitas");
     let outros = |p: &Plano, de: &Plano| -> Vec<Assunto> {
         let existe = |id| de.filas.values().flatten().any(|a| a.id == id);
@@ -2997,8 +3455,8 @@ fn blocos_comecados_ficam(ops: &[Operacao], antes: &Plano, depois: &Plano, agora
                     (a.assunto, a.parte, a.dia) == (id, parte, agora.date())
                 }))
             || ops.iter().any(|op| match op {
-                Operacao::MarcarFeita(t) | Operacao::DesmarcarFeita(t) => {
-                    (t.assunto, t.parte) == (id, parte)
+                Operacao::MarcarFeita(f) | Operacao::DesmarcarFeita(f) => {
+                    (f.tarefa.assunto, f.tarefa.parte) == (id, parte)
                 }
                 Operacao::Agendar(a) | Operacao::Desagendar(a) => {
                     so_presas && (a.assunto, a.parte) == (id, parte)
@@ -3040,10 +3498,10 @@ fn tipo_do_dia(p: &Plano, dia: Date) -> Option<TipoDia> {
 /// planejada.
 fn ocupadas(p: &Plano, hoje: Date) -> Vec<(u8, MateriaId)> {
     let mut comeco = p.clone();
-    comeco.feitas.retain(|t| t.dia < hoje);
+    comeco.feitas.retain(|f| f.tarefa.dia < hoje);
     let feita = |t: &Tarefa| {
         let mut feitas = p.feitas.iter();
-        feitas.any(|f| (f.assunto, f.parte) == (t.assunto, t.parte))
+        feitas.any(|f| (f.tarefa.assunto, f.tarefa.parte) == (t.assunto, t.parte))
     };
     let mut tarefas = motor::encaixar(&comeco, hoje).tarefas;
     tarefas.retain(&feita);
@@ -3075,6 +3533,7 @@ fn desfazer_e_conferir(t: &mut Teste, lote: u64, agora: DateTime) -> R {
             return Ok(());
         }
         Err(Erro::OntemSemResposta) => {
+            assert!(!so_lembretes(&ops), "{ops:?}");
             assert_eq!(linha.impedimento, None);
             assert_eq!(t.banco.recarregar()?, &antes);
             assert_eq!(t.banco.historico()?, lotes);
@@ -3090,7 +3549,13 @@ fn desfazer_e_conferir(t: &mut Teste, lote: u64, agora: DateTime) -> R {
         assert!(sem_apagada_aberta(&depois, agora.date()), "apagada");
     }
 
-    so_ela_mudou(&ops, &antes, &depois, agora.date());
+    dias_ficam(&ops, &antes, &depois, agora)?;
+    lembretes_ficam(&ops, &antes, &depois);
+    if muda_o_plano(&ops) {
+        so_o_plano_mudou(&ops, &antes, &depois, agora.date());
+    } else {
+        so_ela_mudou(&ops, &antes, &depois, agora.date());
+    }
 
     // a mais nova é o Desfazer de sempre, que volta tudo, blocos de hoje inclusive
     if lote == *lotes.last().ok_or("sem lote")? {
@@ -3121,7 +3586,7 @@ fn desfazer_e_conferir(t: &mut Teste, lote: u64, agora: DateTime) -> R {
         let especial = |a: &Agendada| p.dias_especiais.iter().any(|e| e.dia == a.dia);
         let feita = |a: &Agendada| {
             let mut feitas = p.feitas.iter();
-            feitas.any(|t| (t.assunto, t.parte) == (a.assunto, a.parte))
+            feitas.any(|f| (f.tarefa.assunto, f.tarefa.parte) == (a.assunto, a.parte))
         };
         let mut presas = p.agendadas.clone();
         presas.retain(|a| a.dia >= agora.date() && especial(a) && !feita(a));
@@ -3131,7 +3596,7 @@ fn desfazer_e_conferir(t: &mut Teste, lote: u64, agora: DateTime) -> R {
     for a in em_folga(&depois) {
         // a que a linha reabriu fica onde estava, como ao desmarcar no Hoje
         let reaberta = ops.iter().any(|op| {
-            matches!(op, Operacao::MarcarFeita(t) if (t.assunto, t.parte) == (a.assunto, a.parte))
+            matches!(op, Operacao::MarcarFeita(f) if (f.tarefa.assunto, f.tarefa.parte) == (a.assunto, a.parte))
         });
         assert!(
             era.contains(&a) || reaberta,
@@ -3156,6 +3621,30 @@ fn desfazer_e_conferir(t: &mut Teste, lote: u64, agora: DateTime) -> R {
     t.banco.refazer()?;
     assert_eq!(t.banco.estado(), &depois);
     Ok(())
+}
+
+/// Nenhuma tarefa entra num bloco de hoje que já acabou, a não ser a presa e quando o tipo de hoje
+/// muda.
+fn acabados_nao_recebem(antes: &Plano, depois: &Plano, agora: DateTime) {
+    let hoje = agora.date();
+    let tipo = |p: &Plano| {
+        p.dias_especiais
+            .iter()
+            .find(|e| e.dia == hoje)
+            .map(|e| e.tipo)
+    };
+    if tipo(antes) != tipo(depois) {
+        return;
+    }
+    let eram = motor::encaixar(antes, hoje).tarefas;
+    for t in motor::encaixar(depois, hoje).tarefas {
+        let acabou = t.dia == hoje && depois.blocos[usize::from(t.bloco)].fim <= agora.time();
+        let presa = |a: &Agendada| (a.assunto, a.parte) == (t.assunto, t.parte);
+        assert!(
+            !acabou || eram.contains(&t) || depois.agendadas.iter().any(presa),
+            "{t:?} entrou num bloco acabado"
+        );
+    }
 }
 
 fn sortear(passos: &[Passo], hora: i8) -> R {
@@ -3204,6 +3693,12 @@ fn sortear(passos: &[Passo], hora: i8) -> R {
                 if let Some(ops) = operacoes_do_passo(&antes, outro, agora) {
                     // um passo que não cabe na hora (dia fora do plano) é recusado, e tudo bem
                     let _ = t.gravar(ops);
+                    if !matches!(
+                        outro,
+                        Passo::Marcar | Passo::Desmarcar(_) | Passo::Prender(..)
+                    ) {
+                        acabados_nao_recebem(&antes, t.banco.estado(), agora);
+                    }
                 }
             }
         }
@@ -3387,9 +3882,13 @@ fn caso_raro(ficou: &Vida, nunca: &Vida, qual: usize) -> bool {
     }) else {
         return false;
     };
+    // outro passo pediu a mesma mudança: ela também é uma das outras
+    let iguais = nunca.t.banco.estado().mudancas.iter();
+    let iguais = iguais.filter(|m| *m == tirada).count();
+    let repetida = iguais > usize::from(nunca.feitos.iter().any(|f| f.0 == qual));
     let [mut a, mut b] = [ficou, nunca].map(|v| {
         let mudancas = v.t.banco.estado().mudancas.iter();
-        let outras = mudancas.filter(|m| *m != tirada);
+        let outras = mudancas.filter(|m| repetida || *m != tirada);
         outras.map(|m| format!("{m:?}")).collect::<Vec<_>>()
     });
     let outra_ordem = a != b;
@@ -3416,6 +3915,7 @@ fn comparar_vidas(passos: &[Passo], qual: usize, quando: usize) -> Result<bool, 
             | Passo::Celula(..)
             | Passo::Dias(..)
             | Passo::Adiante(..)
+            | Passo::Estudar(..)
     ) {
         return Ok(false);
     }
@@ -3439,6 +3939,20 @@ fn comparar_vidas(passos: &[Passo], qual: usize, quando: usize) -> Result<bool, 
         }
     }
     Ok(comparou)
+}
+
+/// O caso raro com a mesma mudança pedida duas vezes, na Semana e na Grade semanal (sorteio do CI).
+#[test]
+fn caso_raro_com_a_mudanca_repetida() -> R {
+    let passos = [
+        Passo::Adiante(0, 1),
+        Passo::Adiante(152, 16),
+        Passo::Adiante(154, 7),
+        Passo::Tempo(9),
+        Passo::Grade(0, 16, 2),
+    ];
+    comparar_vidas(&passos, 1, 0)?;
+    Ok(())
 }
 
 proptest! {
@@ -3541,7 +4055,7 @@ fn tempo_da_lista() -> R {
                 t.gravar(vec![Operacao::MudarGrade(MudancaNaGrade::Celula {
                     desde: hoje,
                     ate: Ate::Dia(hoje),
-                    bloco,
+                    bloco: Linha(bloco),
                     conteudo: Conteudo::Livre,
                 })])?;
             }
@@ -3570,7 +4084,7 @@ fn atividade_fixa() -> R {
     t.gravar(vec![Operacao::MudarGrade(MudancaNaGrade::Celula {
         desde: hoje,
         ate: Ate::Sempre,
-        bloco: 2,
+        bloco: Linha(2),
         conteudo: Conteudo::AtividadeFixa("Treino".into()),
     })])?;
     let marcar = |t: &mut Teste| {
@@ -3659,4 +4173,2125 @@ fn atividade_desmarcada_na_folga() -> R {
     );
     assert_eq!(no_hoje(&t), 1);
     Ok(())
+}
+
+// Plano 7: o nome, as datas e os blocos do plano.
+
+const TERCA: Date = d(2027, 1, 5);
+const QUARTA: Date = d(2027, 1, 6);
+const QUINTA: Date = d(2027, 1, 7);
+/// A sexta antes de o plano começar.
+const ANTES: Date = d(2027, 1, 1);
+
+fn as_h(dia: Date, hora: i8) -> DateTime {
+    dia.at(hora, 0, 0, 0)
+}
+
+fn com_bloco(nome: &str, inicio: i8, fim: i8) -> impl Fn(&mut PedidoDeHorarios) {
+    let bloco = Bloco {
+        nome: nome.into(),
+        inicio: time(inicio, 0, 0, 0),
+        fim: time(fim, 0, 0, 0),
+    };
+    move |p| {
+        p.blocos.push(BlocoPedido {
+            linha: None,
+            bloco: bloco.clone(),
+        });
+    }
+}
+
+fn sem_bloco(nome: &str) -> impl Fn(&mut PedidoDeHorarios) {
+    move |p| p.blocos.retain(|b| b.bloco.nome != nome)
+}
+
+fn renomear(de: &str, para: &str) -> impl Fn(&mut PedidoDeHorarios) {
+    move |p| {
+        for b in p.blocos.iter_mut().filter(|b| b.bloco.nome == de) {
+            b.bloco.nome = para.into();
+        }
+    }
+}
+
+fn nome_do_plano(nome: &str) -> MudancaNoPlano {
+    MudancaNoPlano::Nome(nome.into())
+}
+
+impl Teste {
+    /// Muda os blocos, os dias ou o tempo livre como o cartão.
+    fn nos_blocos(
+        &mut self,
+        desde: ValeDesde,
+        agora: DateTime,
+        mexe: impl Fn(&mut PedidoDeHorarios),
+    ) -> Result<u64, Box<dyn Error>> {
+        let lido = horarios::ler(self.banco.estado(), agora).ok_or("sem plano")?;
+        let mut pedido = PedidoDeHorarios {
+            blocos: lido.blocos,
+            dias_ativos: lido.dias_ativos,
+            tempo_livre_minutos_semana: lido.tempo_livre_minutos_semana,
+            desde,
+        };
+        mexe(&mut pedido);
+        let mudar = |p: &Plano| Ok(horarios::mudar(p, &pedido, agora)?.0);
+        Ok(self.banco.aplicar_montando(Autor::Pessoa, mudar)?)
+    }
+
+    fn no_plano(&mut self, m: &MudancaNoPlano, agora: DateTime) -> Result<u64, Erro> {
+        self.banco
+            .aplicar_montando(Autor::Pessoa, |p| Ok(datas::mudar(p, m, agora)?.0))
+    }
+
+    /// Muda a data limite e a reta final.
+    fn no_fim(&mut self, limite: Date, reta_final: Reta, agora: DateTime) -> Result<u64, Erro> {
+        let inicio = self.banco.estado().inicio;
+        let m = MudancaNoPlano::Datas {
+            inicio,
+            limite,
+            reta_final,
+        };
+        self.no_plano(&m, agora)
+    }
+
+    /// Muda só o início.
+    fn no_inicio(&mut self, inicio: Date, agora: DateTime) -> Result<u64, Erro> {
+        let m = MudancaNoPlano::Datas {
+            inicio,
+            limite: self.banco.estado().limite,
+            reta_final: Reta::Junto,
+        };
+        self.no_plano(&m, agora)
+    }
+
+    fn na_semana(
+        &mut self,
+        dia: Date,
+        bloco: u8,
+        conteudo: Conteudo,
+        alcance: Alcance,
+        agora: DateTime,
+    ) -> Result<u64, Erro> {
+        let troca = Troca::Celula {
+            dia,
+            bloco,
+            conteudo,
+        };
+        let m = MudancaNaSemana::Troca { troca, alcance };
+        self.banco
+            .aplicar_montando(Autor::Pessoa, |p| semana::operacoes(p, &m, agora))
+    }
+
+    fn acao(&mut self, lote: u64) -> Result<Acao, Box<dyn Error>> {
+        Ok(self.linha(lote, segunda())?.acao)
+    }
+
+    /// Os blocos do dia, com o que cada um recebe.
+    fn no_dia(&self, dia: Date) -> Vec<(String, Conteudo)> {
+        let p = self.banco.estado();
+        let semana = semana::semana(p, dia, p.inicio.at(0, 0, 0, 0));
+        let mut rotinas = p.rotinas.iter();
+        let blocos: Vec<String> = match rotinas.rfind(|r| r.desde <= dia).or(p.rotinas.first()) {
+            Some(r) => r.blocos.iter().map(|b| b.bloco.nome.clone()).collect(),
+            None => p.blocos.iter().map(|b| b.nome.clone()).collect(),
+        };
+        let dela = semana.dias.into_iter().filter(|d| d.dia == dia);
+        let celulas = dela.flat_map(|d| d.celulas).map(|c| c.conteudo);
+        blocos.into_iter().zip(celulas).collect()
+    }
+
+    fn recebe(&self, dia: Date, bloco: &str) -> Option<Conteudo> {
+        let blocos = self.no_dia(dia).into_iter();
+        blocos.filter(|b| b.0 == bloco).map(|b| b.1).next()
+    }
+}
+
+/// O tempo livre novo vale da próxima segunda: até a véspera, dá para desfazer.
+#[test]
+fn so_o_tempo_livre_se_desfaz_ate_domingo() -> R {
+    let mut t = novo()?;
+    let livre = t.nos_blocos(ValeDesde::Amanha, segunda(), |p| {
+        p.tempo_livre_minutos_semana = 240;
+    })?;
+    t.outra()?;
+    for dia in [TERCA, d(2027, 1, 10)] {
+        assert_eq!(t.linha(livre, as_h(dia, 8))?.impedimento, None, "{dia}");
+    }
+    t.recusa(livre, as_h(d(2027, 1, 11), 8), Impedimento::JaValendo)
+}
+
+/// A mudança das datas troca o fim gravado da "até o fim da fase", e ela continua a mais nova.
+#[test]
+fn a_mais_nova_fica_por_cima_com_as_datas_no_meio() -> R {
+    let mut t = novo()?;
+    let agora = as_h(ANTES, 8);
+    let velha = t.na_semana(
+        TERCA,
+        1,
+        Conteudo::Materia(FIS),
+        Alcance::DaquiPraFrente,
+        agora,
+    )?;
+    t.outra()?;
+    let tirou = t.desfazer(velha, agora)?;
+    let mat = Conteudo::Materia(MAT);
+    t.na_semana(TERCA, 1, mat.clone(), Alcance::AteOFimDaFase, agora)?;
+    t.no_inicio(d(2027, 1, 2), agora)?;
+    t.outra()?;
+    t.desfazer(tirou, agora)?;
+    assert_eq!(t.recebe(TERCA, "Tarde"), Some(mat));
+    Ok(())
+}
+
+/// Mudada antes de o plano começar, a Grade semanal vale também na semana que entra quando o
+/// início é adiantado.
+#[test]
+fn a_grade_acompanha_o_inicio_adiantado() -> R {
+    let mut t = novo()?;
+    let agora = as_h(ANTES, 8);
+    t.no_inicio(d(2027, 1, 11), agora)?;
+    let m = grade(&[(Weekday::Tuesday, 1)], Conteudo::Materia(FIS));
+    let (_, efeito) = rotina::mudar(t.banco.estado(), &m, agora)?;
+    assert_eq!(efeito.desde, Some(d(2027, 1, 12)));
+    let mudar = |p: &Plano| Ok(rotina::mudar(p, &m, agora)?.0);
+    let lote = t.banco.aplicar_montando(Autor::Pessoa, mudar)?;
+    t.no_inicio(d(2027, 1, 4), agora)?;
+    assert_eq!(t.recebe(TERCA, "Tarde"), Some(Conteudo::Materia(FIS)));
+    // e a linha dela ainda se desfaz
+    assert_eq!(t.linha(lote, agora)?.impedimento, None);
+    t.desfazer(lote, agora)?;
+    assert_ne!(t.recebe(TERCA, "Tarde"), Some(Conteudo::Materia(FIS)));
+    Ok(())
+}
+
+/// A primeira tabela da spec: o que cada mudança diz no Histórico.
+#[test]
+fn um_de_cada_do_plano() -> R {
+    let mut t = novo()?;
+    let agora = as_h(ANTES, 8);
+    let nome = t.no_plano(&nome_do_plano("Medicina"), agora)?;
+    assert_eq!(t.acao(nome)?, Acao::MudouNomeDoPlano);
+    let inicio = t.no_inicio(d(2027, 1, 2), agora)?;
+    let limite = t.no_fim(d(2027, 11, 21), Reta::Junto, agora)?;
+    let reta = t.no_fim(d(2027, 11, 21), Reta::Sem, agora)?;
+    for datas in [inicio, limite, reta] {
+        assert_eq!(t.acao(datas)?, Acao::MudouDatas);
+    }
+
+    let mut t = novo()?;
+    // com uma presa e uma feita que a mudança leva junto: não dão o nome à linha
+    t.concluir(segunda())?;
+    t.gravar(vec![Operacao::Agendar(presa(3002, QUINTA, 2))])?;
+    let criou = t.nos_blocos(ValeDesde::Hoje, segunda(), com_bloco("Cedo", 5, 6))?;
+    let so_nome = t.nos_blocos(ValeDesde::Amanha, segunda(), renomear("Cedo", "Aurora"))?;
+    let dias = t.nos_blocos(ValeDesde::Amanha, segunda(), |p| {
+        p.dias_ativos.retain(|d| *d != Weekday::Saturday);
+    })?;
+    let livre = t.nos_blocos(ValeDesde::Amanha, segunda(), |p| {
+        p.tempo_livre_minutos_semana = 120;
+    })?;
+    for blocos in [criou, so_nome, dias, livre] {
+        assert_eq!(t.acao(blocos)?, Acao::MudouBlocos);
+    }
+    Ok(())
+}
+
+/// "O plano mudou depois": o nome depois das datas, as datas depois do nome, e as datas de novo.
+#[test]
+fn plano_mudou_depois() -> R {
+    let mut t = novo()?;
+    let adiou = t.no_fim(d(2027, 11, 21), Reta::Junto, segunda())?;
+    let nome = t.no_plano(&nome_do_plano("Medicina"), segunda())?;
+    t.recusa(adiou, segunda(), Impedimento::PlanoMudou)?;
+    let de_novo = t.no_fim(d(2027, 11, 28), Reta::Junto, segunda())?;
+    t.recusa(nome, segunda(), Impedimento::PlanoMudou)?;
+    // desfeita a de depois, a de antes volta a valer
+    t.outra()?;
+    t.desfazer(de_novo, segunda())?;
+    t.desfazer(nome, segunda())?;
+    t.desfazer(adiou, segunda())?;
+    assert_eq!(t.banco.estado().limite, d(2027, 11, 7));
+    Ok(())
+}
+
+/// "Os blocos mudaram depois": os blocos, os dias e o tempo livre.
+#[test]
+fn blocos_mudaram_depois() -> R {
+    let mudancas: [fn(&mut PedidoDeHorarios); 3] = [
+        |p| com_bloco("Almoço", 12, 13)(p),
+        |p| p.dias_ativos.retain(|d| *d != Weekday::Saturday),
+        |p| p.tempo_livre_minutos_semana = 120,
+    ];
+    for depois in mudancas {
+        let mut t = novo()?;
+        let antes = t.banco.estado().rotinas.clone();
+        let cedo = t.nos_blocos(ValeDesde::Amanha, segunda(), com_bloco("Cedo", 4, 5))?;
+        let outra = t.nos_blocos(ValeDesde::Amanha, segunda(), depois)?;
+        t.recusa(cedo, segunda(), Impedimento::BlocosMudaram)?;
+        t.outra()?;
+        t.desfazer(outra, segunda())?;
+        t.desfazer(cedo, segunda())?;
+        assert_eq!(t.banco.estado().rotinas, antes);
+    }
+    Ok(())
+}
+
+/// "Já começou a valer": a de amanhã, no dia seguinte; e a de hoje, depois de outra mudança.
+#[test]
+fn blocos_ja_valendo() -> R {
+    let mut t = novo()?;
+    let amanha = t.nos_blocos(ValeDesde::Amanha, segunda(), com_bloco("Cedo", 4, 5))?;
+    t.outra()?;
+    assert_eq!(t.linha(amanha, segunda())?.impedimento, None);
+    t.recusa(amanha, as_h(TERCA, 0), Impedimento::JaValendo)?;
+
+    let mut t = novo()?;
+    let hoje = t.nos_blocos(ValeDesde::Hoje, segunda(), com_bloco("Almoço", 12, 13))?;
+    assert_eq!(t.linha(hoje, segunda())?.impedimento, None);
+    t.outra()?;
+    t.recusa(hoje, segunda(), Impedimento::JaValendo)
+}
+
+/// "Este dia já passou": a data de antes, o plano que começou e a reta final que começou.
+#[test]
+fn datas_que_ja_passaram() -> R {
+    let mut t = novo()?;
+    let adiou = t.no_fim(d(2027, 11, 21), Reta::Junto, segunda())?;
+    t.outra()?;
+    t.recusa(adiou, as_h(d(2027, 11, 8), 8), Impedimento::JaPassou)?;
+
+    // às vésperas ainda dá; no primeiro dia, não
+    let mut t = novo()?;
+    let inicio = t.no_inicio(d(2027, 1, 3), as_h(ANTES, 8))?;
+    t.outra()?;
+    assert_eq!(t.linha(inicio, as_h(d(2027, 1, 2), 8))?.impedimento, None);
+    t.recusa(inicio, as_h(d(2027, 1, 3), 8), Impedimento::JaPassou)?;
+    // adiado: a data de antes passou, e a de agora ainda não
+    let mut t = novo()?;
+    let inicio = t.no_inicio(d(2027, 1, 11), as_h(ANTES, 8))?;
+    t.outra()?;
+    assert_eq!(t.linha(inicio, segunda())?.impedimento, None);
+    t.recusa(inicio, as_h(TERCA, 8), Impedimento::JaPassou)?;
+
+    let limite = d(2027, 11, 7);
+    for (reta, hoje) in [
+        (d(2027, 9, 8), d(2027, 9, 1)),
+        (d(2027, 8, 20), d(2027, 8, 20)),
+    ] {
+        let mut t = novo()?;
+        let mudou = t.no_fim(limite, Reta::Em(reta), segunda())?;
+        t.outra()?;
+        assert_eq!(
+            t.linha(mudou, as_h(hoje.yesterday()?, 8))?.impedimento,
+            None
+        );
+        t.recusa(mudou, as_h(hoje, 8), Impedimento::JaPassou)?;
+    }
+    Ok(())
+}
+
+/// O nome do plano e o dos blocos se desfazem em qualquer dia, com os outros já valendo.
+#[test]
+fn so_o_nome_se_desfaz_depois() -> R {
+    let mut t = novo()?;
+    t.nos_blocos(ValeDesde::Hoje, segunda(), com_bloco("Cedo", 5, 6))?;
+    let antes = t.banco.estado().clone();
+    let bloco = t.nos_blocos(ValeDesde::Hoje, segunda(), renomear("Cedo", "Aurora"))?;
+    let plano = t.no_plano(&nome_do_plano("Medicina"), segunda())?;
+    t.outra()?;
+    let depois = as_h(d(2027, 2, 10), 8);
+    t.desfazer(bloco, depois)?;
+    t.desfazer(plano, depois)?;
+    assert_eq!(t.banco.estado().rotinas, antes.rotinas);
+    assert_eq!(t.banco.estado().nome, antes.nome);
+    Ok(())
+}
+
+/// A mudança de amanhã sai; a troca da Semana feita depois fica no bloco dela, e a presa volta à
+/// posição que o bloco tinha.
+#[test]
+fn blocos_de_amanha_com_a_semana_depois() -> R {
+    let mut t = novo()?;
+    t.gravar(vec![Operacao::Agendar(presa(3002, QUINTA, 2))])?;
+    let blocos = t.nos_blocos(ValeDesde::Amanha, segunda(), com_bloco("Almoço", 12, 13))?;
+    assert_eq!(t.banco.estado().agendadas, [presa(3002, QUINTA, 3)]);
+    let fis = Conteudo::Materia(FIS);
+    // a Tarde é a posição 2, e a presa nova está no Almoço, que vai sair
+    t.na_semana(QUARTA, 2, fis.clone(), Alcance::DaquiPraFrente, segunda())?;
+    t.gravar(vec![Operacao::Agendar(presa(3003, QUINTA, 1))])?;
+    let mudancas = t.banco.estado().mudancas.clone();
+
+    let volta = t.desfazer(blocos, segunda())?;
+    assert_eq!(t.recebe(QUARTA, "Tarde"), Some(fis.clone()));
+    assert_eq!(t.recebe(QUARTA, "Almoço"), None);
+    assert_eq!(t.banco.estado().mudancas, mudancas);
+    assert_eq!(t.banco.estado().agendadas, [presa(3002, QUINTA, 2)]);
+    assert_eq!(t.acao(volta)?, Acao::Desfez(Box::new(Acao::MudouBlocos)));
+
+    // refeita, com a presa que ela tinha soltado de volta
+    t.outra()?;
+    t.desfazer(volta, segunda())?;
+    assert_eq!(t.recebe(QUARTA, "Tarde"), Some(fis));
+    assert_eq!(
+        t.banco.estado().agendadas,
+        [presa(3002, QUINTA, 3), presa(3003, QUINTA, 1)]
+    );
+    Ok(())
+}
+
+/// O bloco que volta traz a presa que saiu com ele, menos a que a pessoa já prendeu em outro lugar.
+#[test]
+fn bloco_que_volta_traz_as_presas() -> R {
+    let mut t = novo()?;
+    for id in [3002, 3003] {
+        t.gravar(vec![Operacao::Agendar(presa(id, QUINTA, 2))])?;
+    }
+    let tirou = t.nos_blocos(ValeDesde::Amanha, segunda(), sem_bloco("Noite"))?;
+    assert_eq!(t.banco.estado().agendadas, []);
+    t.gravar(vec![Operacao::Agendar(presa(3003, QUARTA, 1))])?;
+    t.desfazer(tirou, segunda())?;
+    assert_eq!(
+        t.banco.estado().agendadas,
+        [presa(3002, QUINTA, 2), presa(3003, QUARTA, 1)]
+    );
+    Ok(())
+}
+
+/// Os blocos mudaram ontem; uma troca antiga da grade sai. Hoje, às 15:00, a Tarde já começou e fica
+/// com a matéria dela; as outras semanas voltam, e nenhum outro bloco muda.
+#[test]
+fn grade_antiga_com_os_blocos_mudados_ontem() -> R {
+    let mut t = novo()?;
+    let era = t.recebe(d(2027, 1, 12), "Tarde");
+    let fis = Conteudo::Materia(FIS);
+    let troca = t.na_semana(TERCA, 1, fis.clone(), Alcance::DaquiPraFrente, segunda())?;
+    t.nos_blocos(ValeDesde::Amanha, segunda(), com_bloco("Cedo", 4, 5))?;
+    let agora = as_h(TERCA, 15);
+    t.responder(agora)?;
+    let (hoje, tarefas) = (t.no_dia(TERCA), no_hoje(&t, agora));
+    t.desfazer(troca, agora)?;
+    assert_eq!(t.no_dia(TERCA), hoje);
+    assert_eq!(no_hoje(&t, agora), tarefas);
+    assert_eq!(t.recebe(TERCA, "Tarde"), Some(fis));
+    assert_eq!(t.recebe(d(2027, 1, 12), "Tarde"), era);
+    Ok(())
+}
+
+fn treino(t: &mut Teste) -> R {
+    let treino = Conteudo::AtividadeFixa("Treino".into());
+    t.na_rotina(&grade(&[(Weekday::Monday, 2)], treino), segunda())?;
+    Ok(())
+}
+
+/// Marcada, desmarcada e presa hoje, antes de o Almoço entrar no meio do dia: cada linha antiga vale
+/// no bloco dela, que mudou de posição.
+#[test]
+fn linha_antiga_no_bloco_que_mudou_de_lugar() -> R {
+    let agora = as_h(segunda().date(), 8);
+    let hoje = agora.date();
+    // a Física da Tarde, adiantada
+    let fisica = Tarefa {
+        dia: hoje,
+        bloco: 1,
+        assunto: AssuntoId(2001),
+        parte: 1,
+    };
+    let na_2 = |t: Tarefa| Tarefa { bloco: 2, ..t };
+    let almoco = |t: &mut Teste| t.nos_blocos(ValeDesde::Hoje, agora, com_bloco("Almoço", 12, 13));
+
+    let mut t = novo()?;
+    treino(&mut t)?;
+    let marcou = t.gravar(operacoes::marcar_feita(t.banco.estado(), fisica, agora))?;
+    let fez = t.gravar(operacoes::marcar_atividade(
+        t.banco.estado(),
+        hoje,
+        2,
+        agora,
+    )?)?;
+    let prendeu = t.gravar(vec![Operacao::Agendar(presa(3002, hoje, 2))])?;
+    almoco(&mut t)?;
+    t.desfazer(marcou, agora)?;
+    t.desfazer(fez, agora)?;
+    t.desfazer(prendeu, agora)?;
+    let p = t.banco.estado();
+    assert!(p.feitas.is_empty() && p.atividades_feitas.is_empty() && p.agendadas.is_empty());
+
+    let mut t = novo()?;
+    treino(&mut t)?;
+    t.gravar(operacoes::marcar_feita(t.banco.estado(), fisica, agora))?;
+    t.gravar(operacoes::marcar_atividade(
+        t.banco.estado(),
+        hoje,
+        2,
+        agora,
+    )?)?;
+    t.gravar(vec![Operacao::Agendar(presa(3002, QUINTA, 2))])?;
+    let desmarcou = t.gravar(operacoes::desmarcar_feita(t.banco.estado(), fisica, agora))?;
+    let nao_fez = t.gravar(operacoes::desmarcar_atividade(
+        t.banco.estado(),
+        hoje,
+        2,
+        agora,
+    )?)?;
+    let soltou = t.gravar(vec![Operacao::Desagendar(presa(3002, QUINTA, 2))])?;
+    almoco(&mut t)?;
+    t.desfazer(desmarcou, agora)?;
+    t.desfazer(nao_fez, agora)?;
+    t.desfazer(soltou, agora)?;
+    let p = t.banco.estado();
+    let feita = Feita {
+        tarefa: na_2(fisica),
+        minutos: 150,
+    };
+    assert_eq!(p.feitas, [feita]);
+    let atividades: Vec<_> = p
+        .atividades_feitas
+        .iter()
+        .map(|a| (a.dia, a.bloco))
+        .collect();
+    assert_eq!(atividades, [(hoje, 3)]);
+    assert_eq!(p.agendadas, [presa(3002, QUINTA, 3)]);
+    Ok(())
+}
+
+/// O mesmo, com o bloco tirado do dia: não há onde pôr.
+#[test]
+fn linha_antiga_no_bloco_que_saiu() -> R {
+    let agora = as_h(segunda().date(), 8);
+    let hoje = agora.date();
+    let mut t = novo()?;
+    treino(&mut t)?;
+    let fisica = Tarefa {
+        dia: hoje,
+        bloco: 1,
+        assunto: AssuntoId(2001),
+        parte: 1,
+    };
+    t.gravar(operacoes::marcar_feita(t.banco.estado(), fisica, agora))?;
+    t.gravar(operacoes::marcar_atividade(
+        t.banco.estado(),
+        hoje,
+        2,
+        agora,
+    )?)?;
+    t.gravar(vec![Operacao::Agendar(presa(3002, QUINTA, 2))])?;
+    let desmarcou = t.gravar(operacoes::desmarcar_feita(t.banco.estado(), fisica, agora))?;
+    let nao_fez = t.gravar(operacoes::desmarcar_atividade(
+        t.banco.estado(),
+        hoje,
+        2,
+        agora,
+    )?)?;
+    let soltou = t.gravar(vec![Operacao::Desagendar(presa(3002, QUINTA, 2))])?;
+    t.nos_blocos(ValeDesde::Hoje, agora, |p| {
+        sem_bloco("Tarde")(p);
+        sem_bloco("Noite")(p);
+        com_bloco("Almoço", 12, 13)(p);
+    })?;
+    for lote in [desmarcou, nao_fez, soltou] {
+        t.recusa(lote, agora, Impedimento::BlocosMudaram)?;
+    }
+    Ok(())
+}
+
+/// D2: o número da linha do Extra, que saiu, passou para o Outro. A troca do Extra não volta nele.
+#[test]
+fn linha_reusada_por_outro_bloco() -> R {
+    let mut t = novo()?;
+    let agora = segunda();
+    t.nos_blocos(ValeDesde::Amanha, agora, com_bloco("Extra", 12, 13))?;
+    let fis = Conteudo::Materia(FIS);
+    let troca = t.na_semana(QUARTA, 1, fis, Alcance::DaquiPraFrente, agora)?;
+    let prendeu = t.gravar(vec![Operacao::Agendar(presa(3002, QUINTA, 1))])?;
+    t.nos_blocos(ValeDesde::Amanha, agora, sem_bloco("Extra"))?;
+    // sem bloco em nenhuma rotina, o nome é o da época
+    let bloco = |t: &mut Teste| -> Result<Option<String>, Box<dyn Error>> {
+        match t.acao(troca)? {
+            Acao::MudouGrade { bloco, .. } => Ok(bloco),
+            outra => Err(format!("{outra:?}").into()),
+        }
+    };
+    assert_eq!(bloco(&mut t)?.as_deref(), Some("Extra"));
+    let volta = t.desfazer(troca, agora)?;
+    t.recusa(prendeu, agora, Impedimento::BlocosMudaram)?;
+    t.nos_blocos(ValeDesde::Amanha, agora, com_bloco("Outro", 12, 13))?;
+    let linhas: Vec<Linha> = t.banco.estado().rotinas[1]
+        .blocos
+        .iter()
+        .map(|b| b.linha)
+        .collect();
+    assert_eq!(linhas, [Linha(0), Linha(3), Linha(1), Linha(2)]);
+    t.recusa(volta, agora, Impedimento::BlocosMudaram)?;
+    t.recusa(prendeu, agora, Impedimento::BlocosMudaram)?;
+    assert_eq!(bloco(&mut t)?.as_deref(), Some("Extra"));
+    assert_eq!(t.recebe(QUARTA, "Outro"), Some(Conteudo::Livre));
+    Ok(())
+}
+
+/// D14: a troca "até o fim da fase" seguiu a fase que mudou de início, e não é mais a que a linha
+/// gravou. Desfeita a mudança das datas, ela volta a ser.
+#[test]
+fn ate_o_fim_da_fase_que_mudou() -> R {
+    let mut t = novo()?;
+    let agora = as_h(ANTES, 8);
+    let fis = || Conteudo::Materia(FIS);
+    // uma antes dela na lista, que sai: a posição dela anda
+    let primeira = t.na_semana(QUINTA, 1, fis(), Alcance::DaquiPraFrente, agora)?;
+    let troca = t.na_semana(TERCA, 1, fis(), Alcance::AteOFimDaFase, agora)?;
+    let como_era = t.banco.estado().mudancas[1].clone();
+    let datas = t.no_inicio(d(2027, 1, 2), agora)?;
+    assert_ne!(t.banco.estado().mudancas[1], como_era);
+    t.outra()?;
+    t.recusa(troca, agora, Impedimento::GradeMudou)?;
+    t.desfazer(primeira, agora)?;
+    let volta = t.desfazer(datas, agora)?;
+    assert_eq!(t.banco.estado().inicio, d(2027, 1, 4));
+    assert_eq!(
+        t.banco.estado().mudancas[..],
+        *std::slice::from_ref(&como_era)
+    );
+    t.outra()?;
+    // refeita e desfeita de novo: a posição é a da hora de cada uma
+    let refez = t.desfazer(volta, agora)?;
+    assert_eq!(t.banco.estado().inicio, d(2027, 1, 2));
+    t.outra()?;
+    t.desfazer(refez, agora)?;
+    assert_eq!(t.banco.estado().mudancas, [como_era]);
+    t.desfazer(troca, agora)?;
+    assert_eq!(t.banco.estado().mudancas, []);
+    Ok(())
+}
+
+/// A troca nova segue a fase no início novo: com o de antes, ninguém sabe que fase ela seguiria.
+#[test]
+fn datas_com_troca_nova_que_segue_a_fase() -> R {
+    let mut t = novo()?;
+    let agora = as_h(ANTES, 8);
+    let datas = t.no_inicio(d(2027, 1, 2), agora)?;
+    let fis = Conteudo::Materia(FIS);
+    t.na_semana(TERCA, 1, fis, Alcance::AteOFimDaFase, agora)?;
+    t.recusa(datas, agora, Impedimento::GradeMudou)
+}
+
+/// A reta final antecipada soltou uma presa e tirou uma folga: desfeita semanas depois, com uma feita
+/// e uma troca no meio, as duas voltam, e o que a pessoa marcou no trecho que sai volta para a fila.
+#[test]
+fn datas_devolvem_o_que_soltaram() -> R {
+    let mut t = novo()?;
+    let (folga, dia) = (d(2027, 8, 28), d(2027, 8, 30));
+    t.tipo_do_dia(folga, TipoDia::Folga, segunda())?;
+    t.gravar(vec![Operacao::Agendar(presa(3002, dia, 2))])?;
+    let limite = d(2027, 11, 7);
+    let antes = t.banco.estado().clone();
+    let cedo = t.no_fim(limite, Reta::Em(d(2027, 8, 20)), segunda())?;
+    assert_eq!(t.banco.estado().agendadas, []);
+    assert_eq!(t.banco.estado().dias_especiais, []);
+    t.nos_blocos(ValeDesde::Amanha, segunda(), com_bloco("Almoço", 12, 13))?;
+    t.concluir(segunda())?;
+    let agora = as_h(d(2027, 2, 10), 8);
+    t.responder(agora)?;
+    let volta = t.desfazer(cedo, agora)?;
+    let p = t.banco.estado();
+    assert_eq!((&p.fases, p.limite), (&antes.fases, antes.limite));
+    assert_eq!(p.dias_especiais, antes.dias_especiais);
+    // no bloco dela, que agora é a posição 3
+    assert_eq!(p.agendadas, [presa(3002, dia, 3)]);
+    assert_eq!(p.feitas.len(), 1);
+
+    t.tipo_do_dia(d(2027, 8, 25), TipoDia::Simulado, agora)?;
+    t.desfazer(volta, agora)?;
+    let p = t.banco.estado();
+    assert_eq!(
+        (&p.agendadas[..], &p.dias_especiais[..]),
+        (&[][..], &[][..])
+    );
+    Ok(())
+}
+
+/// Depois de as datas mudarem, a linha antiga não prende nem dá folga num dia que saiu do plano ou
+/// entrou na reta final.
+#[test]
+fn linha_antiga_num_dia_que_saiu_das_datas() -> R {
+    let mut t = novo()?;
+    let (folga, dia) = (d(2027, 8, 28), d(2027, 8, 30));
+    t.tipo_do_dia(folga, TipoDia::Folga, segunda())?;
+    let normal = t.tipo_do_dia(folga, TipoDia::Normal, segunda())?;
+    t.gravar(vec![Operacao::Agendar(presa(3002, dia, 2))])?;
+    let soltou = t.gravar(vec![Operacao::Desagendar(presa(3002, dia, 2))])?;
+    t.gravar(vec![Operacao::Agendar(presa(3003, dia, 2))])?;
+    let m = MudancaNaFila::Apagar {
+        assunto: AssuntoId(3003),
+    };
+    let apagou = t.na_fila(&m, segunda())?;
+    t.no_fim(d(2027, 11, 7), Reta::Em(d(2027, 8, 20)), segunda())?;
+    t.recusa(normal, segunda(), Impedimento::PlanoMudou)?;
+    t.recusa(soltou, segunda(), Impedimento::PlanoMudou)?;
+    // o assunto volta, e a presa dele, que era só apoio, fica na fila
+    t.desfazer(apagou, segunda())?;
+    assert_eq!(t.banco.estado().agendadas, []);
+    assert_eq!(t.fila(QUI).len(), 4);
+    Ok(())
+}
+
+/// Achado na revisão da tarefa 3: a mudança de blocos regrava as feitas de hoje, e isso não é
+/// reabrir tarefa. O dourado volta com "Desmarcou" desfeito.
+#[test]
+fn dourado_volta_depois_de_mudar_os_blocos() -> R {
+    let noite: fn(&mut PedidoDeHorarios) = |p| {
+        for b in p.blocos.iter_mut().filter(|b| b.bloco.nome == "Noite") {
+            b.bloco.fim = time(22, 0, 0, 0);
+        }
+    };
+    let almoco: fn(&mut PedidoDeHorarios) = |p| com_bloco("Almoço", 12, 13)(p);
+    let nome: fn(&mut PedidoDeHorarios) = |p| renomear("Noite", "Fim do dia")(p);
+    // a posição da Tarde muda; as feitas sem minutos passam a guardá-los
+    for (mexe, sem_minutos) in [(almoco, false), (noite, true), (nome, true)] {
+        let mut t = novo()?;
+        let agora = as_h(segunda().date(), 11);
+        let mut da_manha = None;
+        while let Some(tarefa) = aberta(t.banco.estado(), agora) {
+            da_manha = da_manha.or(Some(tarefa));
+            let mut ops = operacoes::marcar_feita(t.banco.estado(), tarefa, agora);
+            for op in &mut ops {
+                if let Operacao::MarcarFeita(f) = op
+                    && sem_minutos
+                {
+                    f.minutos = 0;
+                }
+            }
+            t.gravar(ops)?;
+        }
+        let hoje = agora.date();
+        assert_eq!(t.banco.estado().dias_completos, [hoje]);
+        let da_manha = da_manha.ok_or("nada na Manhã")?;
+        let ops = operacoes::desmarcar_feita(t.banco.estado(), da_manha, agora);
+        let desmarcou = t.gravar(ops)?;
+        assert_eq!(t.banco.estado().dias_completos, []);
+        t.nos_blocos(ValeDesde::Hoje, agora, mexe)?;
+        t.desfazer(desmarcou, agora)?;
+        assert!(motor::hoje(t.banco.estado(), agora).tudo_feito());
+        assert_eq!(t.banco.estado().dias_completos, [hoje]);
+    }
+    Ok(())
+}
+
+/// Muda o nome ou as datas do plano, perto de hoje.
+fn datas_sorteadas(p: &Plano, s: &mut Sorte, hoje: Date) -> MudancaNoPlano {
+    if s.sim(25) {
+        return nome_do_plano(&format!("Plano {}", s.n(1000)));
+    }
+    let mais = |dia: Date, dias: usize| {
+        let dias = i64::try_from(dias).unwrap_or(0);
+        dia.saturating_add(jiff::Span::new().days(dias))
+    };
+    let mut inicio = p.inicio;
+    if hoje < inicio && s.sim(50) {
+        inicio = mais(hoje, s.n(8));
+    }
+    let depois = mais(inicio.max(hoje), 1);
+    let limite = if s.sim(40) {
+        p.limite.max(depois)
+    } else {
+        mais(depois, s.n(50))
+    };
+    let reta_final = match s.n(4) {
+        0 => Reta::Sem,
+        1 if limite > depois => Reta::Em(mais(depois, s.n(20)).min(limite)),
+        _ => Reta::Junto,
+    };
+    MudancaNoPlano::Datas {
+        inicio,
+        limite,
+        reta_final,
+    }
+}
+
+/// Um passo dos outros sorteios do Histórico, com números tirados de `s`.
+fn passo_sorteado(sorte: &mut Sorte) -> Passo {
+    let mut n = || u8::try_from(sorte.n(256)).unwrap_or(0);
+    let (qual, a, b, c) = (n(), n(), n(), n());
+    match qual % 12 {
+        0 => Passo::Inserir(a, b),
+        1 => Passo::Mover(a, b),
+        2 => Passo::Editar(a, b),
+        3 => Passo::Apagar(a),
+        4 => Passo::Tipo(a, b),
+        5 => Passo::Adiante(a, b),
+        6 | 7 => Passo::Desmarcar(a),
+        8 => Passo::Prender(a, b),
+        9 => Passo::ApagarMateria(a),
+        10 => Passo::Lembrete(a, b, c),
+        _ => Passo::Grade(a, b, c),
+    }
+}
+
+/// O nome para a conta: o que a linha desfez, ou por que não deu.
+fn nome_da_acao(acao: &Acao) -> &'static str {
+    match acao {
+        Acao::MudouNomeDoPlano => "nome do plano",
+        Acao::MudouDatas => "datas",
+        Acao::MudouBlocos => "blocos",
+        Acao::Desfez(de) => match **de {
+            Acao::MudouNomeDoPlano | Acao::MudouDatas | Acao::MudouBlocos => "refez o plano",
+            _ => "refez outra",
+        },
+        _ => "outra",
+    }
+}
+
+fn historia(semente: u64, conta: &mut Conta) -> R {
+    let mut h = sorteado::comecar(&mut Sorte::da_semente(semente))?;
+    h.conta = std::mem::take(conta);
+    let s = &mut Sorte::da_semente(semente ^ 0xB05C);
+    let fim = viver_e_desfazer(&mut h, s);
+    *conta = h.conta;
+    fim.map_err(|e| format!("{}: {e}", h.agora).into())
+}
+
+/// Onde estava cada tarefa que o lote desmarcou ou soltou.
+type Tirou = Vec<(AssuntoId, u8, Date, Linha)>;
+
+/// `antes`: o plano antes do lote. Depois de mudar os blocos, a posição já é a dos novos.
+fn tirou(antes: &Plano, ops: &[Operacao]) -> Result<Tirou, Box<dyn Error>> {
+    let ops = ops
+        .iter()
+        .take_while(|op| !matches!(op, Operacao::DefinirRotinas(_)));
+    let tarefas = ops.filter_map(|op| match op {
+        Operacao::DesmarcarFeita(f) => {
+            let t = f.tarefa;
+            Some((t.assunto, t.parte, t.dia, t.bloco))
+        }
+        Operacao::Desagendar(a) => Some((a.assunto, a.parte, a.dia, a.bloco)),
+        _ => None,
+    });
+    tarefas
+        .map(|(a, parte, dia, bloco)| Ok((a, parte, dia, sorteado::linha(antes, dia, bloco)?)))
+        .collect()
+}
+
+/// A que o desfazer marca ou prende de novo no mesmo dia volta para o bloco em que estava.
+fn volta_ao_bloco(tirou: &Tirou, antes: &Plano, depois: &Plano) -> R {
+    let lugares = |p: &Plano| -> Tirou {
+        let feitas = p.feitas.iter().map(|f| f.tarefa);
+        let feitas = feitas.map(|t| (t.assunto, t.parte, t.dia, t.bloco));
+        let presas = p.agendadas.iter();
+        let presas = presas.map(|a| (a.assunto, a.parte, a.dia, a.bloco));
+        let todas = feitas.chain(presas);
+        todas
+            .filter_map(|(a, parte, dia, bloco)| {
+                Some((a, parte, dia, sorteado::linha(p, dia, bloco).ok()?))
+            })
+            .collect()
+    };
+    let era = lugares(antes);
+    for x in lugares(depois).iter().filter(|x| !era.contains(x)) {
+        let mut dela = tirou
+            .iter()
+            .filter(|t| (t.0, t.1, t.2) == (x.0, x.1, x.2))
+            .peekable();
+        if dela.peek().is_some() && !dela.any(|t| t == x) {
+            return Err(format!("{x:?} não estava ali: {tirou:?}").into());
+        }
+    }
+    Ok(())
+}
+
+fn viver_e_desfazer(h: &mut Historia, s: &mut Sorte) -> R {
+    let pasta = pasta()?;
+    let mut banco = Banco::abrir(&pasta.join("bosco.db"))?;
+    banco.importar(Autor::Pessoa, h.plano.clone())?;
+    let mut t = Teste { banco, pasta };
+    h.plano = t.banco.estado().clone();
+    let mut estados = Vec::new();
+    let mut tirados = BTreeMap::new();
+    for _ in 0..16 {
+        let quantas = h.gravadas.len();
+        match s.n(10) {
+            0..=3 => h.passo(s)?,
+            4 => {
+                let m = datas_sorteadas(&h.plano, s, h.agora.date());
+                if let Ok((ops, _)) = datas::mudar(&h.plano, &m, h.agora) {
+                    h.gravar("mudou o plano", &ops)?;
+                }
+            }
+            5 | 6 => {
+                let passo = passo_sorteado(s);
+                if let Some(ops) = operacoes_do_passo(&h.plano, &passo, h.agora)
+                    && comum::aplicar(&h.plano, &ops).is_ok()
+                {
+                    h.gravar("outro passo", &ops)?;
+                }
+            }
+            _ => {
+                // a importação fica
+                let lotes = t.banco.historico()?;
+                if lotes.len() < 3 {
+                    continue;
+                }
+                let lote = lotes[1 + s.n(lotes.len() - 2)];
+                let linha = t.linha(lote, h.agora)?;
+                // os auxiliares do outro sorteio entram em pânico, sem dizer a semente
+                let conferir =
+                    std::panic::AssertUnwindSafe(|| desfazer_e_conferir(&mut t, lote, h.agora));
+                std::panic::catch_unwind(conferir)
+                    .unwrap_or_else(|_| Err("pânico acima".into()))
+                    .map_err(|e| format!("lote {lote}, {:?}: {e}", linha.acao))?;
+                let agora = t.banco.historico()?;
+                if agora.len() > lotes.len() {
+                    h.contar(nome_da_acao(&linha.acao));
+                    let depois = t.banco.estado();
+                    if let Some(tirou) = tirados.get(&lote) {
+                        volta_ao_bloco(tirou, &h.plano, depois)
+                            .map_err(|e| format!("lote {lote}, {:?}: {e}", linha.acao))?;
+                    }
+                    let novo = *agora.last().ok_or("sem lote")?;
+                    tirados.insert(novo, tirou(&h.plano, &gravadas(&t, novo)?)?);
+                    estados.push(std::mem::replace(&mut h.plano, t.banco.estado().clone()));
+                } else {
+                    h.contar(match linha.impedimento {
+                        Some(Impedimento::PlanoMudou) => "PlanoMudou",
+                        Some(Impedimento::BlocosMudaram) => "BlocosMudaram",
+                        Some(Impedimento::JaValendo) => "JaValendo",
+                        Some(Impedimento::JaPassou) => "JaPassou",
+                        Some(Impedimento::GradeMudou) => "GradeMudou",
+                        _ => "outro motivo",
+                    });
+                }
+            }
+        }
+        for (antes, ops, _) in h.gravadas.drain(quantas..) {
+            let tirou = tirou(&antes, &ops)?;
+            tirados.insert(t.gravar(ops)?, tirou);
+            estados.push(antes);
+        }
+        assert_eq!(t.banco.estado(), &h.plano, "o banco");
+    }
+    while let Some(antes) = estados.pop() {
+        t.banco.desfazer()?;
+        assert_eq!(t.banco.estado(), &antes, "o Ctrl+Z até o começo");
+    }
+    Ok(())
+}
+
+/// Os sorteios das tarefas 3 e 4 do plano 7, desfazendo uma linha qualquer pelo caminho.
+/// `HISTORIAS=10000 BASE=1000` roda outras, uma vez só.
+#[test]
+fn sorteio_dos_blocos_e_das_datas() -> R {
+    let numero = |nome: &str, padrao: u64| -> Result<u64, Box<dyn Error>> {
+        std::env::var(nome).map_or(Ok(padrao), |n| Ok(n.parse()?))
+    };
+    let tipos = [
+        "blocos",
+        "datas",
+        "nome do plano",
+        "refez o plano",
+        "refez outra",
+        "outra",
+        "PlanoMudou",
+        "BlocosMudaram",
+        "JaValendo",
+        "JaPassou",
+    ];
+    sorteado::rodar_com(
+        numero("BASE", 0)?,
+        numero("HISTORIAS", 100)?,
+        // com mais fios, o SQLite de todos demora, e `desfazer_com_a_ia_gravando` não consegue a vez
+        4,
+        historia,
+        &tipos,
+    )
+}
+
+/// A mudança de blocos regrava as feitas de hoje; "Concluiu" e "Fez" continuam a desfazer a mesma
+/// tarefa, também a gravada sem minutos.
+#[test]
+fn concluiu_antes_de_mudar_os_blocos() -> R {
+    let almoco: fn(&mut PedidoDeHorarios) = |p| com_bloco("Almoço", 12, 13)(p);
+    let nome: fn(&mut PedidoDeHorarios) = |p| renomear("Tarde", "Depois do almoço")(p);
+    for (desde, mexe) in [
+        (ValeDesde::Hoje, almoco),
+        (ValeDesde::Hoje, nome),
+        (ValeDesde::Amanha, almoco),
+    ] {
+        let mut t = novo()?;
+        treino(&mut t)?;
+        let agora = as_h(segunda().date(), 11);
+        let hoje = agora.date();
+        let tarefa = Tarefa {
+            dia: hoje,
+            bloco: 1,
+            assunto: AssuntoId(2001),
+            parte: 1,
+        };
+        let feita = Feita { tarefa, minutos: 0 };
+        let concluiu = t.gravar(vec![Operacao::MarcarFeita(feita)])?;
+        let fez = t.gravar(operacoes::marcar_atividade(
+            t.banco.estado(),
+            hoje,
+            2,
+            agora,
+        )?)?;
+        t.nos_blocos(desde, agora, mexe)?;
+        assert_eq!(t.banco.estado().feitas.len(), 1);
+        let volta = t.desfazer(concluiu, agora)?;
+        t.desfazer(fez, agora)?;
+        let p = t.banco.estado();
+        assert!(p.feitas.is_empty() && p.atividades_feitas.is_empty());
+        // refeita, volta com os minutos do bloco, que é onde ela estava
+        t.desfazer(volta, agora)?;
+        let p = t.banco.estado();
+        let minutos: Vec<u16> = p
+            .feitas
+            .iter()
+            .map(|f| motor::minutos_da_feita(p, f))
+            .collect();
+        assert_eq!(minutos, [150]);
+    }
+    Ok(())
+}
+
+// ---------- bloco de hoje que já acabou (decisão do dono, 2026-12-26) ----------
+
+/// As abertas que o Hoje mostra em `agora`.
+fn abertas_no_hoje(t: &Teste, agora: DateTime) -> usize {
+    let hoje = motor::hoje(t.banco.estado(), agora);
+    let tarefas = hoje.blocos.iter().flat_map(|b| &b.tarefas);
+    tarefas.filter(|t| !t.feita).count()
+}
+
+/// Sábado às 15h, com a Manhã acabada e vazia: marcar o domingo como dia de estudo tira o tempo
+/// livre dela, e ela não ganha tarefa.
+#[test]
+fn acabado_nao_recebe_ao_mudar_os_dias() -> R {
+    let mut t = com_tempo_livre(250)?;
+    let seg = segunda();
+    t.nos_blocos(ValeDesde::Amanha, seg, |p| {
+        p.dias_ativos.push(Weekday::Sunday);
+    })?;
+    let celulas = [0, 1, 2].map(|b| (Weekday::Sunday, b));
+    t.na_rotina(&grade(&celulas, Conteudo::Materia(MAT)), seg)?;
+    t.nos_blocos(ValeDesde::Amanha, seg, |p| {
+        p.dias_ativos.retain(|d| *d != Weekday::Sunday);
+    })?;
+    let agora = as_h(SABADO, 15);
+    t.responder(agora)?;
+    assert_eq!(abertas_no_hoje(&t, agora), 0);
+    let antes = t.banco.estado().clone();
+    t.nos_blocos(ValeDesde::Amanha, agora, |p| {
+        p.dias_ativos.push(Weekday::Sunday);
+    })?;
+    let manha = motor::encaixar(t.banco.estado(), SABADO).tarefas;
+    assert!(!manha.iter().any(|t| (t.dia, t.bloco) == (SABADO, 0)));
+    t.banco.desfazer()?;
+    assert_eq!(t.banco.estado(), &antes);
+    Ok(())
+}
+
+/// Sexta à noite, com o tempo livre da semana nela porque o sábado é de simulado: o sábado volta a
+/// ser normal e leva o tempo livre. A sexta, que já acabou, fica como Livre, e a linha continua
+/// dizendo o que a pessoa fez.
+#[test]
+fn linha_do_dia_com_bloco_acabado() -> R {
+    let mut t = com_tempo_livre(250)?;
+    t.tipo_do_dia(SABADO, TipoDia::Simulado, segunda())?;
+    let agora = as_h(SABADO.yesterday()?, 23);
+    t.responder(agora)?;
+    let antes = t.banco.estado().clone();
+    let lote = t.tipo_do_dia(SABADO, TipoDia::Normal, agora)?;
+    assert_ne!(t.banco.estado().mudancas, antes.mudancas);
+    acabados_nao_recebem(&antes, t.banco.estado(), agora);
+    assert_eq!(
+        t.linha(lote, agora)?.acao,
+        Acao::MudouDia {
+            dia: SABADO,
+            tipo: TipoDia::Normal,
+            livre: false,
+        }
+    );
+    t.banco.desfazer()?;
+    assert_eq!(t.banco.estado(), &antes);
+    Ok(())
+}
+
+// ---------- os lembretes e as categorias (tarefa 3 do plano 12) ----------
+
+/// A categoria com que o plano importado começa, e a primeira que a pessoa cria.
+const AULA: CategoriaId = CategoriaId(1);
+const ANKI: CategoriaId = CategoriaId(2);
+const UM: LembreteId = LembreteId(1);
+
+fn categoria(nome: &str) -> Categoria {
+    Categoria {
+        nome: nome.into(),
+        icone: "star".into(),
+    }
+}
+
+fn questao(texto: &str, materia: MateriaId) -> Lembrete {
+    Lembrete {
+        texto: texto.into(),
+        referencia: String::new(),
+        materia: Some(materia),
+        criado: segunda().date(),
+        tipo: TipoDeLembrete::Questao,
+        apagado: None,
+    }
+}
+
+/// Um lembrete para o sábado, sem repetir.
+fn lista(texto: &str, categoria: CategoriaId, materia: Option<MateriaId>) -> Lembrete {
+    Lembrete {
+        materia,
+        tipo: TipoDeLembrete::Tarefa {
+            categoria,
+            desde: SABADO,
+            repete: Repeticao::Nao,
+            ate: None,
+        },
+        ..questao(texto, MAT)
+    }
+}
+
+fn apagado(l: &Lembrete, dia: Date) -> Lembrete {
+    Lembrete {
+        apagado: Some(dia),
+        ..l.clone()
+    }
+}
+
+fn feito(id: LembreteId, vez: Date, dia: Date, errou: bool) -> LembreteFeito {
+    LembreteFeito {
+        lembrete: id,
+        vez,
+        dia,
+        errou,
+    }
+}
+
+fn categoria_do(l: &Lembrete) -> Option<CategoriaId> {
+    match l.tipo {
+        TipoDeLembrete::Questao => None,
+        TipoDeLembrete::Tarefa { categoria, .. } => Some(categoria),
+    }
+}
+
+/// O plano sem o que o plano 12 trouxe.
+fn sem_lembretes(p: &Plano) -> Plano {
+    Plano {
+        categorias: BTreeMap::new(),
+        lembretes: BTreeMap::new(),
+        lembretes_feitos: BTreeSet::new(),
+        ..p.clone()
+    }
+}
+
+/// O lote só mexe em lembrete ou categoria, também o que desfez outro.
+fn so_lembretes(ops: &[Operacao]) -> bool {
+    ops.iter().all(|op| {
+        matches!(
+            op,
+            Operacao::DesfezLote(_)
+                | Operacao::CriarCategoria(..)
+                | Operacao::DefinirCategoria(..)
+                | Operacao::RemoverCategoria(_)
+                | Operacao::CriarLembrete(..)
+                | Operacao::DefinirLembrete(..)
+                | Operacao::MarcarLembrete(_)
+                | Operacao::DesmarcarLembrete(_)
+        )
+    })
+}
+
+/// Os lembretes, as vezes feitas e as categorias que não são do lote ficam iguais; e o lote que é só
+/// deles não muda mais nada, nem o dia respondido.
+fn lembretes_ficam(ops: &[Operacao], antes: &Plano, depois: &Plano) {
+    let outros = |p: &Plano| {
+        let (mut lembretes, mut feitos) = (p.lembretes.clone(), p.lembretes_feitos.clone());
+        let mut categorias = p.categorias.clone();
+        for op in ops {
+            match op {
+                Operacao::CriarLembrete(id, _) | Operacao::DefinirLembrete(id, _) => {
+                    lembretes.remove(id);
+                }
+                Operacao::MarcarLembrete(f) | Operacao::DesmarcarLembrete(f) => {
+                    feitos.remove(f);
+                }
+                Operacao::CriarCategoria(id, _)
+                | Operacao::DefinirCategoria(id, _)
+                | Operacao::RemoverCategoria(id) => {
+                    categorias.remove(id);
+                }
+                _ => {}
+            }
+        }
+        (lembretes, feitos, categorias)
+    };
+    assert_eq!(outros(depois), outros(antes), "os outros lembretes");
+    if so_lembretes(ops) {
+        assert_eq!(sem_lembretes(depois), sem_lembretes(antes), "{ops:?}");
+    }
+}
+
+/// O próximo número: um depois do maior.
+fn proximo_lembrete(p: &Plano) -> LembreteId {
+    LembreteId(p.lembretes.keys().next_back().map_or(1, |id| id.0 + 1))
+}
+
+fn com_lembrete(p: &Plano, [a, b, c]: [u8; 3], hoje: Date) -> Option<Vec<Operacao>> {
+    let vivos: Vec<LembreteId> = p
+        .lembretes
+        .iter()
+        .filter(|(_, l)| l.apagado.is_none())
+        .map(|(id, _)| *id)
+        .collect();
+    // a mais nova sai mais: é a que o Histórico pode tirar
+    let materia = if c % 2 == 0 {
+        ativas(p).last().copied()
+    } else {
+        escolher(&ativas(p), c / 2)
+    };
+    let categorias: Vec<CategoriaId> = p.categorias.keys().copied().collect();
+    let com = |questao_nova: bool| {
+        let texto = format!("L{}", b % 4);
+        Some(if questao_nova {
+            questao(&texto, materia?)
+        } else {
+            let materia = materia.filter(|_| b % 8 < 5);
+            lista(&texto, escolher(&categorias, c.rotate_left(3))?, materia)
+        })
+    };
+    let nome = categoria(&format!("C{}", c % 5));
+    let vivo = || escolher(&vivos, b / 4);
+    Some(vec![match a % 12 {
+        0..=2 => Operacao::CriarLembrete(proximo_lembrete(p), com(b % 3 == 0)?),
+        3..=5 => {
+            let id = vivo()?;
+            Operacao::DefinirLembrete(id, com(categoria_do(&p.lembretes[&id]).is_none())?)
+        }
+        6 => {
+            let id = vivo()?;
+            Operacao::DefinirLembrete(id, apagado(&p.lembretes[&id], hoje))
+        }
+        7 | 8 => {
+            let id = vivo()?;
+            let e_questao = categoria_do(&p.lembretes[&id]).is_none();
+            let vez = if e_questao { hoje } else { SABADO };
+            Operacao::MarcarLembrete(feito(id, vez, hoje, e_questao && c % 2 == 0))
+        }
+        9 => {
+            let feitos: Vec<LembreteFeito> = p.lembretes_feitos.iter().copied().collect();
+            Operacao::DesmarcarLembrete(escolher(&feitos, b)?)
+        }
+        10 => Operacao::CriarCategoria(CategoriaId(categorias.last()?.0 + 1), nome),
+        _ => Operacao::DefinirCategoria(escolher(&categorias, b)?, nome),
+    }])
+}
+
+#[test]
+fn lembrete_desfeito_pela_linha_depois_de_reabrir() -> R {
+    let mut t = novo()?;
+    let hoje = segunda().date();
+    t.gravar(vec![Operacao::CriarLembrete(
+        UM,
+        lista("Lista", AULA, None),
+    )])?;
+    let concluiu = t.gravar(vec![Operacao::MarcarLembrete(feito(
+        UM, SABADO, hoje, false,
+    ))])?;
+    t.gravar(vec![Operacao::CriarCategoria(ANKI, categoria("Anki"))])?;
+    let caminho = t.pasta.join("bosco.db");
+    t.banco = Banco::abrir(&caminho)?;
+    assert_eq!(t.linha(concluiu, segunda())?.impedimento, None);
+    t.desfazer(concluiu, segunda())?;
+    t.banco = Banco::abrir(&caminho)?;
+    let plano = t.banco.estado();
+    assert!(plano.lembretes_feitos.is_empty());
+    assert!(plano.lembretes.contains_key(&UM));
+    assert!(plano.categorias.contains_key(&ANKI));
+    Ok(())
+}
+
+#[test]
+fn um_de_cada_dos_lembretes() -> R {
+    let mut t = novo()?;
+    let hoje = segunda().date();
+    let dois = LembreteId(2);
+    let doze = questao("Questão 12", MAT);
+    for op in [
+        Operacao::CriarLembrete(UM, lista("Lista", AULA, None)),
+        Operacao::CriarLembrete(dois, doze.clone()),
+        Operacao::MarcarLembrete(feito(UM, SABADO, hoje, false)),
+        Operacao::DesmarcarLembrete(feito(UM, SABADO, hoje, false)),
+        Operacao::MarcarLembrete(feito(dois, hoje, hoje, false)),
+        Operacao::MarcarLembrete(feito(dois, SABADO, SABADO, true)),
+        Operacao::DefinirLembrete(UM, lista("Lista 3", AULA, None)),
+        Operacao::DefinirLembrete(UM, apagado(&lista("Lista 3", AULA, None), hoje)),
+        Operacao::CriarCategoria(ANKI, categoria("Anki")),
+        Operacao::DefinirCategoria(ANKI, categoria("Flashcards")),
+    ] {
+        t.gravar(vec![op])?;
+    }
+    let nome = String::from;
+    let concluiu = |questao, errou| Acao::ConcluiuLembrete {
+        texto: nome(if questao { "Questão 12" } else { "Lista" }),
+        questao,
+        errou,
+    };
+    assert_eq!(
+        t.acoes(10)?,
+        [
+            Acao::CriouLembrete {
+                texto: nome("Lista"),
+                questao: false
+            },
+            Acao::CriouLembrete {
+                texto: nome("Questão 12"),
+                questao: true
+            },
+            concluiu(false, false),
+            Acao::DesmarcouLembrete {
+                texto: nome("Lista")
+            },
+            concluiu(true, false),
+            concluiu(true, true),
+            Acao::EditouLembrete {
+                texto: nome("Lista 3")
+            },
+            Acao::ApagouLembrete {
+                texto: nome("Lista 3")
+            },
+            Acao::CriouCategoria { nome: nome("Anki") },
+            Acao::EditouCategoria {
+                nome: nome("Flashcards")
+            },
+        ]
+    );
+    Ok(())
+}
+
+/// Uma linha de concluir olha só a vez dela.
+#[test]
+fn concluir_se_desfaz_com_o_lembrete_mudado() -> R {
+    let hoje = segunda().date();
+    let vez = feito(UM, SABADO, hoje, false);
+    for ops in [
+        Operacao::DefinirLembrete(UM, lista("Lista 3", AULA, None)),
+        Operacao::DefinirLembrete(UM, apagado(&lista("Lista", AULA, None), hoje)),
+    ] {
+        let mut t = novo()?;
+        t.gravar(vec![Operacao::CriarLembrete(
+            UM,
+            lista("Lista", AULA, None),
+        )])?;
+        let concluiu = t.gravar(vec![Operacao::MarcarLembrete(vez)])?;
+        t.gravar(vec![ops])?;
+        let mudado = t.banco.estado().lembretes.clone();
+        let desfez = t.desfazer(concluiu, segunda())?;
+        assert_eq!(t.banco.estado().lembretes, mudado);
+        assert!(t.banco.estado().lembretes_feitos.is_empty());
+        let texto = String::from("Lista");
+        assert_eq!(
+            t.linha(desfez, segunda())?.acao,
+            Acao::Desfez(Box::new(Acao::ConcluiuLembrete {
+                texto,
+                questao: false,
+                errou: false
+            }))
+        );
+        // e o Desfazer dela também se desfaz
+        t.outra()?;
+        t.recusa(concluiu, segunda(), Impedimento::JaDesfeita)?;
+        t.desfazer(desfez, segunda())?;
+        assert_eq!(t.banco.estado().lembretes_feitos, [vez].into());
+    }
+    Ok(())
+}
+
+#[test]
+fn concluir_ja_desmarcado() -> R {
+    let mut t = novo()?;
+    let hoje = segunda().date();
+    let vez = feito(UM, hoje, hoje, true);
+    t.gravar(vec![Operacao::CriarLembrete(UM, questao("Q", MAT))])?;
+    let errou = t.gravar(vec![Operacao::MarcarLembrete(vez)])?;
+    let desmarcou = t.gravar(vec![Operacao::DesmarcarLembrete(vez)])?;
+    t.outra()?;
+    t.recusa(errou, segunda(), Impedimento::VezDesmarcada)?;
+    // a mesma vez, marcada de outro jeito: nenhuma das duas linhas mexe nela
+    t.gravar(vec![Operacao::MarcarLembrete(feito(UM, hoje, hoje, false))])?;
+    t.outra()?;
+    t.recusa(errou, segunda(), Impedimento::VezDesmarcada)?;
+    t.recusa(desmarcou, segunda(), Impedimento::LembreteMudou)
+}
+
+#[test]
+fn lembrete_mudou_depois() -> R {
+    let mut t = novo()?;
+    let hoje = segunda().date();
+    let [a, b] = ["Lista", "Lista 3"].map(|texto| lista(texto, AULA, None));
+    let definir = |l: &Lembrete| vec![Operacao::DefinirLembrete(UM, l.clone())];
+    let criou = t.gravar(vec![Operacao::CriarLembrete(UM, a.clone())])?;
+    let editou = t.gravar(definir(&b))?;
+    let apagou = t.gravar(definir(&apagado(&b, hoje)))?;
+    t.outra()?;
+    t.recusa(criou, segunda(), Impedimento::LembreteMudou)?;
+    t.recusa(editou, segunda(), Impedimento::LembreteMudou)?;
+    // cada uma volta a poder quando o lembrete volta a ficar como ela o deixou
+    let voltou = t.desfazer(apagou, segunda())?;
+    assert_eq!(t.banco.estado().lembretes[&UM], b);
+    t.recusa(criou, segunda(), Impedimento::LembreteMudou)?;
+    // apagado de novo na terça, com a data dela
+    let terca = segunda().tomorrow()?;
+    t.outra()?;
+    t.desfazer(voltou, terca)?;
+    assert_eq!(
+        t.banco.estado().lembretes[&UM],
+        apagado(&b, terca.date()),
+        "a data de quando saiu"
+    );
+    t.outra()?;
+    t.desfazer(apagou, terca)?;
+    t.desfazer(editou, terca)?;
+    assert_eq!(t.banco.estado().lembretes[&UM], a);
+    assert_eq!(t.linha(criou, terca)?.impedimento, None);
+    // editado de novo para o mesmo, a escolha que vale é a de depois
+    let primeira = t.gravar(definir(&b))?;
+    t.gravar(definir(&a))?;
+    t.gravar(definir(&b))?;
+    t.outra()?;
+    t.recusa(primeira, terca, Impedimento::LembreteMudou)
+}
+
+#[test]
+fn criar_com_vez_feita() -> R {
+    let mut t = novo()?;
+    let hoje = segunda().date();
+    let vez = feito(UM, SABADO, hoje, false);
+    let criou = t.gravar(vec![Operacao::CriarLembrete(UM, lista("L", AULA, None))])?;
+    let concluiu = t.gravar(vec![Operacao::MarcarLembrete(vez)])?;
+    t.outra()?;
+    t.recusa(criou, segunda(), Impedimento::LembreteMudou)?;
+    t.desfazer(concluiu, segunda())?;
+    let tirou = t.desfazer(criou, segunda())?;
+    // trazido de volta e concluído, tirar de novo é a mesma criação desfeita
+    t.outra()?;
+    let voltou = t.desfazer(tirou, segunda())?;
+    t.gravar(vec![Operacao::MarcarLembrete(vez)])?;
+    t.outra()?;
+    t.recusa(voltou, segunda(), Impedimento::LembreteMudou)
+}
+
+/// D16: o número não volta a ser usado, e o Desfazer comum tira de vez.
+#[test]
+fn criacao_desfeita_guarda_o_numero() -> R {
+    let mut t = novo()?;
+    let hoje = segunda().date();
+    let l = lista("Lista", AULA, Some(MAT));
+    let criou = t.gravar(vec![Operacao::CriarLembrete(UM, l.clone())])?;
+    t.outra()?;
+    let desfez = t.desfazer(criou, segunda())?;
+    assert_eq!(t.banco.estado().lembretes, [(UM, apagado(&l, hoje))].into());
+    assert_eq!(proximo_lembrete(t.banco.estado()), LembreteId(2));
+    t.gravar(vec![Operacao::CriarLembrete(
+        LembreteId(2),
+        questao("Q", MAT),
+    )])?;
+    t.outra()?;
+    t.recusa(criou, segunda(), Impedimento::JaDesfeita)?;
+    t.desfazer(desfez, segunda())?;
+    assert_eq!(t.banco.estado().lembretes[&UM], l);
+
+    let mut t = novo()?;
+    let criou = t.gravar(vec![Operacao::CriarLembrete(UM, l)])?;
+    assert_eq!(t.banco.desfazer_lote(criou, segunda())?, criou);
+    assert!(t.banco.estado().lembretes.is_empty());
+    Ok(())
+}
+
+#[test]
+fn categoria_mudou_ou_em_uso() -> R {
+    let mut t = novo()?;
+    let hoje = segunda().date();
+    let criou = t.gravar(vec![Operacao::CriarCategoria(ANKI, categoria("Anki"))])?;
+    let editou = t.gravar(vec![Operacao::DefinirCategoria(ANKI, categoria("Cartões"))])?;
+    let de_novo = t.gravar(vec![Operacao::DefinirCategoria(ANKI, categoria("Baralho"))])?;
+    t.outra()?;
+    t.recusa(criou, segunda(), Impedimento::CategoriaMudou)?;
+    t.recusa(editou, segunda(), Impedimento::CategoriaMudou)?;
+    t.desfazer(de_novo, segunda())?;
+    // outra tomou o nome de antes
+    let outra = t.gravar(vec![Operacao::CriarCategoria(
+        CategoriaId(3),
+        categoria("anki"),
+    )])?;
+    t.outra()?;
+    t.recusa(editou, segunda(), Impedimento::NomeDeCategoriaRepetido)?;
+    t.desfazer(outra, segunda())?;
+    t.desfazer(editou, segunda())?;
+    assert_eq!(t.banco.estado().categorias[&ANKI], categoria("Anki"));
+
+    let l = lista("Lista", ANKI, None);
+    t.gravar(vec![Operacao::CriarLembrete(UM, l.clone())])?;
+    t.recusa(criou, segunda(), Impedimento::CategoriaEmUso)?;
+    t.gravar(vec![Operacao::DefinirLembrete(UM, apagado(&l, hoje))])?;
+    t.recusa(criou, segunda(), Impedimento::CategoriaEmUso)?;
+    // sem lembrete nela, sai
+    t.gravar(vec![Operacao::DefinirLembrete(
+        UM,
+        lista("Lista", AULA, None),
+    )])?;
+    t.desfazer(criou, segunda())?;
+    assert!(!t.banco.estado().categorias.contains_key(&ANKI));
+    Ok(())
+}
+
+/// Mudou e voltou a ficar igual: vale a escolha de depois.
+#[test]
+fn categoria_que_voltou_a_ficar_igual() -> R {
+    let mut t = novo()?;
+    let definir = |nome| vec![Operacao::DefinirCategoria(ANKI, categoria(nome))];
+    t.gravar(vec![Operacao::CriarCategoria(ANKI, categoria("Anki"))])?;
+    let primeira = t.gravar(definir("Cartões"))?;
+    t.gravar(definir("Anki"))?;
+    t.gravar(definir("Cartões"))?;
+    t.outra()?;
+    t.recusa(primeira, segunda(), Impedimento::CategoriaMudou)
+}
+
+const DIA_11: Date = d(2027, 1, 11);
+const DIA_18: Date = d(2027, 1, 18);
+
+impl Teste {
+    /// Marca a vez do próprio dia, como a tela.
+    fn marcar(&mut self, dia: Date, errou: bool) -> Result<u64, Erro> {
+        let ops = lembretes::marcar(self.banco.estado(), UM, dia, errou, dia)?;
+        self.gravar(ops)
+    }
+
+    /// As linhas de todos os cartões em `dia`.
+    fn nos_cartoes(&self, dia: Date) -> Vec<(Date, EstadoDaLinha)> {
+        let lido = lembretes::ler(self.banco.estado(), as_h(dia, 12));
+        let cartoes = [lido.hoje, lido.questoes, lido.esta_semana, lido.longo];
+        let linhas = cartoes.into_iter().flatten().chain(lido.encerrados);
+        linhas.map(|l| (l.vez, l.estado)).collect()
+    }
+}
+
+/// O lembrete de segunda, 4, com esta repetição, como a janela o pede.
+fn dados_da_janela(repete: Repeticao) -> DadosDoLembrete {
+    DadosDoLembrete {
+        texto: "Lista".into(),
+        referencia: String::new(),
+        materia: None,
+        tipo: TipoDeLembrete::Tarefa {
+            categoria: AULA,
+            desde: segunda().date(),
+            repete,
+            ate: None,
+        },
+    }
+}
+
+/// A questão que errou depois não some por uma linha antiga que a marcaria como refeita.
+#[test]
+fn refeita_antiga_nao_esconde_o_erro_de_depois() -> R {
+    for pelo_historico in [false, true] {
+        let mut t = novo()?;
+        t.gravar(vec![Operacao::CriarLembrete(UM, questao("Q", MAT))])?;
+        let refez = t.marcar(DIA_11, false)?;
+        let desmarcou = if pelo_historico {
+            t.outra()?;
+            t.desfazer(refez, as_h(DIA_11, 12))?
+        } else {
+            let ops = lembretes::desmarcar(t.banco.estado(), UM, DIA_11, DIA_11)?;
+            t.gravar(ops)?
+        };
+        let errou = t.marcar(DIA_18, true)?;
+        t.outra()?;
+        let agora = as_h(DIA_18, 12);
+        t.recusa(desmarcou, agora, Impedimento::LembreteMudou)?;
+        assert_eq!(
+            t.nos_cartoes(DIA_18),
+            [(DIA_18, EstadoDaLinha::ErrouDeNovo)]
+        );
+        // sem o erro de depois, volta a poder
+        let tirou = t.desfazer(errou, agora)?;
+        t.desfazer(desmarcou, agora)?;
+        assert_eq!(t.nos_cartoes(DIA_18), []);
+        // e então o erro é que não volta: a questão já foi refeita antes dele
+        t.outra()?;
+        t.recusa(tirou, agora, Impedimento::LembreteMudou)?;
+    }
+    Ok(())
+}
+
+/// A volta a "Não repete" com a data já feita sai dos cartões, como todo lembrete de uma vez só já
+/// feito; desfazer de novo traz a série.
+#[test]
+fn edicao_volta_ao_que_ja_foi_feito() -> R {
+    let mut t = novo()?;
+    let hoje = segunda().date();
+    let ops = lembretes::salvar(
+        t.banco.estado(),
+        None,
+        dados_da_janela(Repeticao::Nao),
+        hoje,
+    )?;
+    t.gravar(ops)?;
+    t.marcar(hoje, false)?;
+    let mostrado = Mostrado {
+        id: UM,
+        lembrete: t.banco.estado().lembretes[&UM].clone(),
+        vez: hoje,
+    };
+    let semanal = dados_da_janela(Repeticao::TodaSemana);
+    let ops = lembretes::salvar(t.banco.estado(), Some(mostrado), semanal, hoje)?;
+    let editou = t.gravar(ops)?;
+    t.outra()?;
+    let da_serie = [(DIA_11, EstadoDaLinha::Aberta)];
+    assert_eq!(t.nos_cartoes(DIA_11), da_serie);
+    let desfez = t.desfazer(editou, as_h(DIA_11, 12))?;
+    assert_eq!(t.nos_cartoes(DIA_11), []);
+    assert_eq!(t.banco.estado().lembretes_feitos.len(), 1);
+    t.outra()?;
+    t.desfazer(desfez, as_h(DIA_11, 12))?;
+    assert_eq!(t.nos_cartoes(DIA_11), da_serie);
+    Ok(())
+}
+
+/// Uma série semanal como a tela a grava, com as linhas de concluir desfeitas fora de ordem.
+#[test]
+fn serie_desfeita_fora_de_ordem() -> R {
+    let mut t = novo()?;
+    let dia_4 = segunda().date();
+    let semanal = dados_da_janela(Repeticao::TodaSemana);
+    let ops = lembretes::salvar(t.banco.estado(), None, semanal, dia_4)?;
+    let criou = t.gravar(ops)?;
+    let quatro = t.marcar(dia_4, false)?;
+    let onze = t.marcar(DIA_11, false)?;
+    let dezoito = t.marcar(DIA_18, false)?;
+    t.outra()?;
+    let agora = as_h(DIA_18, 12);
+    let feita = [(DIA_18, EstadoDaLinha::Feita)];
+    let aberta = [(DIA_18, EstadoDaLinha::Aberta)];
+    assert_eq!(t.nos_cartoes(DIA_18), feita);
+    // a do meio não mexe na de hoje, e volta mesmo com uma marcada depois dela
+    let desfez = t.desfazer(onze, agora)?;
+    assert_eq!(t.nos_cartoes(DIA_18), feita);
+    t.outra()?;
+    t.desfazer(desfez, agora)?;
+    let vezes = |t: &Teste| -> Vec<Date> {
+        let feitos = t.banco.estado().lembretes_feitos.iter();
+        feitos.map(|f| f.vez).collect()
+    };
+    assert_eq!(vezes(&t), [dia_4, DIA_11, DIA_18]);
+    t.desfazer(dezoito, agora)?;
+    assert_eq!(t.nos_cartoes(DIA_18), aberta);
+    t.desfazer(quatro, agora)?;
+    assert_eq!(vezes(&t), [DIA_11]);
+    assert_eq!(t.nos_cartoes(DIA_18), aberta);
+    // a criação espera a última vez marcada, que se desfaz de novo
+    t.outra()?;
+    t.recusa(criou, agora, Impedimento::LembreteMudou)?;
+    t.desfazer(onze, agora)?;
+    t.desfazer(criou, agora)?;
+    assert_eq!(t.nos_cartoes(DIA_18), []);
+    Ok(())
+}
+
+#[test]
+fn materia_usada_so_por_um_lembrete() -> R {
+    let mut t = novo()?;
+    let criou = t.na_rotina(&criar("Redação"), segunda())?;
+    let l = questao("Questão 12", NOVA);
+    t.gravar(vec![Operacao::CriarLembrete(UM, l.clone())])?;
+    t.recusa(criou, segunda(), Impedimento::MateriaEmUso)?;
+    let hoje = segunda().date();
+    t.gravar(vec![Operacao::DefinirLembrete(UM, apagado(&l, hoje))])?;
+    t.recusa(criou, segunda(), Impedimento::MateriaEmUso)
+}
+
+/// A matéria e a categoria do lembrete saem do plano, e o número delas pode passar para outras: as
+/// linhas antigas não o ligam a elas.
+#[test]
+fn linha_antiga_com_a_materia_que_saiu() -> R {
+    for outra_no_lugar in [false, true] {
+        let mut t = novo()?;
+        let materia = t.na_rotina(&criar("Redação"), segunda())?;
+        t.gravar(vec![Operacao::CriarLembrete(UM, questao("Q", NOVA))])?;
+        let editou = t.gravar(vec![Operacao::DefinirLembrete(UM, questao("Q", MAT))])?;
+        t.desfazer(materia, segunda())?;
+        if outra_no_lugar {
+            t.na_rotina(&criar("Filosofia"), segunda())?;
+            assert_eq!(t.banco.estado().materias[&NOVA].nome, "Filosofia");
+        }
+        t.outra()?;
+        t.recusa(editou, segunda(), Impedimento::MateriaSaiu)?;
+
+        let mut t = novo()?;
+        let anki = |nome| vec![Operacao::CriarCategoria(ANKI, categoria(nome))];
+        let criou = t.gravar(anki("Anki"))?;
+        t.gravar(vec![Operacao::CriarLembrete(UM, lista("L", ANKI, None))])?;
+        let editou = t.gravar(vec![Operacao::DefinirLembrete(UM, lista("L", AULA, None))])?;
+        let tirou = t.desfazer(criou, segunda())?;
+        if outra_no_lugar {
+            // com o mesmo nome e o mesmo ícone, e ainda assim outra
+            let de_novo = t.gravar(anki("Anki"))?;
+            t.outra()?;
+            t.recusa(tirou, segunda(), Impedimento::CategoriaMudou)?;
+            // e quando a outra também sai, como na matéria
+            t.desfazer(de_novo, segunda())?;
+            t.recusa(tirou, segunda(), Impedimento::CategoriaMudou)?;
+        }
+        t.outra()?;
+        t.recusa(editou, segunda(), Impedimento::CategoriaSaiu)?;
+    }
+    Ok(())
+}
+
+/// A matéria apagada na Configuração continua no plano: a edição volta a ela.
+#[test]
+fn edicao_volta_a_materia_apagada() -> R {
+    let mut t = novo()?;
+    t.gravar(vec![Operacao::CriarLembrete(UM, questao("Q", FIS))])?;
+    let editou = t.gravar(vec![Operacao::DefinirLembrete(UM, questao("Q", MAT))])?;
+    t.na_rotina(&APAGAR_FIS, segunda())?;
+    t.desfazer(editou, segunda())?;
+    assert_eq!(t.banco.estado().lembretes[&UM], questao("Q", FIS));
+    Ok(())
+}
+
+/// Um plano importado com os mesmos números: nenhuma linha antiga alcança o que é dele.
+#[test]
+fn linha_antiga_de_outro_plano() -> R {
+    let mut t = novo()?;
+    let hoje = segunda().date();
+    let vez = feito(UM, SABADO, hoje, false);
+    let outro_dia = feito(UM, hoje, hoje, false);
+    let l = lista("Lista", ANKI, None);
+    let anki = t.gravar(vec![Operacao::CriarCategoria(ANKI, categoria("Anki"))])?;
+    let criou = t.gravar(vec![Operacao::CriarLembrete(UM, l)])?;
+    t.gravar(vec![Operacao::MarcarLembrete(outro_dia)])?;
+    let desmarcou = t.gravar(vec![Operacao::DesmarcarLembrete(outro_dia)])?;
+    let copia = t.banco.estado().clone();
+    let concluiu = t.gravar(vec![Operacao::MarcarLembrete(vez)])?;
+    let com_a_vez = t.banco.estado().clone();
+    for plano in [com_a_vez, copia] {
+        t.banco.importar(Autor::Pessoa, plano)?;
+        t.outra()?;
+        t.recusa(concluiu, segunda(), Impedimento::LembreteMudou)?;
+        t.recusa(desmarcou, segunda(), Impedimento::LembreteMudou)?;
+        t.recusa(criou, segunda(), Impedimento::LembreteMudou)?;
+        t.recusa(anki, segunda(), Impedimento::CategoriaMudou)?;
+    }
+    Ok(())
+}
+
+/// No plano importado, um lembrete com o mesmo número e o mesmo texto é criado, e a criação, desfeita:
+/// ele fica como a linha antiga de apagar deixou o outro, e ainda assim ela não o traz de volta.
+#[test]
+fn apagado_igual_de_outro_plano() -> R {
+    let mut t = novo()?;
+    let vazio = t.banco.estado().clone();
+    let l = questao("Q", MAT);
+    let criar = || vec![Operacao::CriarLembrete(UM, l.clone())];
+    t.gravar(criar())?;
+    let hoje = segunda().date();
+    let apagou = t.gravar(vec![Operacao::DefinirLembrete(UM, apagado(&l, hoje))])?;
+    t.banco.importar(Autor::Pessoa, vazio)?;
+    let criou = t.gravar(criar())?;
+    t.outra()?;
+    t.desfazer(criou, segunda())?;
+    assert_eq!(t.banco.estado().lembretes[&UM], apagado(&l, hoje));
+    t.recusa(apagou, segunda(), Impedimento::LembreteMudou)
+}
+
+/// A linha de lembrete ou categoria não responde o dia que passou, não espera a resposta e não
+/// prende tarefa.
+#[test]
+fn lembrete_nao_mexe_no_dia_respondido() -> R {
+    let mut t = novo()?;
+    let hoje = segunda().date();
+    let vez = feito(UM, SABADO, hoje, false);
+    let [a, b] = ["Lista", "Lista 3"].map(|texto| lista(texto, AULA, None));
+    t.gravar(vec![Operacao::CriarLembrete(UM, a.clone())])?;
+    let editou = t.gravar(vec![Operacao::DefinirLembrete(UM, b)])?;
+    let concluiu = t.gravar(vec![Operacao::MarcarLembrete(vez)])?;
+    let anki = t.gravar(vec![Operacao::CriarCategoria(ANKI, categoria("Anki"))])?;
+    let perfil = t.na_rotina(&perfil("Ana"), segunda())?;
+    t.outra()?;
+    // às 15:00 de segunda, sem nada aberto antes; e na terça, com a segunda por responder
+    for (agora, por_responder) in [(as_h(hoje, 15), false), (as_h(hoje.tomorrow()?, 15), true)] {
+        let ontem = ontem::ficou_de_ontem(t.banco.estado(), agora);
+        assert_eq!(ontem.is_some(), por_responder);
+        for (lote, volta) in [
+            (editou, Operacao::DefinirLembrete(UM, a.clone())),
+            (concluiu, Operacao::DesmarcarLembrete(vez)),
+            (anki, Operacao::RemoverCategoria(ANKI)),
+        ] {
+            let novo = t.desfazer(lote, agora)?;
+            assert_eq!(gravadas(&t, novo)?, [Operacao::DesfezLote(lote), volta]);
+            t.banco.desfazer()?;
+        }
+    }
+    // as outras linhas continuam a responder
+    let novo = t.desfazer(perfil, as_h(hoje, 15))?;
+    let ontem = Operacao::DefinirDiaResolvido(Some(hoje.yesterday()?));
+    assert!(gravadas(&t, novo)?.contains(&ontem));
+    Ok(())
+}
+
+/// Quem é cada número: ele passa para outra matéria, categoria ou lembrete quando o dono sai.
+#[derive(Clone, Default)]
+struct Donos {
+    materias: BTreeMap<MateriaId, u64>,
+    categorias: BTreeMap<CategoriaId, u64>,
+    lembretes: BTreeMap<LembreteId, u64>,
+}
+
+fn donos_de<K: Ord + Copy, V>(
+    agora: &BTreeMap<K, V>,
+    eram: &BTreeMap<K, u64>,
+    novo: impl Fn(&K) -> u64,
+) -> BTreeMap<K, u64> {
+    let dono = |id: &K| eram.get(id).copied().unwrap_or_else(|| novo(id));
+    agora.keys().map(|id| (*id, dono(id))).collect()
+}
+
+impl Donos {
+    /// Os donos em `p`; os números que não havia são do lote `lote` ou, se ele desfez outro, de quem
+    /// os tinha antes daquele.
+    fn depois(&self, p: &Plano, lote: u64, desfeito: Option<&Donos>) -> Donos {
+        let quem = |era: Option<&u64>| era.copied().unwrap_or(lote);
+        Donos {
+            materias: donos_de(&p.materias, &self.materias, |id| {
+                quem(desfeito.and_then(|d| d.materias.get(id)))
+            }),
+            categorias: donos_de(&p.categorias, &self.categorias, |id| {
+                quem(desfeito.and_then(|d| d.categorias.get(id)))
+            }),
+            lembretes: donos_de(&p.lembretes, &self.lembretes, |id| {
+                quem(desfeito.and_then(|d| d.lembretes.get(id)))
+            }),
+        }
+    }
+
+    /// O lembrete com o dono do número dele, da matéria e da categoria, sem a data em que foi
+    /// apagado.
+    fn retrato(&self, p: &Plano, id: LembreteId) -> Option<(Lembrete, [Option<u64>; 3])> {
+        let mut l = p.lembretes.get(&id)?.clone();
+        l.apagado = l.apagado.map(|_| Date::MIN);
+        let donos = [
+            self.lembretes.get(&id).copied(),
+            l.materia.and_then(|m| self.materias.get(&m).copied()),
+            categoria_do(&l).and_then(|c| self.categorias.get(&c).copied()),
+        ];
+        Some((l, donos))
+    }
+}
+
+/// Um lote do banco com lembretes, o mesmo no banco sem eles, e como tudo estava antes.
+struct Gemeo {
+    com: u64,
+    sem: Option<u64>,
+    antes: Plano,
+    donos: Donos,
+}
+
+/// O mesmo plano em dois bancos: um com lembretes no meio dos outros passos, e o outro sem.
+struct Gemeos {
+    com: Teste,
+    sem: Teste,
+    lotes: Vec<Gemeo>,
+    donos: Donos,
+    agora: DateTime,
+}
+
+impl Gemeos {
+    fn novos() -> Result<Gemeos, Box<dyn Error>> {
+        let (com, sem) = (novo()?, novo()?);
+        let donos = Donos::default().depois(com.banco.estado(), 0, None);
+        Ok(Gemeos {
+            com,
+            sem,
+            lotes: Vec::new(),
+            donos,
+            agora: segunda(),
+        })
+    }
+
+    fn anotar(&mut self, com: u64, sem: Option<u64>, antes: Plano, desfeito: Option<&Donos>) {
+        let donos = self.donos.depois(self.com.banco.estado(), com, desfeito);
+        self.lotes.push(Gemeo {
+            com,
+            sem,
+            antes,
+            donos: std::mem::replace(&mut self.donos, donos),
+        });
+    }
+
+    /// Grava nos dois; o que é só de lembrete, só no primeiro.
+    fn gravar(&mut self, ops: &[Operacao]) {
+        let antes = self.com.banco.estado().clone();
+        let com = self.com.gravar(ops.to_vec());
+        let sem = if so_lembretes(ops) {
+            None
+        } else {
+            let sem = self.sem.gravar(ops.to_vec());
+            assert_eq!(com.is_ok(), sem.is_ok(), "{com:?} {sem:?}");
+            sem.ok()
+        };
+        if let Ok(com) = com {
+            self.anotar(com, sem, antes, None);
+        }
+    }
+
+    /// Importa, em cada um, o próprio plano: os mesmos números passam a ser de outros.
+    fn importar(&mut self) -> R {
+        let antes = self.com.banco.estado().clone();
+        let com = self.com.banco.importar(Autor::Pessoa, antes.clone());
+        let plano = self.sem.banco.estado().clone();
+        let sem = self.sem.banco.importar(Autor::Pessoa, plano);
+        assert_eq!(com.is_ok(), sem.is_ok(), "{com:?} {sem:?}");
+        if com.is_ok() {
+            let com = *self.com.banco.historico()?.last().ok_or("sem lote")?;
+            let sem = self.sem.banco.historico()?.last().copied();
+            self.anotar(com, sem, antes, None);
+            self.donos = Donos::default().depois(self.com.banco.estado(), com, None);
+        }
+        Ok(())
+    }
+
+    /// O Desfazer comum.
+    fn ctrl_z(&mut self) -> R {
+        let Some(ultimo) = self.lotes.pop() else {
+            return Ok(());
+        };
+        assert_eq!(self.com.banco.desfazer()?, Some(ultimo.com));
+        if ultimo.sem.is_some() {
+            assert_eq!(self.sem.banco.desfazer()?, ultimo.sem);
+        }
+        assert_eq!(self.com.banco.estado(), &ultimo.antes);
+        self.donos = ultimo.donos;
+        Ok(())
+    }
+
+    /// Desfaz uma linha antiga nos dois. Devolve o que aconteceu, para a conta.
+    fn desfazer(&mut self, qual: usize) -> Result<&'static str, Box<dyn Error>> {
+        if self.lotes.is_empty() {
+            return Ok("nada");
+        }
+        let qual = qual % self.lotes.len();
+        // para a linha não ser a mais nova, que é o Desfazer comum
+        let resolvido = self.com.banco.estado().dia_resolvido;
+        self.gravar(&[Operacao::DefinirDiaResolvido(resolvido)]);
+        let (com, sem) = (self.lotes[qual].com, self.lotes[qual].sem);
+        let ops = gravadas(&self.com, com)?;
+        let antes = self.com.banco.estado().clone();
+        let feito = self.com.banco.desfazer_lote(com, self.agora);
+        let usada = |p: &Plano| {
+            ops.iter().any(|op| {
+                matches!(op, Operacao::CriarMateria(id, _)
+                    if p.lembretes.values().any(|l| l.materia == Some(*id)))
+            })
+        };
+        let novo = match (feito, sem) {
+            (Ok(novo), None) => (novo, None),
+            (Ok(novo), Some(sem)) => (novo, Some(self.sem.banco.desfazer_lote(sem, self.agora)?)),
+            (Err(Erro::NaoDesfaz(i)), None) => return Ok(motivo(i)),
+            // a única diferença entre os dois
+            (Err(Erro::NaoDesfaz(Impedimento::MateriaEmUso)), Some(_)) if usada(&antes) => {
+                return Ok("usada por lembrete");
+            }
+            (Err(e), Some(sem)) => {
+                let outro = self.sem.banco.desfazer_lote(sem, self.agora);
+                assert_eq!(format!("{:?}", Err::<u64, _>(e)), format!("{outro:?}"));
+                return Ok("outra recusa");
+            }
+            (Err(e), None) => return Err(format!("{com}: {e:?}").into()),
+        };
+        let desfeito = self.lotes[qual].donos.clone();
+        self.anotar(novo.0, novo.1, antes, Some(&desfeito));
+        self.conferir(qual, &ops);
+        Ok(if sem.is_none() { "lembrete" } else { "outra" })
+    }
+
+    /// Uma matéria ou uma categoria nova, um lembrete que passa por ela e a criação dela desfeita;
+    /// às vezes, outra no lugar. No fim, a linha da edição do lembrete. Solto, o sorteio quase nunca
+    /// chega lá.
+    fn trocar_o_dono(&mut self, sorte: u8) -> Result<&'static str, Box<dyn Error>> {
+        let p = self.com.banco.estado().clone();
+        let id = proximo_lembrete(&p);
+        let (criar, com, sem) = if sorte.is_multiple_of(2) {
+            let nova = MateriaId(p.materias.keys().next_back().map_or(1, |m| m.0 + 1));
+            let nome = criar(&format!("M{}", sorte / 4));
+            let Ok((ops, _)) = rotina::mudar(&p, &nome, self.agora) else {
+                return Ok("nome repetido");
+            };
+            (ops, questao("X", nova), questao("X", MAT))
+        } else {
+            let nova = CategoriaId(p.categorias.keys().next_back().map_or(1, |c| c.0 + 1));
+            let nome = categoria(&format!("T{}", sorte / 4));
+            let ops = vec![Operacao::CriarCategoria(nova, nome)];
+            (ops, lista("X", nova, None), lista("X", AULA, None))
+        };
+        let criou = self.lotes.len();
+        self.gravar(&criar);
+        self.gravar(&[Operacao::CriarLembrete(id, com)]);
+        let editou = self.lotes.len();
+        self.gravar(&[Operacao::DefinirLembrete(id, sem)]);
+        if editou != criou + 2 {
+            return Ok("nome repetido");
+        }
+        self.desfazer(criou)?;
+        if (sorte / 2).is_multiple_of(2) {
+            self.gravar(&criar);
+        }
+        self.desfazer(editou)
+    }
+
+    /// Cada lembrete da linha está como antes dela, com a mesma matéria e a mesma categoria; os outros
+    /// não mudaram.
+    fn conferir(&self, qual: usize, ops: &[Operacao]) {
+        let agora = self.com.banco.estado();
+        let (linha, volta) = (&self.lotes[qual], &self.lotes[self.lotes.len() - 1]);
+        for id in agora.lembretes.keys().chain(volta.antes.lembretes.keys()) {
+            let ficou = self.donos.retrato(agora, *id);
+            let da_linha = ops.iter().any(|op| {
+                matches!(op, Operacao::CriarLembrete(x, _) | Operacao::DefinirLembrete(x, _)
+                    if x == id)
+            });
+            let mut era = if da_linha {
+                linha.donos.retrato(&linha.antes, *id)
+            } else {
+                volta.donos.retrato(&volta.antes, *id)
+            };
+            if da_linha && era.is_none() {
+                // a criação: o lembrete fica, apagado
+                era = volta.donos.retrato(&volta.antes, *id);
+                if let Some((l, _)) = &mut era {
+                    l.apagado = Some(Date::MIN);
+                }
+            }
+            assert_eq!(ficou, era, "{id:?} em {ops:?}");
+        }
+        for op in ops {
+            let mesmo = match op {
+                Operacao::MarcarLembrete(f) | Operacao::DesmarcarLembrete(f) => {
+                    linha.donos.lembretes.get(&f.lembrete) == self.donos.lembretes.get(&f.lembrete)
+                }
+                Operacao::DefinirCategoria(id, _) => {
+                    linha.antes.categorias.get(id) == agora.categorias.get(id)
+                        && linha.donos.categorias.get(id) == self.donos.categorias.get(id)
+                }
+                _ => true,
+            };
+            assert!(mesmo, "outro com o mesmo número: {op:?}");
+        }
+    }
+
+    /// Os dois mostram o mesmo plano, a mesma previsão e o mesmo "Ficou de ontem".
+    fn iguais(&self) -> R {
+        let [com, sem] = [&self.com, &self.sem].map(|t| t.banco.estado());
+        coerente(com)?;
+        assert_eq!(sem_lembretes(com), sem_lembretes(sem));
+        let hoje = self.agora.date();
+        assert_eq!(motor::encaixar(com, hoje), motor::encaixar(sem, hoje));
+        assert_eq!(
+            ontem::ficou_de_ontem(com, self.agora),
+            ontem::ficou_de_ontem(sem, self.agora)
+        );
+        Ok(())
+    }
+}
+
+fn motivo(i: Impedimento) -> &'static str {
+    match i {
+        Impedimento::LembreteMudou => "LembreteMudou",
+        Impedimento::VezDesmarcada => "VezDesmarcada",
+        Impedimento::MateriaSaiu => "MateriaSaiu",
+        Impedimento::CategoriaSaiu => "CategoriaSaiu",
+        Impedimento::CategoriaMudou => "CategoriaMudou",
+        Impedimento::CategoriaEmUso => "CategoriaEmUso",
+        Impedimento::NomeDeCategoriaRepetido => "NomeDeCategoriaRepetido",
+        Impedimento::JaDesfeita => "JaDesfeita",
+        outro => panic!("{outro:?} numa linha de lembrete"),
+    }
+}
+
+fn historia_com_lembretes(semente: u64, conta: &mut Conta) -> R {
+    let sorte = &mut Sorte::da_semente(semente);
+    let mut gemeos = Gemeos::novos()?;
+    for _ in 0..24 {
+        let mut byte = || u8::try_from(sorte.n(256)).unwrap_or(0);
+        let (qual, a, b, c) = (byte(), byte(), byte(), byte());
+        let passo = match qual % 32 {
+            0..=11 => Passo::Lembrete(a, b, c),
+            12..=14 => Passo::CriarMateria(a),
+            15 => passo_sorteado(sorte),
+            16 => Passo::Marcar,
+            17 => {
+                gemeos.importar()?;
+                continue;
+            }
+            18 | 19 => {
+                gemeos.ctrl_z()?;
+                continue;
+            }
+            21 | 22 => {
+                *conta.entry(gemeos.trocar_o_dono(a)?).or_default() += 1;
+                gemeos.iguais()?;
+                continue;
+            }
+            20 => {
+                gemeos.agora = gemeos.agora.saturating_add(jiff::Span::new().hours(a % 20));
+                if b % 2 == 0
+                    && ontem::ficou_de_ontem(gemeos.sem.banco.estado(), gemeos.agora).is_some()
+                {
+                    let ops = ontem::resolver(gemeos.sem.banco.estado(), &[], gemeos.agora)?;
+                    gemeos.gravar(&ops);
+                }
+                continue;
+            }
+            _ => {
+                let linha = usize::from(a) * 256 + usize::from(b);
+                *conta.entry(gemeos.desfazer(linha)?).or_default() += 1;
+                gemeos.iguais()?;
+                continue;
+            }
+        };
+        if let Some(ops) = operacoes_do_passo(gemeos.com.banco.estado(), &passo, gemeos.agora) {
+            gemeos.gravar(&ops);
+            gemeos.iguais()?;
+        }
+    }
+    while !gemeos.lotes.is_empty() {
+        gemeos.ctrl_z()?;
+    }
+    gemeos.iguais()
+}
+
+/// Com lembretes no meio, também desfeitos pelo Histórico, o plano é o mesmo que sem eles; e nenhuma
+/// linha antiga alcança o lembrete, a matéria ou a categoria errada.
+/// `HISTORIAS=1000 BASE=1000` roda outras, uma vez só.
+#[test]
+fn nao_mexe_no_plano() -> R {
+    let numero = |nome: &str, padrao: u64| -> Result<u64, Box<dyn Error>> {
+        std::env::var(nome).map_or(Ok(padrao), |n| Ok(n.parse()?))
+    };
+    let tipos = [
+        "lembrete",
+        "outra",
+        "LembreteMudou",
+        "MateriaSaiu",
+        "CategoriaSaiu",
+        "CategoriaMudou",
+        "usada por lembrete",
+    ];
+    sorteado::rodar_com(
+        numero("BASE", 0)?,
+        numero("HISTORIAS", 100)?,
+        4,
+        historia_com_lembretes,
+        &tipos,
+    )
 }

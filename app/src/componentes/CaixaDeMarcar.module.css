@@ -1,0 +1,9 @@
+.marcacao {
+  align-items: center;
+  margin-top: 12px;
+}
+
+.rotulo {
+  font-size: 13px;
+  cursor: pointer;
+}

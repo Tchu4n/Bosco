@@ -3,8 +3,12 @@ import { CaretLeftIcon, CaretRightIcon, CheckIcon, XIcon } from '@phosphor-icons
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { commands, type Conferencia_Serialize, type Previa_Serialize, type Rascunho_Serialize } from '../../bindings';
+import a from '../../componentes/adesivo.module.css';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { BotoesDaJanela } from '../../componentes/BotoesDaJanela';
+import { AjudaDaTela } from '../../dicas/AjudaDaTela';
+import d from '../../dicas/dicas.module.css';
+import { agoraLocal } from '../hoje-do-banco';
 import c from './Assistente.module.css';
 import { Assuntos } from './Assuntos';
 import { Datas } from './Datas';
@@ -19,10 +23,10 @@ import { mensagemDoErro } from './textos';
 
 const PASSOS = [
   { titulo: 'Como te chamamos?', para: 'O Bosco usa seu nome nas saudações e lembra do seu aniversário.', Corpo: Perfil },
-  { titulo: 'Para quando é o plano?', para: 'Com o início e a data limite, o Bosco calcula quanto tempo você tem para cada matéria.', Corpo: Datas },
-  { titulo: 'O que você vai estudar?', para: 'Cada matéria ganha uma fila de assuntos e um lugar na sua semana.', Corpo: Materias },
-  { titulo: 'Como é o seu dia de estudo?', para: 'Seus blocos e dias dizem quanto tempo cabe por semana.', Corpo: Dia },
-  { titulo: 'De onde vêm os assuntos?', para: 'Os assuntos de cada matéria formam a fila que o Bosco encaixa na sua semana.', Corpo: Assuntos },
+  { titulo: 'Para quando é o plano?', Corpo: Datas, painel: 'passo-2' },
+  { titulo: 'O que você vai estudar?', Corpo: Materias, painel: 'passo-3' },
+  { titulo: 'Como é o seu dia de estudo?', Corpo: Dia, painel: 'passo-4' },
+  { titulo: 'De onde vêm os assuntos?', Corpo: Assuntos, painel: 'passo-5' },
 ] as const;
 const RESUMO = 6;
 /** Só estes passos podem ser pulados (spec: o Perfil, o Dia e os Assuntos). */
@@ -106,7 +110,7 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
     const atraso = primeiraPrevia.current ? 0 : 150;
     primeiraPrevia.current = false;
     const espera = setTimeout(() => {
-      commands.previa(r).then(
+      commands.previa(r, agoraLocal()).then(
         (p) => {
           if (!atual) return;
           setPrevia(p);
@@ -178,7 +182,8 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
   // com falha de gravação o botão fica ligado: é a nova tentativa (a resposta continua esperando para ser gravada)
   const podeContinuar = invalidos.size === 0 && (falha !== undefined || (conferencia !== undefined && erros.length === 0));
   const propsDoPasso: PropsPasso = { r, mudar, erros, avisos: conferencia?.avisos ?? [], marcar, previa, materiasComErro: conferencia?.materias_com_erro ?? [], avisar: setAvisoDeComando };
-  const Corpo = resumo ? undefined : PASSOS[passo - 1].Corpo;
+  const atual = resumo ? undefined : PASSOS[passo - 1];
+  const Corpo = atual?.Corpo;
 
   return (
     <div className={c.tela}>
@@ -199,15 +204,19 @@ export function Assistente({ rascunho, aoSair, aoComecar, hora }: Props) {
               {passo} de 5
             </div>
           )}
-          <button type="button" className={`${c.sair} foco`} aria-label="Sair do assistente" onClick={() => void sair()}>
+          <button type="button" className={`${c.sair} ${a.adesivo} foco`} aria-label="Sair do assistente" onClick={() => void sair()}>
             <XIcon size={16} weight="bold" />
           </button>
         </header>
 
-        <Title order={1} className={c.titulo} ref={titulo} tabIndex={-1}>
-          {resumo ? 'Seu plano está pronto' : PASSOS[passo - 1].titulo}
-        </Title>
-        <Text className={c.para}>{resumo ? 'Confira o que veio pronto antes de começar.' : PASSOS[passo - 1].para}</Text>
+        <div className={d.comTitulo}>
+          <Title order={1} className={c.titulo} ref={titulo} tabIndex={-1}>
+            {atual?.titulo ?? 'Seu plano está pronto'}
+          </Title>
+          {atual && 'painel' in atual && <AjudaDaTela key={atual.painel} painel={atual.painel} />}
+        </div>
+        {/* só onde não há "?": nos outros passos, ele explica */}
+        {!(atual && 'painel' in atual) && <Text className={c.para}>{atual?.para ?? 'Confira o que veio pronto antes de começar.'}</Text>}
 
         {falha && (
           <Alert className={c.aviso} title="Algo deu errado">

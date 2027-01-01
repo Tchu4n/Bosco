@@ -25,17 +25,26 @@ const item = (arvore: ReactNode, rotulo: string) => {
   return achado;
 };
 const marcados = (arvore: ReactNode) => itens(arvore).filter((e) => e.props.active === true);
-const casca = (extra: Partial<Parameters<typeof CascaView>[0]> = {}) => CascaView({ pilulas: [], naoLidas: 0, recolhido: false, aoRecolher: vi.fn(), ...extra });
+const casca = (extra: Partial<Parameters<typeof CascaView>[0]> = {}) => CascaView({ pilulas: [], recolhido: false, aoRecolher: vi.fn(), ...extra });
 
 describe('Casca: o menu', () => {
-  it('sem ativo, Hoje fica marcado: anel adesivo e aria-current="page", só nele', () => {
+  it('sem ativo, Hoje fica marcado: anel adesivo e aria-current="page", só nele; os outros se movem sem anel, e o que não abre fica parado', () => {
     const arvore = casca();
     expect(marcados(arvore).map((e) => e.props.label)).toEqual(['Hoje']);
     const hoje = item(arvore, 'Hoje');
     expect(hoje.props['aria-current']).toBe('page');
     expect(hoje.props.className).toContain('adesivo');
     expect(item(arvore, 'Calendário').props['aria-current']).toBeUndefined();
-    expect(item(arvore, 'Calendário').props.className).not.toContain('adesivo');
+    expect(hoje.props.className).not.toContain('liso');
+    expect(item(arvore, 'Calendário').props.className).toContain('liso');
+    expect(item(arvore, 'Pendências').props.className).toContain('liso');
+    expect(item(arvore, 'Planejamento').props.className).not.toContain('adesivo');
+  });
+
+  it('com Pendências aberta, só Pendências fica marcado', () => {
+    const arvore = casca({ ativo: 'Pendências' });
+    expect(marcados(arvore).map((e) => e.props.label)).toEqual(['Pendências']);
+    expect(item(arvore, 'Pendências').props['aria-current']).toBe('page');
   });
 
   it('com Calendário aberto, só Calendário fica marcado', () => {
@@ -45,10 +54,10 @@ describe('Casca: o menu', () => {
     expect(item(arvore, 'Hoje').props['aria-current']).toBeUndefined();
   });
 
-  it('clicar em Calendário, Configuração ou Hoje chama aoNavegar com o item, sem seguir o link', () => {
+  it('clicar em Calendário, Pendências, Configuração ou Hoje chama aoNavegar com o item, sem seguir o link', () => {
     const aoNavegar = vi.fn();
     const arvore = casca({ aoNavegar });
-    for (const rotulo of ['Calendário', 'Configuração', 'Hoje']) {
+    for (const rotulo of ['Calendário', 'Pendências', 'Configuração', 'Hoje']) {
       const evento = { preventDefault: vi.fn() };
       (item(arvore, rotulo).props.onClick as (e: typeof evento) => void)(evento);
       expect(aoNavegar).toHaveBeenLastCalledWith(rotulo);
@@ -58,7 +67,7 @@ describe('Casca: o menu', () => {
 
   it('os outros itens do menu continuam sem fazer nada', () => {
     const arvore = casca({ aoNavegar: vi.fn() });
-    for (const rotulo of ['Planejamento', 'Pendências', 'Simulados', 'Desempenho']) expect(item(arvore, rotulo).props.onClick).toBeUndefined();
+    for (const rotulo of ['Planejamento', 'Simulados', 'Desempenho']) expect(item(arvore, rotulo).props.onClick).toBeUndefined();
   });
 });
 

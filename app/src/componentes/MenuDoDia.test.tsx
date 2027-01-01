@@ -1,5 +1,5 @@
 import { Menu, Popover } from '@mantine/core';
-import { CheckIcon } from '@phosphor-icons/react';
+import { CalendarPlusIcon, CheckIcon } from '@phosphor-icons/react';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -38,10 +38,10 @@ describe('MenuDoDia: o tipo do dia (D3)', () => {
     expect(aberto.aoFechar).toHaveBeenCalledTimes(1);
   });
 
-  it('traz "Sábado, 16 de janeiro", Dia normal, Simulado e Folga (o atual com o check) e o rodapé', () => {
+  it('traz "Sábado, 16 de janeiro", Dia normal, Simulado e Folga (o atual com o check), e mais nada', () => {
     const arvore = MenuDoDia(props());
     const janela = achar(arvore, (e) => e.type === Popover.Dropdown)[0];
-    expect(texto(janela)).toBe('Sábado, 16 de janeiroDia normalSimuladoFolgaO Bosco reorganiza as matérias sozinho.');
+    expect(texto(janela)).toBe('Sábado, 16 de janeiroDia normalSimuladoFolga');
     expect(opcoes(arvore).map((o) => [texto(o), o.props['aria-pressed'], achar(o, (e) => e.type === CheckIcon).length])).toEqual([
       ['Dia normal', false, 0],
       ['Simulado', true, 1],
@@ -61,6 +61,48 @@ describe('MenuDoDia: o tipo do dia (D3)', () => {
     expect(pop.props).toMatchObject({ opened: true, closeOnEscape: true, trapFocus: true, returnFocus: true });
     (pop.props.onChange as (o: boolean) => void)(false);
     expect(p.aoFechar).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('MenuDoDia: o dia livre (Plano 8)', () => {
+  const props = () => ({ dia: '2027-01-17', tipo: 'Normal' as const, aberto: true, className: 'etiqueta', rotulo: 'Dom 17', livre: true, estudar: 'Sim' as const, aoAbrir: vi.fn(), aoFechar: vi.fn(), aoEscolher: vi.fn(), aoEstudar: vi.fn(), children: 'Dom 17' });
+  const botoes = (arvore: ReactNode) => achar(achar(arvore, (e) => e.type === Popover.Dropdown)[0], (e) => e.type === 'button');
+  const janela = (arvore: ReactNode) => texto(achar(arvore, (e) => e.type === Popover.Dropdown)[0]);
+  const nome = (arvore: ReactNode) => achar(achar(arvore, (e) => e.type === Popover.Target)[0], (e) => e.type === 'button')[0];
+
+  it('lê-se "Dia livre", Simulado, Folga e "Estudar neste dia…", que abre a janela', () => {
+    const p = props();
+    const arvore = MenuDoDia(p);
+    expect(botoes(arvore).map(texto)).toEqual(['Dia livre', 'Simulado', 'Folga', 'Estudar neste dia…']);
+    expect(nome(arvore).props['aria-label']).toBe('Dom 17: domingo, 17 de janeiro, dia livre');
+    expect(achar(botoes(arvore)[3], (e) => e.type === CalendarPlusIcon)).toHaveLength(1);
+    clicar(botoes(arvore)[3]);
+    expect(p.aoEstudar).toHaveBeenCalledTimes(1);
+    expect(p.aoEscolher).not.toHaveBeenCalled();
+    expect(janela(arvore)).not.toContain('já acabaram');
+  });
+
+  it('com os blocos de hoje acabados, o item fica apagado, com o motivo à vista, e não abre', () => {
+    const p = { ...props(), estudar: 'JaAcabou' as const };
+    const arvore = MenuDoDia(p);
+    const item = botoes(arvore)[3];
+    expect(item.props['aria-disabled']).toBe(true);
+    expect(janela(arvore)).toContain('Os blocos de hoje já acabaram.');
+    const motivo = achar(arvore, (e) => e.props.id === item.props['aria-describedby'])[0];
+    expect(texto(motivo)).toBe('Os blocos de hoje já acabaram.');
+    clicar(item);
+    expect(p.aoEstudar).not.toHaveBeenCalled();
+  });
+
+  it('o dia livre que não recebe (folga, fora da fase) e o dia de estudo não têm o item', () => {
+    expect(botoes(MenuDoDia({ ...props(), estudar: 'Nao' as never, tipo: 'Folga' as never })).map(texto)).toEqual(['Dia livre', 'Simulado', 'Folga']);
+    expect(botoes(MenuDoDia({ ...props(), livre: false, estudar: 'Nao' as never })).map(texto)).toEqual(['Dia normal', 'Simulado', 'Folga']);
+  });
+
+  it('o nome recebe o foco na volta, e o menu não o puxa de volta ao abrir a janela', () => {
+    expect(nome(MenuDoDia(props())).props['data-celula']).toBe('2027-01-17:tipo');
+    const pop = achar(MenuDoDia({ ...props(), aberto: false, editando: true }), (e) => e.type === Popover)[0];
+    expect(pop.props.returnFocus).toBe(false);
   });
 });
 

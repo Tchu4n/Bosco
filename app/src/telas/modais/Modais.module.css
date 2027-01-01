@@ -38,6 +38,46 @@
   margin-top: 4px;
 }
 
+/* O contador dos campos com limite. */
+.contador {
+  display: block;
+  text-align: right;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--texto-secundario);
+}
+
+/* "Categorias": a lista, um lápis em cada linha. */
+.categorias {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.categoria {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 3px; /* a sombra do lápis */
+}
+
+.categoriaNome {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--mantine-font-size-md);
+  font-weight: 700;
+}
+
+.chaveDoPrazo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
 /* "Apagar assunto" fica do lado oposto ao de salvar. */
 .rodape > .apagar {
   margin-right: auto;
@@ -55,11 +95,7 @@
   background: var(--fundo-app);
 }
 
-/* Em 1280 × 720 a janela rola: o título e o rodapé ficam, com fundo, por cima do que passa. */
-.ontemTopo.topoFixo {
-  background: var(--fundo-superficie);
-}
-
+/* Em 1280 × 720 a janela rola: o rodapé fica, como o título, com fundo, por cima do que passa. */
 .rodape.rodapeFixo {
   position: sticky;
   bottom: 0;
@@ -255,6 +291,11 @@
   justify-content: flex-end;
 }
 
+/* vazia, continua à vista do leitor de tela, sem ocupar o espaço entre as linhas */
+.ontemFalta:empty {
+  margin-top: -8px;
+}
+
 .ontemLinha {
   display: flex;
   flex-direction: column;
@@ -283,9 +324,21 @@
 
 .ontemOpcao {
   padding: 10px 14px;
+  position: relative;
   border-radius: 16px;
-  box-shadow: inset 0 0 0 1.5px var(--contorno);
   background: var(--fundo-superficie);
+}
+
+/* o cartão todo é a opção: ele se move inteiro, então também se clica inteiro */
+.ontemOpcao label::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+
+.ontemOpcao :global(.mantine-Radio-inner) {
+  z-index: 1; /* a bolinha continua por cima da área de clique */
 }
 
 .ontemOpcao[data-marcada] {
@@ -307,6 +360,17 @@
 
 .ontemDiaLinha > :first-child {
   flex: 1;
+}
+
+/* O Prazo do lembrete: a frase de erro cresce para baixo sem levar o botão do calendário. */
+.prazoLinha {
+  composes: ontemDiaLinha;
+  align-items: flex-start;
+}
+
+.prazoLinha > :last-child {
+  /* o rótulo, mais 3px: o campo é um pouco mais alto que o botão */
+  margin-top: calc(var(--mantine-font-size-sm) * var(--mantine-line-height) + 3px);
 }
 
 .ontemInfo,
@@ -343,7 +407,7 @@
 
 .ontemTopo {
   padding: 26px 24px 17px;
-  background: transparent;
+  background: var(--fundo-superficie); /* o título é fixo: o que rola passa por trás */
 }
 
 .ontemCorpoJanela {
@@ -407,7 +471,7 @@
 .ontemInfo {
   box-sizing: border-box;
   min-height: 64px;
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 .ontemCartaoTextos {
@@ -444,7 +508,7 @@
 }
 
 .ontemCorpo > .ontemCartao + .ontemOpcaoCaixa {
-  margin-top: 6px;
+  margin-top: 5px;
 }
 
 .ontemOpcao :global(.mantine-Radio-root) {
@@ -480,7 +544,7 @@
 }
 
 .ontemOpcao[data-marcada] {
-  box-shadow: inset 0 0 0 2px var(--contorno);
+  --linha: 2px;
 }
 
 .ontemInfo[data-excede] {
@@ -542,7 +606,10 @@
 .trocaOpcao {
   align-items: flex-start;
   padding: 12px 20px 11px 15px;
-  box-shadow: inset 0 0 0 1px var(--contorno);
+
+  &:not([data-marcada]) {
+    --linha: 1px;
+  }
 }
 
 .trocaOpcao[data-marcada] {
@@ -628,6 +695,73 @@
   margin-top: 3px;
 }
 
+/* "Até quando vale cada opção?": à esquerda, na altura dos botões, sem esticar */
+.trocaRodape > .trocaNota {
+  align-self: center;
+  margin: 0 auto 0 0;
+}
+
 .trocaRodape :global(.mantine-Button-root) {
   font-weight: 900;
+}
+
+/* "Estudar neste dia": o bloco à esquerda, o seletor ou as tarefas à direita. */
+.estudarBloco {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-height: 36px;
+}
+
+.estudarNome .rotulo {
+  overflow-wrap: anywhere;
+}
+
+/* apagado pela cor do texto; o "já acabou" está escrito */
+.estudarBloco[data-acabou] .rotulo,
+.estudarBloco[data-acabou] .estudarTarefa {
+  color: var(--texto-secundario);
+}
+
+.estudarTarefa {
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 700;
+  color: var(--texto-primario);
+  overflow-wrap: anywhere;
+}
+
+/* o X e a seta ocupam mais que o espaço que o Mantine reserva para um ícone: o nome não passa por baixo */
+.estudarBloco .estudarCampo {
+  padding-inline-end: 58px;
+  text-overflow: ellipsis;
+}
+
+.estudarOpcao {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+
+.estudarMarca {
+  flex: none;
+  width: 16px;
+}
+
+.estudarDetalhe {
+  display: block;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--texto-secundario);
+}
+
+/* sobre o fundo escuro da opção realçada, o cinza não se lê */
+.estudarLista [data-combobox-selected] .estudarDetalhe {
+  color: inherit;
+}
+
+/* o grupo que não termina a tempo: vermelho, e a frase dele diz o porquê */
+.estudarLista [role='group']:has([data-atrasada]) > div:first-child {
+  color: var(--alerta-cor);
+  font-weight: 800;
 }

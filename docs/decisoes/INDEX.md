@@ -23,3 +23,7 @@ Uma nota por decisão, nomeada `AAAA-MM-DD-assunto.md`. Uma decisão nunca é ed
 - [Configuração, parte A](2026-12-24-configuracao-filas.md): o bloco começado não muda; o Histórico tira só uma mudança e diz quando não dá; banco na versão 6
 - [Orquestração com o Antigravity](2026-12-24-orquestracao-multiagente-antigravity.md): leitura e revisão vão primeiro para o Antigravity, chamado só pelo Claude Code, numa caixa só de leitura
 - [Configuração, parte B1](2026-12-25-configuracao-rotina.md): apagar matéria guarda o que foi feito; a troca da grade diz a data do fim; a janela aberta fica com a matéria dela; banco na versão 7
+- [Configuração, parte B2 (plano, blocos e dias)](2026-12-26-configuracao-plano-e-blocos.md): o dia em andamento, as fases que esticam e os casos raros aceitos
+- [Quem monta o tempo é a pessoa](2026-12-26-tempo-e-caso-2026.md): tarde com várias matérias ou com uma só; blocos e durações são da pessoa; o cronograma de 2026 é o caso de teste
+- [Gravar sem esperar o disco](2026-12-27-gravar-sem-esperar-o-disco.md): evita o "banco ocupado" com a IA e o app gravando juntos; uma queda de energia pode levar as últimas mudanças
+- [Pendências, sino e questão errada](2027-01-01-pendencias.md): a última resposta vale no Histórico; uma gravação espera a outra; banco na versão 9

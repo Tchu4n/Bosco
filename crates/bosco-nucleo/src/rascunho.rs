@@ -10,16 +10,17 @@ use std::io::Write;
 use std::path::Path;
 
 use jiff::ToSpan;
-use jiff::civil::{Date, Weekday};
+use jiff::civil::{Date, DateTime, Weekday};
 use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
 use crate::modelo::{
-    Assunto, AssuntoId, Bloco, Celula, Estado, Fase, Materia, MateriaId, Perfil, TipoAssunto,
-    TipoFase,
+    Assunto, AssuntoId, Bloco, CategoriaId, Celula, Estado, Fase, Materia, MateriaId, Perfil,
+    TipoAssunto, TipoFase,
 };
-use crate::modelos::{self, Modelo, RetaFinal};
-use crate::operacoes::{self, NOME_MATERIA, Operacao};
+use crate::modelos::{self, Modelo, RetaFinal, UsoDoPeriodo};
+use crate::operacoes::{self, LIMITE_MAXIMO, NOME_MATERIA, Operacao};
+use crate::rotina::{self, FimDoPlano};
 
 /// A versão do formato do arquivo; um arquivo de outra versão é ignorado.
 const VERSAO: u8 = 1;
@@ -75,6 +76,9 @@ pub struct Rascunho {
     #[cfg_attr(feature = "specta", specta(type = Vec<u8>))] // número ISO, como o serde escreve
     pub dias_ativos: Vec<Weekday>,
     pub tempo_livre_minutos_semana: u16,
+    /// Só vale no modelo ENEM; ausente nos rascunhos gravados antes do plano 10.
+    #[serde(default)]
+    pub uso_do_periodo: UsoDoPeriodo,
 }
 
 /// O que a conferência de um passo achou. Na interface, cada erro vai como o `Erro::tipo()` (texto
@@ -126,6 +130,12 @@ pub struct Previa {
     pub plano_longo: bool,
     /// Semanas da reta final que vale até a data limite, se for um número exato.
     pub semanas_da_reta_final: Option<u32>,
+    /// Se os assuntos cabem, como a Configuração dirá logo depois do Começar; `None` enquanto o
+    /// rascunho tem erro.
+    pub fim: Option<FimDoPlano>,
+    /// Se "Matérias diferentes" e "Uma matéria só" dão grades diferentes: só então há o que
+    /// escolher.
+    pub escolhe_uso: bool,
 }
 
 /// O que `ler_com_motivo` achou na pasta.
@@ -185,6 +195,7 @@ impl Rascunho {
             blocos: modelos::blocos_padrao(),
             dias_ativos: modelos::dias_padrao(),
             tempo_livre_minutos_semana: tempo_livre,
+            uso_do_periodo: UsoDoPeriodo::default(),
         }
     }
 
@@ -218,6 +229,10 @@ impl Rascunho {
             c.erros.push(Erro::SemDataLimite);
             return;
         };
+        if limite > LIMITE_MAXIMO {
+            c.erros.push(Erro::LimiteLongeDemais);
+            return;
+        }
         if limite <= self.inicio {
             c.erros.push(Erro::LimiteAntesDoInicio);
             return;
@@ -267,7 +282,7 @@ impl Rascunho {
             .collect()
     }
 
-    fn grade(&self, ids: &[Option<MateriaId>]) -> Vec<Celula> {
+    fn grade(&self, ids: &[Option<MateriaId>], uso: UsoDoPeriodo) -> Vec<Celula> {
         // no ENEM a grade tem uma posição por matéria do modelo, achada pelo campo `modelo`; as
         // matérias acrescentadas pela pessoa ficam sem célula
         let do_modelo: Vec<Option<MateriaId>>;
@@ -287,7 +302,7 @@ impl Rascunho {
             }
             Modelo::DoZero => ids,
         };
-        modelos::grade(self.modelo, posicoes, self.blocos.len(), &self.dias_ativos)
+        modelos::grade(self.modelo, posicoes, &self.blocos, &self.dias_ativos, uso)
     }
 
     /// A reta final que vale: a Padrão (`DIAS_DA_RETA_FINAL` dias antes do limite) que cairia no início do plano
@@ -316,7 +331,7 @@ impl Rascunho {
             self.reta_final_efetiva(limite),
         );
         if let Some(primeira) = fases.first_mut() {
-            primeira.grade = Some(self.grade(ids));
+            primeira.grade = Some(self.grade(ids, self.uso_do_periodo));
         }
         fases
     }
@@ -331,9 +346,9 @@ impl Rascunho {
             .map_or(0, |s| u32::try_from(s.get_months()).unwrap_or(0))
     }
 
-    /// O retrato do plano com o que há até agora; não grava nada.
+    /// O retrato do plano com o que há até agora, visto em `agora`; não grava nada.
     #[must_use]
-    pub fn previa(&self) -> Previa {
+    pub fn previa(&self, agora: DateTime) -> Previa {
         let ids = self.ids(1);
         let marcadas: Vec<&MateriaDoRascunho> =
             self.materias.iter().filter(|m| m.marcada).collect();
@@ -354,7 +369,10 @@ impl Rascunho {
             }),
             fases,
             materias: marcadas.iter().map(|m| (*m).clone()).collect(),
-            semana: self.grade(&ids),
+            semana: self.grade(&ids, self.uso_do_periodo),
+            // no do zero o uso não conta, e as duas saem iguais
+            escolhe_uso: self.grade(&ids, UsoDoPeriodo::Variado)
+                != self.grade(&ids, UsoDoPeriodo::UmaMateria),
             assuntos_por_materia: marcadas
                 .iter()
                 .map(|m| {
@@ -364,13 +382,23 @@ impl Rascunho {
                     )
                 })
                 .collect(),
+            fim: self.fim(agora),
         }
     }
 
+    /// O fim do plano que o Começar criaria num banco vazio. Qualquer erro dá `None`: a conta nunca
+    /// derruba a prévia.
+    fn fim(&self, agora: DateTime) -> Option<FimDoPlano> {
+        let mut plano = Estado::default();
+        let ops = self.operacoes(&plano).ok()?;
+        rotina::aplicar(&mut plano, &ops).ok()?;
+        rotina::ler(&plano, agora).map(|r| r.fim)
+    }
+
     /// As operações do Começar, a partir do `estado` lido dentro da transação: o perfil, o plano
-    /// (datas, blocos, dias, tempo livre e fases com a grade), as matérias marcadas e os
-    /// assuntos (tipo Aula, 1 bloco) na ordem. Os ids de matéria seguem o maior que já existe,
-    /// e os de assunto vêm de `operacoes::proximo_assunto`.
+    /// (datas, blocos, dias, tempo livre e fases com a grade), as matérias marcadas, as categorias
+    /// de lembrete do modelo e os assuntos (tipo Aula, 1 bloco) na ordem. Os ids de matéria e de
+    /// categoria seguem o maior que já existe, e os de assunto vêm de `operacoes::proximo_assunto`.
     ///
     /// # Errors
     /// O primeiro erro de `conferir` de todos os passos.
@@ -421,6 +449,22 @@ impl Rascunho {
                 proximo = proximo.saturating_add(1);
             }
         }
+        // a "Aula" pode ter vindo da migração, com o plano de antes desfeito
+        let existe = |nome: &str| {
+            let mut categorias = estado.categorias.values();
+            categorias.any(|c| c.nome.trim().to_lowercase() == nome.to_lowercase())
+        };
+        let maior = estado.categorias.keys().map(|c| c.0).max().unwrap_or(0);
+        operacoes.extend(
+            (maior.saturating_add(1)..)
+                .map(CategoriaId)
+                .zip(
+                    modelos::categorias(self.modelo)
+                        .into_iter()
+                        .filter(|c| !existe(&c.nome)),
+                )
+                .map(|(id, c)| Operacao::CriarCategoria(id, c)),
+        );
         operacoes.extend(assuntos);
         Ok(operacoes)
     }

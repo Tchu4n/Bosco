@@ -169,12 +169,10 @@ function Formulario({ materias, materia, aoFechar, aoSalvar, aoGravado, editar, 
             setLugar(null); // o lugar escolhido era da outra fila
           }}
         />
-        {porque !== null ? (
+        {porque !== null && (
           <Text className={c.dica} id="porque-nao">
             {porque}
           </Text>
-        ) : (
-          !editar && <Text className={c.dica}>Vem da fila de onde você abriu. Troque se o assunto é de outra matéria.</Text>
         )}
       </div>
       {/* No modo rascunho o assistente só guarda o nome do assunto: tipo e blocos ficam escondidos. */}

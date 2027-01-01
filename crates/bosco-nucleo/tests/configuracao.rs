@@ -87,12 +87,14 @@ fn ordem_e_situacao() -> R {
     let mut p = plano()?;
     let quimica = p.filas.get_mut(&MateriaId(3)).ok_or("sem Química")?;
     quimica.get_mut(3).ok_or("fila curta")?.blocos = 3; // 3004
-    p.feitas = vec![
+    p.feitas = [
         feita(3003, 1, date(2027, 1, 6)),
         feita(3004, 2, date(2027, 1, 7)),
         feita(3006, 1, date(2027, 1, 5)),
         feita(3007, 1, date(2027, 1, 6)),
-    ];
+    ]
+    .map(Into::into)
+    .to_vec();
     p.agendadas = vec![presa(3001, 1, date(2027, 1, 16))];
 
     let c = configuracao(&p, Some(MateriaId(3)), agora()).ok_or("sem tela")?;
@@ -210,10 +212,13 @@ fn atual_ou_proximo() -> R {
     fisica.swap(0, 1);
     assert_eq!(destaques(&p, 2, tarde)?, [(2001, atual)]);
     // concluída (e ainda presa ao bloco), a linha passa para a próxima da fila
-    p.feitas = vec![Tarefa {
-        bloco,
-        ..feita(2001, 1, date(2027, 1, 11))
-    }];
+    p.feitas = vec![
+        Tarefa {
+            bloco,
+            ..feita(2001, 1, date(2027, 1, 11))
+        }
+        .into(),
+    ];
     assert_eq!(destaques(&p, 2, tarde)?, [(2002, proximo)]);
     Ok(())
 }
@@ -246,12 +251,14 @@ fn situacao_com_varias_partes() -> R {
     for a in quimica.iter_mut().take(3) {
         a.blocos = 3;
     }
-    p.feitas = vec![
+    p.feitas = [
         feita(3001, 2, date(2027, 1, 5)),
         feita(3001, 3, date(2027, 1, 6)),
         feita(3001, 1, date(2027, 1, 8)),
         feita(3002, 1, date(2027, 1, 7)),
-    ];
+    ]
+    .map(Into::into)
+    .to_vec();
     p.agendadas = vec![
         presa(3002, 2, date(2027, 1, 16)),
         presa(3003, 1, date(2027, 1, 23)),
@@ -288,7 +295,7 @@ fn materia_apagada_some_das_listas() -> R {
     let fisica = MateriaId(2);
     let mut p = plano()?;
     let tarde = date(2027, 1, 11).at(15, 0, 0, 0);
-    p.feitas = vec![feita(2001, 1, date(2027, 1, 11))];
+    p.feitas = vec![feita(2001, 1, date(2027, 1, 11)).into()];
     p.materias.get_mut(&fisica).ok_or("sem Física")?.apagada = Some(date(2027, 1, 11));
 
     // nem pedida, nem pela tarefa atual: a primeira ativa

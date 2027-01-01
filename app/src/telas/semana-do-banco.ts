@@ -26,7 +26,7 @@ const data = (iso: string) => {
   return new Date(ano, mes - 1, dia);
 };
 /** AAAA-MM-DD `dias` depois de `iso` (antes, se negativo). */
-const somarDias = (iso: string, dias: number) => {
+export const somarDias = (iso: string, dias: number) => {
   const d = data(iso);
   d.setDate(d.getDate() + dias);
   return dataLocal(d);
@@ -65,7 +65,7 @@ export type MenuAberto = (Celula & { doDia?: undefined }) | { dia: string; bloco
  *  A `chave` é de quem recebe o foco quando ela fecha: `dia:bloco` da célula ou `dia:troca` da alça. */
 export type TrocaAberta = { chave: string; troca: Troca; de?: Pilula; para?: Pilula; bloco?: string; deTempoLivre?: boolean };
 
-/** Quem recebe o foco quando a janela fecha: a célula ou a alça, ou o título "Semana N" se ela não está mais na tela. */
+/** Quem recebe o foco quando a janela fecha: a célula, a alça ou o nome do dia, ou o título "Semana N" se ela não está mais na tela. */
 export const alvoDoFoco = (chave: string, titulo: HTMLElement | null, raiz: Pick<Document, 'querySelector'> = document) => raiz.querySelector<HTMLElement>(`[data-celula="${chave}"]`) ?? titulo;
 
 type Comandos = Pick<typeof commands, 'semana' | 'versaoDados' | 'desfazer' | 'refazer' | 'mudarSemana'>;
@@ -87,7 +87,9 @@ export type EstadoDaSemana = {
   menu?: MenuAberto;
   /** A janela "Aplicar a troca" aberta: a célula, ou os dois dias, ficam com o lápis. */
   troca?: TrocaAberta;
-  /** A `chave` da troca (a célula ou a alça) que recebe o foco depois de a janela fechar. */
+  /** O dia (AAAA-MM-DD) com a janela "Estudar neste dia" aberta. */
+  estudando?: string;
+  /** A `chave` da troca (a célula ou a alça) ou `dia:tipo` (o nome do dia) que recebe o foco depois de a janela fechar. */
   focarCelula?: string;
 };
 
@@ -181,7 +183,7 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
     tirarCartao,
     /** Desfazer ou refazer (menu ou Ctrl+Z): o cartão sai e não volta; a semana é relida. Com a janela aberta ou gravando, nada. */
     async voltar(qual: 'desfazer' | 'refazer') {
-      if (estado.troca || gravando) return;
+      if (estado.troca || estado.estudando || gravando) return;
       tirarCartao();
       let falha: string | undefined;
       try {
@@ -223,20 +225,27 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
       if (gravando) return;
       const m = estado.menu;
       const s = estado.semana;
-      const x = s?.dias.find((d) => d.dia === m?.dia)?.celulas.find((y) => y.bloco === m?.bloco);
-      if (!m || m.bloco === undefined || !s || !x) return mudar({ menu: undefined });
+      const d = s?.dias.find((y) => y.dia === m?.dia);
+      const x = d?.celulas.find((y) => y.bloco === m?.bloco);
+      if (!m || m.bloco === undefined || !s || !d || !x) return mudar({ menu: undefined });
       const troca: TrocaAberta = {
         chave: `${m.dia}:${m.bloco}`,
         troca: { Celula: { dia: m.dia, bloco: m.bloco, conteudo } },
         de: pilulaDo(x.conteudo, s.materias),
         para: pilulaDo(conteudo, s.materias),
-        bloco: s.blocos[m.bloco]?.nome ?? '',
+        bloco: d.blocos[m.bloco]?.nome ?? '',
         deTempoLivre: x.tempo_livre,
       };
       mudar({ menu: undefined, toast: undefined, troca });
     },
     /** Cancelar, Esc ou o X: a janela fecha sem gravar, o lápis sai e o foco volta à célula ou à alça. */
     fecharTroca: () => mudar({ troca: undefined, focarCelula: estado.troca?.chave }),
+    /** "Estudar neste dia…", no menu do nome do dia. Com uma gravação a caminho, nada. */
+    abrirEstudar(dia: string) {
+      if (!gravando) mudar({ menu: undefined, toast: undefined, focarCelula: undefined, estudando: dia });
+    },
+    /** Cancelar, Esc ou o X: fecha sem gravar, e o foco volta ao nome do dia. */
+    fecharEstudar: () => mudar({ estudando: undefined, focarCelula: estado.estudando && `${estado.estudando}:tipo` }),
     /** A tela já pôs o foco pedido em `focarCelula`. */
     focou: () => mudar({ focarCelula: undefined }),
     /** Uma mudança desta sessão foi gravada: a janela fecha, o cartão mostra o efeito dela e a
@@ -244,6 +253,7 @@ export function criarSemana(c: Comandos, relogio: () => Date = () => new Date())
     async reorganizada(texto: string, toast?: string) {
       gravando = true;
       if (estado.troca) mudar({ troca: undefined, focarCelula: estado.troca.chave });
+      if (estado.estudando) mudar({ estudando: undefined, focarCelula: `${estado.estudando}:tipo` });
       let falha: string | undefined;
       try {
         versaoDoCartao = await c.versaoDados();

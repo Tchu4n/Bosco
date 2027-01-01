@@ -136,12 +136,15 @@ fn r1_so_a_fila_afetada_se_move() {
 #[test]
 fn r2_passado_nao_muda() {
     let mut plano = plano_base();
-    plano.feitas.push(Tarefa {
-        dia: d(2027, 1, 4),
-        bloco: MANHA,
-        assunto: AssuntoId(1),
-        parte: 1,
-    });
+    plano.feitas.push(
+        Tarefa {
+            dia: d(2027, 1, 4),
+            bloco: MANHA,
+            assunto: AssuntoId(1),
+            parte: 1,
+        }
+        .into(),
+    );
     let enc = encaixar(&plano, d(2027, 1, 6));
     assert_eq!(onde(&enc, 1, 1), Some((d(2027, 1, 4), MANHA)));
     assert_eq!(tarefas_de(&enc, &[1]).len(), 1);
@@ -387,7 +390,8 @@ mod semana {
     use std::error::Error;
 
     use bosco_nucleo::modelo::{
-        AssuntoId, Ate, Conteudo, DiaEspecial, MateriaId, MudancaNaGrade, Plano, Tarefa, TipoDia,
+        Agendada, AssuntoId, Ate, Conteudo, DiaEspecial, Linha, MateriaId, MudancaNaGrade, Plano,
+        Tarefa, TipoDia,
     };
     use bosco_nucleo::motor::{
         Aviso, Encaixe, EventoRelevante, encaixar, livres_da_semana, proximo_evento,
@@ -420,7 +424,7 @@ mod semana {
         MudancaNaGrade::Celula {
             desde: d(2027, 1, 12),
             ate,
-            bloco: TARDE,
+            bloco: Linha(TARDE),
             conteudo: Conteudo::Materia(FIS),
         }
     }
@@ -456,6 +460,59 @@ mod semana {
             .filter(|t| t.dia == dia)
             .map(|t| (t.bloco, t.assunto, t.parte))
             .collect()
+    }
+
+    /// Quando termina a Química, em 04/01, com os 4 primeiros assuntos dela e estes presos à tarde.
+    fn quimica_com_presas(presas: &[(u32, Date)]) -> Result<Option<Date>, Box<dyn Error>> {
+        let mut plano = semana()?;
+        plano.filas.get_mut(&QUI).ok_or("sem fila")?.truncate(4);
+        plano.agendadas = presas
+            .iter()
+            .map(|&(assunto, dia)| Agendada {
+                assunto: AssuntoId(assunto),
+                parte: 1,
+                dia,
+                bloco: TARDE,
+                minutos: 150,
+            })
+            .collect();
+        let enc = encaixar(&plano, d(2027, 1, 4));
+        Ok(enc.previsao.get(&QUI).copied())
+    }
+
+    #[test]
+    fn presa_depois_do_fim_da_fila() -> R {
+        let domingo = d(2027, 1, 17);
+        // a fila, com 3001 e 3002, acaba na terça 12
+        let termina = quimica_com_presas(&[(3003, domingo), (3004, domingo)])?;
+        assert_eq!(termina, Some(domingo));
+        Ok(())
+    }
+
+    #[test]
+    fn presa_antes_do_fim_da_fila() -> R {
+        let termina = quimica_com_presas(&[(3001, d(2027, 1, 5))])?;
+        assert_eq!(termina, Some(d(2027, 1, 26)));
+        Ok(())
+    }
+
+    #[test]
+    fn presa_nao_da_fim_a_quem_nao_termina() -> R {
+        // sem a terça à tarde, a Química não tem mais bloco nenhum
+        let mut plano = com(vec![tarde_vira_fisica(Ate::Sempre)])?;
+        let presa = Agendada {
+            assunto: AssuntoId(3001),
+            parte: 1,
+            dia: d(2027, 1, 17),
+            bloco: TARDE,
+            minutos: 150,
+        };
+        plano.agendadas = vec![presa];
+        let enc = encaixar(&plano, HOJE);
+        let marcada = tarefa_em(&enc, presa.dia, TARDE).map(|t| t.assunto);
+        assert_eq!(marcada, Some(presa.assunto));
+        assert_eq!(enc.previsao.get(&QUI), None);
+        Ok(())
     }
 
     #[test]
@@ -580,7 +637,7 @@ mod semana {
             &com(vec![MudancaNaGrade::Celula {
                 desde: sexta,
                 ate: Ate::Dia(sexta),
-                bloco: NOITE,
+                bloco: Linha(NOITE),
                 conteudo: Conteudo::Materia(FIS),
             }])?,
             HOJE,
@@ -591,7 +648,7 @@ mod semana {
             &com(vec![MudancaNaGrade::Celula {
                 desde: d(2027, 1, 12),
                 ate: Ate::Sempre,
-                bloco: 5,
+                bloco: Linha(5),
                 conteudo: Conteudo::Materia(FIS),
             }])?,
             HOJE,
@@ -731,7 +788,7 @@ mod semana {
         plano.mudancas = vec![MudancaNaGrade::Celula {
             desde: terca,
             ate: Ate::Dia(terca),
-            bloco: TARDE,
+            bloco: Linha(TARDE),
             conteudo: Conteudo::Livre,
         }];
         let enc = encaixar(&plano, HOJE);
@@ -817,12 +874,15 @@ mod semana {
 
         // decidida às 14:05 de 16/01, com a manhã de sábado feita: contam só os 150 min da tarde
         let mut com_feita = plano.clone();
-        com_feita.feitas.push(Tarefa {
-            dia: sab,
-            bloco: MANHA,
-            assunto: AssuntoId(1010),
-            parte: 1,
-        });
+        com_feita.feitas.push(
+            Tarefa {
+                dia: sab,
+                bloco: MANHA,
+                assunto: AssuntoId(1010),
+                parte: 1,
+            }
+            .into(),
+        );
         assert_eq!(
             livres(&com_feita),
             [(qui, NOITE), (sex, MANHA), (sex, TARDE)]
@@ -850,7 +910,7 @@ mod semana {
         livre_e_folga.mudancas = vec![MudancaNaGrade::Celula {
             desde: sab,
             ate: Ate::Dia(sab),
-            bloco: MANHA,
+            bloco: Linha(MANHA),
             conteudo: Conteudo::Livre,
         }];
         assert_eq!(livres(&livre_e_folga), livres(&so_folga));
@@ -862,8 +922,8 @@ mod semana {
             assunto: AssuntoId(1010),
             parte: 1,
         };
-        so_folga.feitas.push(feita);
-        livre_e_folga.feitas.push(feita);
+        so_folga.feitas.push(feita.into());
+        livre_e_folga.feitas.push(feita.into());
         assert_eq!(livres(&livre_e_folga), livres(&so_folga));
         Ok(())
     }
@@ -874,7 +934,7 @@ mod semana {
         let mut plano = com(vec![MudancaNaGrade::Celula {
             desde: sab,
             ate: Ate::Dia(sab),
-            bloco: MANHA,
+            bloco: Linha(MANHA),
             conteudo: Conteudo::Livre,
         }])?;
         plano.tempo_livre_minutos_semana = 600;
@@ -908,7 +968,7 @@ mod apagada {
 
     use super::comum::{SEG, aplicar, materia_de, plano, sorteio};
     use bosco_nucleo::modelo::{
-        AssuntoId, Ate, Conteudo, MateriaId, MudancaNaGrade, Plano, Tarefa, TipoFase,
+        AssuntoId, Ate, Conteudo, Linha, MateriaId, MudancaNaGrade, Plano, Tarefa, TipoFase,
     };
     use bosco_nucleo::motor::{self, Aviso, encaixar, livres_da_semana};
     use bosco_nucleo::ontem;
@@ -924,8 +984,11 @@ mod apagada {
 
     /// O lote mínimo: a matéria com a data e as presas abertas dela soltas.
     fn apagar(p: &Plano, m: MateriaId, dia: Date) -> Vec<Operacao> {
-        let feita =
-            |a: AssuntoId, parte| p.feitas.iter().any(|t| (t.assunto, t.parte) == (a, parte));
+        let feita = |a: AssuntoId, parte| {
+            p.feitas
+                .iter()
+                .any(|f| (f.tarefa.assunto, f.tarefa.parte) == (a, parte))
+        };
         let presas = p
             .agendadas
             .iter()
@@ -966,12 +1029,15 @@ mod apagada {
         let mut p = plano(200, None)?;
         let hoje = d(2027, 1, 13);
         p.filas.get_mut(&FIS).ok_or("sem Física")?[5].adiamentos = 3;
-        p.feitas = vec![Tarefa {
-            dia: d(2027, 1, 11),
-            bloco: 1,
-            assunto: AssuntoId(2001),
-            parte: 1,
-        }];
+        p.feitas = vec![
+            Tarefa {
+                dia: d(2027, 1, 11),
+                bloco: 1,
+                assunto: AssuntoId(2001),
+                parte: 1,
+            }
+            .into(),
+        ];
         let da_fisica = |a: &Aviso| match a {
             Aviso::PassaDoLimite { materia, .. } => *materia == FIS,
             Aviso::AssuntoAdiado { assunto } => materia_de(&p, *assunto) == Some(FIS),
@@ -988,7 +1054,7 @@ mod apagada {
             .iter()
             .filter(|t| materia_de(&q, t.assunto) == Some(FIS))
             .collect();
-        assert_eq!(dela, p.feitas.iter().collect::<Vec<_>>());
+        assert_eq!(dela, p.feitas.iter().map(|f| &f.tarefa).collect::<Vec<_>>());
         // as outras matérias não mudam
         for (m, dia) in antes.previsao.iter().filter(|(m, _)| **m != FIS) {
             assert_eq!(depois.previsao.get(m), Some(dia));
@@ -1042,7 +1108,7 @@ mod apagada {
             p.mudancas.push(MudancaNaGrade::Celula {
                 desde,
                 ate,
-                bloco: *bloco,
+                bloco: Linha(*bloco),
                 conteudo: match c {
                     0 => Conteudo::Livre,
                     4 => Conteudo::Revisao,
@@ -1097,7 +1163,7 @@ mod apagada {
 
             // da data em diante, nada dela além das feitas
             let e = encaixar(&q, hoje);
-            prop_assert!(e.tarefas.iter().all(|t| q.feitas.contains(t) || !da_materia(t.assunto)));
+            prop_assert!(e.tarefas.iter().all(|t| q.esta_feita(t) || !da_materia(t.assunto)));
             prop_assert!(e.previsao.get(&m).is_none_or(|dia| *dia <= hoje));
             let avisa = |a: &Aviso| matches!(a, Aviso::PassaDoLimite { materia, .. } if *materia == m);
             prop_assert!(!e.avisos.iter().any(avisa));
@@ -1111,7 +1177,7 @@ mod apagada {
             let no_hoje = motor::hoje(&q, agora);
             if !no_hoje.blocos.is_empty() {
                 let feitas = no_hoje.blocos.iter().flat_map(|b| &b.tarefas).filter(|t| t.feita);
-                prop_assert_eq!(feitas.count(), p.feitas.iter().filter(|t| t.dia == hoje).count());
+                prop_assert_eq!(feitas.count(), p.feitas.iter().filter(|f| f.tarefa.dia == hoje).count());
             }
         }
     }

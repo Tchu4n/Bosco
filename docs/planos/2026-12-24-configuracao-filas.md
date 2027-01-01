@@ -2,7 +2,7 @@
 title: "Plano 5: Configuração, parte A (filas e histórico)"
 date: 2026-12-24
 tags: [plano, configuracao, filas, historico]
-status: concluído no Linux; falta o teste no Windows
+status: concluído no Linux; testado no Windows em 2026-12-27
 ---
 
 # Plano 5: Configuração, parte A (filas e histórico)

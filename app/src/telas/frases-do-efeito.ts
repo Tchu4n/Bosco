@@ -11,6 +11,8 @@ function frase(e: EfeitoNaFila_Serialize, hoje: string): string {
   if (!e.termina) return `${e.nome} não tem bloco na grade para terminar`;
   if (!e.antes) return `${e.nome} termina em ${data(e.termina, hoje)}`;
   const dias = diasEntre(e.antes, e.termina);
+  // a data é a mesma, e o evento é que passou para antes dela
+  if (dias === 0) return `${e.nome} termina em ${data(e.termina, hoje)}`;
   return `${e.nome} termina ${tempo(Math.abs(dias))} ${dias > 0 ? 'depois' : 'antes'} (${data(e.termina, hoje)})`;
 }
 

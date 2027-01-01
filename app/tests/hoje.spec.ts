@@ -1,9 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // Plano 2, tarefa 9: o Hoje do banco, com os comandos trocados por um falso (exemplo-hoje.html).
 const chamadas = (page: Page) => page.evaluate(() => (window as unknown as { __chamadas: { cmd: string; args: Record<string, unknown> }[] }).__chamadas.map((c) => c.cmd));
 const argumentos = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as { __chamadas: { cmd: string; args: Record<string, unknown> }[] }).__chamadas.find((x) => x.cmd === c)?.args ?? {}, cmd);
 const caixa = (page: Page, nome: string) => page.getByRole('checkbox', { name: new RegExp(`^${nome}`) });
+const menu = (page: Page, item: string) => page.getByRole('link', { name: item, exact: true }).click();
 
 test('mostra todos os blocos do núcleo, a tarefa atual e a matéria sem assuntos', async ({ page }) => {
   await page.goto('/exemplo-hoje.html');
@@ -200,6 +201,13 @@ test('com o Ficou de ontem aberto o toast do arrasto espera; depois da resposta,
   expect(await chamadas(page)).not.toContain('prender_no_bloco');
 });
 
+test('rolando o Ficou de ontem, as tarefas não aparecem por trás do título', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?ficou');
+  const topo = page.getByRole('dialog').locator('header');
+  await expect(topo).toHaveCSS('position', 'sticky');
+  await expect(topo).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});
+
 test('a falha do Ficou de ontem fica na tela, e o dia aparece mesmo assim', async ({ page }) => {
   await page.goto('/exemplo-hoje.html?ficoufalha');
   await expect(caixa(page, 'Porcentagem')).toBeVisible();
@@ -265,6 +273,43 @@ test('trocar de mês pelas setas: o calendário não some, os dias deslizam para
   expect(await page.evaluate(() => (window as unknown as { __menos: number }).__menos)).toBeGreaterThanOrEqual(28);
 });
 
+test('"Lembrar o último mês": marcado, o calendário reabre onde estava; desmarcado, volta ao mês de hoje', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 0, 11, 9));
+  await page.goto('/exemplo-hoje.html');
+  const botao = page.getByRole('button', { name: 'Mês', exact: true });
+  const calendario = page.getByRole('dialog', { name: 'Mês' });
+  const titulo = (t: string) => expect(calendario.getByText(t, { exact: true })).toBeVisible();
+  const caixinha = calendario.getByRole('checkbox', { name: 'Lembrar o último mês' });
+  const avancar = async (ate: string) => {
+    await calendario.getByRole('button', { name: 'Mês seguinte' }).click();
+    await titulo(ate);
+  };
+  // desligado, como sempre foi
+  await botao.click();
+  await titulo('Janeiro 2027');
+  await expect(caixinha).not.toBeChecked();
+  await avancar('Fevereiro 2027');
+  await page.keyboard.press('Escape');
+  await botao.click();
+  await titulo('Janeiro 2027');
+  // ligado, guarda o mês em que está, também ao recarregar
+  await avancar('Fevereiro 2027');
+  await caixinha.click();
+  await avancar('Março 2027');
+  await page.keyboard.press('Escape');
+  await botao.click();
+  await titulo('Março 2027');
+  await page.reload();
+  await botao.click();
+  await titulo('Março 2027');
+  // desmarcar já volta ao mês de hoje
+  await caixinha.click();
+  await titulo('Janeiro 2027');
+  await page.keyboard.press('Escape');
+  await botao.click();
+  await titulo('Janeiro 2027');
+});
+
 test('no "Ficou de ontem", a seta que se apaga no começo do plano guarda o foco: o Esc fecha só o calendário', async ({ page }) => {
   await page.goto('/exemplo-hoje.html?ficou');
   const janela = page.getByRole('dialog', { name: 'Ficou de ontem' });
@@ -287,6 +332,7 @@ test('no calendário do Mês, o dia sob o mouse se destaca, também o dourado e 
       await Promise.all(e.getAnimations().map((x) => x.finished)); // a cor no fim da transição
       return getComputedStyle(e).backgroundColor;
     });
+  await page.clock.setFixedTime(new Date(2027, 0, 11, 9)); // no dia 1º não há dia passado no mês
   await page.goto('/exemplo-hoje.html');
   await page.getByRole('button', { name: 'Mês', exact: true }).click();
   const calendario = page.getByRole('dialog', { name: 'Mês' });
@@ -317,4 +363,486 @@ test('com movimento reduzido, o dia sob o mouse muda de cor na hora', async ({ p
   await page.goto('/exemplo-hoje.html');
   await page.getByRole('button', { name: 'Mês', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Mês' }).locator('button[data-dia$="-03"]')).toHaveCSS('transition-property', 'none');
+});
+
+// Plano 7, tarefa 6: de 2027 em diante a rotina do falso não tem a Tarde.
+test('no "Ficou de ontem", trocar para um dia sem o bloco marcado o limpa, e Aplicar espera a escolha', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 21, 9));
+  await page.goto('/exemplo-hoje.html?ficou');
+  const janela = page.getByRole('dialog', { name: 'Ficou de ontem' });
+  await janela.getByRole('radio', { name: /dia/ }).first().check();
+  const bloco = (nome: string) => janela.getByRole('group', { name: 'Bloco' }).getByRole('button', { name: nome });
+  const aplicar = janela.getByRole('button', { name: 'Aplicar' });
+  await janela.getByRole('textbox', { name: 'Dia' }).fill('22/12/2026');
+  await bloco('Tarde').click();
+  await expect(aplicar).toBeEnabled();
+  await janela.getByRole('textbox', { name: 'Dia' }).fill('04/01/2027');
+  await expect(bloco('Tarde')).toHaveCount(0);
+  await expect(janela.getByRole('group', { name: 'Bloco' }).getByRole('button', { pressed: true })).toHaveCount(0);
+  await expect(aplicar).toBeDisabled();
+  await expect(janela.getByRole('status').filter({ hasText: 'Escolha o bloco deste dia.' })).toBeVisible();
+  await bloco('Noite').click();
+  await expect(aplicar).toBeEnabled();
+  await expect(janela.getByText('Escolha o bloco deste dia.')).toHaveCount(0);
+});
+
+test('no "Ficou de ontem", a data que não existe apaga o Aplicar até ser corrigida', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 21, 9));
+  await page.goto('/exemplo-hoje.html?ficou');
+  const janela = page.getByRole('dialog', { name: 'Ficou de ontem' });
+  await janela.getByRole('radio', { name: /dia/ }).first().check();
+  const dia = janela.getByRole('textbox', { name: 'Dia' });
+  const aplicar = janela.getByRole('button', { name: 'Aplicar' });
+  await dia.fill('22/12/2026');
+  await janela.getByRole('group', { name: 'Bloco' }).getByRole('button', { name: 'Noite' }).click();
+  await expect(aplicar).toBeEnabled();
+  await dia.fill('31/02/2027');
+  await expect(aplicar).toBeDisabled();
+  await dia.fill('22/12/2026');
+  await expect(aplicar).toBeEnabled();
+});
+
+test('no "Ficou de ontem", o aviso mostra o efeito que o núcleo calculou para a escolha', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?ficou');
+  const aviso = page.getByRole('dialog', { name: 'Ficou de ontem' }).locator('[data-tipo="info"][role="status"]');
+  await expect(aviso).toHaveText('Matemática não atrasaUsa 1h10 das 4h00 livres da semana. Sobram 2h50.');
+});
+
+test('no "Ficou de ontem", o erro de ler o bloco sai quando a leitura seguinte dá certo', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 21, 9));
+  await page.goto('/exemplo-hoje.html?ficou');
+  const janela = page.getByRole('dialog', { name: 'Ficou de ontem' });
+  await janela.getByRole('radio', { name: /dia/ }).first().check();
+  await page.evaluate(() => {
+    const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, ...r: unknown[]) => Promise<unknown> } }).__TAURI_INTERNALS__;
+    const invoke = tauri.invoke;
+    let falhou = false;
+    tauri.invoke = (cmd, ...r) => {
+      if (cmd !== 'bloco_cheio' || falhou) return invoke(cmd, ...r);
+      falhou = true;
+      return Promise.reject('io');
+    };
+  });
+  await janela.getByRole('textbox', { name: 'Dia' }).fill('22/12/2026');
+  await expect(janela.getByRole('alert')).toContainText('Não deu para aplicar');
+  await janela.getByRole('group', { name: 'Bloco' }).getByRole('button', { name: 'Noite' }).click();
+  await expect(janela.getByRole('alert')).toHaveCount(0);
+});
+
+// Plano 11, tarefa 3: o "?" ao lado do título.
+const interrogacao = (page: Page) => page.getByRole('button', { name: 'O que dá para fazer aqui', exact: true });
+const painel = (page: Page) => page.getByRole('dialog', { name: 'O que dá para fazer aqui' });
+
+test('o "?" ao lado da data abre o painel do Hoje, sem entrar no nome do título', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 0, 11, 9));
+  await page.goto('/exemplo-hoje.html');
+  await expect(page.getByRole('heading', { level: 1, name: 'Segunda, 11 de janeiro', exact: true })).toBeVisible();
+  await interrogacao(page).click();
+  await expect(painel(page)).toContainText('Concluir uma tarefa:');
+});
+
+for (const [largura, altura] of [
+  [1440, 900],
+  [1280, 720],
+]) {
+  test(`na data mais larga do ano, o "?" fica entre o título e a citação, sem empurrá-la (${largura} × ${altura})`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: altura });
+    await page.clock.setFixedTime(new Date(2027, 10, 14, 9));
+    await page.goto('/exemplo-hoje.html');
+    const titulo = page.getByRole('heading', { level: 1, name: 'Domingo, 14 de novembro', exact: true });
+    await expect(titulo).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const medir = async (alvo: Locator) => (await alvo.boundingBox()) ?? { x: NaN, y: NaN, width: NaN, height: NaN };
+    const t = await medir(titulo);
+    const q = await medir(interrogacao(page));
+    const citacao = await medir(page.locator('[class*="citacao"]').first());
+    expect(citacao.x - (t.x + t.width)).toBeCloseTo(41, 0); // onde estava antes do "?"
+    expect(q.x).toBeGreaterThanOrEqual(t.x + t.width + 6); // fora do anel de foco do título
+    expect(q.x + q.width + 2).toBeLessThanOrEqual(citacao.x); // 2 da sombra
+    expect(q.y + q.height / 2).toBeCloseTo(t.y + t.height / 2, 0);
+  });
+}
+
+test('o Hoje sem plano não tem "?"', async ({ page }) => {
+  await page.goto('/exemplo-vazio.html');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(interrogacao(page)).toHaveCount(0);
+});
+
+test('com o Ficou de ontem aberto, o foco fica na janela, e não no "?"', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?ficou');
+  await expect(page.getByRole('dialog', { name: 'Ficou de ontem' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null)).toBe(true);
+  await expect(page.locator('[aria-label="O que dá para fazer aqui"]')).toHaveCount(1);
+});
+
+// Plano 11, tarefa 4: as palavras com explicação.
+const explicacao = (page: Page, nome: string) => page.getByRole('dialog', { name: nome, exact: true });
+const ficouDeOntem = (page: Page) => page.getByRole('dialog', { name: 'Ficou de ontem', exact: true });
+const focoNaJanela = (page: Page) => page.evaluate(() => document.activeElement?.closest('.mantine-Modal-content') != null);
+
+test('o título do "Ficou de ontem" explica o nome, o foco inicial continua no X e o Esc não fecha a janela junto', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // a janela sobe enquanto aparece
+  await page.goto('/exemplo-hoje.html?ficou');
+  const janela = ficouDeOntem(page);
+  await expect(janela.locator('[data-tipo="info"][role="status"]')).toBeVisible();
+  await expect(janela.getByRole('heading', { name: 'Ficou de ontem', exact: true })).toBeVisible();
+  await expect(janela.locator('.mantine-Modal-close')).toBeFocused();
+  await page.waitForTimeout(700); // mais que os 500 ms de abrir
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+
+  const p = janela.getByRole('heading').getByRole('button', { name: 'Ficou de ontem', exact: true });
+  const c = page.getByRole('dialog').filter({ hasText: 'Tarefas que você não concluiu nos dias anteriores.' }).last();
+  for (const abrir of [() => p.hover(), () => p.click()]) {
+    await abrir();
+    await expect(p).toHaveAttribute('aria-expanded', 'true');
+    await expect(c.getByRole('button', { name: 'fila', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(p).toHaveAttribute('aria-expanded', 'false');
+    await expect(janela).toBeVisible();
+  }
+  await expect(p).toBeFocused();
+  expect(await chamadas(page)).not.toContain('resolver_ficou_de_ontem');
+});
+
+test('virando a meia-noite com o painel do "?" aberto, o "Ficou de ontem" o fecha e fica com o foco', async ({ page }) => {
+  await page.clock.install({ time: new Date(2027, 0, 11, 23, 59, 50) });
+  await page.goto('/exemplo-hoje.html');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Segunda, 11 de janeiro');
+  await interrogacao(page).click();
+  await painel(page).getByRole('button', { name: 'bloco', exact: true }).click(); // e uma palavra aberta dentro dele
+  await page.clock.runFor(1000);
+  await expect(explicacao(page, 'bloco')).toBeVisible();
+
+  await page.evaluate(() => (window as unknown as { __iaDesfaz: () => void }).__iaDesfaz());
+  await page.clock.runFor(15_000); // o dia virou
+  await expect(ficouDeOntem(page)).toBeVisible();
+  await page.clock.runFor(1000);
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  expect(await focoNaJanela(page)).toBe(true);
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press('Tab');
+    expect(await focoNaJanela(page)).toBe(true);
+  }
+  // nada ficou na frente: o Esc já é da janela
+  await page.keyboard.press('Escape');
+  await page.clock.runFor(1000);
+  expect(await chamadas(page)).toContain('resolver_ficou_de_ontem');
+});
+
+// Plano 12, tarefa 7: o botão de anotar em cada tarefa e as questões no bloco de Revisão. `?pendencias=revisao`:
+// a Noite é de Revisão, com 12 que já podem voltar, 3 respondidas hoje e uma anotada hoje (pendencias-exemplo).
+test.describe('questão errada no Hoje', () => {
+  const LONGA = 'Porcentagem aplicada a descontos sucessivos, juros compostos, lucro sobre o custo e variação de preços no mês de outubro';
+  const questoes = (page: Page) => page.locator('[data-questoes]');
+  const abertas = (page: Page) => questoes(page).locator('[data-lista="abertas"] > li');
+  const respondidas = (page: Page) => questoes(page).locator('[data-lista="respondidas"] > li');
+  const linha = (page: Page, nome: string) => questoes(page).locator('li').filter({ has: page.getByText(nome, { exact: true }) });
+  const circulo = (page: Page, nome: string) => linha(page, nome).getByRole('checkbox');
+  const errei = (page: Page, nome: string) => questoes(page).getByRole('button', { name: `Errei de novo: ${nome}`, exact: true });
+  const toggle = (page: Page) => questoes(page).getByRole('button', { name: /respondidas? hoje$/ });
+  const nomes = (lista: Locator) => lista.evaluateAll((ls) => ls.map((l) => l.querySelector('[data-texto]')?.textContent));
+  const aviso = (page: Page) => page.locator('[role="status"][aria-live="polite"]');
+  const anotar = (page: Page, assunto: string) => page.getByRole('button', { name: `Anotar questão errada em ${assunto}`, exact: true });
+  const marcadas = (page: Page) => page.evaluate(() => (window as unknown as { __chamadas: { cmd: string; args: Record<string, unknown> }[] }).__chamadas.filter((x) => x.cmd === 'marcar_lembrete').map((x) => x.args));
+  const ia = (page: Page, gancho: '__iaApagaLembrete' | '__iaMoveQuestoes' | '__iaMoveTarefa' | '__iaTiraTarefa', n: number) => page.evaluate(([g, x]) => (window as unknown as Record<string, (x: number) => void>)[g as string](x as number), [gancho, n] as const);
+  const corpo = (page: Page) => page.evaluate(() => document.activeElement === document.body);
+
+  /** Às 9h de segunda, 11 de janeiro, já sem o aviso do dia. */
+  async function abrir(page: Page, consulta = 'pendencias=revisao') {
+    await page.clock.install({ time: new Date(2027, 0, 11, 9) });
+    await page.goto(`/exemplo-hoje.html?${consulta}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Segunda, 11 de janeiro');
+    await expect(anotar(page, 'Leitura livre')).toBeVisible();
+    await page.clock.runFor(9000);
+    await expect(aviso(page)).toBeEmpty();
+  }
+
+  test('cada tarefa tem o botão de anotar, ao lado da caixa; a atividade fixa não; clicar abre a janela e não marca', async ({ page }) => {
+    await abrir(page);
+    await expect(page.getByRole('button', { name: /^Anotar questão errada/ })).toHaveCount(3);
+    await expect(anotar(page, 'Razão e proporção')).toBeVisible(); // também na concluída
+    await expect(page.getByRole('region', { name: 'Noite, Revisão' }).getByRole('button', { name: /^Anotar/ })).toHaveCount(0);
+    const botao = anotar(page, 'Porcentagem');
+    // fora do rótulo da caixa, e à direita da matéria
+    expect(await botao.evaluate((b) => b.closest('label') === null && b.previousElementSibling?.textContent)).toBe('Matemática');
+    await botao.click();
+    const janela = page.getByRole('dialog', { name: 'Novo lembrete' });
+    await expect(janela.getByRole('button', { name: 'Refazer questão' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(janela.getByRole('combobox', { name: 'Matéria' })).toHaveValue('Matemática');
+    await page.keyboard.press('Escape');
+    await expect(janela).toBeHidden();
+    await expect(botao).toBeFocused();
+    await expect(caixa(page, 'Porcentagem')).not.toBeChecked();
+    expect(await chamadas(page)).not.toContain('marcar_feita');
+  });
+
+  test('a etiqueta diz "Noite · Revisão", e "· agora" no bloco em andamento', async ({ page }) => {
+    await abrir(page);
+    await expect(page.getByRole('region', { name: 'Noite, Revisão', exact: true })).toContainText('Noite · Revisão');
+    await expect(page.getByRole('region', { name: 'Noite, Revisão', exact: true })).not.toContainText('agora');
+    await page.goto('/exemplo-hoje.html?pendencias=revisao&agora=Noite');
+    await expect(page.getByRole('region', { name: 'Noite, Revisão, agora', exact: true })).toContainText('Noite · Revisão · agora');
+  });
+
+  test('5 linhas na ordem do núcleo, "mais 7 em Pendências" leva à página, e as respondidas vêm fechadas', async ({ page }) => {
+    await abrir(page);
+    await expect(page.getByRole('region', { name: 'Noite, Revisão' }).locator('[data-questoes]')).toHaveCount(1);
+    await expect(questoes(page)).toHaveCount(1); // a lista é uma só, com dois blocos de Revisão
+    expect(await nomes(abertas(page))).toEqual(['Questão 12, razão e proporção', 'Questão 31, estequiometria', 'Questão 7, simulado ENEM 2009', 'Questão 40, juros compostos', 'Questão 2, cinética']);
+    await expect(linha(page, 'Questão 12, razão e proporção')).toContainText('PDF, página 4');
+    await expect(linha(page, 'Questão 12, razão e proporção')).toContainText('Matemática');
+    await expect(toggle(page)).toHaveText('3 respondidas hoje');
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(respondidas(page)).toHaveCount(0);
+    await toggle(page).click();
+    expect(await nomes(respondidas(page))).toEqual(['Questão 55, ondas', 'Questão 3, logaritmo', 'Questão 8, soluções']);
+    await expect(linha(page, 'Questão 55, ondas')).toContainText('errei de novo · lista 2');
+    await expect(linha(page, 'Questão 8, soluções')).toContainText('refeita · apostila');
+    await expect(linha(page, 'Questão 3, logaritmo').locator('[data-texto]')).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(respondidas(page).getByRole('button')).toHaveCount(0);
+    await questoes(page).getByRole('button', { name: 'mais 7 em Pendências' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Pendências' })).toBeFocused();
+  });
+
+  test('desmarcar uma respondida a devolve à lista, e o foco vai com ela', async ({ page }) => {
+    await abrir(page);
+    await toggle(page).click();
+    await circulo(page, 'Questão 55, ondas').click();
+    await expect(toggle(page)).toHaveText('2 respondidas hoje');
+    expect((await argumentos(page, 'desmarcar_lembrete'))).toMatchObject({ id: 9, vez: '2027-01-11' });
+    await expect(aviso(page)).toContainText('Desmarcada: Questão 55, ondas');
+    // voltou para o terceiro lugar, e o "mais" conta a que saiu das cinco
+    expect((await nomes(abertas(page)))[2]).toBe('Questão 55, ondas');
+    await expect(questoes(page).getByRole('button', { name: 'mais 8 em Pendências' })).toBeVisible();
+    await expect(circulo(page, 'Questão 55, ondas')).toBeFocused();
+  });
+
+  test('o texto não marca; o círculo e o Errei de novo agem com a vez da linha, e o foco vai para a próxima', async ({ page }) => {
+    await abrir(page);
+    await page.getByText('Questão 12, razão e proporção', { exact: true }).click();
+    await page.getByText('PDF, página 4', { exact: true }).click();
+    expect(await marcadas(page)).toEqual([]);
+    await circulo(page, 'Questão 31, estequiometria').click();
+    await expect(linha(page, 'Questão 31, estequiometria')).toHaveCount(0);
+    expect(await marcadas(page)).toMatchObject([{ id: 18, vez: '2027-01-11', errou: false }]);
+    await expect(aviso(page)).toContainText('Feita: Questão 31, estequiometria');
+    await expect(circulo(page, 'Questão 7, simulado ENEM 2009')).toBeFocused();
+    await expect(abertas(page)).toHaveCount(5); // a próxima entrou
+    await expect(toggle(page)).toHaveText('4 respondidas hoje');
+    await page.clock.runFor(1000);
+    await errei(page, 'Questão 2, cinética').click(); // a quarta agora
+    await expect(linha(page, 'Questão 2, cinética')).toHaveCount(0);
+    expect((await marcadas(page)).at(-1)).toMatchObject({ id: 27, errou: true });
+    await expect(aviso(page)).toContainText('Volta na semana seguinte: Questão 2, cinética');
+    await expect(circulo(page, 'Questão 101')).toBeFocused();
+    // a quinta, com mais por vir: a que entra no lugar dela é a próxima
+    await page.clock.runFor(1000);
+    await circulo(page, 'Questão 102').click();
+    await expect(circulo(page, 'Questão 103')).toBeFocused();
+  });
+
+  test('marcada a última da lista, o foco vai para as respondidas; o Desfazer do aviso a traz de volta, com o foco nela', async ({ page }) => {
+    await abrir(page, 'pendencias=revisaoCurta');
+    await expect(abertas(page)).toHaveCount(2);
+    await expect(questoes(page).getByRole('button', { name: /em Pendências$/ })).toHaveCount(0);
+    await expect(toggle(page)).toHaveCount(0);
+    await errei(page, 'Questão 31, estequiometria').click();
+    await expect(toggle(page)).toHaveText('1 respondida hoje');
+    await expect(toggle(page)).toBeFocused();
+    await aviso(page).getByRole('button', { name: 'Desfazer' }).click();
+    await expect(toggle(page)).toHaveCount(0);
+    await expect(circulo(page, 'Questão 31, estequiometria')).toBeFocused();
+  });
+
+  test('o Desfazer do aviso com o mouse não esquece a linha: o foco continua na próxima questão', async ({ page }) => {
+    await abrir(page);
+    await errei(page, 'Questão 12, razão e proporção').click();
+    await expect(circulo(page, 'Questão 31, estequiometria')).toBeFocused();
+    await aviso(page).getByRole('button', { name: 'Desfazer' }).click();
+    await expect(linha(page, 'Questão 12, razão e proporção')).toHaveCount(1);
+    await expect(circulo(page, 'Questão 31, estequiometria')).toBeFocused();
+  });
+
+  test('o bloco inteiro funciona só com o teclado', async ({ page }) => {
+    await abrir(page);
+    await circulo(page, 'Questão 12, razão e proporção').focus();
+    await page.keyboard.press('Space');
+    await expect(circulo(page, 'Questão 31, estequiometria')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(errei(page, 'Questão 31, estequiometria')).toBeFocused();
+    await page.clock.runFor(1000);
+    await page.keyboard.press('Enter');
+    await expect(circulo(page, 'Questão 7, simulado ENEM 2009')).toBeFocused();
+    // das cinco, o Tab passa por círculo e Errei de novo, pelo "mais" e chega às respondidas
+    for (let i = 0; i < 11; i++) await page.keyboard.press('Tab');
+    await expect(toggle(page)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(circulo(page, 'Questão 12, razão e proporção')).toBeFocused();
+    await page.clock.runFor(1000);
+    await page.keyboard.press('Space');
+    await expect(toggle(page)).toHaveText('4 respondidas hoje');
+    await expect(circulo(page, 'Questão 12, razão e proporção')).toBeFocused();
+  });
+
+  test('o que some noutro lugar, com o foco nele, passa o foco à próxima; depois de um clique fora, não', async ({ page }) => {
+    await abrir(page);
+    await circulo(page, 'Questão 31, estequiometria').focus();
+    await ia(page, '__iaApagaLembrete', 18);
+    await page.clock.runFor(61_000);
+    await expect(linha(page, 'Questão 31, estequiometria')).toHaveCount(0);
+    await expect(circulo(page, 'Questão 7, simulado ENEM 2009')).toBeFocused();
+    await page.mouse.click(1300, 500); // em nada
+    await ia(page, '__iaApagaLembrete', 44);
+    await page.clock.runFor(61_000);
+    await expect(linha(page, 'Questão 7, simulado ENEM 2009')).toHaveCount(0);
+    expect(await corpo(page)).toBe(true);
+  });
+
+  test('com o bloco em andamento mudando, a lista vai para ele aberta como estava, com o foco na questão', async ({ page }) => {
+    await abrir(page);
+    await toggle(page).click();
+    await circulo(page, 'Questão 3, logaritmo').focus();
+    await ia(page, '__iaMoveQuestoes', 3);
+    await expect(page.getByRole('region', { name: 'Madrugada, Revisão' }).locator('[data-questoes]')).toHaveCount(1);
+    await expect(questoes(page)).toHaveCount(1);
+    await expect(respondidas(page)).toHaveCount(3);
+    await expect(circulo(page, 'Questão 3, logaritmo')).toBeFocused();
+  });
+
+  test('à meia-noite, as respondidas e a errada de novo saem do bloco, e o foco vai à última questão', async ({ page }) => {
+    await abrir(page);
+    await toggle(page).click();
+    await circulo(page, 'Questão 55, ondas').focus(); // errada de novo na segunda: só volta na segunda que vem
+    await page.clock.fastForward('15:01:00');
+    await page.clock.runFor(1000);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terça, 12 de janeiro');
+    await expect(toggle(page)).toHaveCount(0);
+    await expect(linha(page, 'Questão 55, ondas')).toHaveCount(0);
+    await expect(abertas(page)).toHaveCount(5);
+    await expect(questoes(page).getByRole('button', { name: 'mais 7 em Pendências' })).toBeVisible();
+    await expect(circulo(page, 'Questão 2, cinética')).toBeFocused();
+  });
+
+  test('à meia-noite sem Revisão no dia seguinte, a lista sai e o foco vai ao título', async ({ page }) => {
+    await abrir(page, 'pendencias=revisao&soSegunda');
+    await circulo(page, 'Questão 31, estequiometria').focus();
+    await page.clock.fastForward('15:01:00');
+    await page.clock.runFor(1000);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terça, 12 de janeiro');
+    await expect(questoes(page)).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  });
+
+  test('desmarcada a respondida que não cabe nas cinco, o foco vai à respondida seguinte', async ({ page }) => {
+    await abrir(page);
+    await toggle(page).click();
+    await circulo(page, 'Questão 3, logaritmo').click(); // a sexta mais antiga
+    await expect(toggle(page)).toHaveText('2 respondidas hoje');
+    await expect(linha(page, 'Questão 3, logaritmo')).toHaveCount(0);
+    await expect(questoes(page).getByRole('button', { name: 'mais 8 em Pendências' })).toBeVisible();
+    await expect(circulo(page, 'Questão 8, soluções')).toBeFocused();
+  });
+
+  test('o círculo da respondida diz o resultado; o da aberta, não', async ({ page }) => {
+    await abrir(page);
+    await toggle(page).click();
+    await expect(circulo(page, 'Questão 55, ondas')).toHaveAccessibleName('Questão 55, ondas, errei de novo, Física');
+    await expect(circulo(page, 'Questão 3, logaritmo')).toHaveAccessibleName('Questão 3, logaritmo, refeita, Matemática');
+    await expect(circulo(page, 'Questão 31, estequiometria')).toHaveAccessibleName('Questão 31, estequiometria, Química');
+  });
+
+  test('com a janela do marcador aberta, o toast do arrasto espera; fechada, volta com o Desfazer', async ({ page }) => {
+    await page.clock.install({ time: new Date(2027, 0, 11, 9) });
+    await page.goto('/exemplo-hoje.html?pendencias=revisao&arrasto');
+    await expect(aviso(page)).toContainText('Porcentagem foi para Tarde');
+    await anotar(page, 'Leitura livre').click();
+    await expect(page.getByRole('dialog', { name: 'Novo lembrete' })).toBeVisible();
+    await expect(aviso(page)).toBeEmpty();
+    await page.clock.runFor(9000); // o prazo dele não corre escondido
+    await page.keyboard.press('Escape');
+    await expect(aviso(page)).toContainText('Porcentagem foi para Tarde');
+    await expect(aviso(page).getByRole('button', { name: 'Desfazer' })).toBeVisible();
+  });
+
+  test('a gravação lenta que termina com a janela aberta só avisa depois que ela fecha', async ({ page }) => {
+    await abrir(page, 'pendencias=revisao&lento');
+    await caixa(page, 'Porcentagem').click();
+    await anotar(page, 'Leitura livre').click();
+    await expect(page.getByRole('dialog', { name: 'Novo lembrete' })).toBeVisible();
+    await page.clock.runFor(2000);
+    await expect(aviso(page)).toBeEmpty();
+    await page.keyboard.press('Escape');
+    await expect(aviso(page)).toContainText('Feita: Porcentagem');
+    await expect(aviso(page).getByRole('button', { name: 'Desfazer' })).toBeVisible();
+  });
+
+  for (const [caso, gancho] of [['a tarefa muda de bloco', '__iaMoveTarefa'], ['a tarefa sai do dia', '__iaTiraTarefa']] as const)
+    test(`com a janela do marcador aberta, ${caso}: ao fechar, o foco não cai no vazio`, async ({ page }) => {
+      await abrir(page);
+      await anotar(page, 'Porcentagem').focus();
+      await page.keyboard.press('Enter');
+      const janela = page.getByRole('dialog', { name: 'Novo lembrete' });
+      await expect(janela).toBeVisible();
+      await ia(page, gancho, 2);
+      await page.clock.runFor(61_000);
+      await page.keyboard.press('Escape');
+      await expect(janela).toBeHidden();
+      if (gancho === '__iaMoveTarefa') await expect(page.getByRole('region', { name: 'Tarde' }).getByRole('button', { name: 'Anotar questão errada em Porcentagem' })).toBeFocused();
+      else await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    });
+
+  test('em 1280×720, o texto de 120 letras com matéria de 24 é cortado, o nome continua legível e os botões cabem', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await abrir(page, 'pendencias=revisaoLonga&longo');
+    const atual = page.locator('[data-estado="atual"]');
+    await expect(atual).toContainText('Matemática e Raciocínios');
+    /** Dentro da linha, sem passar da borda dela. */
+    const cabe = async (dentro: Locator, fora: Locator) => {
+      const [d, f] = [await dentro.boundingBox(), await fora.boundingBox()];
+      if (!d || !f) throw new Error('fora da tela');
+      expect(d.x).toBeGreaterThanOrEqual(f.x);
+      expect(d.x + d.width).toBeLessThanOrEqual(f.x + f.width);
+      expect(d.width).toBeGreaterThanOrEqual(24);
+    };
+    const cortado = (texto: Locator) => texto.evaluate((e) => e.scrollWidth > e.clientWidth);
+    await cabe(anotar(page, LONGA), atual);
+    const nome = atual.getByText(LONGA, { exact: true });
+    await expect(nome).toHaveAttribute('title', LONGA);
+    expect(await cortado(nome)).toBe(true);
+    expect((await nome.boundingBox())?.width).toBeGreaterThan(150);
+
+    const questao = abertas(page).first();
+    await cabe(questao.getByRole('button', { name: /^Errei de novo/ }), questao);
+    for (const texto of [questao.locator('[data-texto]'), questao.locator('[data-detalhe]')]) {
+      expect(await cortado(texto)).toBe(true);
+      await expect(texto).toHaveAttribute('title', (await texto.textContent()) ?? '');
+    }
+    expect((await questao.locator('[data-texto]').boundingBox())?.width).toBeGreaterThan(150);
+  });
+
+  test('o "?" do Hoje tem o item da questão no lugar do Dia dourado, que passa ao do Calendário', async ({ page }) => {
+    await abrir(page);
+    const interrogacao = page.getByRole('button', { name: 'O que dá para fazer aqui' });
+    const painel = page.getByRole('dialog', { name: 'O que dá para fazer aqui' });
+    await interrogacao.click();
+    await expect(painel.getByRole('listitem')).toHaveCount(5);
+    await expect(painel.getByRole('listitem').last()).toHaveText('Errou uma questão? Clique no marcador da tarefa. Ela volta na Revisão da semana seguinte.');
+    await expect(painel).not.toContainText('Dia dourado');
+    await page.keyboard.press('Escape');
+    await menu(page, 'Calendário');
+    await interrogacao.click();
+    await expect(painel.getByRole('listitem')).toHaveCount(5);
+    await expect(painel.getByRole('listitem').last()).toHaveText('Dia dourado, no Mês: você concluiu tudo naquele dia.');
+  });
+});
+
+test('a falha de leitura dos lembretes aparece no Hoje e no Calendário', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?falha-lembretes');
+  const frase = page.getByText('os lembretes não puderam ser lidos');
+  await expect(frase).toBeVisible();
+  await menu(page, 'Calendário');
+  await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(/janeiro|dezembro/);
+  await expect(frase).toBeVisible();
 });

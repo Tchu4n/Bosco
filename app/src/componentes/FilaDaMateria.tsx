@@ -6,6 +6,7 @@ import type { AssuntoId, Configuracao_Serialize, LinhaDaFila, Lugar, MateriaId }
 import c from '../telas/Configuracao.module.css';
 import { situacaoNaFila } from '../telas/frases-da-fila';
 import { tiposDeAssunto } from '../telas/modais/formulario';
+import a from './adesivo.module.css';
 import blocoCss from './Bloco.module.css';
 import { BotaoAdesivo } from './BotaoAdesivo';
 import f from './FilaDaMateria.module.css';
@@ -78,7 +79,7 @@ export function FilaDaMateria({ config, hoje, tipoComo, aoEscolherMateria, aoImp
 
   return (
     <section className={`${blocoCss.bloco} ${c.cartao} foco`} aria-labelledby="titulo-fila" ref={ref} tabIndex={-1}>
-      <h2 className={blocoCss.etiqueta} id="titulo-fila" ref={titulo}>
+      <h2 className={`${blocoCss.etiqueta} ${a.adesivo} ${a.rente}`} id="titulo-fila" ref={titulo}>
         <Menu position="bottom-start" middlewares={{ flip: true, shift: true, size: true }} classNames={{ dropdown: `${c.menu} ${f.materias}`, item: c.menuItem }}>
           <Menu.Target>
             <button type="button" className={`${c.titulo} foco`} title={nome}>
@@ -111,7 +112,6 @@ export function FilaDaMateria({ config, hoje, tipoComo, aoEscolherMateria, aoImp
         </>
       ) : (
         <>
-          <Text className={c.dica}>A ordem da fila é a ordem em que os assuntos entram nos blocos de {nome}. Arraste para reordenar.</Text>
           {botoes}
           <ol
             key={config.materia} // a rolagem é de cada matéria
@@ -122,7 +122,7 @@ export function FilaDaMateria({ config, hoje, tipoComo, aoEscolherMateria, aoImp
             onKeyDownCapture={(e) => e.repeat && e.key === 'Enter' && e.preventDefault()}
           >
             {config.linhas.map((l, i) => (
-              <li key={l.assunto} className={`${c.linha} ${f.linha}`} data-assunto={l.assunto} data-aberto={aberto(l) || undefined} data-destaque={destaque(l) || undefined}>
+              <li key={l.assunto} className={`${c.linha} ${f.linha} ${a.adesivo} ${a.liso}`} data-assunto={l.assunto} data-aberto={aberto(l) || undefined} data-destaque={destaque(l) || undefined}>
                 {l.solto ? (
                   <button
                     type="button"

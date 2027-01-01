@@ -79,3 +79,16 @@ test('Cartão baixo: o motivo de uma linha abaixo da dobra não estica o cartão
   const sobra = await cartao.evaluate((e) => e.scrollHeight - e.clientHeight);
   expect(sobra).toBeLessThanOrEqual(0);
 });
+
+// Plano 11, tarefa 4.
+test('o título do Histórico explica o que é, e o nome do cartão não muda', async ({ page }) => {
+  await page.goto('/exemplo.html?cena=historico');
+  const cartao = page.getByRole('region', { name: 'Histórico de alterações', exact: true });
+  const p = cartao.getByRole('heading').getByRole('button', { name: 'Histórico de alterações', exact: true });
+  await p.click();
+  const c = page.getByRole('dialog', { name: 'Histórico de alterações', exact: true });
+  await expect(c).toContainText('A lista de tudo o que mudou no plano.');
+  await page.keyboard.press('Escape');
+  await expect(c).toHaveCount(0);
+  await expect(p).toBeFocused();
+});

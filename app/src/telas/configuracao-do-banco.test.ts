@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Configuracao_Serialize, EfeitoNaFila_Serialize, Historico_Serialize, MateriaId, Rotina_Serialize } from '../bindings';
+import type { Configuracao_Serialize, DadosDoPlano_Serialize, EfeitoNaFila_Serialize, Historico_Serialize, Horarios_Serialize, MateriaId, Rotina_Serialize } from '../bindings';
 import { criarConfiguracao } from './configuracao-do-banco';
 import { configuracaoExemplo } from './configuracao-exemplo';
 import { ONTEM } from './frases-da-fila';
@@ -13,6 +13,8 @@ function falso() {
     historico: vi.fn(async (): Promise<Historico_Serialize> => ({ linhas: [], tem_mais: false })),
     versaoDados: vi.fn(async () => versao),
     rotina: vi.fn(async (): Promise<Rotina_Serialize | null> => null),
+    horarios: vi.fn(async (): Promise<Horarios_Serialize | null> => null),
+    dadosDoPlano: vi.fn(async (): Promise<DadosDoPlano_Serialize | null> => null),
     mudarFila: vi.fn(async (): Promise<EfeitoNaFila_Serialize[]> => []),
     desfazerLote: vi.fn(async () => null),
     desfazer: vi.fn(async () => true),
@@ -53,6 +55,17 @@ describe('criarConfiguracao', () => {
     await loja.consultar();
     expect(loja.estado().erro).toBe('Não deu para ler a rotina.');
     expect(loja.estado().config?.materia).toBe(3);
+  });
+
+  it('lê os blocos e o plano junto, também quando outra conexão grava', async () => {
+    const { c, loja, gravarFora } = await aberta();
+    expect(loja.estado()).toMatchObject({ horarios: null, plano: null });
+    const plano = { nome: 'ENEM', inicio: '2027-01-04', limite: '2027-11-07', reta_final: null, inicio_abre: false, limite_abre: true, reta_abre: true };
+    c.dadosDoPlano.mockResolvedValue(plano);
+    gravarFora();
+    await loja.consultar();
+    expect(loja.estado().plano).toEqual(plano);
+    expect(c.horarios).toHaveBeenCalledTimes(2);
   });
 
   it('só relê quando a versão ou o minuto muda', async () => {

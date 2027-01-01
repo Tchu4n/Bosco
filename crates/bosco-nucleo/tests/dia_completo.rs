@@ -4,7 +4,7 @@
 use std::error::Error;
 
 use bosco_nucleo::exemplo;
-use bosco_nucleo::modelo::{AssuntoId, Plano, Tarefa};
+use bosco_nucleo::modelo::{AssuntoId, Feita, Plano, Tarefa};
 use bosco_nucleo::motor::{self, EstadoTarefa};
 use bosco_nucleo::operacoes::{self, Operacao};
 use jiff::civil::{DateTime, date, datetime};
@@ -42,6 +42,11 @@ fn noite() -> Tarefa {
     }
 }
 
+/// A feita com os minutos do bloco para o qual foi planejada.
+fn com(tarefa: Tarefa, minutos: u16) -> Feita {
+    Feita { tarefa, minutos }
+}
+
 fn aplicar(plano: &mut Plano, ops: &[Operacao]) -> Result<Vec<Operacao>, Box<dyn Error>> {
     let mut inversas = Vec::new();
     for op in ops {
@@ -60,7 +65,7 @@ fn cedo() -> DateTime {
 fn ultima_feita_doura() -> R {
     let mut p = exemplo_pronto()?;
     let primeira = operacoes::marcar_feita(&p, manha(), cedo());
-    assert_eq!(primeira, vec![Operacao::MarcarFeita(manha())]);
+    assert_eq!(primeira, vec![Operacao::MarcarFeita(com(manha(), 290))]);
     aplicar(&mut p, &primeira)?;
     assert!(!motor::hoje(&p, cedo()).dia_completo);
 
@@ -68,7 +73,7 @@ fn ultima_feita_doura() -> R {
     assert_eq!(
         ultima,
         vec![
-            Operacao::MarcarFeita(noite()),
+            Operacao::MarcarFeita(com(noite(), 120)),
             Operacao::MarcarDiaCompleto(SEG)
         ]
     );
@@ -97,14 +102,14 @@ fn atrasada_conta() -> R {
     };
 
     let ops = operacoes::marcar_feita(&p, noite(), tarde);
-    assert_eq!(ops, vec![Operacao::MarcarFeita(noite())]);
+    assert_eq!(ops, vec![Operacao::MarcarFeita(com(noite(), 120))]);
     aplicar(&mut p, &ops)?;
 
     let ops = operacoes::marcar_feita(&p, da_tarde, tarde);
     assert_eq!(
         ops,
         vec![
-            Operacao::MarcarFeita(da_tarde),
+            Operacao::MarcarFeita(com(da_tarde, 290)),
             Operacao::MarcarDiaCompleto(SEG)
         ]
     );
@@ -124,7 +129,7 @@ fn desmarcar_tira() -> R {
     assert_eq!(
         ops,
         vec![
-            Operacao::DesmarcarFeita(noite()),
+            Operacao::DesmarcarFeita(noite().into()),
             Operacao::DesmarcarDiaCompleto(SEG)
         ]
     );
@@ -134,7 +139,7 @@ fn desmarcar_tira() -> R {
 
     // sem dourado, desmarcar é só desmarcar
     let ops = operacoes::desmarcar_feita(&p, manha(), cedo());
-    assert_eq!(ops, vec![Operacao::DesmarcarFeita(manha())]);
+    assert_eq!(ops, vec![Operacao::DesmarcarFeita(manha().into())]);
     Ok(())
 }
 
@@ -167,7 +172,8 @@ fn domingo_nunca_doura() -> R {
         parte: 1,
     };
     let ops = operacoes::marcar_feita(&p, t, datetime(2026, 12, 27, 8, 0, 0, 0));
-    assert_eq!(ops, vec![Operacao::MarcarFeita(t)]);
+    // fora do Hoje (a fila mudou antes do clique), guarda a duração do bloco
+    assert_eq!(ops, vec![Operacao::MarcarFeita(com(t, 290))]);
     Ok(())
 }
 
@@ -200,6 +206,6 @@ fn desmarcar_tarefa_de_outro_dia_mantem_hoje_dourado() -> R {
         ..manha()
     };
     let ops = operacoes::desmarcar_feita(&p, de_ontem, cedo());
-    assert_eq!(ops, vec![Operacao::DesmarcarFeita(de_ontem)]);
+    assert_eq!(ops, vec![Operacao::DesmarcarFeita(de_ontem.into())]);
     Ok(())
 }

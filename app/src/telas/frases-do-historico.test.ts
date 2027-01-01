@@ -1,6 +1,8 @@
+import { CheckIcon, XIcon } from '@phosphor-icons/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Acao, Ate, Impedimento } from '../bindings';
+import { Linha } from '../componentes/HistoricoDeAlteracoes';
 import { fraseDaAcao, fraseDoImpedimento, quemEQuando } from './frases-do-historico';
 
 const HOJE = '2027-01-11';
@@ -28,12 +30,17 @@ describe('fraseDaAcao', () => {
     [grade({ FimDaFase: { inicio: '2027-01-04', fim: '2027-06-27' } }, null, 'Base'), 'Terça à tarde virou Revisão até o fim da fase "Base"'],
     [dias('Sempre'), 'Toda terça troca com a quinta'],
     [dias({ Dia: '2027-01-14' }), 'Terça e quinta trocaram de lugar na semana de 12 jan'],
-    [{ MudouDia: { dia: '2027-01-26', tipo: 'Folga' } }, 'Terça 26 virou folga'],
-    [{ MudouDia: { dia: '2027-02-06', tipo: 'Simulado' } }, 'Sábado 6 fev virou simulado'],
-    [{ MudouDia: { dia: '2028-01-08', tipo: 'Normal' } }, 'Sábado 8 jan 2028 voltou a ser dia normal'],
+    [{ MudouDia: { dia: '2027-01-26', tipo: 'Folga', livre: false } }, 'Terça 26 virou folga'],
+    [{ MudouDia: { dia: '2027-02-06', tipo: 'Simulado', livre: false } }, 'Sábado 6 fev virou simulado'],
+    [{ MudouDia: { dia: '2028-01-08', tipo: 'Normal', livre: false } }, 'Sábado 8 jan 2028 voltou a ser dia normal'],
+    [{ MudouDia: { dia: '2027-01-10', tipo: 'Normal', livre: true } }, 'Domingo 10 voltou a ser dia livre'],
+    [{ MudouDia: { dia: '2027-01-10', tipo: 'Folga', livre: true } }, 'Domingo 10 virou folga'],
     ['RespondeuOntem', 'Respondeu o que ficou de ontem'],
+    [{ PlanejouDia: { dia: '2027-01-30' } }, 'Planejou sábado 30'],
+    [{ PlanejouDia: { dia: '2026-12-26' } }, 'Planejou sábado 26 dez 2026'],
+    [{ Desfez: { PlanejouDia: { dia: '2027-01-30' } } }, 'Desfez: Planejou sábado 30'],
     [{ PrendeuTarefa: { nome: 'Gases', dia: '2027-01-16' } }, 'Marcou Gases para sábado 16'],
-    [{ Desfez: { MudouDia: { dia: '2027-01-09', tipo: 'Folga' } } }, 'Desfez: Sábado 9 virou folga'],
+    [{ Desfez: { MudouDia: { dia: '2027-01-09', tipo: 'Folga', livre: false } } }, 'Desfez: Sábado 9 virou folga'],
     ['MudouPerfil', 'Mudou o perfil'],
     [{ CriouMateria: { nome: 'Redação' } }, 'Criou a matéria Redação'],
     [{ EditouMateria: { nome: 'Redação' } }, 'Editou a matéria Redação'],
@@ -44,6 +51,23 @@ describe('fraseDaAcao', () => {
     [{ PosNaGrade: { conteudo: { AtividadeFixa: 'Treino' }, materia: null, dias: 3 } }, 'Pôs Treino na grade em 3 dias'],
     [{ PosNaGrade: { conteudo: { Materia: 2 }, materia: 'Física', dias: 1 } }, 'Pôs Física na grade em 1 dia'],
     [{ Desfez: 'MudouPerfil' }, 'Desfez: Mudou o perfil'],
+    ['MudouNomeDoPlano', 'Mudou o nome do plano'],
+    ['MudouDatas', 'Mudou as datas do plano'],
+    ['MudouBlocos', 'Mudou os blocos e dias'],
+    [{ Desfez: 'MudouBlocos' }, 'Desfez: Mudou os blocos e dias'],
+    [{ CriouLembrete: { texto: 'Lista', questao: false } }, 'Criou o lembrete Lista'],
+    [{ CriouLembrete: { texto: 'Questão 12', questao: true } }, 'Anotou a questão Questão 12'],
+    [{ EditouLembrete: { texto: 'Lista' } }, 'Editou Lista'],
+    [{ ApagouLembrete: { texto: 'Lista' } }, 'Apagou Lista'],
+    [{ ConcluiuLembrete: { texto: 'Lista', questao: false, errou: false } }, 'Concluiu Lista'],
+    [{ ConcluiuLembrete: { texto: 'Questão 12', questao: true, errou: false } }, 'Refez Questão 12'],
+    [{ ConcluiuLembrete: { texto: 'Questão 12', questao: true, errou: true } }, 'Errou de novo Questão 12'],
+    [{ DesmarcouLembrete: { texto: 'Lista' } }, 'Desmarcou Lista'],
+    [{ CriouCategoria: { nome: 'Anki' } }, 'Criou a categoria Anki'],
+    [{ EditouCategoria: { nome: 'Anki' } }, 'Editou a categoria Anki'],
+    [{ Desfez: { ConcluiuLembrete: { texto: 'Questão 12', questao: true, errou: false } } }, 'Desfez: Concluiu Questão 12'],
+    [{ Desfez: { Desfez: { ConcluiuLembrete: { texto: 'Questão 12', questao: true, errou: false } } } }, 'Refez: Concluiu Questão 12'],
+    [{ Desfez: { ConcluiuLembrete: { texto: 'Questão 12', questao: true, errou: true } } }, 'Desfez: Errou de novo Questão 12'],
     ['Outra', 'Outra mudança'],
     [{ Desfez: { Desfez: { ReordenouFila: { materia: 'Química' } } } }, 'Refez: Reordenou a fila de Química'],
     [{ Desfez: { Desfez: { Desfez: { ReordenouFila: { materia: 'Química' } } } } }, 'Desfez: Reordenou a fila de Química'],
@@ -73,6 +97,14 @@ describe('fraseDaAcao', () => {
   });
 });
 
+// a linha é função pura: o selo é o primeiro filho dela
+it.each([[false, CheckIcon], [true, XIcon]])('o ícone da questão respondida, com "Errei de novo" %s', (errou, icone) => {
+  const acao: Acao = { ConcluiuLembrete: { texto: 'Questão 12', questao: true, errou } };
+  const linha = Linha({ linha: { lote: 7, autor: 'Pessoa', quando: '2027-01-09T11:12:00Z', acao, impedimento: null }, frase: '', hoje: HOJE, aoDesfazer: vi.fn() });
+  const [selo] = (linha.props as { children: { props: { Icone: unknown } }[] }).children;
+  expect(selo.props.Icone).toBe(icone);
+});
+
 describe('fraseDoImpedimento (D7)', () => {
   const casos: [Impedimento, string][] = [
     ['AssuntoMudou', 'Este assunto mudou depois'],
@@ -92,6 +124,16 @@ describe('fraseDoImpedimento (D7)', () => {
     ['MateriaApagada', 'A matéria foi apagada'],
     ['NomeDeMateriaRepetido', 'Já existe outra matéria com este nome'],
     ['PerfilMudou', 'O perfil mudou depois'],
+    ['PlanoMudou', 'O plano mudou depois'],
+    ['BlocosMudaram', 'Os blocos mudaram depois'],
+    ['JaValendo', 'Já começou a valer'],
+    ['LembreteMudou', 'Este lembrete mudou depois'],
+    ['VezDesmarcada', 'Esta marcação já foi desfeita'],
+    ['MateriaSaiu', 'A matéria de antes saiu do plano'],
+    ['CategoriaSaiu', 'A categoria de antes saiu do plano'],
+    ['CategoriaMudou', 'Esta categoria mudou depois'],
+    ['CategoriaEmUso', 'Esta categoria está em uso'],
+    ['NomeDeCategoriaRepetido', 'Já existe outra categoria com este nome'],
   ];
   it.each(casos)('%j', (i, frase) => expect(fraseDoImpedimento(i)).toBe(frase));
 });

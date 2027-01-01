@@ -7,7 +7,7 @@ tags: [design, v2, handoff, stack]
 # Handoff do design para o código
 
 > [!NOTE]
-> **Situação em 2026-12-25:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês) e, na Configuração, Perfil, "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
+> **Situação em 2026-12-26:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês) e, na Configuração, Perfil, "Plano", "Blocos e dias", "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
 
 Para quem constrói. Stack: [Tauri 2 + núcleo em Rust + React 19 + Mantine 9](../decisoes/2026-12-14-stack.md). Este documento junta o que já está decidido e completa o que faltava para programar sem adivinhar.
 
@@ -15,7 +15,7 @@ Para quem constrói. Stack: [Tauri 2 + núcleo em Rust + React 19 + Mantine 9](.
 
 | O quê | Onde | Use para |
 |---|---|---|
-| **Imagens das 84 telas** (1440 × 900) | [telas/](telas) | referência visual de cada tela; o nome do arquivo é o nome do frame |
+| **Imagens das 84 telas** (1440 × 900) | [telas/](telas) | referência visual de cada tela; o nome do arquivo é o nome do frame. Em 2026-12-27, 22 delas foram exportadas de novo, de uma cópia do `.figcraft` sem as [frases soltas](../specs/2026-12-27-dicas-design.md); o arquivo-fonte ainda as tem. Em 2027-01-01, a tarefa do Hoje ganhou o botão de anotar questão errada no arquivo-fonte; nas 16 imagens do Hoje com tarefas, só a faixa do botão foi trocada. Para exportar de novo, a máquina precisa da Nunito itálica: sem ela, o lema do menu e a frase do Hoje saem sem itálico (aconteceu nas 22 de 2026-12-27) |
 | Folha de componentes (7 seções) | [componentes/](componentes) | estados e variantes de cada peça |
 | Regras de cada tela | [mapa-telas.md](mapa-telas.md) | comportamento, textos, limites, casos especiais |
 | Design system | [DESIGN.md](DESIGN.md) | regras de cor, régua, componentes, foco, animação, "Para o código" |
@@ -45,12 +45,12 @@ Regra do [ADR-006](../stack/adr/ADR-006-mantine.md): usar o componente do Mantin
 | Botão de ícone, Selo clicável | `ActionIcon` (radius `xl`) | selo não clicável → `ThemeIcon` |
 | Item de menu | `NavLink` | recolhido: só o ícone, com tooltip do nome |
 | Campo | `TextInput`, `Select`, `Autocomplete` | rótulo em cima; erro embaixo, em vermelho |
-| Campo de data | próprio (`CampoData`), sobre `TextInput` | a data é digitada, com máscara; formato `ddd, DD / MM / YYYY` em pt-BR; aniversário só `DD / MM` |
+| Campo de data | próprio (`CampoData`), sobre `TextInput` | a data é digitada, com máscara, e cada parte (dia, mês, ano) se edita sozinha; formato `ddd, DD / MM / YYYY` em pt-BR; aniversário só `DD / MM` |
 | Caixa de marcar | `Checkbox` | a linha inteira clicável (alvo de 24) |
 | Opção de rádio | `Radio.Card` | estado Alerta: efeito em vermelho, mas a opção continua escolhível |
 | Opção de menu | `Menu.Item` | |
 | Aviso (Alerta, Info) | `Alert` | Alerta em `alerta/*`, Info em `info/*` |
-| Toast desfazer | próprio (`componentes/Aviso.tsx`), com o botão Desfazer | |
+| Toast desfazer | próprio (`componentes/Aviso.tsx`), com o botão Desfazer ou outro (o **Ver** do sino) | |
 | Chip, Pílula de grade | `Badge` | |
 | Pílula de matéria | `Badge` com cor por propriedade | a cor é um nome de token do tema (`materia/…`); cor livre, com o texto escolhido sozinho (AA), é planejada |
 | Botão de nível | `Chip` (em `Chip.Group`) | semáforo + barras: nunca só cor |
@@ -58,6 +58,7 @@ Regra do [ADR-006](../stack/adr/ADR-006-mantine.md): usar o componente do Mantin
 | Amostra de cor, Círculo de cores | `ColorSwatch`, `ColorPicker` | 12 pastéis; qualquer cor é planejada (vai com os Temas) |
 | Modais | `Modal` | Esc fecha; "Ficou de ontem" com X = a fila anda |
 | Popups do topo do Hoje | `Popover` | |
+| "?" da tela, palavra marcada | próprios (`app/src/dicas/`), sobre `Popover` controlado | fora do FigCraft: as imagens de referência não têm nem o "?" nem o sublinhado ([desenho](../specs/2026-12-27-dicas-design.md)). `HoverCard` não serve: não deixa prender com clique |
 | Tabelas de simulados | `Table` | |
 | Gráficos | planejado: `@mantine/charts` (`LineChart`, `BarChart`), ainda não instalado | **todo gráfico tem eixo X, eixo Y e grade**; dado geral usa `grafico/serie*` |
 | Bloco, Tarefa, Etiqueta, Pendência, Dia, Mês do ano, Pílula de fase, Simulado do dia, Relógio | **componentes próprios** | compostos de `Paper`, `Checkbox`, `Badge` e `Text`; a Tarefa recebe a matéria como propriedade |
@@ -89,11 +90,11 @@ Tudo está em [DESIGN.md → Para o código](DESIGN.md): o botão de tecla (hove
 ## Acessibilidade
 
 - **Ordem do foco:** menu lateral → barra superior (da esquerda para a direita) → conteúdo, de cima para baixo e da esquerda para a direita. Nos modais, o foco fica preso dentro e volta para quem abriu.
-- **Teclado:** Tab e Shift+Tab; Enter e Espaço ativam; Esc fecha modal, popup e tela cheia; Ctrl+Z desfaz e Ctrl+Shift+Z refaz ([auditoria](auditoria/AUDITORIA.md), A-18).
+- **Teclado:** Tab e Shift+Tab; Enter e Espaço ativam; Esc fecha modal, popup e tela cheia, e fecha uma explicação por vez antes da janela; Ctrl+Z desfaz e Ctrl+Shift+Z refaz ([auditoria](auditoria/AUDITORIA.md), A-18).
 - **Leitor de tela:**
   - cada Bloco é uma região com título ("Manhã, agora");
   - a Tarefa é uma caixa de marcar com o nome do assunto e a matéria;
-  - o sino anuncia o número de não lidas;
+  - o sino diz por extenso o que é para hoje ([Pendências](../sistema/pendencias-notificacoes.md#o-sino));
   - o toast é anunciado com `aria-live="polite"`.
 - **Nunca só cor:** estado de tarefa, nível e diagnóstico sempre têm ícone ou texto junto.
 - Contraste AA em todos os pares do sistema (`gen_tokens.py` confere); alvos de no mínimo 24 × 24.

@@ -76,12 +76,13 @@ sequenceDiagram
     T-->>P: tarefa riscada e aviso com Desfazer
 ```
 
-Quatro ideias explicam o resto do código:
+Cinco ideias explicam o resto do código:
 
 1. **O encaixe não é guardado.** O banco tem o plano (filas, grade, mudanças, o que foi feito). Em que dia cada assunto cai é recalculado pelo [motor](sistema/motor.md) a cada leitura. A exceção é a **tarefa presa**, que guarda o dia e o bloco (tabela `agendada`).
 2. **Toda mudança é um lote de operações, cada uma com a sua inversa.** Desfazer aplica as inversas. O lote grava inteiro ou não grava ([Operações](sistema/operacoes-desfazer-ia.md)).
 3. **O que vai ser gravado é decidido dentro da transação**, com o plano relido. A IA pode ter gravado um instante antes.
-4. **A prévia e a gravação saem da mesma função** na Semana (`semana::lote`, chamada pela prévia em `alcances` e pela gravação em `mudar`), na fila (`fila::mudar`) e na rotina (`rotina::mudar`). O efeito mostrado é o que será gravado.
+4. **A prévia e a gravação saem da mesma função** na Semana (`semana::lote`, chamada pela prévia em `alcances` e pela gravação em `mudar`), na fila (`fila::mudar`), na rotina (`rotina::mudar`), nos blocos (`horarios::mudar`) e nas datas (`datas::mudar`). No dia livre são duas entradas com o mesmo miolo (`Montagem::lote` e `com_efeito`): `dia_livre::ler`, a prévia, tira a escolha que não vale e segue; `dia_livre::mudar`, a gravação, recusa. O efeito mostrado é o que será gravado.
+5. **O bloco tem uma linha fixa na grade e uma posição em cada dia.** Os blocos mudam com data: de um dia em diante, pode haver um a mais ou a menos. A grade guarda a **linha**; as tarefas e as telas usam a **posição no dia**. Quem converte é o `motor.rs` (`linha_em`, `posicao_em`), e uma posição lida em outro dia aponta para o bloco errado.
 
 ## A IA grava com o app aberto
 
@@ -119,10 +120,14 @@ sequenceDiagram
 | `tabelas.rs` | plano em memória ⇄ tabelas do SQLite | [Modelo de dados](sistema/modelo-de-dados.md) |
 | `semana.rs` | a tela Semana, a troca de célula e de dias, simulado e folga | [Edição em níveis](sistema/edicao-em-niveis.md) |
 | `ontem.rs` | a janela "Ficou de ontem" | [Dia e tarefas](sistema/dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta) |
+| `lembretes.rs` | Pendências: a vez, os cartões, o sino, as questões do Hoje e os lotes de salvar, marcar e apagar. O motor não lê lembretes | [Pendências e notificações](sistema/pendencias-notificacoes.md) |
 | `mes.rs` | o calendário do botão "Mês" | [Dia e tarefas](sistema/dia-e-tarefas.md#dia-completo) |
 | `configuracao.rs` | as pílulas do topo e o cartão "Cursos e filas" | [Mapa das telas](design/mapa-telas.md) |
+| `dia_livre.rs` | o que cabe num dia livre, o lote de tarefas presas e o efeito | [Estudar num dia livre](sistema/dia-e-tarefas.md#estudar-num-dia-livre) |
 | `fila.rs` | reordenar, criar, editar, apagar e importar assuntos | [Motor](sistema/motor.md#mexer-na-fila-com-o-dia-em-andamento) |
 | `rotina.rs` | perfil, matérias (criar, editar, apagar), Grade semanal e "Quando termina" | [Motor](sistema/motor.md#mudar-a-grade-pela-configuração), [Edição em níveis](sistema/edicao-em-niveis.md#configuração--grade-semanal) |
+| `horarios.rs` | os blocos, os dias de estudo e o tempo livre depois do Começar, com a data em que passam a valer | [Edição em níveis](sistema/edicao-em-niveis.md), [Motor](sistema/motor.md) |
+| `datas.rs` | o nome, o início, a data limite e a reta final do plano | [Plano, fases e eventos](sistema/plano-fases-eventos.md#mudar-o-nome-as-datas-e-a-reta-final) |
 | `historico.rs` | as linhas do Histórico e o desfazer de uma só | [Operações](sistema/operacoes-desfazer-ia.md#desfazer-uma-linha-do-histórico) |
 | `rascunho.rs`, `modelos.rs` | o assistente inicial e os padrões do ENEM e do zero | [Assistente inicial](sistema/assistente-inicial.md) |
 | `exemplo.rs` | o plano de exemplo dos testes | |
@@ -138,11 +143,14 @@ sequenceDiagram
 | `telas/escolher-tela.ts`, `telas/navegacao.ts` | qual tela aparece e o que o menu faz |
 | `telas/*-do-banco.ts` | a loja de cada tela: chama os comandos, relê e formata. As janelas de `modais/` e o assistente (`gravador.ts`) chamam alguns comandos direto |
 | `telas/HojeDoBanco.tsx`, `SemanaDoBanco.tsx` e parecidas | ligam a loja à tela |
+| `telas/PendenciasContexto.tsx` | os lembretes para qualquer tela: a leitura, marcar e apagar, o painel do sino (`componentes/Sino.tsx`) e o lugar único dos avisos |
+| `telas/linha-focada.ts` | o foco de uma lista de linhas (Pendências e as questões do Hoje): volta à linha quando o que estava focado sai da tela |
 | `telas/Casca.tsx` | o menu lateral e a barra de cima, comuns às telas (o assistente não usa) |
-| `telas/Hoje.tsx`, `Semana.tsx`, `Configuracao.tsx`, `HojeVazio.tsx` | as telas |
+| `telas/Hoje.tsx`, `Semana.tsx`, `Pendencias.tsx`, `Configuracao.tsx`, `HojeVazio.tsx` | as telas |
 | `telas/assistente/`, `telas/modais/` | o assistente inicial e as janelas |
 | `telas/frases-*.ts` | os textos montados a partir do que o núcleo calculou (`frases.ts`, sem hífen, é a lista de citações do dia) |
-| `componentes/` | peças reaproveitadas (bloco, tarefa, menus, botões, calendário) |
+| `componentes/` | peças reaproveitadas (bloco, tarefa, menus, botões, calendário). As questões do bloco de Revisão, no Hoje, estão em `QuestoesDoBloco.tsx` |
+| `dicas/` | as explicações: `textos.ts` (todos os textos), `Palavra.tsx` (a palavra marcada e a pilha de caixas do Esc) e `AjudaDaTela.tsx` (o "?" da tela). [Desenho](specs/2026-12-27-dicas-design.md) |
 | `tema/` | o tema, **gerado**: as cores vêm de `docs/design/tokens.dtcg.json`; raios e fontes, de `app/scripts/gerar-tema.ts` |
 | `exemplo*.tsx` | páginas com dados falsos, só para os testes no navegador |
 
@@ -156,6 +164,7 @@ sequenceDiagram
 | guardar um dado novo | uma migração **nova** em `banco.rs` | `modelo.rs`, `tabelas.rs`; nunca editar migração já entregue |
 | mudar uma tela | [Handoff](design/HANDOFF.md) e a imagem em `docs/design/telas/` | a loja `*-do-banco.ts` e o teste em `app/tests/` |
 | mudar uma cor | o gerador do design, fora do repositório | `pnpm tema` |
+| mudar uma explicação, ou uma regra que ela conta | `app/src/dicas/textos.ts` | a tabela do [desenho das dicas](specs/2026-12-27-dicas-design.md); `textos.test.ts` confere tamanho e se toda palavra é alcançável |
 | mudar uma medida | o `.module.css` da peça; raio e fonte, em `app/scripts/gerar-tema.ts` | o teste visual da tela |
 | criar uma tela ou um item de menu | `telas/Casca.tsx`, `escolher-tela.ts` e `navegacao.ts` | a loja da tela |
 | criar uma recusa ("não dá para fazer isso") | a variante em `Erro`, em `banco.rs` | a frase dela na tela |

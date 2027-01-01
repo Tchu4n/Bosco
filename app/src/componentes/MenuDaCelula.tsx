@@ -27,7 +27,8 @@ type Props = {
   aoEscolher: (conteudo: Conteudo) => void;
   /** "+" (matéria) e "+ atividade fixa": na Semana, levam à Configuração. */
   aoNovaMateria: () => void;
-  aoNovaAtividade: () => void;
+  /** Sem ela, o bloco não está mais na Grade da Configuração. */
+  aoNovaAtividade?: () => void;
   /** Os cartões da célula; sem eles (`null`), o alvo do bloco vazio. */
   children: ReactNode;
   /** A Grade semanal da Configuração, que vale toda semana: o que muda do menu da Semana. */
@@ -54,7 +55,7 @@ export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto,
     aoAbrir();
   };
   const item = (Icone: Icon, nome: string, dica: string, conteudo: Conteudo) => (
-    <button key={nome} type="button" className={`${c.menuItem} foco`} aria-pressed={JSON.stringify(conteudo) === atual} onClick={() => aoEscolher(conteudo)}>
+    <button key={nome} type="button" className={`${c.menuItem} ${a.adesivo} ${a.liso} foco`} aria-pressed={JSON.stringify(conteudo) === atual} onClick={() => aoEscolher(conteudo)}>
       <Icone size={16} />
       <span>
         <span className={c.menuItemNome}>{nome}</span>
@@ -70,7 +71,7 @@ export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto,
         <div
           role="button"
           tabIndex={0}
-          className={grade ? `${grade.classe} foco` : `${c.celula} ${c.alvo} foco`}
+          className={grade ? `${grade.classe} foco` : `${c.celula} ${c.alvo} ${a.adesivo} ${a.rente} foco`}
           data-celula={`${dia}:${celula.bloco}`}
           data-vazio={children === null || undefined}
           data-aberta={aberto || undefined}
@@ -89,7 +90,7 @@ export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto,
             <Text className={c.menuRotulo}>Matéria</Text>
             <div className={c.menuPilulas}>
               {materias.map((m) => (
-                <button key={m.id} type="button" className={`${c.menuPilula} foco`} aria-pressed={JSON.stringify({ Materia: m.id }) === atual} onClick={() => aoEscolher({ Materia: m.id })}>
+                <button key={m.id} type="button" className={`${c.menuPilula} ${a.adesivo} ${a.rente} ${a.vazado} foco`} aria-pressed={JSON.stringify({ Materia: m.id }) === atual} onClick={() => aoEscolher({ Materia: m.id })}>
                   <PilulaMateria nome={m.nome} icone={m.icone} cor={m.cor} />
                 </button>
               ))}
@@ -99,15 +100,16 @@ export function MenuDaCelula({ dia, celula, bloco, materias, atividades, aberto,
             </div>
             <div className={c.menuLista}>
               {atividades.map((f) => item(TimerIcon, f, 'atividade fixa', { AtividadeFixa: f }))}
-              <button type="button" className={`${c.menuItem} foco`} onClick={aoNovaAtividade}>
-                <PlusIcon size={16} />
-                <span className={c.menuItemNome}>+ atividade fixa</span>
-              </button>
+              {aoNovaAtividade && (
+                <button type="button" className={`${c.menuItem} ${a.adesivo} ${a.liso} foco`} onClick={aoNovaAtividade}>
+                  <PlusIcon size={16} />
+                  <span className={c.menuItemNome}>+ atividade fixa</span>
+                </button>
+              )}
               {item(ArrowsClockwiseIcon, 'Revisão', 'bloco livre com sugestões', 'Revisao')}
               {item(ExamIcon, 'Simulado', 'só este bloco', 'Simulado')}
               {item(CalendarXIcon, 'Livre', 'sem nada neste bloco', 'Livre')}
             </div>
-            <Text className={c.menuRodape}>{grade ? 'Vale toda semana. Para mudar só uma semana, use a tela Semana.' : 'Ao aplicar, você escolhe até quando vale.'}</Text>
           </>
         )}
       </Popover.Dropdown>

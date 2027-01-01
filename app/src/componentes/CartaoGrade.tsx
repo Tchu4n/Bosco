@@ -3,7 +3,7 @@ import { CalendarBlankIcon, CheckIcon, PlusIcon, TimerIcon, WarningIcon, XIcon }
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type Ref } from 'react';
 
 import { commands, type Conteudo, type EfeitoNaRotina_Serialize, type MateriaId, type MudancaNaRotina_Deserialize, type Rotina_Serialize } from '../bindings';
-import { lista } from '../telas/assistente/itens-do-resumo';
+import { Palavra } from '../dicas/Palavra';
 import c from '../telas/Configuracao.module.css';
 import { data } from '../telas/modais/aplicar-a-troca';
 import { Recusa } from '../telas/modais/NaFila';
@@ -13,6 +13,7 @@ import { nomeDoDia, valeDesde } from '../telas/frases-da-rotina';
 import { recusaDaFila } from '../telas/frases-do-efeito';
 import { agoraLocal } from '../telas/hoje-do-banco';
 import { pilulaDo } from '../telas/semana-do-banco';
+import a from './adesivo.module.css';
 import blocoCss from './Bloco.module.css';
 import { BotaoAdesivo } from './BotaoAdesivo';
 import { EfeitoDaGrade } from './EfeitoDaGrade';
@@ -262,19 +263,27 @@ export function CartaoGrade({ rotina, hoje, versao, aoTrocar, aoNovaMateria, aoN
       {data(iso, hoje)}
     </strong>
   );
-  const quemPassa = `${fim.passam.length > 1 ? 'Passam' : 'Passa'}: ${lista(fim.passam)}.`;
-  const comData = rotina.materias.filter((x) => x.sem_assuntos || x.termina);
+  // uma linha por situação: quem precisa de atenção vem primeiro
+  const comData = rotina.materias.filter((x) => !x.sem_assuntos && x.termina);
+  const situacoes = [
+    { rotulo: 'Não terminam: faltam blocos na grade', quais: rotina.materias.filter((x) => !x.sem_assuntos && !x.termina) },
+    { rotulo: 'Terminam depois', quais: comData.filter((x) => x.passa) },
+    { rotulo: 'Terminam a tempo', quais: comData.filter((x) => !x.passa) },
+    { rotulo: 'Sem assuntos', quais: rotina.materias.filter((x) => x.sem_assuntos) },
+  ].filter((s) => s.quais.length > 0);
 
   return (
     <section className={`${blocoCss.bloco} ${c.cartao} ${c.cartaoDaGrade} foco`} aria-labelledby="titulo-grade" ref={ref} tabIndex={-1}>
       <h2 className={blocoCss.etiqueta} id="titulo-grade">
         <Selo Icone={CalendarBlankIcon} cor="var(--selo-calendario)" />
-        Grade semanal
+        <Palavra id="grade">Grade semanal</Palavra>
       </h2>
       <div className={c.topoDaGrade}>
-        <Text className={c.dica} id={`${id}topo`}>
-          {rotina.nada_abre ? 'Não há mais dias de conteúdo: a grade não muda mais.' : 'Clique numa célula para trocar a matéria ou pôr uma atividade fixa.'}
-        </Text>
+        {rotina.nada_abre && (
+          <Text className={c.dica} id={`${id}topo`}>
+            Não há mais dias de conteúdo: a grade não muda mais.
+          </Text>
+        )}
         <BotaoAdesivo type="button" tipo="aceitar" Icone={PlusIcon} tamanhoSelo={22} aria-disabled={rotina.nada_abre || undefined} data-disabled={rotina.nada_abre || undefined} aria-describedby={rotina.nada_abre ? `${id}topo` : undefined} onClick={() => !rotina.nada_abre && void aoNovaAtividade()}>
           Atividade fixa
         </BotaoAdesivo>
@@ -334,7 +343,7 @@ export function CartaoGrade({ rotina, hoje, versao, aoTrocar, aoNovaMateria, aoN
                         grade={{
                           cabeca,
                           rotulo,
-                          classe: c.celulaDaGrade,
+                          classe: `${c.celulaDaGrade} ${a.adesivo} ${a.rente} ${a.vazado}`,
                           confirmacao: escolha && chaveDe(escolha) === chave ? confirmacao(escolha, x.conteudo, cabeca) : undefined,
                         }}
                       >
@@ -361,33 +370,41 @@ export function CartaoGrade({ rotina, hoje, versao, aoTrocar, aoNovaMateria, aoN
       <span id={SEM_DATA} hidden>
         Não há mais dias de conteúdo para este bloco.
       </span>
-      <Text className={c.apoio}>As trocas que têm fim (“Só esta semana” e “Até o fim da fase”) não aparecem aqui.</Text>
       <div className={c.quando} role="group" aria-label="Quando termina">
-        <p>
-          Assuntos até <strong>{data(fim.ultimo_dia, hoje)}</strong> ({fim.evento === 'RetaFinal' ? 'véspera da reta final' : 'data limite'})
-          {/* com matéria que não termina, não há data do plano: só quem já passa */}
-          {fim.nao_terminam.length > 0
-            ? fim.passam.length > 0 && ` · ${quemPassa}`
-            : fim.termina && (
-                <>
-                  {' · '}No ritmo atual, termina em {dataDoFim(fim.termina, passa)}, {quanto}
-                  {passa && `. ${quemPassa}`}
-                </>
-              )}
-        </p>
-        {comData.length > 0 && (
-          <p>
-            {comData.map((x, i) => (
-              <span key={x.id}>
-                {i > 0 && ' · '}
-                {x.nome} {x.sem_assuntos || !x.termina ? 'sem assuntos' : dataDoFim(x.termina, x.passa)}
-              </span>
-            ))}
-          </p>
-        )}
-        {fim.nao_terminam.map((nome) => (
-          <p key={nome}>{nome} não termina: faltam blocos na grade.</p>
-        ))}
+        <dl>
+          <div>
+            <dt>Assuntos até</dt>
+            <dd>
+              <strong>{data(fim.ultimo_dia, hoje)}</strong>, {fim.evento === 'RetaFinal' ? 'véspera da reta final' : 'data limite'}
+            </dd>
+          </div>
+          {/* com matéria que não termina, não há data do plano */}
+          {fim.nao_terminam.length === 0 && fim.termina && (
+            <div>
+              <dt>
+                <Palavra id="ritmo">No ritmo atual</Palavra>, termina em
+              </dt>
+              <dd>
+                {dataDoFim(fim.termina, passa)}, {quanto}
+              </dd>
+            </div>
+          )}
+          {situacoes.map(({ rotulo, quais }) => (
+            <div key={rotulo}>
+              <dt>{rotulo}</dt>
+              <dd>
+                <ul>
+                  {quais.map((x) => (
+                    <li key={x.id}>
+                      {x.nome}
+                      {x.termina && !x.sem_assuntos && <> {dataDoFim(x.termina, x.passa)}</>}
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
   );

@@ -15,7 +15,7 @@ type Dependencias = {
   focarHoje: () => void;
   /** Lê a Configuração do zero: a matéria da tarefa atual. Com `pedido`, ela abre a janela pedida. */
   abrirConfiguracao: (pedido?: Pedido) => unknown;
-  /** Fecha o aviso da marcação no Hoje. */
+  /** Fecha o aviso da marcação no Hoje ou num lembrete. */
   fecharAviso: () => void;
   /** Faz a próxima releitura consultar o "Ficou de ontem" de novo. */
   perguntarDeNovo: () => void;
@@ -43,6 +43,9 @@ export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, foca
         setAberta(item);
         void abrirConfiguracao(pedido);
         focarHoje();
+      } else if (item === 'Pendências') {
+        setAberta(item);
+        focarHoje();
       } else {
         abrirHoje();
         // o "Ir para o Hoje" das janelas da fila: a IA pode ter desfeito a resposta do "Ficou de ontem"
@@ -55,7 +58,8 @@ export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, foca
       mostrarSemana();
       void loja.irPara(dia);
     },
-    /** "Montar grade", na Semana sem plano: o Hoje vazio, que tem o caminho para o assistente. */
+    /** "Montar grade", na Semana sem plano, e "Montar o plano", em Pendências: o Hoje vazio, que tem o
+     *  caminho para o assistente. */
     montarGrade: abrirHoje,
     /** Qualquer desfazer ou refazer tira o cartão da Semana, também o feito no Hoje (D8). */
     desfazerTudo() {
@@ -69,12 +73,14 @@ export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, foca
     /** O desfazer e o refazer da Semana: relê também o Hoje, cuja situação diz se há plano; desfazer o
      *  "Ficou de ontem" traz a janela de volta, como no Hoje. */
     async voltarNaSemana(qual: 'desfazer' | 'refazer') {
+      fecharAviso();
       await loja.voltar(qual);
       perguntarDeNovo();
       await reler();
     },
     /** Uma mudança aplicada na Semana: o cartão e a semana relida, e também o Hoje, pelo mesmo caminho do desfazer. */
     async reorganizada(...textos: Parameters<LojaDaSemana['reorganizada']>) {
+      fecharAviso(); // o Desfazer do lembrete passaria a desfazer esta mudança
       await loja.reorganizada(...textos);
       perguntarDeNovo();
       await reler();

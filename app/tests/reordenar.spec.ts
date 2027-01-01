@@ -464,3 +464,14 @@ test('a IA desfez o lote do aviso e gravou outro com o mesmo número: a versão 
   await mexer(page, { loteDaIa: 1 });
   await expect(aviso(page)).toHaveCount(0);
 });
+
+// Plano 11, tarefa 4: a palavra marcada (o título do Histórico) não atrapalha o arrasto.
+test('com as palavras sublinhadas, arrastar um assunto continua mandando, e nenhuma caixa abre', async ({ page }) => {
+  await abrir(page);
+  await expect(page.getByRole('button', { name: 'Histórico de alterações', exact: true })).toHaveCSS('text-decoration-style', 'dotted');
+  await alca(page, ESTEQ).dragTo(linha(page, AGORA), { targetPosition: await baixo(linha(page, AGORA)) });
+  await expect(linhas(page).nth(3)).toContainText(ESTEQ);
+  await page.waitForTimeout(700); // mais que os 500 ms de abrir
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await movidos(page)).toEqual([{ assunto: 6, lugar: { DepoisDe: 3 } }]);
+});

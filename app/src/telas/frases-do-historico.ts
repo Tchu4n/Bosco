@@ -37,11 +37,14 @@ function fraseDaGrade(mudanca: MudancaNaGrade, materia: string | null, bloco: st
   return oQueMudou(troca, { alcance, fase }, { bloco, para });
 }
 
-/** "Reordenou a fila de Química", "Sábado 9 virou folga", "Desfez: …". */
-export function fraseDaAcao(acao: Acao, hoje: string): string {
+/** "Reordenou a fila de Química", "Sábado 9 virou folga", "Desfez: …". `desfeita`: a frase vem depois do "Desfez: ". */
+export function fraseDaAcao(acao: Acao, hoje: string, desfeita = false): string {
   if (acao === 'CriouPlano') return 'Criou o plano';
   if (acao === 'RespondeuOntem') return 'Respondeu o que ficou de ontem';
   if (acao === 'MudouPerfil') return 'Mudou o perfil';
+  if (acao === 'MudouNomeDoPlano') return 'Mudou o nome do plano';
+  if (acao === 'MudouDatas') return 'Mudou as datas do plano';
+  if (acao === 'MudouBlocos') return 'Mudou os blocos e dias';
   if (acao === 'Outra') return 'Outra mudança';
   if (acao.CriouAssunto) return `Criou ${acao.CriouAssunto.nome} em ${acao.CriouAssunto.materia}`;
   if (acao.ImportouAssuntos) {
@@ -74,15 +77,34 @@ export function fraseDaAcao(acao: Acao, hoje: string): string {
     return `Pôs ${nomeDo(conteudo, materia)} na grade em ${dias} ${dias === 1 ? 'dia' : 'dias'}`;
   }
   if (acao.MudouDia) {
-    const { dia, tipo } = acao.MudouDia;
-    return `${comData(diaDaSemana(dia), dia, hoje)} ${virouTipo(tipo)}`;
+    const { dia, tipo, livre } = acao.MudouDia;
+    return `${comData(diaDaSemana(dia), dia, hoje)} ${virouTipo(tipo, livre)}`;
+  }
+  if (acao.PlanejouDia) {
+    const { dia } = acao.PlanejouDia;
+    return `Planejou ${comData(diaDaSemana(dia).toLowerCase(), dia, hoje)}`;
   }
   if (acao.PrendeuTarefa) {
     const { nome, dia } = acao.PrendeuTarefa;
     return `Marcou ${nome} para ${comData(diaDaSemana(dia).toLowerCase(), dia, hoje)}`;
   }
+  if (acao.CriouLembrete) {
+    const { texto, questao } = acao.CriouLembrete;
+    return questao ? `Anotou a questão ${texto}` : `Criou o lembrete ${texto}`;
+  }
+  if (acao.EditouLembrete) return `Editou ${acao.EditouLembrete.texto}`;
+  if (acao.ApagouLembrete) return `Apagou ${acao.ApagouLembrete.texto}`;
+  if (acao.ConcluiuLembrete) {
+    const { texto, questao, errou } = acao.ConcluiuLembrete;
+    if (errou) return `Errou de novo ${texto}`;
+    // "Refez" depois de "Desfez: " ou "Refez: " confundiria os dois sentidos
+    return questao && !desfeita ? `Refez ${texto}` : `Concluiu ${texto}`;
+  }
+  if (acao.DesmarcouLembrete) return `Desmarcou ${acao.DesmarcouLembrete.texto}`;
+  if (acao.CriouCategoria) return `Criou a categoria ${acao.CriouCategoria.nome}`;
+  if (acao.EditouCategoria) return `Editou a categoria ${acao.EditouCategoria.nome}`;
   // desfazer um "Desfez" é refazer; no terceiro nível volta a ser desfazer
-  const dentro = fraseDaAcao(acao.Desfez, hoje);
+  const dentro = fraseDaAcao(acao.Desfez, hoje, true);
   return dentro.startsWith('Desfez: ') ? `Refez: ${dentro.slice(8)}` : `Desfez: ${dentro.replace(/^Refez: /, '')}`;
 }
 
@@ -101,6 +123,16 @@ const IMPEDIMENTO: Record<Extract<Impedimento, string>, string> = {
   MateriaApagada: 'A matéria foi apagada',
   NomeDeMateriaRepetido: 'Já existe outra matéria com este nome',
   PerfilMudou: 'O perfil mudou depois',
+  PlanoMudou: 'O plano mudou depois',
+  BlocosMudaram: 'Os blocos mudaram depois',
+  JaValendo: 'Já começou a valer',
+  LembreteMudou: 'Este lembrete mudou depois',
+  VezDesmarcada: 'Esta marcação já foi desfeita',
+  MateriaSaiu: 'A matéria de antes saiu do plano',
+  CategoriaSaiu: 'A categoria de antes saiu do plano',
+  CategoriaMudou: 'Esta categoria mudou depois',
+  CategoriaEmUso: 'Esta categoria está em uso',
+  NomeDeCategoriaRepetido: 'Já existe outra categoria com este nome',
 };
 
 export function fraseDoImpedimento(i: Impedimento): string {

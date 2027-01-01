@@ -5,6 +5,7 @@ import {
   ArrowsLeftRightIcon,
   ArrowUUpLeftIcon,
   CalendarBlankIcon,
+  CalendarPlusIcon,
   CalendarXIcon,
   ChatIcon,
   CheckIcon,
@@ -22,6 +23,7 @@ import {
 import { useEffect, useId, useRef, type Ref } from 'react';
 
 import type { Acao, Historico, LinhaDoHistorico } from '../bindings';
+import { Palavra } from '../dicas/Palavra';
 import { fraseDaAcao, fraseDoImpedimento, quemEQuando } from '../telas/frases-do-historico';
 import blocoCss from './Bloco.module.css';
 import { BotaoAdesivo } from './BotaoAdesivo';
@@ -45,6 +47,7 @@ const ICONE: Record<Variante, Icon> = {
   MudouGrade: CalendarBlankIcon,
   MudouDia: CalendarXIcon,
   RespondeuOntem: ChatIcon,
+  PlanejouDia: CalendarPlusIcon,
   PrendeuTarefa: PushPinIcon,
   MudouPerfil: UserIcon,
   CriouMateria: PlusIcon,
@@ -52,6 +55,16 @@ const ICONE: Record<Variante, Icon> = {
   ApagouMateria: TrashIcon,
   MudouRotina: CalendarBlankIcon,
   PosNaGrade: CalendarBlankIcon,
+  MudouNomeDoPlano: PencilSimpleIcon,
+  MudouDatas: CalendarBlankIcon,
+  MudouBlocos: CalendarBlankIcon,
+  CriouLembrete: PlusIcon,
+  EditouLembrete: PencilSimpleIcon,
+  ApagouLembrete: TrashIcon,
+  ConcluiuLembrete: CheckIcon,
+  DesmarcouLembrete: XIcon,
+  CriouCategoria: PlusIcon,
+  EditouCategoria: PencilSimpleIcon,
   Desfez: ArrowUUpLeftIcon,
   Outra: ClockCounterClockwiseIcon,
 };
@@ -61,9 +74,10 @@ export function Linha({ linha, frase, hoje, aoDesfazer }: { linha: LinhaDoHistor
   const motivo = linha.impedimento ? fraseDoImpedimento(linha.impedimento) : undefined;
   const idDoMotivo = motivo ? `historico-motivo-${linha.lote}` : undefined;
   const variante = (typeof linha.acao === 'string' ? linha.acao : Object.keys(linha.acao)[0]) as Variante;
+  const errou = typeof linha.acao === 'object' && linha.acao.ConcluiuLembrete?.errou;
   return (
     <li className={c.linha}>
-      <Selo Icone={ICONE[variante]} cor="var(--fundo-superficie)" tamanho={28} />
+      <Selo Icone={errou ? XIcon : ICONE[variante]} cor="var(--fundo-superficie)" tamanho={28} />
       <div className={c.texto}>
         <Text className={c.frase}>{frase}</Text>
         <Text className={c.quem}>{quemEQuando(linha.autor, linha.quando, hoje)}</Text>
@@ -144,10 +158,9 @@ export function HistoricoDeAlteracoes({ historico, hoje, aoDesfazer, aoMostrarMa
     >
       <h2 id={titulo} ref={refDoTitulo} tabIndex={-1} className={`${blocoCss.etiqueta} ${c.etiqueta} foco`}>
         <Selo Icone={ClockCounterClockwiseIcon} cor="var(--ligado)" />
-        Histórico de alterações
+        <Palavra id="historico">Histórico de alterações</Palavra>
       </h2>
       <div className={c.rolagem}>
-        <Text className={c.nota}>Tudo pode ser desfeito.</Text>
         {historico && (
           <ul ref={lista} className={c.lista}>
             {historico.linhas.map((l, i) => (

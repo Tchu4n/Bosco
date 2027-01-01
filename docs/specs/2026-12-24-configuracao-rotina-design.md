@@ -56,7 +56,7 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 
 - Campos **Nome** (até 40 letras; pode ficar vazio) e **Aniversário** (dia e mês; pode ficar vazio).
 - Grava ao sair do campo, com Enter ou ao fechar a janela, com o aviso "Perfil salvo" e Desfazer. Valor inválido não grava, e o erro aparece embaixo do campo.
-- O texto de apoio é só "O nome aparece nas saudações." A frase sobre a mensagem de aniversário entra quando ela existir.
+- O texto de apoio era só "O nome aparece nas saudações."; saiu em 2026-12-27, com as outras [frases soltas](2026-12-27-dicas-design.md). A frase sobre a mensagem de aniversário entra quando ela existir.
 
 ### Cartão Matérias e cores
 
@@ -82,13 +82,17 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 - Uma tabela: os blocos nas linhas, os dias de segunda a domingo nas colunas. Cada célula mostra a pílula da matéria, a atividade fixa, Revisão, Simulado ou "—" (livre).
 - **O que a tabela mostra** é a rotina sem data para acabar: a grade do plano, já com as trocas "Daqui pra frente" feitas no Calendário (Semana). As trocas que têm fim ("Só esta semana" e "Até o fim da fase") são exceções e não aparecem aqui. Uma nota embaixo da tabela diz isso.
 - Num dia que não é de estudo, as células não abrem. A dica diz "Dia livre". Um domingo que a pessoa trocou com a terça "Daqui pra frente" é dia de estudo, e a terça não.
-- **Quando termina:** embaixo da tabela, duas datas e uma linha por matéria.
+- **Quando termina:** embaixo da tabela, uma linha por informação, com o rótulo à esquerda e as matérias em colunas. Era texto corrido; o dono achou confuso com oito matérias (2026-12-27).
 
-> Assuntos até **31 ago** (véspera da reta final) · No ritmo atual, termina em **12 ago**, 19 dias antes
-> Matemática 12 ago · Física 3 jul · Química 20 jul
+| Rótulo | O que diz |
+|---|---|
+| Assuntos até | **31 ago**, véspera da reta final |
+| No ritmo atual, termina em | **8 set**, 8 dias depois |
+| Terminam depois | Química **8 set** |
+| Terminam a tempo | Matemática **12 ago**, Física **3 jul** |
 
-  - Se passa, a data fica em vermelho, com ícone e texto, e diz quem passa: "No ritmo atual, termina em **8 set**, 8 dias depois. Passa: Química."
-  - Matéria sem bloco que chegue ao fim: "Química não termina: faltam blocos na grade." Matéria com a fila vazia: "sem assuntos".
+  - O que passa fica em vermelho, com ícone, e na linha "Terminam depois". Linha sem matéria não aparece.
+  - Matéria sem bloco que chegue ao fim vai para "Não terminam: faltam blocos na grade", a primeira das linhas de matéria, e o plano fica sem data. Matéria com a fila vazia vai para "Sem assuntos".
   - A data é a mesma previsão das outras telas. Sem reta final, vale a data limite. A confirmação de uma troca mostra a data antes e depois: "O plano termina em 19 ago, em vez de 12 ago."
 - Clicar numa célula abre o menu logo abaixo dela, igual ao do Calendário: as matérias, "+" (nova matéria), as atividades fixas, "+ atividade fixa", Revisão, Simulado e Livre.
 - Escolher um item não grava ainda. O menu passa a mostrar a confirmação:

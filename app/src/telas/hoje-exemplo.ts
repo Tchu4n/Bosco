@@ -16,9 +16,14 @@ const matematica: Materia = { nome: nome(1), cor: 'var(--materia-mat)', corTexto
 const fisica: Materia = { nome: nome(2), cor: 'var(--materia-fis)', corTexto: 'var(--materia-fis-texto)', Icone: AtomIcon };
 const biologia: Materia = { nome: nome(3), cor: 'var(--materia-bio)', corTexto: 'var(--materia-bio-texto)', Icone: DnaIcon };
 
-export const hojeExemplo: DadosHoje = {
+/** Como no app: cada tarefa tem o botão de anotar a questão errada. */
+const comBotaoDeAnotar = (dados: DadosHoje): DadosHoje => ({
+  ...dados,
+  blocos: dados.blocos.map((b) => ({ ...b, tarefas: b.tarefas.map((t) => ({ ...t, anotar: { assunto: t.titulo, aoClicar: () => undefined } })) })),
+});
+
+export const hojeExemplo: DadosHoje = comBotaoDeAnotar({
   pilulas: { semana: 'Semana 2 de 34', bloco: 'Bloco 1 de 3', retaFinal: '33 semanas até a reta final' },
-  naoLidas: 3,
   data: 'Segunda, 11 de janeiro',
   saudacao: 'Bom dia, Fulana',
   mensagem: '— o bloco da manhã já começou.',
@@ -63,11 +68,11 @@ export const hojeExemplo: DadosHoje = {
       rodape: { horario: '19:00–21:00 · 2h00', planejado: '1h40 de 2h00 planejadas' },
     },
   ],
-};
+});
 
 // "Hoje — 14_05, manhã não terminou" (docs/design/telas): às 14:05 o Cálculo mental da manhã foi
 // para a Tarde como Atrasada; a Tarde estourou (4h50 de 4h00) e a Atual conta desde as 14:00.
-export const hojeAtrasadaExemplo: DadosHoje = {
+export const hojeAtrasadaExemplo: DadosHoje = comBotaoDeAnotar({
   ...hojeExemplo,
   pilulas: { semana: 'Semana 2 de 34', bloco: 'Bloco 2 de 3', periodo: 'tarde', retaFinal: '33 semanas até a reta final' },
   mensagem: '— a manhã não fechou: o Cálculo mental foi para a tarde.',
@@ -112,4 +117,4 @@ export const hojeAtrasadaExemplo: DadosHoje = {
       rodape: { horario: '19:00–21:00 · 2h00', planejado: '1h40 de 2h00 planejadas' },
     },
   ],
-};
+});

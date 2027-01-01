@@ -1,6 +1,6 @@
 ---
 title: Próximas fatias
-date: 2026-12-24
+date: 2027-01-01
 tags: [planos, caminho]
 ---
 
@@ -11,38 +11,46 @@ O que já foi entregue, o que falta e em que ordem. Cada fatia vai de ponta a po
 ```mermaid
 flowchart LR
     subgraph PRONTO[Pronto]
-        F1[Assistente inicial<br/>e o Hoje] --> F2[O dia se<br/>reorganiza] --> F3[Semana] --> F4A[Configuração A<br/>filas e Histórico] --> F4B1[Configuração B1<br/>perfil, matérias e grade]
+        F1[Assistente inicial<br/>e o Hoje] --> F2[O dia se<br/>reorganiza] --> F3[Semana] --> F4A[Configuração A<br/>filas e Histórico] --> F4B1[Configuração B1<br/>perfil, matérias e grade] --> F4B2[Configuração B2<br/>datas, blocos e dias] --> F5[Pendências, sino e<br/>questão errada]
     end
-    F4B1 --> W{{Teste no Windows<br/>e na máquina da cliente}}
-    W --> F4B2[Configuração B2<br/>datas, blocos e dias]
-    F4B2 --> F4C[Configuração C<br/>extras]
-    F4C --> F5[Pendências<br/>e sino] --> F6[Revisão e<br/>assunto adiado] --> F7[Metas<br/>e fases]
+    F5 --> F4C[Configuração C<br/>extras]
+    F4C --> F6[Revisão e<br/>assunto adiado] --> F7[Metas<br/>e fases]
     F7 --> F8[Simulados e<br/>cronômetro] --> F9[Desempenho] --> F10[IA completa]
 ```
 
 | Fatia | O que a pessoa passa a fazer | Regras |
 |---|---|---|
-| **Configuração B2** | mudar o nome e as datas do plano, os blocos, os dias de estudo e o tempo livre depois do Começar. **Antes de deixar mudar o horário de um bloco, guardar a duração de cada tarefa feita**; sem isso, as horas do passado mudam junto ([Desempenho](sistema/desempenho.md)) | [Plano e fases](sistema/plano-fases-eventos.md), [Edição em níveis](sistema/edicao-em-niveis.md) |
 | **Configuração C: extras** | criar eventos, importar planilha e PDF, duplicar e arquivar planos, ajuda; material, link, anexo e prazo do assunto | [Plano e eventos](sistema/plano-fases-eventos.md), [Diagnóstico](sistema/diagnostico.md) |
-| **Pendências e sino** | criar lembretes que insistem até serem feitos; a mensagem de aniversário | [Pendências](sistema/pendencias-notificacoes.md) |
 | **Revisão** | receber sugestões do que revisar; tratar o assunto adiado 3 vezes | [Revisão](sistema/revisao.md) |
-| **Metas e fases** (tela Planejamento) | ver se o que quer cabe no plano; dividir e mudar as fases | [Metas](sistema/metas.md), [Plano e fases](sistema/plano-fases-eventos.md) |
+| **Metas e fases** (tela Planejamento) | ver se o que quer cabe no plano; dividir e mudar as fases. Hoje só a primeira fase pode ter grade própria; quando outra puder, conferir o trecho de Conteúdo que nasce depois de uma Folga: ele herda a grade da fase anterior | [Metas](sistema/metas.md), [Plano e fases](sistema/plano-fases-eventos.md) |
 | **Simulados** | registrar provas e listas, com cronômetro | [Simulados](sistema/simulados-e-provas.md) |
 | **Desempenho** | ver a evolução em gráficos e gerar o relatório | [Mapa das telas](design/mapa-telas.md) |
 | **IA completa** | ligar a IA pelo assistente e montar o plano com um [preset](presets/INDEX.md) | [Assistente de IA](specs/2026-12-14-assistente-ia-design.md) |
 
-## Antes de o instalador ir para a cliente
+## O teste no Windows
 
-- [ ] Testar no Windows o que entrou desde a fatia 3 (Semana, filas, Histórico, perfil, matérias e grade), por cima da versão que ela tem. Com o mouse: arrastar um dia na Semana, arrastar um assunto na fila, soltar um arquivo do Explorador na janela (nada deve acontecer) e arrastar a janela pela barra do topo.
-- [ ] Trocar o app e o `bosco-mcp.exe` juntos: o banco está na versão 7.
-- [ ] Soma de memória de todos os processos abaixo de 250 MB.
+Feito em 2026-12-27, por cima da versão anterior: [o que passou e o que não](auditorias/2026-12-27-teste-no-windows.md). Falta conferir no próximo:
+
+- [ ] O aviso "Mudanças não salvas" em Configuração > Blocos e dias, agora em amarelo: a pessoa vê?
+- [ ] O assistente inicial, do começo ao fim.
+- [ ] Um assunto criado pela IA aparece com o app aberto, sem fechar.
+- [ ] Pendências, o sino e a questão errada ([Plano 12](planos/2026-12-27-pendencias.md)), ainda sem teste no Windows. O banco passa à versão 9.
+
+Em toda entrega, trocar o app e o `bosco-mcp.exe` juntos: os dois precisam conhecer a mesma versão do banco.
 
 ## Previsto, mas ainda sem fatia
 
+- Corrigir três casos raros, achados nos sorteios e na revisão do [Plano 8](planos/2026-12-26-estudar-num-dia-livre.md) e que já existiam antes dele:
+  - em Configuração > Plano, mudar as datas pode fazer uma troca de dias voltar e deixar hoje livre; a tarefa já feita hoje some da tela Hoje, mas continua gravada (`datas.rs`, `motor::hoje`);
+  - ao mudar as datas antes de o plano começar, ou ao encurtá-lo, a contagem de trocas que param (`trocas_que_param`) difere da que o teste calcula, e falta ver qual das duas está certa;
+  - [Hipótese] uma linha do Histórico que levou um Livre de proteção de hoje deixaria de poder ser desfeita no dia seguinte (`historico.rs`, `venceu`).
 - Exportar o plano num arquivo de cópia ([ADR-003](stack/adr/ADR-003-dados-sqlite-oplog.md)).
+- **Testes do núcleo mais rápidos no Windows** (medido em 2026-12-27): `historico.rs` e `oplog.rs` levam 4 dos 12 minutos dos portões no CI do Windows, e segundos no Linux. [Hipótese] é a gravação em disco de cada passo. Não há teste repetido que valha tirar; o ganho está em gravar mais barato nos sorteios.
 - O botão Ano da tela Calendário e a visão do ano.
 - A seção Temas da Configuração ([decisão](decisoes/2026-12-08-temas-futuros.md)).
+- Na prévia do assistente inicial, os meses "Dez" e "Jan" se sobrepõem quando o plano começa nos últimos dias do mês (visto em 2026-12-27, início em 28/12; `Previa.tsx`).
 - O "Mais detalhes" do assistente inicial.
+- A mensagem de aniversário no Hoje.
 - O "Não perguntar de novo" da janela "Ficou de ontem".
 - As pílulas do topo e o relógio grande do Hoje.
 - Medir o encaixe no CI (meta de 50 ms) e o teste de mutação (`cargo mutants`), previstos na auditoria de 2026-12-14 e nunca ligados.

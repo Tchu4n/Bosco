@@ -9,9 +9,10 @@ use rusqlite::{OptionalExtension, Transaction, params};
 
 use crate::banco::Erro;
 use crate::modelo::{
-    Agendada, Aniversario, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, Celula, Conteudo,
-    DiaEspecial, Fase, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa, TipoAssunto,
-    TipoDia, TipoFase,
+    Agendada, Aniversario, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, BlocoDaRotina,
+    Categoria, CategoriaId, Celula, Conteudo, DiaEspecial, Fase, Feita, Lembrete, LembreteFeito,
+    LembreteId, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao, RotinaDoPlano,
+    Tarefa, TipoAssunto, TipoDeLembrete, TipoDia, TipoFase,
 };
 
 /// Troca tudo o que as tabelas guardam por `plano`.
@@ -23,6 +24,12 @@ use crate::modelo::{
 /// Falha do SQLite.
 pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
     for tabela in [
+        "lembrete_feito",
+        "lembrete",
+        "categoria_de_lembrete",
+        "dia_da_rotina",
+        "bloco_da_rotina",
+        "rotina",
         "atividade_feita",
         "dia_especial",
         "mudanca_na_grade",
@@ -35,7 +42,7 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
         "celula",
         "fase",
         "dia_ativo",
-        "bloco",
+        "bloco_inicial",
         "perfil",
         "plano",
     ] {
@@ -59,8 +66,9 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
             plano.perfil.aniversario.map(|a| a.mes)
         ],
     )?;
-    let mut bloco = tx
-        .prepare_cached("INSERT INTO bloco (posicao, nome, inicio, fim) VALUES (?1, ?2, ?3, ?4)")?;
+    let mut bloco = tx.prepare_cached(
+        "INSERT INTO bloco_inicial (posicao, nome, inicio, fim) VALUES (?1, ?2, ?3, ?4)",
+    )?;
     for (posicao, b) in (0_u32..).zip(&plano.blocos) {
         bloco.execute(params![
             posicao,
@@ -104,21 +112,217 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
             ])?;
         }
     }
-    let mut feita = tx.prepare_cached(
-        "INSERT INTO feita (ordem, dia, bloco, assunto, parte) VALUES (?1, ?2, ?3, ?4, ?5)",
-    )?;
-    for (ordem, t) in (0_u32..).zip(&plano.feitas) {
-        feita.execute(params![
-            ordem,
-            t.dia.to_string(),
-            t.bloco,
-            t.assunto.0,
-            t.parte
-        ])?;
-    }
     gravar_agenda(tx, plano)?;
     gravar_grade(tx, plano)?;
+    gravar_rotinas(tx, &plano.rotinas)?;
+    gravar_lembretes(tx, plano)?;
     Ok(())
+}
+
+/// Os lembretes, as categorias deles e as vezes feitas.
+fn gravar_lembretes(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
+    let mut categoria = tx.prepare_cached(
+        "INSERT INTO categoria_de_lembrete (id, nome, icone) VALUES (?1, ?2, ?3)",
+    )?;
+    for (id, c) in &plano.categorias {
+        categoria.execute(params![id.0, c.nome, c.icone])?;
+    }
+    let mut lembrete = tx.prepare_cached(
+        "INSERT INTO lembrete (id, tipo, texto, referencia, materia, criado, apagado, categoria, desde, repete, ate) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+    )?;
+    for (id, l) in &plano.lembretes {
+        let (tipo, categoria, desde, repete, ate) = match l.tipo {
+            TipoDeLembrete::Questao => ("Questao", None, None, None, None),
+            TipoDeLembrete::Tarefa {
+                categoria,
+                desde,
+                repete,
+                ate,
+            } => (
+                "Tarefa",
+                Some(categoria.0),
+                Some(desde.to_string()),
+                Some(nome_da_repeticao(repete)),
+                ate.map(|d| d.to_string()),
+            ),
+        };
+        lembrete.execute(params![
+            id.0,
+            tipo,
+            l.texto,
+            l.referencia,
+            l.materia.map(|m| m.0),
+            l.criado.to_string(),
+            l.apagado.map(|d| d.to_string()),
+            categoria,
+            desde,
+            repete,
+            ate
+        ])?;
+    }
+    let mut feito = tx.prepare_cached(
+        "INSERT INTO lembrete_feito (lembrete, vez, dia, errou) VALUES (?1, ?2, ?3, ?4)",
+    )?;
+    for f in &plano.lembretes_feitos {
+        feito.execute(params![
+            f.lembrete.0,
+            f.vez.to_string(),
+            f.dia.to_string(),
+            f.errou
+        ])?;
+    }
+    Ok(())
+}
+
+fn ler_categorias(tx: &Transaction<'_>) -> Result<BTreeMap<CategoriaId, Categoria>, Erro> {
+    let mut consulta = tx.prepare_cached("SELECT id, nome, icone FROM categoria_de_lembrete")?;
+    let categorias = consulta
+        .query_map([], |l| {
+            Ok((
+                CategoriaId(l.get(0)?),
+                Categoria {
+                    nome: l.get(1)?,
+                    icone: l.get(2)?,
+                },
+            ))
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(categorias)
+}
+
+fn ler_lembretes(tx: &Transaction<'_>) -> Result<BTreeMap<LembreteId, Lembrete>, Erro> {
+    let mut consulta = tx.prepare_cached(
+        "SELECT id, tipo, texto, referencia, materia, criado, apagado, categoria, desde, repete, ate FROM lembrete",
+    )?;
+    let lembretes = consulta
+        .query_map([], |l| {
+            let tipo = match l.get::<_, String>(1)?.as_str() {
+                "Questao" => TipoDeLembrete::Questao,
+                "Tarefa" => TipoDeLembrete::Tarefa {
+                    categoria: CategoriaId(l.get(7)?),
+                    desde: data(l, 8)?,
+                    repete: repeticao_lida(l, 9)?,
+                    ate: data_opcional(l, 10)?,
+                },
+                _ => return Err(invalido(1)),
+            };
+            Ok((
+                LembreteId(l.get(0)?),
+                Lembrete {
+                    texto: l.get(2)?,
+                    referencia: l.get(3)?,
+                    materia: l.get::<_, Option<u32>>(4)?.map(MateriaId),
+                    criado: data(l, 5)?,
+                    tipo,
+                    apagado: data_opcional(l, 6)?,
+                },
+            ))
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(lembretes)
+}
+
+fn ler_lembretes_feitos(tx: &Transaction<'_>) -> Result<BTreeSet<LembreteFeito>, Erro> {
+    let mut consulta = tx.prepare_cached("SELECT lembrete, vez, dia, errou FROM lembrete_feito")?;
+    let feitos = consulta
+        .query_map([], |l| {
+            Ok(LembreteFeito {
+                lembrete: LembreteId(l.get(0)?),
+                vez: data(l, 1)?,
+                dia: data(l, 2)?,
+                errou: l.get(3)?,
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(feitos)
+}
+
+fn nome_da_repeticao(repete: Repeticao) -> &'static str {
+    match repete {
+        Repeticao::Nao => "Nao",
+        Repeticao::TodoDia => "TodoDia",
+        Repeticao::TodaSemana => "TodaSemana",
+        Repeticao::TodoMes => "TodoMes",
+    }
+}
+
+fn repeticao_lida(linha: &rusqlite::Row<'_>, coluna: usize) -> rusqlite::Result<Repeticao> {
+    match linha.get::<_, String>(coluna)?.as_str() {
+        "Nao" => Ok(Repeticao::Nao),
+        "TodoDia" => Ok(Repeticao::TodoDia),
+        "TodaSemana" => Ok(Repeticao::TodaSemana),
+        "TodoMes" => Ok(Repeticao::TodoMes),
+        _ => Err(invalido(coluna)),
+    }
+}
+
+fn gravar_rotinas(tx: &Transaction<'_>, rotinas: &[RotinaDoPlano]) -> Result<(), Erro> {
+    let mut rotina = tx.prepare_cached(
+        "INSERT INTO rotina (ordem, desde, tempo_livre_minutos_semana) VALUES (?1, ?2, ?3)",
+    )?;
+    let mut bloco = tx.prepare_cached(
+        "INSERT INTO bloco_da_rotina (rotina, posicao, linha, nome, inicio, fim, cortado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+    )?;
+    let mut dia = tx.prepare_cached(
+        "INSERT INTO dia_da_rotina (rotina, ordem, dia_semana) VALUES (?1, ?2, ?3)",
+    )?;
+    for (numero, r) in (0_u32..).zip(rotinas) {
+        rotina.execute(params![
+            numero,
+            r.desde.to_string(),
+            r.tempo_livre_minutos_semana
+        ])?;
+        for (posicao, b) in (0_u32..).zip(&r.blocos) {
+            bloco.execute(params![
+                numero,
+                posicao,
+                b.linha.0,
+                b.bloco.nome,
+                b.bloco.inicio.to_string(),
+                b.bloco.fim.to_string(),
+                b.cortado
+            ])?;
+        }
+        for (ordem, d) in (0_u32..).zip(&r.dias_ativos) {
+            dia.execute(params![numero, ordem, d.to_monday_one_offset()])?;
+        }
+    }
+    Ok(())
+}
+
+fn ler_rotinas(tx: &Transaction<'_>) -> Result<Vec<RotinaDoPlano>, Erro> {
+    let mut consulta = tx.prepare_cached(
+        "SELECT ordem, desde, tempo_livre_minutos_semana FROM rotina ORDER BY ordem",
+    )?;
+    let mut blocos = tx.prepare_cached(
+        "SELECT linha, nome, inicio, fim, cortado FROM bloco_da_rotina WHERE rotina = ?1 ORDER BY posicao",
+    )?;
+    let mut dias =
+        tx.prepare_cached("SELECT dia_semana FROM dia_da_rotina WHERE rotina = ?1 ORDER BY ordem")?;
+    let rotinas = consulta
+        .query_map([], |l| {
+            let numero: u32 = l.get(0)?;
+            let blocos = blocos.query_map([numero], |b| {
+                Ok(BlocoDaRotina {
+                    linha: Linha(b.get(0)?),
+                    bloco: Bloco {
+                        nome: b.get(1)?,
+                        inicio: hora(b, 2)?,
+                        fim: hora(b, 3)?,
+                    },
+                    cortado: b.get(4)?,
+                })
+            })?;
+            let dias = dias.query_map([numero], |d| dia_da_semana(d.get(0)?))?;
+            Ok(RotinaDoPlano {
+                desde: data(l, 1)?,
+                blocos: blocos.collect::<Result<_, _>>()?,
+                dias_ativos: dias.collect::<Result<_, _>>()?,
+                tempo_livre_minutos_semana: l.get(2)?,
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(rotinas)
 }
 
 /// As colunas `tipo`, `materia` e `texto` de um conteúdo, como na `celula`.
@@ -161,7 +365,7 @@ fn gravar_grade(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
                     ate_tipo,
                     ate,
                     fase_inicio,
-                    bloco,
+                    bloco.0,
                     tipo,
                     materia,
                     texto,
@@ -219,7 +423,7 @@ fn ler_grade(tx: &Transaction<'_>) -> Result<(Vec<MudancaNaGrade>, Vec<DiaEspeci
                 "Celula" => Ok(MudancaNaGrade::Celula {
                     desde,
                     ate,
-                    bloco: l.get::<_, Option<u8>>(5)?.ok_or_else(|| invalido(5))?,
+                    bloco: Linha(l.get::<_, Option<u8>>(5)?.ok_or_else(|| invalido(5))?),
                     conteudo: conteudo(
                         &l.get::<_, Option<String>>(6)?.ok_or_else(|| invalido(6))?,
                         l.get(7)?,
@@ -254,8 +458,22 @@ fn ler_grade(tx: &Transaction<'_>) -> Result<(Vec<MudancaNaGrade>, Vec<DiaEspeci
     Ok((mudancas, especiais))
 }
 
-/// As partes agendadas, os dias completos e as atividades feitas.
+/// As feitas, as partes agendadas, os dias completos e as atividades feitas.
 fn gravar_agenda(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
+    let mut feita = tx.prepare_cached(
+        "INSERT INTO feita (ordem, dia, bloco, assunto, parte, minutos) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+    )?;
+    for (ordem, f) in (0_u32..).zip(&plano.feitas) {
+        let t = f.tarefa;
+        feita.execute(params![
+            ordem,
+            t.dia.to_string(),
+            t.bloco,
+            t.assunto.0,
+            t.parte,
+            f.minutos
+        ])?;
+    }
     let mut agendada = tx.prepare_cached(
         "INSERT INTO agendada (ordem, assunto, parte, dia, bloco, minutos) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
     )?;
@@ -378,14 +596,17 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
         filas.entry(a.materia).or_default().push(a);
     }
     let mut consulta =
-        tx.prepare_cached("SELECT dia, bloco, assunto, parte FROM feita ORDER BY ordem")?;
+        tx.prepare_cached("SELECT dia, bloco, assunto, parte, minutos FROM feita ORDER BY ordem")?;
     let feitas = consulta
         .query_map([], |l| {
-            Ok(Tarefa {
-                dia: data(l, 0)?,
-                bloco: l.get(1)?,
-                assunto: AssuntoId(l.get(2)?),
-                parte: l.get(3)?,
+            Ok(Feita {
+                tarefa: Tarefa {
+                    dia: data(l, 0)?,
+                    bloco: l.get(1)?,
+                    assunto: AssuntoId(l.get(2)?),
+                    parte: l.get(3)?,
+                },
+                minutos: l.get(4)?,
             })
         })?
         .collect::<Result<_, _>>()?;
@@ -409,6 +630,10 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
         mudancas,
         dias_especiais,
         atividades_feitas: ler_atividades(tx)?,
+        rotinas: ler_rotinas(tx)?,
+        categorias: ler_categorias(tx)?,
+        lembretes: ler_lembretes(tx)?,
+        lembretes_feitos: ler_lembretes_feitos(tx)?,
     })
 }
 
@@ -470,7 +695,8 @@ fn ler_perfil(tx: &Transaction<'_>) -> Result<Perfil, Erro> {
 }
 
 fn ler_blocos(tx: &Transaction<'_>) -> Result<Vec<Bloco>, Erro> {
-    let mut consulta = tx.prepare_cached("SELECT nome, inicio, fim FROM bloco ORDER BY posicao")?;
+    let mut consulta =
+        tx.prepare_cached("SELECT nome, inicio, fim FROM bloco_inicial ORDER BY posicao")?;
     let blocos = consulta
         .query_map([], |l| {
             Ok(Bloco {
@@ -625,5 +851,19 @@ pub(crate) fn copiar_estado_antigo(tx: &Transaction<'_>) -> Result<(), Erro> {
         gravar(tx, &serde_json::from_str(&json)?)?;
     }
     tx.execute_batch("DROP TABLE estado;")?;
+    Ok(())
+}
+
+/// Parte da migração 9: o banco que já teve um plano, mesmo desfeito, ganha a categoria "Aula" (D10
+/// do plano 12). No que nunca teve, a linha de `plano` não existe, e quem a cria é o Começar. Os
+/// valores são fixos: `modelos::categorias` pode mudar, e a migração já entregue, não.
+///
+/// # Errors
+/// Falha do SQLite.
+pub(crate) fn por_aula(tx: &Transaction<'_>) -> Result<(), Erro> {
+    tx.execute(
+        "INSERT INTO categoria_de_lembrete (id, nome, icone) SELECT 1, 'Aula', 'book-open' FROM plano",
+        [],
+    )?;
     Ok(())
 }

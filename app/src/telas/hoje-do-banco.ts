@@ -2,11 +2,12 @@
 // (outra conexão, como a IA pelo bosco-mcp, gravou). Nada é calculado aqui além do formato.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { commands, type Arrasto, type AtividadeDeHoje, type FicouDeOntem_Serialize, type Hoje, type Situacao, type TarefaDeHoje } from '../bindings';
+import { commands, type Arrasto, type AtividadeDeHoje, type FicouDeOntem_Serialize, type Hoje, type Pendencias_Serialize, type Situacao, type TarefaDeHoje } from '../bindings';
 import { coresDaMateria, iconeDaMateria } from '../componentes/materia';
 import { fraseDoDia } from './frases';
+import { fraseDaFalha } from './frases-da-fila';
 import { tiposDeAssunto } from './modais/formulario';
-import type { DadosHoje, DadosTarefa, Periodo } from './tipos';
+import type { DadosHoje, DadosQuestoes, DadosTarefa, Periodo } from './tipos';
 
 const dois = (n: number) => String(n).padStart(2, '0');
 
@@ -52,7 +53,13 @@ export const duracao = (min: number) => (min < 60 ? `${min} min` : `${Math.floor
 /** "0:05": o tempo decorrido da pílula da Atual. */
 const decorrido = (min: number) => `${Math.floor(min / 60)}:${dois(min % 60)}`;
 
-type Acoes = { alternar: (t: TarefaDeHoje) => void; alternarAtividade: (a: AtividadeDeHoje) => void; adicionar?: (materia: { id: number; nome: string }) => void };
+type Acoes = {
+  alternar: (t: TarefaDeHoje) => void;
+  alternarAtividade: (a: AtividadeDeHoje) => void;
+  adicionar?: (materia: { id: number; nome: string }) => void;
+  /** "Anotar questão errada", com a matéria da tarefa. */
+  anotar?: (materia: number, assunto: string) => void;
+};
 
 /** A linha da atividade fixa: não é tarefa, só o nome, a duração do bloco e o círculo. */
 const linhaDaAtividade = (a: AtividadeDeHoje, acoes?: Acoes): DadosTarefa => ({
@@ -65,10 +72,9 @@ const linhaDaAtividade = (a: AtividadeDeHoje, acoes?: Acoes): DadosTarefa => ({
 });
 
 /** O dia do núcleo no formato da tela; `data` é o dia (AAAA-MM-DD) em que ele foi lido. */
-export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: string): DadosHoje {
+export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: string, questoes?: DadosQuestoes): DadosHoje {
   const frase = fraseDoDia(data);
   return {
-    naoLidas: 0,
     data: titulo(data),
     nome: hoje.nome,
     saudacao: hoje.saudacao,
@@ -78,7 +84,8 @@ export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: stri
       hoje.situacao === 'AntesDoInicio' && hoje.inicio_do_plano
         ? `Seu plano começa ${titulo(hoje.inicio_do_plano).replace(/^./, (c) => c.toLowerCase())}.`
         : FRASES[hoje.situacao],
-    blocos: hoje.blocos.map((bloco) => {
+    blocos: hoje.blocos.map((bloco, numero) => {
+      const anotar = acoes?.anotar;
       const tempo = minutosDoDia(bloco.fim) - minutosDoDia(bloco.inicio);
       const excesso = bloco.minutos_planejados - tempo;
       const horario = `${hora(bloco.inicio)}–${hora(bloco.fim)}`;
@@ -86,6 +93,8 @@ export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: stri
         periodo: periodo(bloco.inicio),
         nome: bloco.nome,
         agora: bloco.agora,
+        revisao: bloco.revisao,
+        questoes: bloco.revisao && questoes?.noHoje.bloco === numero ? questoes : undefined,
         revisoes: [],
         rodape:
           excesso > 0
@@ -111,6 +120,7 @@ export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: stri
                 : undefined,
             chave: `${t.bloco}-${t.assunto}-${t.parte}`,
             aoAlternar: acoes && (() => acoes.alternar(t)),
+            anotar: anotar && { assunto: t.nome, aoClicar: () => anotar(t.materia_id, t.nome) },
           };
         }).concat(bloco.atividade ? [linhaDaAtividade(bloco.atividade, acoes)] : []),
       };
@@ -188,24 +198,34 @@ const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** O dia de agora, sempre atual: consulta `versao_dados` a cada 500 ms (o único efeito). */
 export function usarHoje() {
   // o dia (`dia`) é o da mesma leitura que trouxe os blocos: título e blocos nunca discordam.
-  const [lido, setLido] = useState<{ hoje: Hoje; dia: string; agora: string }>({ hoje: { situacao: 'SemPlano', blocos: [], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' }, dia: dataLocal(), agora: agoraLocal() });
+  const [lido, setLido] = useState<{ hoje: Hoje; pendencias?: Pendencias_Serialize; dia: string; agora: string }>({ hoje: { situacao: 'SemPlano', blocos: [], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' }, dia: dataLocal(), agora: agoraLocal() });
   const vistos = useRef(new Set<string>());
   const [fila, setFila] = useState<AvisoDeArrasto[]>([]);
   const [completo, setCompleto] = useState<string>(); // o dia (AAAA-MM-DD) da janela "Dia completo!" aberta
-  const [aviso, setAviso] = useState<{ texto: string }>();
+  // um lugar só para as marcações do Hoje e dos lembretes: quem grava troca o aviso do outro (D17 do plano 12)
+  const [aviso, setAviso] = useState<{ texto: string; de: 'dia' | 'lembrete' | 'falha' }>();
   const [ficou, setFicou] = useState<FicouDeOntem_Serialize>(); // a janela "Ficou de ontem" aberta
   const diaConsultado = useRef<string | undefined>(undefined); // o dia em que o "Ficou de ontem" foi consultado por último
+  const [doDia, setDoDia] = useState(false); // o aviso do que há para hoje, até ele sair da tela
+  const diaAvisado = useRef<string | undefined>(undefined);
   // a `versao_dados` logo depois da nossa gravação; se mudar, outra conexão gravou e o aviso perde o sentido
   const versaoDoAviso = useRef<string | undefined>(undefined);
-  const ocupado = useRef(false);
+  // as gravações em fila: cada uma espera a anterior e a releitura dela; vazia, não há fila
+  const emCurso = useRef<Promise<unknown>>(undefined);
+  const esperando = useRef(0); // as de lembrete ainda por gravar
+  const recusada = useRef<string>(undefined); // a recusa de uma delas: o sucesso da seguinte não a cobre
   const [carregado, setCarregado] = useState(false);
   const [erro, setErro] = useState<string>();
 
   const reler = useCallback(async () => {
     try {
       const agora = new Date();
-      const hoje = await commands.hoje(agoraLocal(agora));
-      setLido({ hoje, dia: dataLocal(agora), agora: agoraLocal(agora) });
+      // separadas: a falha dos lembretes não esconde o dia, e deixa os da leitura anterior
+      const [doHoje, lembretes] = await Promise.allSettled([commands.hoje(agoraLocal(agora)), commands.pendencias(agoraLocal(agora))]);
+      if (doHoje.status === 'rejected') throw doHoje.reason;
+      const hoje = doHoje.value;
+      const pendencias = lembretes.status === 'fulfilled' ? lembretes.value : undefined;
+      setLido((antes) => ({ hoje, pendencias: pendencias ?? antes.pendencias, dia: dataLocal(agora), agora: agoraLocal(agora) }));
       // a falha do "Ficou de ontem" fica na tela; a consulta se repete na próxima leitura
       let falhaDoFicou: string | undefined;
       try {
@@ -217,12 +237,19 @@ export function usarHoje() {
       } catch (e) {
         falhaDoFicou = mensagem(e);
       }
+      // uma vez por dia aberto, e só depois da pergunta do "Ficou de ontem" daquele dia (D12 do plano 12)
+      if (pendencias && diaConsultado.current === dataLocal(agora) && diaAvisado.current !== dataLocal(agora)) {
+        diaAvisado.current = dataLocal(agora);
+        setDoDia(true);
+      }
+      // sem nada para hoje não há o que avisar, nem depois: o que a pessoa criar agora ela já sabe
+      if (pendencias?.sino.numero === 0) setDoDia(false);
       // cada tarefa arrastada vira um toast, uma vez só; o que não está mais arrastado sai da fila
       const novos = novosArrastos(hoje.arrastadas, vistos.current);
       novos.forEach((n) => vistos.current.add(n.chave));
       setFila((f) => [...arrastosVigentes(f, hoje.arrastadas), ...novos]);
       setCarregado(true);
-      setErro(falhaDoFicou);
+      setErro(falhaDoFicou ?? (lembretes.status === 'rejected' ? mensagem(lembretes.reason) : undefined));
       return hoje;
     } catch (e) {
       setErro(mensagem(e));
@@ -261,23 +288,39 @@ export function usarHoje() {
   const perguntarDeNovo = useCallback(() => {
     diaConsultado.current = undefined;
   }, []);
+  /** Roda `f` depois da gravação em curso, mesmo que ela falhe. */
+  const naVez = useCallback(<T>(f: () => Promise<T>) => {
+    const feito = (emCurso.current ?? Promise.resolve()).then(f);
+    const fim: Promise<void> = feito.then(soltar, soltar);
+    function soltar() {
+      if (emCurso.current === fim) emCurso.current = undefined;
+    }
+    emCurso.current = fim;
+    return feito;
+  }, []);
+
   // a gravação desta conexão não muda `versao_dados`: relê na hora. A falha da gravação
-  // sobrevive à releitura (que apaga `erro`) e fica na tela.
+  // sobrevive à releitura (que apaga `erro`) e fica na tela. Na fila: desfaz o que foi pedido antes dele.
   const voltar = useCallback(
-    async (comando: () => Promise<boolean>) => {
+    (comando: () => Promise<boolean>) => {
       setAviso(undefined);
       versaoDoAviso.current = undefined;
-      perguntarDeNovo(); // Desfazer o "Ficou de ontem" traz a janela de volta
-      let falha: string | undefined;
-      try {
-        await comando();
-      } catch (e) {
-        falha = `Não deu para desfazer ou refazer: ${mensagem(e)}`;
-      }
-      await reler();
-      if (falha) setErro(falha);
+      return naVez(async () => {
+        // o que estava na fila avisou depois do toque: o Desfazer dele já seria de outra gravação
+        setAviso((a) => (a?.de === 'falha' ? a : undefined));
+        versaoDoAviso.current = undefined;
+        perguntarDeNovo(); // Desfazer o "Ficou de ontem" traz a janela de volta
+        let falha: string | undefined;
+        try {
+          await comando();
+        } catch (e) {
+          falha = `Não deu para desfazer ou refazer: ${mensagem(e)}`;
+        }
+        await reler();
+        if (falha) setErro(falha);
+      });
     },
-    [reler, perguntarDeNovo],
+    [reler, perguntarDeNovo, naVez],
   );
   const desfazer = useCallback(() => voltar(commands.desfazer), [voltar]);
   const refazer = useCallback(() => voltar(commands.refazer), [voltar]);
@@ -285,23 +328,32 @@ export function usarHoje() {
   /** Grava uma marcação, avisa com Desfazer e devolve o dia relido; `oQue` entra na frase da falha. */
   const marcar = useCallback(
     async (oQue: string, gravar: () => Promise<string>) => {
-      if (ocupado.current) return undefined; // clique duplo: o `feita` é do render antigo e repetiria o comando
-      ocupado.current = true;
-      try {
-        const texto = await gravar();
-        versaoDoAviso.current = await commands.versaoDados();
-        setAviso({ texto });
-        return await reler();
-      } catch (e) {
-        setAviso(undefined);
-        await reler();
-        setErro(`Não deu para marcar ${oQue}: ${mensagem(e)}`);
-        return undefined;
-      } finally {
-        ocupado.current = false;
-      }
+      if (emCurso.current) return undefined; // clique duplo: o `feita` é do render antigo e repetiria o comando
+      // o Desfazer de um aviso de antes passaria a desfazer esta gravação
+      setAviso(undefined);
+      versaoDoAviso.current = undefined;
+      return naVez(async () => {
+        try {
+          const texto = await gravar();
+          const versao = await commands.versaoDados();
+          // com um lembrete na fila, o Desfazer daqui desfaria o dele
+          if (esperando.current === 0) {
+            versaoDoAviso.current = versao;
+            setAviso({ texto, de: 'dia' });
+          }
+          return await reler();
+        } catch (e) {
+          setAviso(undefined);
+          await reler();
+          const falha = `Não deu para marcar ${oQue}: ${mensagem(e)}`;
+          // a releitura do lembrete na fila apagaria o `erro`: a frase vai no aviso dele
+          if (esperando.current > 0) recusada.current = falha;
+          else setErro(falha);
+          return undefined;
+        }
+      });
     },
-    [reler],
+    [reler, naVez],
   );
   const alternarTarefa = useCallback(
     async (t: TarefaDeHoje) => {
@@ -312,6 +364,44 @@ export function usarHoje() {
   );
   const alternarAtividade = useCallback((a: AtividadeDeHoje) => marcar('a atividade', () => alternarFixa(commands, lido.dia, a, agoraLocal())), [lido.dia, marcar]);
   const fecharAviso = useCallback(() => setAviso(undefined), []);
+  const fecharDoDia = useCallback(() => setDoDia(false), []);
+
+  /** Grava num lembrete e relê o Hoje; com `texto`, avisa com Desfazer. A recusa vira aviso, em qualquer
+   *  tela, ou vai para `aoRecusar`, para quem a mostra no próprio lugar. `depois` é o resto do app que a
+   *  gravação atinge: não segura a próxima marcação, e não pode rejeitar. Com outra gravação em curso,
+   *  espera a vez. Devolve se gravou; não rejeita. */
+  const gravarLembrete = useCallback(
+    (gravar: () => Promise<unknown>, texto: string | undefined, depois: () => Promise<unknown>, aoRecusar?: (codigo: string) => void) => {
+      // o Desfazer de um aviso de antes passaria a desfazer esta gravação
+      setAviso(undefined);
+      versaoDoAviso.current = undefined;
+      esperando.current++;
+      return naVez(async () => {
+        let gravou = false;
+        try {
+          await gravar();
+          gravou = true;
+        } catch (e) {
+          if (aoRecusar) aoRecusar(mensagem(e));
+          else recusada.current = fraseDaFalha(mensagem(e));
+        }
+        esperando.current--;
+        // sem a versão, o aviso só não fecha sozinho quando outra conexão grava
+        const versao = gravou && texto ? await commands.versaoDados().catch(() => undefined) : undefined;
+        // só a última da fila avisa
+        if (esperando.current === 0) {
+          const falha = recusada.current;
+          recusada.current = undefined;
+          versaoDoAviso.current = falha ? undefined : versao;
+          setAviso(falha ? { texto: falha, de: 'falha' } : gravou && texto ? { texto, de: 'lembrete' } : undefined);
+        }
+        if (gravou) void depois();
+        await reler();
+        return gravou;
+      });
+    },
+    [reler, naVez],
+  );
 
   // o Desfazer do toast do arrasto: prende a tarefa no bloco de origem e desabilita o botão
   const prender = useCallback(
@@ -331,5 +421,5 @@ export function usarHoje() {
   const fecharCompleto = useCallback(() => setCompleto(undefined), []);
   const fecharFicou = useCallback(() => setFicou(undefined), []);
 
-  return { hoje: lido.hoje, dia: lido.dia, agora: lido.agora, carregado, erro, aviso, fecharAviso, arrasto: fila[0], prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, alternarAtividade, desfazer, refazer, reler, perguntarDeNovo };
+  return { hoje: lido.hoje, pendencias: lido.pendencias, dia: lido.dia, agora: lido.agora, carregado, erro, aviso, fecharAviso, doDia, fecharDoDia, gravarLembrete, arrasto: fila[0], prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, alternarAtividade, desfazer, refazer, reler, perguntarDeNovo };
 }

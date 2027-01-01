@@ -192,7 +192,12 @@ describe('o cartão "Semana reorganizada" (D8)', () => {
 });
 
 describe('o cartão do tipo do dia e o toast da troca (D4, D8)', () => {
-  const semana = { numero: 2, evento: 'RetaFinal' as const };
+  const semana = { numero: 2, evento: 'RetaFinal' as const, dias: [{ dia: '2027-01-12', de_estudo: true }, { dia: '2027-01-17', de_estudo: false }] };
+  it('tirar a folga ou o simulado de um dia livre diz que ele voltou a ser dia livre', () => {
+    expect(cartaoDoTipo('2027-01-17', 'Normal', semana, [])).toEqual({ cartao: 'Domingo voltou a ser dia livre na semana 2: Nenhuma matéria mudou de data.', toast: 'Domingo voltou a ser dia livre' });
+    expect(cartaoDoTipo('2027-01-17', 'Folga', semana, []).toast).toBe('Domingo virou folga');
+  });
+
   it('"Sábado virou simulado na semana 2", com o efeito que o núcleo devolveu', () => {
     expect(cartaoDoTipo('2027-01-16', 'Simulado', semana, [quimica])).toEqual({ cartao: 'Sábado virou simulado na semana 2: Química foi adiada 1 semana.', toast: 'Sábado virou simulado' });
     expect(cartaoDoTipo('2027-01-16', 'Folga', semana, [])).toEqual({ cartao: 'Sábado virou folga na semana 2: Nenhuma matéria mudou de data.', toast: 'Sábado virou folga' });
@@ -202,7 +207,7 @@ describe('o cartão do tipo do dia e o toast da troca (D4, D8)', () => {
   it('na semana em que a reta final começa, o evento do efeito (o de hoje) ainda é a reta final', () => {
     // passa do evento mas não da data limite: o evento só pode ser a reta final
     const passa = efeito('Química', { dias: 7, termina: '2027-11-03', passa_do_evento: true });
-    expect(cartaoDoTipo('2027-08-31', 'Folga', { numero: 35, evento: 'DataLimite' }, [passa]).cartao).toBe('Terça virou folga na semana 35: Química termina 3 nov, depois da reta final.');
+    expect(cartaoDoTipo('2027-08-31', 'Folga', { numero: 35, evento: 'DataLimite', dias: [] }, [passa]).cartao).toBe('Terça virou folga na semana 35: Química termina 3 nov, depois da reta final.');
   });
 
   it('uma data de outro ano leva o ano, em todas as frases: "14 jan" pareceria daqui a três semanas', () => {

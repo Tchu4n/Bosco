@@ -11,7 +11,10 @@ use jiff::civil::{Date, DateTime};
 
 use crate::exemplo;
 use crate::historico::{Gravado, Historico, Impedimento, Registro};
-use crate::modelo::{Agendada, AssuntoId, Estado, MateriaId, Plano, Tarefa, TipoAssunto};
+use crate::horarios::HojeNaoDa;
+use crate::modelo::{
+    Agendada, AssuntoId, CategoriaId, Estado, LembreteId, MateriaId, Plano, Tarefa, TipoAssunto,
+};
 use crate::motor::{self, Hoje};
 use crate::ontem;
 use crate::operacoes::{self, Autor, Lote, Operacao};
@@ -19,12 +22,15 @@ use crate::rascunho::Rascunho;
 use crate::tabelas;
 
 /// Versão do esquema que este código usa (`PRAGMA user_version`).
-const VERSAO: u32 = 7;
+const VERSAO: u32 = 9;
 
 /// Índice, em `MIGRACOES`, da migração que leva o plano do JSON de `estado` para as tabelas:
 /// depois de todo o SQL, `tabelas::copiar_estado_antigo` converte o que o banco já tinha (só
 /// no fim, porque `tabelas::gravar` escreve também nas tabelas das migrações seguintes).
 const MIGRACAO_DAS_TABELAS: usize = 2;
+
+/// Índice da migração que cria as tabelas dos lembretes: quem vem de antes dela ganha a "Aula".
+const MIGRACAO_DOS_LEMBRETES: usize = 8;
 
 /// Migrações em ordem; a de índice `i` leva o esquema da versão `i` à `i + 1`.
 const MIGRACOES: [&str; VERSAO as usize] = [
@@ -149,6 +155,56 @@ const MIGRACOES: [&str; VERSAO as usize] = [
          minutos INTEGER NOT NULL,
          PRIMARY KEY (dia, bloco)
      );",
+    // 8: o que o plano 7 guarda de novo: as rotinas e os minutos da feita. `bloco` troca de nome
+    // para um `bosco-mcp` da versão 7 ainda aberto falhar antes de gravar, em vez de regravar o
+    // plano sem o que não conhece.
+    "ALTER TABLE bloco RENAME TO bloco_inicial;
+     ALTER TABLE feita ADD COLUMN minutos INTEGER NOT NULL DEFAULT 0;
+     CREATE TABLE rotina (
+         ordem INTEGER PRIMARY KEY,
+         desde TEXT NOT NULL,
+         tempo_livre_minutos_semana INTEGER NOT NULL
+     );
+     CREATE TABLE bloco_da_rotina (
+         rotina INTEGER NOT NULL,
+         posicao INTEGER NOT NULL,
+         linha INTEGER NOT NULL,
+         nome TEXT NOT NULL,
+         inicio TEXT NOT NULL,
+         fim TEXT NOT NULL,
+         cortado INTEGER,
+         PRIMARY KEY (rotina, posicao)
+     );
+     CREATE TABLE dia_da_rotina (
+         rotina INTEGER NOT NULL,
+         ordem INTEGER NOT NULL,
+         dia_semana INTEGER NOT NULL,
+         PRIMARY KEY (rotina, ordem)
+     );",
+    // 9: o que o plano 12 guarda de novo: os lembretes, as categorias deles e as vezes feitas.
+    // `tipo` é Questao ou Tarefa; `categoria`, `desde`, `repete` e `ate` são só da Tarefa. Depois do
+    // SQL, o código põe a categoria "Aula" (`tabelas::por_aula`).
+    "CREATE TABLE categoria_de_lembrete (id INTEGER PRIMARY KEY, nome TEXT NOT NULL, icone TEXT NOT NULL);
+     CREATE TABLE lembrete (
+         id INTEGER PRIMARY KEY,
+         tipo TEXT NOT NULL,
+         texto TEXT NOT NULL,
+         referencia TEXT NOT NULL,
+         materia INTEGER,
+         criado TEXT NOT NULL,
+         categoria INTEGER,
+         desde TEXT,
+         repete TEXT,
+         ate TEXT,
+         apagado TEXT
+     );
+     CREATE TABLE lembrete_feito (
+         lembrete INTEGER NOT NULL,
+         vez TEXT NOT NULL,
+         dia TEXT NOT NULL,
+         errou INTEGER NOT NULL,
+         PRIMARY KEY (lembrete, vez)
+     );",
 ];
 
 #[derive(Debug)]
@@ -176,8 +232,10 @@ pub enum Erro {
     BlocoInexistente(u8),
     /// Dia antes do início ou depois da data limite do plano.
     DiaForaDoPlano(Date),
-    /// Um bloco de hoje que já acabou, escolhido como destino no "Ficou de ontem".
+    /// Um bloco de hoje que já acabou, escolhido no "Ficou de ontem" ou em "Estudar neste dia".
     BlocoJaAcabou(u8),
+    /// A escolha para o bloco de um dia livre não vale: o plano mudou com a janela aberta.
+    EscolhaNaoVale(u8),
     DiaCompletoJaExiste(Date),
     DiaCompletoInexistente(Date),
     /// `DesfazerMudancaNaGrade` de uma mudança que não está na lista.
@@ -223,16 +281,54 @@ pub enum Erro {
     SemDia,
     /// Bloco que termina no horário em que começa, ou antes.
     BlocoInvalido,
+    /// Rotinas fora de ordem de data ou com a data repetida, ou dois blocos na mesma linha.
+    RotinasInvalidas,
+    /// Mudar os blocos a partir de hoje, quando hoje não dá.
+    HojeNaoDa(HojeNaoDa),
+    /// Mudar os blocos no dia da data limite, que vai aqui, ou depois dele.
+    PlanoTerminou(Date),
     /// Aniversário com dia ou mês que não existe.
     AniversarioInvalido,
+    /// Nome do plano vazio ou com mais de 40 caracteres.
+    NomeDoPlanoInvalido,
+    /// Mudar o início de um plano que já começou.
+    PlanoJaComecou,
+    /// A reta final, que vai junto com a data limite, cairia hoje ou antes, ou no início do plano.
+    SemTempoAntesDaRetaFinal,
+    /// A data escolhida para a reta final não é de amanhã até a véspera da data limite, depois do
+    /// início.
+    RetaFinalInvalida,
     /// A data limite é o dia do início ou antes dele.
     LimiteAntesDoInicio,
+    /// A data limite passa de 31/12/2150.
+    LimiteLongeDemais,
     /// O assistente não tem data limite.
     SemDataLimite,
     /// O assistente não tem nenhuma matéria marcada.
     SemMateria,
     /// Já existe um plano: o Começar do assistente só cria o primeiro.
     JaTemPlano,
+    CategoriaJaExiste(CategoriaId),
+    CategoriaInexistente(CategoriaId),
+    /// Vazio, com mais de 24 caracteres, ou com um ícone que não é de categoria.
+    NomeDeCategoriaInvalido,
+    /// Igual ao de outra categoria, ou "Questão", que é um tipo de lembrete.
+    NomeDeCategoriaRepetido,
+    LembreteJaExiste(LembreteId),
+    /// O lembrete não está mais como a tela mostrava: não existe, a vez já foi marcada ou
+    /// desmarcada, ou há vez feita num que ia ser tirado.
+    LembreteMudou,
+    /// Uma questão sem matéria.
+    LembreteSemMateria,
+    /// Vazio ou com mais de 120 caracteres.
+    TextoDeLembreteInvalido,
+    /// "Link ou referência" com mais de 200 caracteres.
+    ReferenciaLonga,
+    /// Prazo ou "até quando vale" depois de 31/12/2150; até quando vale antes do prazo; ou, sem
+    /// repetição, diferente dele.
+    PrazoInvalido,
+    /// A série nova começaria numa data que já foi feita noutro dia: a linha sumiria.
+    PrazoJaFeito,
     /// Falha ao ler ou gravar um arquivo ao lado do banco (o rascunho do assistente).
     Io(std::io::Error),
 }
@@ -257,6 +353,7 @@ impl fmt::Display for Erro {
             Erro::BlocoInexistente(b) => write!(f, "o plano não tem o bloco {b}"),
             Erro::DiaForaDoPlano(d) => write!(f, "o dia {d} está fora do plano"),
             Erro::BlocoJaAcabou(b) => write!(f, "o bloco {b} de hoje já acabou"),
+            Erro::EscolhaNaoVale(b) => write!(f, "a escolha para o bloco {b} não vale mais"),
             Erro::DiaCompletoJaExiste(d) => write!(f, "o dia {d} já está completo"),
             Erro::DiaCompletoInexistente(d) => write!(f, "o dia {d} não está completo"),
             Erro::MudancaInexistente => write!(f, "essa mudança na grade não existe"),
@@ -299,13 +396,43 @@ impl fmt::Display for Erro {
             Erro::SemBloco => write!(f, "o plano precisa de pelo menos um bloco"),
             Erro::SemDia => write!(f, "o plano precisa de pelo menos um dia de estudo"),
             Erro::BlocoInvalido => write!(f, "cada bloco precisa terminar depois de começar"),
+            Erro::RotinasInvalidas => write!(
+                f,
+                "as rotinas precisam estar em ordem de data, cada bloco com a sua linha"
+            ),
+            Erro::HojeNaoDa(HojeNaoDa::ComFeito(b)) => {
+                write!(f, "o bloco \"{b}\" de hoje já tem algo feito")
+            }
+            Erro::HojeNaoDa(HojeNaoDa::SemBloco) => write!(f, "hoje ficaria sem nenhum bloco"),
+            Erro::PlanoTerminou(d) => write!(f, "o plano terminou em {d}"),
             Erro::AniversarioInvalido => write!(f, "o aniversário precisa ser um dia que existe"),
+            Erro::NomeDoPlanoInvalido => {
+                write!(f, "o nome do plano precisa ter de 1 a 40 caracteres")
+            }
+            Erro::PlanoJaComecou => write!(f, "o plano já começou"),
+            Erro::SemTempoAntesDaRetaFinal => write!(f, "não sobra tempo antes da reta final"),
+            Erro::RetaFinalInvalida => write!(
+                f,
+                "a reta final precisa começar de amanhã até a véspera da data limite, depois do início"
+            ),
             Erro::LimiteAntesDoInicio => {
                 write!(f, "a data limite precisa ser depois do início do plano")
             }
+            Erro::LimiteLongeDemais => write!(f, "a data limite pode ir até 31/12/2150"),
             Erro::SemDataLimite => write!(f, "o plano precisa de uma data limite"),
             Erro::SemMateria => write!(f, "o plano precisa de pelo menos uma matéria"),
             Erro::JaTemPlano => write!(f, "já existe um plano"),
+            Erro::CategoriaJaExiste(id) => write!(f, "a categoria {} já existe", id.0),
+            Erro::CategoriaInexistente(id) => write!(f, "a categoria {} não existe", id.0),
+            Erro::NomeDeCategoriaInvalido => write!(f, "o nome ou o ícone da categoria não vale"),
+            Erro::NomeDeCategoriaRepetido => write!(f, "já existe uma categoria com esse nome"),
+            Erro::LembreteJaExiste(id) => write!(f, "o lembrete {} já existe", id.0),
+            Erro::LembreteMudou => write!(f, "o lembrete mudou"),
+            Erro::LembreteSemMateria => write!(f, "a questão precisa de uma matéria"),
+            Erro::TextoDeLembreteInvalido => write!(f, "o texto do lembrete não vale"),
+            Erro::ReferenciaLonga => write!(f, "a referência passa de 200 caracteres"),
+            Erro::PrazoInvalido => write!(f, "o prazo do lembrete não vale"),
+            Erro::PrazoJaFeito => write!(f, "o lembrete já foi feito nesse prazo"),
             Erro::Io(e) => write!(f, "arquivo: {}", e.kind()),
         }
     }
@@ -333,6 +460,7 @@ impl Erro {
             Erro::BlocoInexistente(_) => "bloco_inexistente",
             Erro::DiaForaDoPlano(_) => "dia_fora_do_plano",
             Erro::BlocoJaAcabou(_) => "bloco_ja_acabou",
+            Erro::EscolhaNaoVale(_) => "escolha_nao_vale",
             Erro::DiaCompletoJaExiste(_) => "dia_completo_ja_existe",
             Erro::DiaCompletoInexistente(_) => "dia_completo_inexistente",
             Erro::MudancaInexistente => "mudanca_inexistente",
@@ -358,11 +486,30 @@ impl Erro {
             Erro::SemBloco => "sem_bloco",
             Erro::SemDia => "sem_dia",
             Erro::BlocoInvalido => "bloco_invalido",
+            Erro::RotinasInvalidas => "rotinas_invalidas",
+            Erro::HojeNaoDa(_) => "hoje_nao_da",
+            Erro::PlanoTerminou(_) => "plano_terminou",
             Erro::AniversarioInvalido => "aniversario_invalido",
+            Erro::NomeDoPlanoInvalido => "nome_do_plano_invalido",
+            Erro::PlanoJaComecou => "plano_ja_comecou",
+            Erro::SemTempoAntesDaRetaFinal => "sem_tempo_antes_da_reta_final",
+            Erro::RetaFinalInvalida => "reta_final_invalida",
             Erro::LimiteAntesDoInicio => "limite_antes_do_inicio",
+            Erro::LimiteLongeDemais => "limite_longe_demais",
             Erro::SemDataLimite => "sem_data_limite",
             Erro::SemMateria => "sem_materia",
             Erro::JaTemPlano => "ja_tem_plano",
+            Erro::CategoriaJaExiste(_) => "categoria_ja_existe",
+            Erro::CategoriaInexistente(_) => "categoria_inexistente",
+            Erro::NomeDeCategoriaInvalido => "nome_de_categoria_invalido",
+            Erro::NomeDeCategoriaRepetido => "nome_de_categoria_repetido",
+            Erro::LembreteJaExiste(_) => "lembrete_ja_existe",
+            Erro::LembreteMudou => "lembrete_mudou",
+            Erro::LembreteSemMateria => "lembrete_sem_materia",
+            Erro::TextoDeLembreteInvalido => "texto_de_lembrete_invalido",
+            Erro::ReferenciaLonga => "referencia_longa",
+            Erro::PrazoInvalido => "prazo_invalido",
+            Erro::PrazoJaFeito => "prazo_ja_feito",
             Erro::Io(_) => "io",
         }
     }
@@ -374,10 +521,15 @@ impl Erro {
         match self {
             // sem texto da pessoa: só o tipo
             Erro::Json(_)
+            | Erro::NomeDoPlanoInvalido
+            | Erro::PlanoJaComecou
+            | Erro::SemTempoAntesDaRetaFinal
+            | Erro::RetaFinalInvalida
             | Erro::AssuntoSemBlocos(_)
             | Erro::NomeDeMateriaInvalido(_)
             | Erro::NomeDeMateriaRepetido(_)
             | Erro::NomeDeAtividadeInvalido(_)
+            | Erro::HojeNaoDa(_)
             | Erro::MateriaNaoEncontrada(_) => self.tipo().to_owned(),
             // o texto do SQLite cita o caminho do banco (com o nome do usuário): só o código
             Erro::Sqlite(e) => match e.sqlite_error() {
@@ -400,6 +552,7 @@ impl Erro {
             | Erro::BlocoInexistente(_)
             | Erro::DiaForaDoPlano(_)
             | Erro::BlocoJaAcabou(_)
+            | Erro::EscolhaNaoVale(_)
             | Erro::DiaCompletoJaExiste(_)
             | Erro::DiaCompletoInexistente(_)
             | Erro::MudancaInexistente
@@ -420,11 +573,25 @@ impl Erro {
             | Erro::SemBloco
             | Erro::SemDia
             | Erro::BlocoInvalido
+            | Erro::RotinasInvalidas
+            | Erro::PlanoTerminou(_)
             | Erro::AniversarioInvalido
             | Erro::LimiteAntesDoInicio
+            | Erro::LimiteLongeDemais
             | Erro::SemDataLimite
             | Erro::SemMateria
-            | Erro::JaTemPlano => self.to_string(),
+            | Erro::JaTemPlano
+            | Erro::CategoriaJaExiste(_)
+            | Erro::CategoriaInexistente(_)
+            | Erro::NomeDeCategoriaInvalido
+            | Erro::NomeDeCategoriaRepetido
+            | Erro::LembreteJaExiste(_)
+            | Erro::LembreteMudou
+            | Erro::LembreteSemMateria
+            | Erro::TextoDeLembreteInvalido
+            | Erro::ReferenciaLonga
+            | Erro::PrazoInvalido
+            | Erro::PrazoJaFeito => self.to_string(),
             // o `io::Error` do std não cita o caminho, mas quem monta mensagem por cima dele pode: por
             // precaução vai só o tipo do erro
             Erro::Io(e) => format!("arquivo: {}", e.kind()),
@@ -492,16 +659,20 @@ impl Banco {
         let mut conexao = Connection::open(caminho)?;
         conexao.busy_timeout(Duration::from_secs(5))?;
         conexao.pragma_update_and_check(None, "journal_mode", "WAL", |l| l.get::<_, String>(0))?;
+        // não espera o disco a cada gravação: num disco lento, a espera do outro programa passava
+        // dos 5 s. Uma queda de energia pode levar as últimas mudanças, sem corromper (ADR-003)
+        conexao.pragma_update(None, "synchronous", "NORMAL")?;
         let tx = conexao.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let versao: u32 = tx.pragma_query_value(None, "user_version", |l| l.get(0))?;
-        if versao > VERSAO {
-            return Err(Erro::VersaoNova(versao));
-        }
+        let versao = conferir_versao(&tx)?;
         for sql in MIGRACOES.iter().skip(versao as usize) {
             tx.execute_batch(sql)?;
         }
         if (versao as usize) <= MIGRACAO_DAS_TABELAS {
             tabelas::copiar_estado_antigo(&tx)?;
+        }
+        // depois da cópia: antes dela, um banco das versões 1 e 2 não tem plano nas tabelas
+        if (versao as usize) <= MIGRACAO_DOS_LEMBRETES {
+            tabelas::por_aula(&tx)?;
         }
         tx.pragma_update(None, "user_version", VERSAO)?;
         let estado = tabelas::ler(&tx)?;
@@ -673,6 +844,7 @@ impl Banco {
         let tx = self
             .conexao
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        conferir_versao(&tx)?;
         if so_virgem && tx.query_row("SELECT EXISTS (SELECT 1 FROM operacao)", [], |l| l.get(0))? {
             return Err(Erro::LoteVazio);
         }
@@ -757,6 +929,7 @@ impl Banco {
         let tx = self
             .conexao
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        conferir_versao(&tx)?;
         let mut estado = tabelas::ler(&tx)?;
         let lotes = ler_lotes(&tx)?;
         let feito = if lotes.last().is_some_and(|l| l.lote == lote) {
@@ -774,6 +947,7 @@ impl Banco {
         let tx = self
             .conexao
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        conferir_versao(&tx)?;
         // outra conexão (o app ou o bosco-mcp) pode ter gravado: a base é o banco, não o cache
         let mut estado = tabelas::ler(&tx)?;
         let lote = voltar_lote(&tx, &mut estado, desfazer)?;
@@ -781,6 +955,16 @@ impl Banco {
         self.estado = estado;
         Ok(lote)
     }
+}
+
+/// A versão do banco; `VersaoNova` se passou da deste código. Na mesma transação da gravação: um app
+/// mais novo pode ter migrado o banco com este aberto, e regravar o plano perderia o que é dele.
+fn conferir_versao(tx: &Transaction<'_>) -> Result<u32, Erro> {
+    let versao = tx.pragma_query_value(None, "user_version", |l| l.get(0))?;
+    if versao > VERSAO {
+        return Err(Erro::VersaoNova(versao));
+    }
+    Ok(versao)
 }
 
 /// Grava `operacoes` como um lote novo na transação `tx` e as aplica em `estado`, que foi lido
@@ -890,4 +1074,25 @@ fn ler_lotes(tx: &Transaction<'_>) -> Result<Vec<Gravado>, Erro> {
 /// Os números de lote são `u64` na interface e `INTEGER` (com sinal) no SQLite.
 fn natural(v: i64) -> rusqlite::Result<u64> {
     u64::try_from(v).map_err(|_| rusqlite::Error::IntegralValueOutOfRange(0, v))
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    /// O modo vale por conexão e não fica no arquivo: só dá para conferir daqui de dentro.
+    #[test]
+    fn grava_sem_esperar_o_disco_confirmar_cada_mudanca() -> Result<(), Erro> {
+        let caminho =
+            std::env::temp_dir().join(format!("bosco-synchronous-{}.db", std::process::id()));
+        let modo = Banco::abrir(&caminho).and_then(|b| {
+            Ok(b.conexao
+                .pragma_query_value(None, "synchronous", |l| l.get::<_, i64>(0))?)
+        });
+        for fim in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{fim}", caminho.display()));
+        }
+        assert_eq!(modo?, 1, "1 é NORMAL");
+        Ok(())
+    }
 }

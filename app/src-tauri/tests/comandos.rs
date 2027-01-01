@@ -4,9 +4,9 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 
 use bosco_nucleo::banco::Banco;
-use bosco_nucleo::modelo::{Ate, Conteudo, MateriaId, MudancaNaGrade};
+use bosco_nucleo::modelo::{Ate, Conteudo, Linha, MateriaId, MudancaNaGrade};
 use bosco_nucleo::operacoes::{Autor, Operacao};
-use bosco_nucleo::{motor, rotina};
+use bosco_nucleo::{datas, horarios, lembretes, motor, rotina};
 use jiff::civil::{date, datetime};
 use serde_json::{Value, json};
 use tauri::http::HeaderMap;
@@ -248,9 +248,14 @@ fn fluxo_do_assistente() -> R {
     assert_eq!(r["inicio"], "2026-12-21");
     assert_eq!(r["passo"], 1);
     // a prévia aceita o rascunho de volta e traz a semana com o dia como número
-    let previa = invocar(&janela, "previa", json!({ "r": r }))?;
+    let previa = invocar(
+        &janela,
+        "previa",
+        json!({ "r": r, "agora": "2026-12-18T09:00:00" }),
+    )?;
     assert!(previa["semana"][0]["dia_semana"].is_number());
     assert_eq!(previa["materias"].as_array().map(Vec::len), Some(6));
+    assert_eq!(previa["fim"]["nao_terminam"], json!([]));
 
     let c = invocar(&janela, "salvar_rascunho", json!({ "r": r }))?;
     assert_eq!(c["erros"], json!([]));
@@ -420,6 +425,28 @@ fn comandos_de_padroes_do_assistente() -> R {
     assert_eq!(
         b,
         json!({ "nome": "Bloco 2", "inicio": "10:50:00", "fim": "11:50:00" })
+    );
+    let tarde = json!({ "nome": "Tarde", "inicio": "14:00:00", "fim": "18:00:00" });
+    let partes = invocar(
+        &janela,
+        "dividir_bloco",
+        json!({ "bloco": tarde, "partes": 2 }),
+    )?;
+    assert_eq!(
+        partes,
+        json!([
+            { "nome": "Tarde 1", "inicio": "14:00:00", "fim": "16:00:00" },
+            { "nome": "Tarde 2", "inicio": "16:00:00", "fim": "18:00:00" },
+        ])
+    );
+    // o `invocar` devolve a recusa do comando como erro
+    assert!(
+        invocar(
+            &janela,
+            "dividir_bloco",
+            json!({ "bloco": tarde, "partes": 1 })
+        )
+        .is_err()
     );
     let d = invocar(
         &janela,
@@ -1210,6 +1237,56 @@ fn rotina_le_mostra_o_efeito_e_so_grava_no_mudar() -> R {
     Ok(())
 }
 
+/// Os cartões Plano e Blocos e dias: ler, ver o efeito sem gravar, gravar e desfazer tudo.
+#[test]
+fn blocos_e_datas_mostram_o_efeito_e_so_gravam_no_mudar() -> R {
+    let (pasta, _app, janela) = app_da_semana("blocos-e-datas")?;
+    let caminho = pasta.join("bosco.db");
+    let fora = Banco::abrir(&caminho)?;
+    let inicio = fora.estado().clone();
+    let agora = datetime(2027, 1, 4, 5, 0, 0, 0);
+
+    let mut pedido = invocar(&janela, "horarios", json!({ "agora": INICIO }))?;
+    assert_eq!(pedido, serde_json::to_value(horarios::ler(&inicio, agora))?);
+    pedido["blocos"]
+        .as_array_mut()
+        .ok_or("sem blocos")?
+        .remove(1);
+    pedido["desde"] = json!("Amanha");
+    let (_, nos_horarios) =
+        horarios::mudar(&inicio, &serde_json::from_value(pedido.clone())?, agora)?;
+    let lido = invocar(&janela, "dados_do_plano", json!({ "agora": INICIO }))?;
+    assert_eq!(lido, serde_json::to_value(datas::ler(&inicio, agora))?);
+    let mudanca = json!({ "Datas": { "inicio": "2027-01-04", "limite": "2027-11-21", "reta_final": "Junto" } });
+    let (_, no_plano) = datas::mudar(&inicio, &serde_json::from_value(mudanca.clone())?, agora)?;
+
+    for (efeito, mudar, args, esperado) in [
+        (
+            "efeito_no_plano",
+            "mudar_plano",
+            json!({ "mudanca": mudanca, "agora": INICIO }),
+            serde_json::to_value(no_plano)?,
+        ),
+        (
+            "efeito_nos_horarios",
+            "mudar_horarios",
+            json!({ "pedido": pedido, "agora": INICIO }),
+            serde_json::to_value(nos_horarios)?,
+        ),
+    ] {
+        let versao = fora.versao_dados()?;
+        assert_eq!(invocar(&janela, efeito, args.clone())?, esperado);
+        assert_eq!(fora.versao_dados()?, versao, "{efeito}");
+        assert_eq!(invocar(&janela, mudar, args.clone())?, Value::Null);
+        assert_ne!(fora.versao_dados()?, versao, "{mudar}");
+        assert_eq!(recusa(&janela, efeito, args)?, json!("lote_vazio"));
+        assert_eq!(invocar(&janela, "desfazer", json!({}))?, json!(true));
+        assert_eq!(Banco::abrir(&caminho)?.estado(), &inicio, "{mudar}");
+    }
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
 #[test]
 fn apagar_e_trocar_celula_desfazem_identico_tambem_reabrindo() -> R {
     let (pasta, mut banco) = banco_vazio("rotina-desfazer")?;
@@ -1220,7 +1297,7 @@ fn apagar_e_trocar_celula_desfazem_identico_tambem_reabrindo() -> R {
         mudanca: MudancaNaGrade::Celula {
             desde: date(2027, 2, 4),
             ate: Ate::Sempre,
-            bloco: 1,
+            bloco: Linha(1),
             conteudo: Conteudo::Materia(MateriaId(1)),
         },
         posicao: 0,
@@ -1268,6 +1345,142 @@ fn recusa_da_rotina_volta_como_codigo_sem_gravar() -> R {
         }
     }
     assert_eq!(fora.versao_dados()?, versao);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn dia_livre_nao_grava_e_planejar_dia_faz_o_que_ele_mostrou() -> R {
+    let (pasta, _app, janela) = app_da_semana("dia-livre")?;
+    let fora = Banco::abrir(&pasta.join("bosco.db"))?;
+    let dom = "2027-01-10";
+    let pedido = |escolhas: Value| json!({ "dia": dom, "escolhas": escolhas, "agora": INICIO });
+    let antes = dia_da_semana(&janela, dom, INICIO)?;
+    assert_eq!(antes["estudar"], "Sim");
+
+    let vazio = invocar(&janela, "dia_livre", pedido(json!([])))?;
+    let matematica = vazio["materias"]
+        .as_array()
+        .and_then(|ms| ms.iter().find(|m| m["materia"] == 1))
+        .ok_or("sem Matemática")?;
+    let escolhas = json!([
+        { "bloco": 0, "assunto": matematica["assuntos"][0]["assunto"] },
+        { "bloco": 1, "assunto": matematica["assuntos"][1]["assunto"] },
+    ]);
+
+    let versao = fora.versao_dados()?;
+    let mostrado = invocar(&janela, "dia_livre", pedido(escolhas.clone()))?;
+    assert_eq!(mostrado["muda"], json!(true));
+    assert_ne!(mostrado["efeitos"], json!([]));
+    // ler não grava
+    assert_eq!(dia_da_semana(&janela, dom, INICIO)?, antes);
+    assert_eq!(fora.versao_dados()?, versao);
+
+    let gravado = invocar(&janela, "planejar_dia", pedido(escolhas.clone()))?;
+    assert_eq!(gravado, mostrado["efeitos"]);
+    assert_ne!(fora.versao_dados()?, versao);
+    let depois = dia_da_semana(&janela, dom, INICIO)?;
+    for (bloco, escolha) in escolhas
+        .as_array()
+        .ok_or("sem escolhas")?
+        .iter()
+        .enumerate()
+    {
+        assert_eq!(
+            depois["celulas"][bloco]["tarefas"][0]["tarefa"]["assunto"],
+            escolha["assunto"]
+        );
+    }
+
+    // as recusas voltam como código, sem gravar
+    let versao = fora.versao_dados()?;
+    let sumido = pedido(json!([{ "bloco": 2, "assunto": 9999 }]));
+    assert_eq!(
+        recusa(&janela, "planejar_dia", sumido.clone())?,
+        json!("escolha_nao_vale")
+    );
+    // a leitura tolera a escolha que caiu e diz qual foi
+    assert_eq!(invocar(&janela, "dia_livre", sumido)?["cairam"], json!([2]));
+    let segunda = json!({ "dia": "2027-01-11", "escolhas": [], "agora": INICIO });
+    for cmd in ["dia_livre", "planejar_dia"] {
+        assert_eq!(
+            recusa(&janela, cmd, segunda.clone())?,
+            json!("dia_nao_trocavel")
+        );
+    }
+    assert_eq!(fora.versao_dados()?, versao);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+/// O que as telas leem de Pendências em `agora`.
+fn pendencias(janela: &WebviewWindow<MockRuntime>, agora: &str) -> R<Value> {
+    invocar(janela, "pendencias", json!({ "agora": agora }))
+}
+
+/// O que a janela "Novo lembrete" manda para uma tarefa de uma vez só.
+fn tarefa(texto: &str, categoria: &Value, desde: &str) -> Value {
+    let tipo = json!({ "Tarefa": {
+        "categoria": categoria, "desde": desde, "repete": "Nao", "ate": null,
+    } });
+    json!({ "texto": texto, "referencia": "", "materia": null, "tipo": tipo })
+}
+
+#[test]
+fn lembrete_de_ponta_a_ponta() -> R {
+    let (pasta, _app, janela) = app_da_semana("lembrete")?;
+    let salvar = |mostrado: Value, dados: Value| json!({ "mostrado": mostrado, "dados": dados, "agora": INICIO });
+    let anki = json!({ "id": null, "categoria": { "nome": "Anki", "icone": "star" } });
+    let anki = invocar(&janela, "salvar_categoria", anki)?;
+    // mudar devolve o mesmo número
+    let mudar = json!({ "id": anki, "categoria": { "nome": "Cartões", "icone": "star" } });
+    assert_eq!(invocar(&janela, "salvar_categoria", mudar)?, anki);
+    let dados = tarefa("Fazer cartões", &anki, "2027-01-04");
+    invocar(&janela, "salvar_lembrete", salvar(Value::Null, dados))?;
+    let questao =
+        json!({ "texto": "Questão 12", "referencia": "", "materia": 1, "tipo": "Questao" });
+    invocar(&janela, "salvar_lembrete", salvar(Value::Null, questao))?;
+
+    // ler não grava
+    let fora = Banco::abrir(&pasta.join("bosco.db"))?;
+    let versao = fora.versao_dados()?;
+    let lidas = pendencias(&janela, INICIO)?;
+    let volta = invocar(&janela, "volta_na_revisao", json!({ "agora": INICIO }))?;
+    assert_eq!(fora.versao_dados()?, versao);
+    // os dois comandos só convertem: a resposta é a conta do núcleo, serializada
+    let agora = date(2027, 1, 4).at(5, 0, 0, 0);
+    let plano = fora.estado();
+    assert_eq!(lidas, serde_json::to_value(lembretes::ler(plano, agora))?);
+    assert_eq!(
+        volta,
+        serde_json::to_value(lembretes::volta(plano, agora.date()))?
+    );
+    assert_eq!(lidas["sino"]["lembretes"], 1);
+    assert_eq!(lidas["questoes"][0]["lembrete"]["texto"], "Questão 12");
+
+    let linha = lidas["hoje"][0].clone();
+    let vez = json!({ "id": linha["id"], "vez": linha["vez"], "agora": INICIO });
+    let mut marcar = vez.clone();
+    marcar["errou"] = json!(false);
+    invocar(&janela, "marcar_lembrete", marcar.clone())?;
+    assert_eq!(pendencias(&janela, INICIO)?["hoje"][0]["estado"], "Feita");
+    // a segunda marcação e a janela que leu outro lembrete recebem o código, sem gravar
+    let versao = fora.versao_dados()?;
+    let codigo = json!("lembrete_mudou");
+    assert_eq!(recusa(&janela, "marcar_lembrete", marcar)?, codigo);
+    let mut mostrado = linha.clone();
+    mostrado["lembrete"]["texto"] = json!("Outro");
+    let dados = tarefa("Novo", &anki, "2027-01-04");
+    let velho = salvar(mostrado, dados);
+    assert_eq!(recusa(&janela, "salvar_lembrete", velho)?, codigo);
+    assert_eq!(fora.versao_dados()?, versao);
+
+    invocar(&janela, "desmarcar_lembrete", vez)?;
+    assert_eq!(pendencias(&janela, INICIO)?["hoje"][0], linha);
+    let id = json!({ "id": linha["id"], "agora": INICIO });
+    invocar(&janela, "apagar_lembrete", id.clone())?;
+    assert_eq!(pendencias(&janela, INICIO)?["hoje"], json!([]));
+    assert_eq!(recusa(&janela, "apagar_lembrete", id)?, codigo);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }

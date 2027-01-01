@@ -14,6 +14,7 @@
 #        12 tempo esgotado · 14 resposta vazia ou quebrada · 15 a tabela diz que fica no Claude Code
 # Pausar: touch .claude/state/pausada     Prazo por chamada: AGY_PRAZO (segundos; padrão 480, equipe 900)
 # A equipe pede 30% de cota do Gemini, porque cada agente gasta; para forçar: AGY_COTA_EQUIPE=5
+# A coluna agy_reserva vai na frente com menos de 30% na primeira; para trocar antes: AGY_COTA_TROCA=50
 set -uo pipefail
 { # as chaves fazem o bash ler o arquivo inteiro antes: editar o script durante uma chamada não a quebra
 AQUI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -23,6 +24,7 @@ ESTADO=$RAIZ/.claude/state
 PRAZO=${AGY_PRAZO:-480}
 COTA_MINIMA=5
 COTA_EQUIPE=${AGY_COTA_EQUIPE:-30}
+COTA_TROCA=${AGY_COTA_TROCA:-30}
 diz() { printf 'agy-ponte: %s\n' "$*" >&2; }
 sai() { local c=$1; shift; diz "$*"; exit "$c"; }
 
@@ -49,7 +51,7 @@ escolher() {
   read -r primeiro reserva daqui <<< "$linha"
   [[ $primeiro != - ]] || sai 15 "$1 · nota $2 → fica no Claude Code ($daqui)"
   # Cota da primeira opção baixa e a da reserva mais cheia: a reserva vai na frente.
-  if [[ $3 == 0 && $reserva != - ]] && ! tem_cota "$primeiro" 30 && (($(resta "$reserva") > $(resta "$primeiro"))); then
+  if [[ $3 == 0 && $reserva != - ]] && ! tem_cota "$primeiro" "$COTA_TROCA" && (($(resta "$reserva") > $(resta "$primeiro"))); then
     m=$primeiro; primeiro=$reserva; reserva=$m
   fi
   for m in "$primeiro" "$reserva"; do
@@ -136,7 +138,7 @@ case $COMANDO in
     echo "ok: agy $("$AGY" --version 2> /dev/null | head -1), login ativo, modelos da tabela disponíveis"; echo "$COTAS"; exit ;;
   estado-cotas) ler_cotas; echo "$COTAS"; exit ;;
   consultar | revisar | auditar-vault | conselho | ancora-iniciar | ancora-continuar) ;;
-  *) sed -n '2,17s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2; exit 2 ;;
+  *) sed -n '2,18s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2; exit 2 ;;
 esac
 
 # Daqui para baixo gasta cota. O dono decidiu: só o Claude Code chama.

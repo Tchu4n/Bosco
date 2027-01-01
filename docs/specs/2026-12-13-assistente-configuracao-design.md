@@ -122,7 +122,7 @@ Um retrato do plano que cresce passo a passo: saudação com o nome → faixa do
 ### 4. Como é o seu dia de estudo?
 
 - **Para quê:** "Seus blocos e dias dizem quanto tempo cabe por semana."
-- **Campos:** blocos (nome, início, fim; adicionar ou tirar); dias ativos (Seg a Dom).
+- **Campos:** blocos (nome, início, fim; adicionar, dividir ou tirar); como usar um período com mais de um bloco (só no ENEM); dias ativos (Seg a Dom).
 - **Padrões:** Manhã, Tarde e Noite nos horários do modelo; Seg–Sáb.
 - **Validação:** pelo menos um bloco e um dia; horários sem sobreposição.
 - **Pular:** ficam os padrões.
@@ -151,7 +151,7 @@ Um retrato do plano que cresce passo a passo: saudação com o nome → faixa do
 
 ## Grade automática
 
-- **ENEM:** a grade do modelo (a mesma das telas de exemplo).
+- **ENEM:** a grade do modelo, que segue os blocos da pessoa ([regra em vigor](../sistema/assistente-inicial.md#grade-do-modelo-enem)).
 - **Do zero** (proposta minha): as matérias se revezam nos blocos dos dias ativos, em rodízio, e cada matéria ganha ao menos um bloco por semana. Se a semana tiver 10 blocos ou mais, um deles vira bloco de revisão.
 - A grade é ajustável depois, na Semana (edição em níveis) ou na Configuração.
 

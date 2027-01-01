@@ -4,10 +4,12 @@ use std::collections::BTreeMap;
 use std::error::Error;
 
 use bosco_nucleo::banco::Erro;
-use bosco_nucleo::modelo::{Celula, Conteudo, Estado, Materia, MateriaId, TipoAssunto, TipoFase};
-use bosco_nucleo::modelos::{self, Modelo, RetaFinal};
+use bosco_nucleo::modelo::{
+    Bloco, Celula, Conteudo, Estado, Materia, MateriaId, TipoAssunto, TipoFase,
+};
+use bosco_nucleo::modelos::{self, Modelo, RetaFinal, UsoDoPeriodo};
 use bosco_nucleo::operacoes::{self, Operacao};
-use jiff::civil::{Date, Weekday, date as d};
+use jiff::civil::{Date, Time, Weekday, date as d, time};
 
 type R = Result<(), Box<dyn Error>>;
 
@@ -16,6 +18,9 @@ fn data_limite_enem_e_o_primeiro_domingo_de_novembro_com_4_semanas() {
     assert_eq!(modelos::data_limite_enem(d(2027, 1, 4)), d(2027, 11, 7));
     // o domingo de novembro de 2027 (7/11) fica a menos de 4 semanas
     assert_eq!(modelos::data_limite_enem(d(2027, 10, 25)), d(2028, 11, 5));
+    // no limite: com 4 semanas exatas vale este ano; com um dia a menos, o ano que vem
+    assert_eq!(modelos::data_limite_enem(d(2027, 10, 10)), d(2027, 11, 7));
+    assert_eq!(modelos::data_limite_enem(d(2027, 10, 11)), d(2028, 11, 5));
 }
 
 fn resumo(f: &[bosco_nucleo::modelo::Fase]) -> Vec<(&str, Date, Date, TipoFase)> {
@@ -197,10 +202,75 @@ fn ids(n: u32) -> Vec<MateriaId> {
     (1..=n).map(MateriaId).collect()
 }
 
-/// A grade da tela, lida de "Assistente — 4 Dia" (prévia) e conferida com a "Semana":
-/// linhas = blocos (Manhã, Tarde, Noite), colunas = seg a sáb. 1..6 = Matemática, Física,
-/// Química, Biologia, Linguagens, Humanas; R = revisão; S = simulado; . = livre.
-const GRADE_ENEM: [&str; 3] = ["11111S", "23R46S", "54235."];
+/// A grade da tela "Assistente — 4 Dia", com as trocas da D1 do plano 10 (quarta à tarde, sexta à
+/// tarde e sexta à noite): linhas = blocos (Manhã, Tarde, Noite), colunas = seg a sáb. 1..6 =
+/// Matemática, Física, Química, Biologia, Linguagens, Humanas; R = revisão; S = simulado;
+/// . = livre.
+const GRADE_ENEM: [&str; 3] = ["11111S", "23645S", "5423R."];
+
+const USOS: [UsoDoPeriodo; 2] = [UsoDoPeriodo::Variado, UsoDoPeriodo::UmaMateria];
+
+/// Blocos que começam nestas horas (a grade só olha o início).
+fn blocos_as(inicios: &[Time]) -> Vec<Bloco> {
+    inicios
+        .iter()
+        .map(|inicio| Bloco {
+            nome: "Bloco".into(),
+            inicio: *inicio,
+            fim: inicio.saturating_add(jiff::ToSpan::minutes(30)),
+        })
+        .collect()
+}
+
+/// Tantos blocos de manhã (desde 06:00), à tarde (desde 12:00) e à noite (desde 18:00).
+fn blocos_por_periodo(manha: i8, tarde: i8, noite: i8) -> Vec<Bloco> {
+    let inicios: Vec<Time> = [(6, manha), (12, tarde), (18, noite)]
+        .into_iter()
+        .flat_map(|(hora, quantos)| (0..quantos).map(move |n| time(hora + n / 2, n % 2 * 30, 0, 0)))
+        .collect();
+    blocos_as(&inicios)
+}
+
+/// 06:00, 08:25, 14:00, 15:20, 16:40 e 19:00.
+fn seis_blocos() -> Vec<Bloco> {
+    blocos_as(&[
+        time(6, 0, 0, 0),
+        time(8, 25, 0, 0),
+        time(14, 0, 0, 0),
+        time(15, 20, 0, 0),
+        time(16, 40, 0, 0),
+        time(19, 0, 0, 0),
+    ])
+}
+
+/// Uma palavra por dia, na ordem dos dias da grade, com as letras de `GRADE_ENEM`.
+fn em_letras(grade: &[Celula]) -> String {
+    grade
+        .chunk_by(|a, b| a.dia_semana == b.dia_semana)
+        .map(|dia| {
+            dia.iter()
+                .map(|c| match &c.conteudo {
+                    Conteudo::Materia(id) => id.0.to_string(),
+                    Conteudo::Revisao => "R".into(),
+                    Conteudo::Simulado => "S".into(),
+                    Conteudo::Livre => ".".into(),
+                    Conteudo::AtividadeFixa(_) => "?".into(),
+                })
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn grade_enem(blocos: &[Bloco], dias: &[Weekday], uso: UsoDoPeriodo) -> String {
+    em_letras(&modelos::grade(
+        Modelo::Enem,
+        &marcadas(6),
+        blocos,
+        dias,
+        uso,
+    ))
+}
 
 const SEMANA: [Weekday; 6] = [
     Weekday::Monday,
@@ -234,7 +304,13 @@ fn por_celula(grade: &[Celula]) -> BTreeMap<(i8, u8), Conteudo> {
 
 #[test]
 fn grade_enem_igual_a_tela() {
-    let grade = modelos::grade(Modelo::Enem, &marcadas(6), 3, &SEMANA);
+    let grade = modelos::grade(
+        Modelo::Enem,
+        &marcadas(6),
+        &blocos_por_periodo(1, 1, 1),
+        &SEMANA,
+        UsoDoPeriodo::Variado,
+    );
     assert_eq!(grade.len(), 18, "uma célula por dia e bloco");
     let achada = por_celula(&grade);
     for (bloco, linha) in (0_u8..).zip(GRADE_ENEM) {
@@ -252,14 +328,26 @@ fn grade_enem_igual_a_tela() {
 fn grade_enem_associa_a_materia_pela_posicao() {
     // ids que não são 1..6: vale a posição em `materias`
     let materias = [10, 20, 30, 40, 50, 60].map(|n| Some(MateriaId(n)));
-    let achada = por_celula(&modelos::grade(Modelo::Enem, &materias, 3, &SEMANA));
+    let achada = por_celula(&modelos::grade(
+        Modelo::Enem,
+        &materias,
+        &blocos_por_periodo(1, 1, 1),
+        &SEMANA,
+        UsoDoPeriodo::Variado,
+    ));
     assert_eq!(achada.get(&(1, 0)), Some(&Conteudo::Materia(MateriaId(10)))); // seg manhã
     assert_eq!(achada.get(&(1, 1)), Some(&Conteudo::Materia(MateriaId(20)))); // seg tarde
-    assert_eq!(achada.get(&(5, 1)), Some(&Conteudo::Materia(MateriaId(60)))); // sex tarde
+    assert_eq!(achada.get(&(5, 1)), Some(&Conteudo::Materia(MateriaId(50)))); // sex tarde
     // lista curta: as que faltam contam como desmarcadas
-    let achada = por_celula(&modelos::grade(Modelo::Enem, &materias[..4], 3, &SEMANA));
+    let achada = por_celula(&modelos::grade(
+        Modelo::Enem,
+        &materias[..4],
+        &blocos_por_periodo(1, 1, 1),
+        &SEMANA,
+        UsoDoPeriodo::Variado,
+    ));
     assert_eq!(achada.get(&(1, 2)), Some(&Conteudo::Livre)); // seg noite (Linguagens)
-    assert_eq!(achada.get(&(5, 1)), Some(&Conteudo::Livre)); // sex tarde (Humanas)
+    assert_eq!(achada.get(&(5, 1)), Some(&Conteudo::Livre)); // sex tarde (Linguagens)
     assert_eq!(achada.get(&(2, 1)), Some(&Conteudo::Materia(MateriaId(30))));
 }
 
@@ -267,26 +355,26 @@ fn grade_enem_associa_a_materia_pela_posicao() {
 fn grade_enem_com_fisica_desmarcada_so_ela_vira_livre() {
     let mut materias = marcadas(6);
     materias[1] = None; // Física
-    let achada = por_celula(&modelos::grade(Modelo::Enem, &materias, 3, &SEMANA));
-    let completa = por_celula(&modelos::grade(Modelo::Enem, &marcadas(6), 3, &SEMANA));
-    for (celula, conteudo) in &completa {
-        if *conteudo == Conteudo::Materia(MateriaId(2)) {
-            assert_eq!(achada.get(celula), Some(&Conteudo::Livre), "{celula:?}");
-        } else {
-            assert_eq!(achada.get(celula), Some(conteudo), "{celula:?}");
+    for blocos in [modelos::blocos_padrao(), seis_blocos()] {
+        for uso in USOS {
+            let sem = modelos::grade(Modelo::Enem, &materias, &blocos, &SEMANA, uso);
+            let completa = grade_enem(&blocos, &SEMANA, uso);
+            assert!(completa.contains('2'));
+            assert_eq!(em_letras(&sem), completa.replace('2', "."));
         }
     }
-    assert!(
-        achada
-            .values()
-            .all(|c| *c != Conteudo::Materia(MateriaId(2)))
-    );
 }
 
 #[test]
 fn grade_do_zero_ignora_as_desmarcadas() {
     let materias = [Some(MateriaId(1)), None, Some(MateriaId(3))];
-    let grade = modelos::grade(Modelo::DoZero, &materias, 3, &SEMANA[..2]);
+    let grade = modelos::grade(
+        Modelo::DoZero,
+        &materias,
+        &blocos_por_periodo(1, 1, 1),
+        &SEMANA[..2],
+        UsoDoPeriodo::Variado,
+    );
     assert_eq!(grade.len(), 6);
     assert!(
         grade
@@ -299,14 +387,197 @@ fn grade_do_zero_ignora_as_desmarcadas() {
 
 #[test]
 fn grade_enem_respeita_dias_e_blocos_escolhidos() {
-    // 4 blocos: o quarto não existe na tela, fica livre; domingo fora dos dias
+    // só um dia útil: ele faz o papel da sexta; o domingo, mesmo escolhido, fica livre
     let dias = [Weekday::Monday, Weekday::Sunday];
-    let grade = modelos::grade(Modelo::Enem, &marcadas(6), 4, &dias);
-    assert_eq!(grade.len(), 8);
-    let achada = por_celula(&grade);
-    assert_eq!(achada.get(&(1, 0)), Some(&Conteudo::Materia(MateriaId(1))));
-    assert_eq!(achada.get(&(1, 3)), Some(&Conteudo::Livre));
-    assert_eq!(achada.get(&(7, 0)), Some(&Conteudo::Livre));
+    assert_eq!(
+        grade_enem(&blocos_por_periodo(1, 1, 2), &dias, UsoDoPeriodo::Variado),
+        "1R32 ...."
+    );
+}
+
+#[test]
+fn grade_enem_com_ate_tres_blocos() {
+    for uso in USOS {
+        for (manha, tarde, noite, esperada) in [
+            (1, 1, 1, "125 134 162 143 15R SS."),
+            // dois blocos: a mesma semana em qualquer período, sempre com Matemática
+            (0, 1, 1, "13 12 56 14 1R S."),
+            (1, 1, 0, "13 12 56 14 1R SS"),
+            (1, 0, 1, "13 12 56 14 1R S."),
+            (0, 0, 2, "13 12 56 14 1R .."),
+            (2, 0, 0, "13 12 56 14 1R SS"),
+            // um bloco: só Matemática
+            (1, 0, 0, "1 1 1 1 1 S"),
+            (0, 0, 1, "1 1 1 1 1 ."),
+            (0, 0, 0, ""),
+        ] {
+            assert_eq!(
+                grade_enem(&blocos_por_periodo(manha, tarde, noite), &SEMANA, uso),
+                esperada,
+                "{manha}+{tarde}+{noite} {uso:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn grade_enem_com_seis_blocos() {
+    assert_eq!(
+        grade_enem(&seis_blocos(), &SEMANA, UsoDoPeriodo::Variado),
+        "153264 114322 116346 112633 11R656 SSSSS."
+    );
+    assert_eq!(
+        grade_enem(&seis_blocos(), &SEMANA, UsoDoPeriodo::UmaMateria),
+        "153333 112222 116666 114443 11R656 SSSSS."
+    );
+}
+
+/// De 2 a 10 blocos por dia, em qualquer divisão entre os períodos, a grade nunca esquece uma
+/// matéria. O motor ainda pode deixar uma sem assunto: com 4 h livres e poucos blocos curtos, o
+/// tempo livre tira todos os blocos dela. Visto na prova do plano 10 com três blocos à noite e uma
+/// matéria por noite (Biologia), e com dois blocos no mesmo período (Biologia; à noite, também
+/// Humanas).
+#[test]
+fn grade_enem_de_2_a_10_blocos_nao_esquece_materia() {
+    for (manha, tarde, noite) in (0..=10_i8)
+        .flat_map(|m| (0..=10_i8).flat_map(move |t| (0..=10_i8).map(move |n| (m, t, n))))
+        .filter(|(m, t, n)| (2..=10).contains(&(m + t + n)))
+    {
+        for uso in USOS {
+            let blocos = blocos_por_periodo(manha, tarde, noite);
+            let grade = grade_enem(&blocos, &SEMANA[..5], uso);
+            let caso = format!("{manha}+{tarde}+{noite} {uso:?}: {grade}");
+            assert_eq!(
+                grade.len(),
+                5 * blocos.len() + 4,
+                "uma letra por célula: {caso}"
+            );
+            assert!(!grade.contains('.'), "célula sem conteúdo: {caso}");
+            for materia in '1'..='6' {
+                assert!(grade.contains(materia), "falta a matéria {materia}: {caso}");
+            }
+            if uso == UsoDoPeriodo::UmaMateria {
+                continue;
+            }
+            // a sexta só alterna Humanas e Linguagens (D1), então ali a repetição é da regra
+            for dia in grade.split(' ').take(4) {
+                let mut resto = dia;
+                for quantos in [manha, tarde, noite].map(|n| usize::try_from(n).unwrap_or(0)) {
+                    let (periodo, depois) = resto.split_at(quantos);
+                    resto = depois;
+                    for materia in ['2', '3', '4', '6'] {
+                        assert!(
+                            quantos > 4 || periodo.matches(materia).count() <= 1,
+                            "{materia} repetida no período {periodo}: {caso}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Segunda a sexta, menos `fora`.
+fn dias_uteis_sem(fora: &[Weekday]) -> Vec<Weekday> {
+    SEMANA[..5]
+        .iter()
+        .copied()
+        .filter(|dia| !fora.contains(dia))
+        .collect()
+}
+
+fn materias_que_faltam(grade: &str) -> String {
+    ('1'..='6').filter(|m| !grade.contains(*m)).collect()
+}
+
+#[test]
+fn grade_enem_reparte_entre_os_dias_uteis_marcados() {
+    use Weekday::{Friday, Monday, Thursday, Tuesday, Wednesday};
+    for uso in USOS {
+        for (blocos, fora, esperada) in [
+            // dois blocos: a palavra que sobra é a da Revisão
+            ((0, 1, 1), &[Tuesday][..], "13 12 56 14"),
+            ((0, 1, 1), &[Monday, Friday], "13 12 56"),
+            ((0, 0, 1), &[Wednesday], "1 1 1 1"),
+            // uma vaga só no último dia: a matéria que falta entra no lugar da Revisão
+            ((2, 0, 1), &[Wednesday], "153 112 116 114"),
+            // um dia só: o papel da sexta, com as matérias depois da Revisão
+            ((1, 1, 1), &[Monday, Tuesday, Wednesday, Thursday], "1R3"),
+        ] {
+            let blocos = blocos_por_periodo(blocos.0, blocos.1, blocos.2);
+            assert_eq!(grade_enem(&blocos, &dias_uteis_sem(fora), uso), esperada);
+        }
+        for fora in [Wednesday, Friday] {
+            let dias = dias_uteis_sem(&[fora]);
+            let grade = grade_enem(&modelos::blocos_padrao(), &dias, uso);
+            assert_eq!(materias_que_faltam(&grade), "", "sem {fora:?}: {grade}");
+        }
+    }
+    for fora in [Tuesday, Thursday] {
+        let dias = dias_uteis_sem(&[fora]);
+        let grade = grade_enem(&seis_blocos(), &dias, UsoDoPeriodo::UmaMateria);
+        assert_eq!(materias_que_faltam(&grade), "", "sem {fora:?}: {grade}");
+    }
+    // a ordem em que os dias foram marcados não conta
+    let mut ao_contrario = dias_uteis_sem(&[Tuesday]);
+    ao_contrario.reverse();
+    let grade = |dias: &[Weekday]| {
+        por_celula(&modelos::grade(
+            Modelo::Enem,
+            &marcadas(6),
+            &seis_blocos(),
+            dias,
+            UsoDoPeriodo::Variado,
+        ))
+    };
+    assert_eq!(grade(&ao_contrario), grade(&dias_uteis_sem(&[Tuesday])));
+}
+
+#[test]
+fn grade_enem_sem_um_dia_util_nao_esquece_materia() {
+    let mut esquecidas = Vec::new();
+    for (manha, tarde, noite) in (0..=4_i8)
+        .flat_map(|m| (0..=4_i8).flat_map(move |t| (0..=4_i8).map(move |n| (m, t, n))))
+        .filter(|(m, t, n)| m + t + n >= 3)
+    {
+        let blocos = blocos_por_periodo(manha, tarde, noite);
+        for uso in USOS {
+            for fora in &SEMANA[..5] {
+                let grade = grade_enem(&blocos, &dias_uteis_sem(&[*fora]), uso);
+                let faltam = materias_que_faltam(&grade);
+                if !faltam.is_empty() {
+                    esquecidas.push(format!(
+                        "{manha}+{tarde}+{noite} {uso:?} sem {fora:?}: {grade} (falta {faltam})"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(
+        esquecidas.is_empty(),
+        "{} casos:\n{}",
+        esquecidas.len(),
+        esquecidas.join("\n")
+    );
+}
+
+#[test]
+fn grade_enem_com_blocos_fora_de_ordem() {
+    // a prévia também é calculada enquanto a pessoa ainda acerta os horários
+    let tres = blocos_as(&[time(19, 0, 0, 0), time(6, 0, 0, 0), time(14, 0, 0, 0)]);
+    let quatro = blocos_as(&[
+        time(19, 0, 0, 0),
+        time(6, 0, 0, 0),
+        time(14, 0, 0, 0),
+        time(6, 0, 0, 0),
+    ]);
+    for uso in USOS {
+        assert_eq!(grade_enem(&tres, &SEMANA, uso), "125 134 162 143 15R .SS");
+        assert_eq!(
+            grade_enem(&quatro, &SEMANA, uso),
+            "3135 2121 6161 3141 R161 .SSS"
+        );
+    }
 }
 
 fn materias_da_grade(grade: &[Celula], id: MateriaId) -> usize {
@@ -318,7 +589,13 @@ fn materias_da_grade(grade: &[Celula], id: MateriaId) -> usize {
 
 #[test]
 fn grade_do_zero_rodizio() {
-    let grade = modelos::grade(Modelo::DoZero, &marcadas(3), 3, &SEMANA);
+    let grade = modelos::grade(
+        Modelo::DoZero,
+        &marcadas(3),
+        &blocos_por_periodo(1, 1, 1),
+        &SEMANA,
+        UsoDoPeriodo::Variado,
+    );
     assert_eq!(grade.len(), 18);
     for id in ids(3) {
         assert!(materias_da_grade(&grade, id) >= 1, "{id:?}");
@@ -338,7 +615,13 @@ fn grade_do_zero_rodizio() {
         "{contagens:?}"
     );
     // menos de 10 blocos: sem revisão
-    let curta = modelos::grade(Modelo::DoZero, &marcadas(3), 3, &SEMANA[..3]);
+    let curta = modelos::grade(
+        Modelo::DoZero,
+        &marcadas(3),
+        &blocos_por_periodo(1, 1, 1),
+        &SEMANA[..3],
+        UsoDoPeriodo::Variado,
+    );
     assert_eq!(curta.len(), 9);
     assert!(
         curta
@@ -352,7 +635,13 @@ fn grade_do_zero_rodizio() {
 
 #[test]
 fn grade_do_zero_sem_materias_e_toda_livre() {
-    let grade = modelos::grade(Modelo::DoZero, &[None, None], 2, &SEMANA[..2]);
+    let grade = modelos::grade(
+        Modelo::DoZero,
+        &[None, None],
+        &blocos_por_periodo(1, 1, 0),
+        &SEMANA[..2],
+        UsoDoPeriodo::Variado,
+    );
     assert_eq!(grade.len(), 4);
     assert!(grade.iter().all(|c| c.conteudo == Conteudo::Livre));
 }
@@ -437,7 +726,13 @@ fn colar_em_materia_que_nao_existe_e_erro() {
 #[test]
 fn grade_do_zero_com_exatamente_10_blocos() {
     // 2 dias x 5 blocos = 10: com 3 matérias sobra bloco, então 1 revisão (a última)
-    let grade = modelos::grade(Modelo::DoZero, &marcadas(3), 5, &SEMANA[..2]);
+    let grade = modelos::grade(
+        Modelo::DoZero,
+        &marcadas(3),
+        &blocos_por_periodo(1, 2, 2),
+        &SEMANA[..2],
+        UsoDoPeriodo::Variado,
+    );
     assert_eq!(grade.len(), 10);
     assert_eq!(
         grade
@@ -451,7 +746,13 @@ fn grade_do_zero_com_exatamente_10_blocos() {
         assert!(materias_da_grade(&grade, id) >= 1);
     }
     // 10 matérias em 10 blocos: não sobra bloco, nenhuma revisão
-    let cheia = modelos::grade(Modelo::DoZero, &marcadas(10), 5, &SEMANA[..2]);
+    let cheia = modelos::grade(
+        Modelo::DoZero,
+        &marcadas(10),
+        &blocos_por_periodo(1, 2, 2),
+        &SEMANA[..2],
+        UsoDoPeriodo::Variado,
+    );
     assert!(
         cheia
             .iter()
@@ -461,7 +762,13 @@ fn grade_do_zero_com_exatamente_10_blocos() {
 
 #[test]
 fn grade_do_zero_com_uma_materia_so() {
-    let grade = modelos::grade(Modelo::DoZero, &marcadas(1), 3, &SEMANA);
+    let grade = modelos::grade(
+        Modelo::DoZero,
+        &marcadas(1),
+        &blocos_por_periodo(1, 1, 1),
+        &SEMANA,
+        UsoDoPeriodo::Variado,
+    );
     assert_eq!(
         grade
             .iter()
@@ -476,7 +783,13 @@ fn grade_do_zero_com_uma_materia_so() {
 fn grade_do_zero_com_mais_materias_que_blocos() {
     // 12 matérias em 12 blocos: cada uma ganha um; 15 matérias em 12 blocos: todos os blocos
     // têm matéria, nenhuma revisão, e as 3 últimas matérias não cabem
-    let grade = modelos::grade(Modelo::DoZero, &marcadas(15), 4, &SEMANA[..3]);
+    let grade = modelos::grade(
+        Modelo::DoZero,
+        &marcadas(15),
+        &blocos_por_periodo(1, 1, 2),
+        &SEMANA[..3],
+        UsoDoPeriodo::Variado,
+    );
     assert_eq!(grade.len(), 12);
     assert!(
         grade
@@ -636,7 +949,6 @@ fn sugestao_de_materia_segue_a_posicao_e_da_a_volta() {
 
 #[test]
 fn bloco_novo_comeca_onde_o_ultimo_termina_e_dura_1_hora() {
-    use jiff::civil::time;
     let blocos = modelos::blocos_padrao();
     let b = modelos::bloco_novo(&blocos);
     assert_eq!(
@@ -657,5 +969,129 @@ fn data_da_reta_final_conta_semanas_para_tras() {
     assert_eq!(
         modelos::data_da_reta_final(d(2027, 11, 7), 8),
         d(2027, 9, 12)
+    );
+}
+
+fn bloco(nome: &str, inicio: Time, fim: Time) -> Bloco {
+    Bloco {
+        nome: nome.into(),
+        inicio,
+        fim,
+    }
+}
+
+#[test]
+fn dividir_bloco_em_partes_iguais() {
+    let tarde = bloco("Tarde", time(14, 0, 0, 0), time(18, 0, 0, 0));
+    assert_eq!(
+        modelos::dividir_bloco(&tarde, 3).ok(),
+        Some(vec![
+            bloco("Tarde 1", time(14, 0, 0, 0), time(15, 20, 0, 0)),
+            bloco("Tarde 2", time(15, 20, 0, 0), time(16, 40, 0, 0)),
+            bloco("Tarde 3", time(16, 40, 0, 0), time(18, 0, 0, 0)),
+        ])
+    );
+    let manha = bloco("Manhã", time(6, 0, 0, 0), time(10, 50, 0, 0));
+    assert_eq!(
+        modelos::dividir_bloco(&manha, 2).ok(),
+        Some(vec![
+            bloco("Manhã 1", time(6, 0, 0, 0), time(8, 25, 0, 0)),
+            bloco("Manhã 2", time(8, 25, 0, 0), time(10, 50, 0, 0)),
+        ])
+    );
+}
+
+#[test]
+fn dividir_bloco_da_a_sobra_ao_ultimo() {
+    let noite = bloco("Noite", time(19, 0, 0, 0), time(20, 40, 0, 0));
+    assert_eq!(
+        modelos::dividir_bloco(&noite, 3).ok(),
+        Some(vec![
+            bloco("Noite 1", time(19, 0, 0, 0), time(19, 33, 0, 0)),
+            bloco("Noite 2", time(19, 33, 0, 0), time(20, 6, 0, 0)),
+            bloco("Noite 3", time(20, 6, 0, 0), time(20, 40, 0, 0)),
+        ])
+    );
+}
+
+#[test]
+fn dividir_bloco_recusa_o_que_nao_da() {
+    let de = |fim: Time| bloco("B", time(10, 0, 0, 0), fim);
+    for (fim, partes) in [
+        (time(11, 0, 0, 0), 0),
+        (time(11, 0, 0, 0), 1),
+        (time(10, 2, 0, 0), 3),
+        (time(10, 0, 0, 0), 2),
+        (time(9, 0, 0, 0), 2),
+    ] {
+        assert!(
+            matches!(
+                modelos::dividir_bloco(&de(fim), partes),
+                Err(Erro::BlocoInvalido)
+            ),
+            "{fim} em {partes}"
+        );
+    }
+    // um minuto por parte é o mínimo
+    assert_eq!(
+        modelos::dividir_bloco(&de(time(10, 3, 0, 0)), 3)
+            .ok()
+            .map(|p| p.len()),
+        Some(3)
+    );
+}
+
+#[test]
+fn dividir_bloco_sem_nome_numera_sem_espaco_na_frente() {
+    let nomes = |nome: &str, partes: u8| {
+        let b = bloco(nome, time(19, 0, 0, 0), time(21, 0, 0, 0));
+        modelos::dividir_bloco(&b, partes)
+            .map(|p| p.into_iter().map(|b| b.nome).collect::<Vec<_>>())
+            .ok()
+    };
+    assert_eq!(nomes("", 2), Some(vec!["1".into(), "2".into()]));
+    // a parte dividida de novo leva o número atrás do que já tinha
+    assert_eq!(
+        nomes("Tarde 1", 2),
+        Some(vec!["Tarde 1 1".into(), "Tarde 1 2".into()])
+    );
+}
+
+#[test]
+fn grade_enem_com_a_noite_dividida_em_dois() {
+    // o falso das telas repete
+    let blocos = blocos_as(&[
+        time(6, 0, 0, 0),
+        time(14, 0, 0, 0),
+        time(19, 0, 0, 0),
+        time(20, 0, 0, 0),
+    ]);
+    assert_eq!(
+        grade_enem(&blocos, &SEMANA, UsoDoPeriodo::Variado),
+        "1335 1226 1634 1426 1R65 SS.."
+    );
+    assert_eq!(
+        grade_enem(&blocos, &SEMANA, UsoDoPeriodo::UmaMateria),
+        "1335 1222 1666 1433 1R65 SS.."
+    );
+}
+
+#[test]
+fn grade_enem_com_a_tarde_dividida_em_tres() {
+    // os blocos que o assistente dá depois de dividir a Tarde em 3 (o falso das telas repete)
+    let blocos = blocos_as(&[
+        time(6, 0, 0, 0),
+        time(14, 0, 0, 0),
+        time(15, 20, 0, 0),
+        time(16, 40, 0, 0),
+        time(19, 0, 0, 0),
+    ]);
+    assert_eq!(
+        grade_enem(&blocos, &SEMANA, UsoDoPeriodo::Variado),
+        "13265 14324 16342 12636 1R656 SSSS."
+    );
+    assert_eq!(
+        grade_enem(&blocos, &SEMANA, UsoDoPeriodo::UmaMateria),
+        "13335 12223 16662 14446 1R656 SSSS."
     );
 }

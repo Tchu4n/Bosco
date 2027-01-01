@@ -25,7 +25,7 @@ const dias = Array.from({ length: 31 }, (_, i) => {
   return dia(n);
 });
 const mes: Mes = { dias, anterior: false, seguinte: true };
-const montar = (m: Mes = mes, aoMudar = vi.fn()) => GradeDoMes({ ano: 2027, mes: 1, dados: m, aoMudar });
+const montar = (m: Mes = mes, aoMudar = vi.fn()) => GradeDoMes({ ano: 2027, mes: 1, dados: m, hoje: '2027-01-11', aoMudar });
 const um = (els: El[]): El => {
   if (els[0] === undefined) throw new Error('elemento não achado');
   return els[0];
@@ -52,6 +52,13 @@ describe('CalendarioDoMes', () => {
     expect(pontos.map((p) => (p.props.style as { background: string }).background)).toEqual(['var(--materia-mat)', 'var(--materia-fis)']);
     expect(celula(arvore, 12).props['data-dourado']).toBe(false);
     expect((celula(arvore, 5).props.style as Record<string, string>)['--dia-fundo']).toBe('var(--ouro)');
+  });
+
+  it('os dias antes de hoje ficam apagados, sem o círculo; o dourado fica', () => {
+    const arvore = montar();
+    const fundo = (d: number) => (celula(arvore, d).props.style as Record<string, string>)['--dia-fundo'];
+    expect([10, 11, 12].map((d) => celula(arvore, d).props['data-passado'])).toEqual([true, undefined, undefined]);
+    expect([5, 10, 12].map(fundo)).toEqual(['var(--ouro)', 'transparent', 'var(--calendario-dia)']);
   });
 
   it('cada dia tem nome acessível e a cor nunca é a única pista', () => {
@@ -85,7 +92,7 @@ describe('CalendarioDoMes', () => {
 
   it('a altura acompanha as linhas do mês: janeiro de 2027 tem 5 e agosto tem 6', () => {
     const linhas = (m: number) => {
-      const arvore = GradeDoMes({ ano: 2027, mes: m, dados: mes, aoMudar: vi.fn() });
+      const arvore = GradeDoMes({ ano: 2027, mes: m, dados: mes, hoje: '2027-01-11', aoMudar: vi.fn() });
       return um(achar(arvore, (e) => (e.props.style as Record<string, unknown> | undefined)?.['--linhas'] !== undefined)).props.style;
     };
     expect(linhas(1)).toEqual({ '--linhas': 5 });
@@ -98,7 +105,7 @@ describe('CalendarioDoMes', () => {
 });
 
 describe('modo escolher (Ficou de ontem)', () => {
-  const escolher = (aoEscolher = vi.fn(), desabilitado = (d: string) => d < '2027-01-11' || d > '2027-01-20') => GradeDoMes({ ano: 2027, mes: 1, dados: mes, aoMudar: vi.fn(), aoEscolher, desabilitado });
+  const escolher = (aoEscolher = vi.fn(), desabilitado = (d: string) => d < '2027-01-11' || d > '2027-01-20') => GradeDoMes({ ano: 2027, mes: 1, dados: mes, hoje: '2027-01-11', aoMudar: vi.fn(), aoEscolher, desabilitado });
   const botaoDoDia = (arvore: ReactNode, d: number) => um(achar(arvore, (e) => e.type === 'button' && e.props['data-dia'] === `2027-01-${String(d).padStart(2, '0')}`));
 
   it('cada dia é um botão com nome acessível; clicar chama aoEscolher com a data', () => {

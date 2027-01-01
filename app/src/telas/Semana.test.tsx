@@ -44,7 +44,7 @@ const alvos = (no: ReactNode): string[] => {
 };
 const regiao = (arvore: ReactNode, nome: string) => achar(arvore, (e) => e.props['aria-label'] === nome && e.props.component === 'section')[0];
 
-const base = { naoLidas: 0, hoje: '2027-01-11', carregarMes: vi.fn(), aoIr: vi.fn(), aoEstaSemana: vi.fn(), aoMontarGrade: vi.fn(), aoNavegar: vi.fn(), aoEscolherDia: vi.fn() };
+const base = { hoje: '2027-01-11', carregarMes: vi.fn(), aoIr: vi.fn(), aoEstaSemana: vi.fn(), aoMontarGrade: vi.fn(), aoNavegar: vi.fn(), aoEscolherDia: vi.fn() };
 const tela = (semana: Semana_Serialize = semanaExemplo, extra: Partial<Parameters<typeof Semana>[0]> = {}) => Semana({ ...base, semPlano: false, semana, ...extra });
 
 describe('Semana: a barra', () => {
@@ -160,10 +160,23 @@ describe('Semana: os dias', () => {
       { nome: 'Fim de noite', inicio: '22:00:00', fim: '23:30:00' },
       { nome: 'Almoço', inicio: '12:00:00', fim: '13:00:00' },
     ];
-    const terca = regiao(tela({ ...semanaExemplo, blocos }), 'Terça, 12 de janeiro');
+    const dias = semanaExemplo.dias.map((d) => ({ ...d, blocos }));
+    const terca = regiao(tela({ ...semanaExemplo, dias }), 'Terça, 12 de janeiro');
     const cartoes = achar(terca, (e) => e.props['data-cartao'] === true);
     expect(cartoes.map((c) => achar(c, (e) => e.type === Selo)[0]?.props.Icone)).toEqual([SunIcon, MoonIcon, SunHorizonIcon]);
     expect(achar(cartoes[1], (e) => e.props['aria-label'] === 'Fim de noite')).toHaveLength(1);
+  });
+
+  it('com a rotina mudada numa quarta, cada dia usa os blocos dele: de quinta em diante, os novos', () => {
+    const novos = [
+      { nome: 'Cedo', inicio: '05:00:00', fim: '07:00:00' },
+      { nome: 'Fim de noite', inicio: '22:00:00', fim: '23:30:00' },
+    ];
+    const dias = semanaExemplo.dias.map((d) => (d.dia < '2027-01-14' ? d : { ...d, blocos: novos, celulas: d.celulas.slice(0, 2) }));
+    const arvore = tela({ ...semanaExemplo, dias }, { edicao: edicao() });
+    const nomes = (dia: string) => achar(regiao(arvore, dia), (e) => e.type === MenuDaCelula).map((m) => m.props.bloco);
+    expect(nomes('Quarta, 13 de janeiro')).toEqual(['Manhã', 'Tarde', 'Noite']);
+    expect(nomes('Quinta, 14 de janeiro')).toEqual(['Cedo', 'Fim de noite']);
   });
 
   it('a Revisão mostra "Revisão livre", tracejada', () => {
@@ -189,7 +202,7 @@ describe('Semana: os dias', () => {
   });
 });
 
-const edicao = (extra = {}) => ({ aoAbrir: vi.fn(), aoFechar: vi.fn(), aoEscolher: vi.fn(), aoNovaMateria: vi.fn(), aoNovaAtividade: vi.fn(), aoAbrirDoDia: vi.fn(), aoEscolherTipo: vi.fn(), aoTrocar: vi.fn(), ...extra });
+const edicao = (extra = {}) => ({ aoAbrir: vi.fn(), aoFechar: vi.fn(), aoEscolher: vi.fn(), aoNovaMateria: vi.fn(), aoNovaAtividade: vi.fn(), aoAbrirDoDia: vi.fn(), aoEscolherTipo: vi.fn(), aoTrocar: vi.fn(), aoEstudar: vi.fn(), ...extra });
 
 describe('Semana: trocar a matéria de uma célula (D6, D7)', () => {
   it('clicar num cartão editável (ou no alvo do bloco vazio) abre o menu dessa célula', () => {
@@ -255,6 +268,7 @@ describe('Semana: trocar a matéria de uma célula (D6, D7)', () => {
     expect(fechada.props.role).toBeUndefined();
     expect(clicaveis(fechada)).toEqual([]);
     expect(String(fechada.props.className)).toContain('foco');
+    expect(String(fechada.props.className)).not.toContain('adesivo'); // o que não se clica não se move
     // com a janela ainda aberta, segue com o escolhido, o lápis e o contorno
     const aberta = celula({ editando: '2027-01-12:1', escolhido: { Materia: 2 } });
     expect(texto(aberta)).toBe('Física');
@@ -269,8 +283,8 @@ describe('Semana: trocar a matéria de uma célula (D6, D7)', () => {
     };
     expect(coluna('Sábado, 16 de janeiro', true)).toEqual(['Sáb 16: sábado, 16 de janeiro, simulado', 'Trocar sábado, 16 de janeiro com…']);
     expect(coluna('Sábado, 16 de janeiro', false)).toEqual(['Sáb 16: sábado, 16 de janeiro, simulado']);
-    expect(coluna('Domingo, 17 de janeiro', true)).toEqual(['Dom 17: domingo, 17 de janeiro, dia normal', 'Trocar domingo, 17 de janeiro com…']);
-    expect(coluna('Domingo, 17 de janeiro', false)).toEqual(['Dom 17: domingo, 17 de janeiro, dia normal']);
+    expect(coluna('Domingo, 17 de janeiro', true)).toEqual(['Dom 17: domingo, 17 de janeiro, dia livre', 'Trocar domingo, 17 de janeiro com…']);
+    expect(coluna('Domingo, 17 de janeiro', false)).toEqual(['Dom 17: domingo, 17 de janeiro, dia livre']);
   });
 });
 
@@ -396,5 +410,33 @@ describe('Semana: sem plano', () => {
     const montar = clicaveis(arvore).find((b) => texto(b) === 'Montar grade');
     (montar?.props.onClick as () => void)();
     expect(aoMontarGrade).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Semana: o dia livre (Plano 8)', () => {
+  it('o menu do dia livre sabe que é livre, abre a janela deste dia e não puxa o foco com ela aberta', () => {
+    const e = edicao({ estudando: '2027-01-17' });
+    const menus = achar(tela(semanaExemplo, { edicao: e }), (x) => x.type === MenuDoDia).map((m) => m.props);
+    expect(menus.map((m) => [m.livre, m.estudar, m.editando]).slice(-2)).toEqual([[false, 'Nao', false], [true, 'Sim', true]]);
+    (menus[menus.length - 1].aoEstudar as () => void)();
+    expect(e.aoEstudar).toHaveBeenCalledWith('2027-01-17');
+  });
+
+  const coluna = (itens: Parameters<typeof diaDeEstudo>[1]) => <DiaDaSemana dia={diaDeEstudo('2027-01-17', itens, { de_estudo: false })} />;
+  const cartoes = (no: ReactNode) => achar(no, (e) => e.props['data-cartao'] === true);
+
+  it('com tarefa, mostra os cartões e não mostra "Livre"', () => {
+    const arvore = coluna([null, ['Mat', 'Porcentagem'], null]);
+    expect(cartoes(arvore)).toHaveLength(1);
+    expect(texto(arvore)).toContain('Porcentagem');
+    expect(texto(arvore)).not.toContain('Livre');
+    // a tarefa fica no bloco dela: as três células continuam na coluna
+    expect(achar(arvore, (e) => 'data-celula' in e.props)).toHaveLength(3);
+  });
+
+  it('vazio, mostra "Livre"', () => {
+    const arvore = coluna([null, null, null]);
+    expect(cartoes(arvore)).toHaveLength(0);
+    expect(texto(arvore)).toContain('Livre');
   });
 });

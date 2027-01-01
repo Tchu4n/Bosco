@@ -7,11 +7,18 @@ const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 /** "4 jan", "1º set"; com o ano quando não é o de hoje. */
 export const dataCurta = (iso: string, hoje: string) => rotuloCurto(iso, hoje).replace(/^1 /, '1º ');
 
-/** "sáb 16"; com o mês quando não é o de hoje ("sáb 6 fev"), para o número não apontar para o mês errado. */
-function diaMarcado(iso: string, hoje: string): string {
+/** "sáb". */
+export function diaDaSemana(iso: string): string {
   const [a, m, d] = iso.split('-').map(Number);
-  const semana = SEMANA[new Date(a, m - 1, d).getDay()];
-  return `${semana} ${iso.slice(0, 7) === hoje.slice(0, 7) ? d : dataCurta(iso, hoje)}`;
+  return SEMANA[new Date(a, m - 1, d).getDay()];
+}
+
+/** "sex 15 jan". */
+export const diaComMes = (iso: string, hoje: string) => `${diaDaSemana(iso)} ${dataCurta(iso, hoje)}`;
+
+/** "sáb 16"; com o mês quando não é o de hoje ("sáb 6 fev"), para o número não apontar para o mês errado. */
+export function diaMarcado(iso: string, hoje: string): string {
+  return iso.slice(0, 7) === hoje.slice(0, 7) ? `${diaDaSemana(iso)} ${Number(iso.slice(8))}` : diaComMes(iso, hoje);
 }
 
 const blocos = (n: number) => `${n} ${n === 1 ? 'bloco' : 'blocos'}`;
@@ -37,7 +44,7 @@ export const NOMES_DE_MATERIA = {
   nome_de_materia_repetido: 'Já existe uma matéria com esse nome.',
 };
 
-// os códigos (`Erro::tipo`) com que o núcleo recusa uma mudança na fila, na rotina ou no Histórico
+// os códigos (`Erro::tipo`) com que o núcleo recusa uma mudança na fila, na rotina, no Histórico ou num lembrete
 const RECUSAS: Record<string, string> = {
   ontem_sem_resposta: ONTEM,
   assunto_com_parte_feita: 'Já tem parte feita. Para encerrar, diminua os blocos.',
@@ -50,10 +57,20 @@ const RECUSAS: Record<string, string> = {
   nome_de_atividade_invalido: 'O nome da atividade precisa ter de 1 a 24 caracteres.',
   dia_nao_trocavel: 'Esse dia não é mais de estudo.',
   bloco_inexistente: 'Esse bloco não existe mais.',
+  lembrete_mudou: 'Este lembrete mudou. Confira de novo.',
+  prazo_ja_feito: 'Este lembrete já foi feito nessa data. Escolha outro prazo.',
+  prazo_invalido: 'Confira as datas: o prazo vai de hoje a 31/12/2150, e o "Repetir até" não pode ser antes dele.',
+  categoria_inexistente: 'Essa categoria não existe mais.',
+  nome_de_categoria_invalido: 'O nome da categoria precisa ter de 1 a 24 caracteres.',
+  nome_de_categoria_repetido: 'Já existe uma categoria com esse nome.',
+  // os blocos e dias (Plano 7)
+  hoje_nao_da: 'Não dá mais para valer a partir de hoje. Confira de novo.',
+  plano_terminou: 'O plano já terminou.',
+  rotinas_invalidas: 'Os blocos mudaram. Confira de novo.',
 };
 
 /** A frase de uma gravação recusada; `undefined` quando não havia nada a fazer. */
-export function fraseDaFalha(codigo: string): string | undefined {
+export function fraseDaFalha(codigo: string, semFrase = 'Não deu para gravar. Tente de novo.'): string | undefined {
   if (codigo === 'lote_vazio') return undefined;
-  return Object.hasOwn(RECUSAS, codigo) ? RECUSAS[codigo] : 'Não deu para gravar. Tente de novo.';
+  return Object.hasOwn(RECUSAS, codigo) ? RECUSAS[codigo] : semFrase;
 }

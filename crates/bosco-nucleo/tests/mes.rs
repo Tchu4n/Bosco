@@ -29,12 +29,15 @@ fn mes_de_janeiro() -> R {
     let mut p = exemplo_pronto()?;
     p.dias_completos = vec![date(2027, 1, 4)];
     // passado: só as feitas dão ponto
-    p.feitas = vec![Tarefa {
-        dia: date(2027, 1, 5),
-        bloco: 0,
-        assunto: AssuntoId(1),
-        parte: 1,
-    }];
+    p.feitas = vec![
+        Tarefa {
+            dia: date(2027, 1, 5),
+            bloco: 0,
+            assunto: AssuntoId(1),
+            parte: 1,
+        }
+        .into(),
+    ];
     let m = mes(&p, 2027, 1, date(2027, 1, 11));
 
     assert_eq!(m.dias.len(), 31);
@@ -99,12 +102,15 @@ fn depois_do_limite_so_as_feitas_dao_ponto() -> R {
     for dia in 21..=31 {
         assert_eq!(cores(&m, dia), Vec::<&str>::new(), "dia {dia}");
     }
-    p.feitas = vec![Tarefa {
-        dia: date(2027, 1, 22),
-        bloco: 0,
-        assunto: AssuntoId(1001),
-        parte: 1,
-    }];
+    p.feitas = vec![
+        Tarefa {
+            dia: date(2027, 1, 22),
+            bloco: 0,
+            assunto: AssuntoId(1001),
+            parte: 1,
+        }
+        .into(),
+    ];
     let m = mes(&p, 2027, 1, date(2027, 1, 22));
     assert_eq!(cores(&m, 22), vec!["materia/mat"]);
     Ok(())

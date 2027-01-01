@@ -39,7 +39,7 @@ Decisões que surgiram ao construir o [Plano 5](../planos/2026-12-24-configuraca
 - **Antes de uma migração 6 para 7,** conferir a versão do banco dentro da gravação: um conector já aberto durante a migração continua gravando.
 
 **Em aberto, para o dono**
-- "Tudo pode ser desfeito.", no Histórico, vem do desenho, mas há linhas com o botão apagado.
+- "Tudo pode ser desfeito.", no Histórico, vinha do desenho, mas há linhas com o botão apagado. Resolvido em 2026-12-27: a frase saiu, com as outras [frases soltas](../specs/2026-12-27-dicas-design.md).
 - Criar um assunto que entra num bloco vazio de hoje não tira o dourado do dia.
 
 Related: [Plano 5](../planos/2026-12-24-configuracao-filas.md) · [Spec](../specs/2026-12-24-configuracao-filas-design.md) · [Fatia 3, a Semana](2026-12-23-fatia-3-a-semana.md) · [Operações, desfazer e IA](../sistema/operacoes-desfazer-ia.md) · [Dia e tarefas](../sistema/dia-e-tarefas.md)

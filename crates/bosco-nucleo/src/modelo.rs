@@ -13,6 +13,14 @@ pub struct MateriaId(pub u32);
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct AssuntoId(pub u32);
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct CategoriaId(pub u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct LembreteId(pub u32);
+
 /// Quem estuda: o nome e, se a pessoa quiser, o aniversário (`docs/sistema/modelo-de-dados.md`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -30,8 +38,8 @@ pub struct Aniversario {
     pub mes: i8,
 }
 
-/// Um período do dia com horário (Manhã, Tarde, Noite). A posição na lista `Plano::blocos`
-/// é o número do bloco que as `Celula`s e as `Tarefa`s usam.
+/// Um período do dia com horário (Manhã, Tarde, Noite). As `Tarefa`s usam a posição dele na lista
+/// dos blocos do dia; a grade, a `Linha`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Bloco {
@@ -112,7 +120,8 @@ pub struct Celula {
     #[serde(with = "dia_iso")]
     #[cfg_attr(feature = "specta", specta(type = u8))]
     pub dia_semana: Weekday,
-    /// Posição do bloco no dia, a partir de 0 (Manhã).
+    /// Na grade gravada, a linha do bloco (`Linha`); no que o `motor` devolve, a posição dele no
+    /// dia, a partir de 0 (Manhã).
     pub bloco: u8,
     pub conteudo: Conteudo,
 }
@@ -149,6 +158,25 @@ pub struct Tarefa {
     pub parte: u8,
 }
 
+/// Uma tarefa feita. No JSON, os campos da tarefa e os minutos ficam lado a lado, como antes de os
+/// minutos existirem.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct Feita {
+    #[serde(flatten)]
+    pub tarefa: Tarefa,
+    /// Os que o Hoje mostrava nela ao ser marcada; 0 (gravada antes de o campo existir) vale a
+    /// duração do bloco dela naquele dia (`motor::minutos_da_feita`).
+    #[serde(default)]
+    pub minutos: u16,
+}
+
+/// Sem os minutos: como as gravadas antes de eles existirem.
+impl From<Tarefa> for Feita {
+    fn from(tarefa: Tarefa) -> Feita {
+        Feita { tarefa, minutos: 0 }
+    }
+}
+
 /// Uma atividade fixa feita, com o nome e a duração que o bloco tinha naquele dia: a grade e os
 /// horários podem mudar depois (D11 do plano 6).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -173,6 +201,68 @@ pub struct Agendada {
     /// campo existir) vale a duração do bloco em que ela está presa.
     #[serde(default)]
     pub minutos: u16,
+}
+
+/// A categoria de um lembrete, criada pela pessoa ou pelo modelo do plano.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Categoria {
+    pub nome: String,
+    /// Um dos `modelos::ICONES_DE_CATEGORIA`.
+    pub icone: String,
+}
+
+/// O que a pessoa anotou em Pendências (`docs/sistema/pendencias-notificacoes.md`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Lembrete {
+    pub texto: String,
+    /// O "Link ou referência"; vazio se não há.
+    pub referencia: String,
+    /// Obrigatória na questão.
+    pub materia: Option<MateriaId>,
+    pub criado: Date,
+    pub tipo: TipoDeLembrete,
+    /// O dia em que foi apagado: some das telas, e as vezes feitas ficam.
+    pub apagado: Option<Date>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum TipoDeLembrete {
+    /// Uma questão errada, que volta nos blocos de Revisão.
+    Questao,
+    Tarefa {
+        categoria: CategoriaId,
+        /// O prazo; com repetição, a primeira data da série.
+        desde: Date,
+        repete: Repeticao,
+        /// O último dia em que vale. Sem repetição, só pode ser o próprio `desde` (D3 do plano 12).
+        ate: Option<Date>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum Repeticao {
+    Nao,
+    TodoDia,
+    /// No dia da semana de `desde`.
+    TodaSemana,
+    /// No dia do mês de `desde`; num mês mais curto, no último.
+    TodoMes,
+}
+
+/// Uma vez concluída de um lembrete.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct LembreteFeito {
+    pub lembrete: LembreteId,
+    /// A data em que ele caiu; na questão, o dia que a tela mostrava ao marcar (D1 do plano 12).
+    pub vez: Date,
+    /// O dia em que foi marcado.
+    pub dia: Date,
+    /// "Errei de novo": a questão volta na semana seguinte.
+    pub errou: bool,
 }
 
 /// Até quando uma `MudancaNaGrade` vale (decisão D1 do plano 4).
@@ -215,7 +305,7 @@ pub enum MudancaNaGrade {
     Celula {
         desde: Date,
         ate: Ate,
-        bloco: u8,
+        bloco: Linha,
         conteudo: Conteudo,
     },
     /// Cada um dos dois dias da semana recebe o que o outro teria, na mesma semana.
@@ -230,6 +320,32 @@ pub enum MudancaNaGrade {
         #[cfg_attr(feature = "specta", specta(type = u8))]
         b: Weekday,
     },
+}
+
+/// O número da linha do bloco na grade: não muda quando ele troca de lugar no dia. Não é a posição
+/// dele; quem traduz é o `motor`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Linha(pub u8);
+
+/// Um bloco numa rotina, com a linha dele na grade.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlocoDaRotina {
+    pub linha: Linha,
+    pub bloco: Bloco,
+    /// Se o bloco foi cortado no meio, a duração, em minutos, que ele tinha antes.
+    #[serde(default)]
+    pub cortado: Option<u16>,
+}
+
+/// De `desde` em diante, estes blocos (em ordem de horário), dias de estudo e tempo livre.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RotinaDoPlano {
+    pub desde: Date,
+    pub blocos: Vec<BlocoDaRotina>,
+    #[serde(with = "dias_iso")]
+    pub dias_ativos: Vec<Weekday>,
+    pub tempo_livre_minutos_semana: u16,
 }
 
 /// O que um dia é por cima da grade: o dia normal não é gravado.
@@ -256,7 +372,9 @@ pub struct Plano {
     pub nome: String,
     #[serde(default)]
     pub perfil: Perfil,
-    /// Os blocos do dia, em ordem de bloco (o índice é o número do bloco), sem se sobrepor.
+    /// Os blocos com que o plano começou, em ordem e sem se sobrepor; o índice é a posição no dia e
+    /// também a linha na grade. Depois da primeira mudança valem os de `rotinas`, como nos dias de
+    /// estudo e no tempo livre.
     #[serde(default)]
     pub blocos: Vec<Bloco>,
     /// Os dias da semana em que a pessoa estuda.
@@ -273,7 +391,7 @@ pub struct Plano {
     pub materias: BTreeMap<MateriaId, Materia>,
     pub filas: BTreeMap<MateriaId, Vec<Assunto>>,
     /// Tarefas feitas; ficam na data em que foram feitas (regra 2).
-    pub feitas: Vec<Tarefa>,
+    pub feitas: Vec<Feita>,
     /// Tempo livre planejado, em minutos por semana: o motor deixa sem assunto os últimos
     /// blocos de matéria da semana até somar esse tempo. O JSON do Plano 1 tinha
     /// `tempo_livre_blocos_semana`, que é ignorado: vira 0 (decisão D2 do plano 2).
@@ -297,6 +415,18 @@ pub struct Plano {
     /// No máximo uma por (dia, bloco).
     #[serde(default)]
     pub atividades_feitas: BTreeSet<AtividadeFeita>,
+    /// Em ordem de `desde`; vazia até a primeira mudança. A primeira vale também antes do `desde`
+    /// dela.
+    #[serde(default)]
+    pub rotinas: Vec<RotinaDoPlano>,
+    #[serde(default)]
+    pub categorias: BTreeMap<CategoriaId, Categoria>,
+    /// Todos, também os apagados.
+    #[serde(default)]
+    pub lembretes: BTreeMap<LembreteId, Lembrete>,
+    /// No máximo um por (lembrete, vez).
+    #[serde(default)]
+    pub lembretes_feitos: BTreeSet<LembreteFeito>,
 }
 
 impl Plano {
@@ -306,6 +436,12 @@ impl Plano {
             .iter()
             .filter(|(_, m)| m.apagada.is_none())
             .map(|(id, m)| (*id, m))
+    }
+
+    /// Esta tarefa, neste dia e bloco, está feita.
+    #[must_use]
+    pub fn esta_feita(&self, tarefa: &Tarefa) -> bool {
+        self.feitas.iter().any(|f| f.tarefa == *tarefa)
     }
 }
 

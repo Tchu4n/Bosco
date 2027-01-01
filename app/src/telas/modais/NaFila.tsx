@@ -4,7 +4,7 @@ import { Alert, ScrollArea } from '@mantine/core';
 import { InfoIcon, WarningIcon } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 
-import { commands, type Configuracao_Serialize, type EfeitoNaFila_Serialize, type MateriaId, type MudancaNaFila_Deserialize, type MudancaNaRotina_Deserialize } from '../../bindings';
+import { commands, type Configuracao_Serialize, type EfeitoNaFila_Serialize, type MateriaId, type MudancaNaFila_Deserialize, type MudancaNaRotina_Deserialize, type MudancaNoPlano, type PedidoDeHorarios_Deserialize } from '../../bindings';
 import { BotaoAdesivo } from '../../componentes/BotaoAdesivo';
 import { frasesDaFila, recusaDaFila } from '../frases-do-efeito';
 import { agoraLocal, dataLocal } from '../hoje-do-banco';
@@ -14,8 +14,20 @@ import c from './Modais.module.css';
 const janelaDaFila = {
   overlayProps: { color: 'var(--sobreposicao)', backgroundOpacity: 1 },
   scrollAreaComponent: ScrollArea.Autosize,
-  classNames: { title: c.ontemTituloCaixa, content: c.ontemJanela, header: `${c.ontemTopo} ${c.topoFixo}`, body: c.ontemCorpoJanela, close: c.ontemFechar },
+  classNames: { title: c.ontemTituloCaixa, content: c.ontemJanela, header: c.ontemTopo, body: c.ontemCorpoJanela, close: c.ontemFechar },
 };
+
+/** Como o `maxLength`, contando letras como o núcleo (um emoji é uma): o que não coube sai do fim do que entrou. */
+export function ateOLimite(campo: HTMLInputElement, limite: number): string {
+  const { value, selectionEnd } = campo;
+  const sobra = [...value].length - limite;
+  if (sobra <= 0) return value;
+  const fim = selectionEnd ?? value.length;
+  const antes = [...value.slice(0, fim)].slice(0, -sobra).join('');
+  campo.value = antes + value.slice(fim);
+  campo.setSelectionRange(antes.length, antes.length);
+  return campo.value;
+}
 
 /** Gravando, a janela não fecha: a recusa ainda pode chegar, e o que foi digitado fica. */
 export const propsDaJanela = (naFila: boolean, gravando: boolean, aoFechar: () => void) => ({
@@ -23,7 +35,8 @@ export const propsDaJanela = (naFila: boolean, gravando: boolean, aoFechar: () =
   centered: true,
   closeButtonProps: { 'aria-label': 'Fechar', disabled: gravando },
   onClose: () => {
-    if (!gravando) aoFechar();
+    // o Esc chega a todas as janelas abertas: com o "Ficou de ontem" por cima, é só dele
+    if (!gravando && !document.querySelector('[data-janela-por-cima]')) aoFechar();
   },
 });
 
@@ -97,10 +110,16 @@ async function gravar(comando: () => Promise<unknown>, aoGravado?: () => void | 
 
 export const gravarNaFila = (mudanca: MudancaNaFila_Deserialize, aoGravado?: () => void | Promise<void>) => gravar(() => commands.mudarFila(mudanca, agoraLocal()), aoGravado);
 
+/** O nome e as datas do plano. */
+export const gravarNoPlano = (mudanca: MudancaNoPlano, aoGravado?: () => void | Promise<void>) => gravar(() => commands.mudarPlano(mudanca, agoraLocal()), aoGravado);
+
 /** O perfil e as matérias (e, na grade, as células). `ouvir` vê a resposta do núcleo: o id da matéria
  *  criada, ou o `lote_vazio` que aqui não é recusa. */
 export const gravarNaRotina = (mudanca: MudancaNaRotina_Deserialize, aoGravado?: () => void | Promise<void>, ouvir: (resposta: Promise<MateriaId | null>) => Promise<unknown> = (r) => r) =>
   gravar(() => ouvir(commands.mudarRotina(mudanca, agoraLocal())), aoGravado);
+
+/** O cartão Blocos e dias. */
+export const gravarNosHorarios = (pedido: PedidoDeHorarios_Deserialize, aoGravado?: () => void | Promise<void>) => gravar(() => commands.mudarHorarios(pedido, agoraLocal()), aoGravado);
 
 export function Recusa({ codigo, falha, aoIrParaOHoje }: { codigo: string; falha?: string; aoIrParaOHoje?: () => void }) {
   return (

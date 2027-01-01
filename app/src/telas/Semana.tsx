@@ -4,21 +4,24 @@ import { useCallback, useEffect, useMemo, useRef, type ReactNode, type Ref } fro
 
 import { usarAtalhosDeHistorico } from '../atalhos';
 import { commands, type Mes, type Semana_Serialize, type TipoDia } from '../bindings';
-import { Aviso } from '../componentes/Aviso';
 import { BotaoAdesivo } from '../componentes/BotaoAdesivo';
 import { BotaoRedondo } from '../componentes/BotaoRedondo';
 import { CalendarioDoMes } from '../componentes/CalendarioDoMes';
 import deslize from '../componentes/deslize.module.css';
 import { DiaDaSemana, type AcoesDaSemana } from '../componentes/DiaDaSemana';
 import { Selo } from '../componentes/Selo';
+import { AjudaDaTela } from '../dicas/AjudaDaTela';
+import d from '../dicas/dicas.module.css';
 import { Casca, type ItemDoMenu } from './Casca';
 import type { Pedido } from './configuracao-do-banco';
-import { dataLocal } from './hoje-do-banco';
+import { agoraLocal, chaveDeLeitura, dataLocal } from './hoje-do-banco';
 import v from './HojeVazio.module.css';
 import { toastDaTroca } from './modais/aplicar-a-troca';
 import { AplicarATroca } from './modais/AplicarATroca';
+import { EstudarNoDia } from './modais/EstudarNoDia';
 import c from './Semana.module.css';
 import { alvoDoFoco, pilulasDaSemana, usarSemana, type LojaDaSemana } from './semana-do-banco';
+import { AvisoDaTela } from './PendenciasContexto';
 
 const ICONES_DAS_PILULAS: Icon[] = [CalendarBlankIcon, CalendarDotsIcon, TimerIcon];
 const selo = (Icone: Icon) => <Selo Icone={Icone} cor="var(--fundo-superficie)" tamanho={22} />;
@@ -32,7 +35,6 @@ type Props = {
   sentido?: 'antes' | 'depois';
   /** O texto do cartão "Semana reorganizada"; sem ele, o cartão não existe. */
   cartao?: string;
-  naoLidas: number;
   /** Hoje (AAAA-MM-DD), para o calendário do Mês. */
   hoje: string;
   carregarMes: (ano: number, mes: number, hoje: string) => Promise<Mes>;
@@ -57,10 +59,10 @@ type Props = {
 };
 
 /** Tela Semana (docs/design/telas/Semana*.png). Só mostra o que recebe; nada é calculado aqui. */
-export function Semana({ semPlano, semana: s, sentido, cartao, naoLidas, hoje, carregarMes, aoIr, aoEstaSemana, aoMontarGrade, aoNavegar, aoEscolherDia, refDoTitulo, aoDesfazer, aoRefazer, aviso, metas, edicao }: Props) {
+export function Semana({ semPlano, semana: s, sentido, cartao, hoje, carregarMes, aoIr, aoEstaSemana, aoMontarGrade, aoNavegar, aoEscolherDia, refDoTitulo, aoDesfazer, aoRefazer, aviso, metas, edicao }: Props) {
   if (semPlano)
     return (
-      <Casca larga ativo="Calendário" aoNavegar={aoNavegar} pilulas={[['Plano ainda não criado', InfoIcon]]} naoLidas={0} atalhos={false} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
+      <Casca larga ativo="Calendário" aoNavegar={aoNavegar} pilulas={[['Plano ainda não criado', InfoIcon]]} atalhos={false} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
         <Title order={1} className={v.titulo}>
           Semana
         </Title>
@@ -107,11 +109,13 @@ export function Semana({ semPlano, semana: s, sentido, cartao, naoLidas, hoje, c
   );
 
   return (
-    <Casca larga ativo="Calendário" aoNavegar={aoNavegar} pilulas={pilulas} acoes={acoes} naoLidas={naoLidas} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
-      <Title order={1} className={`${c.titulo} foco`} ref={refDoTitulo} tabIndex={-1}>
-        {s ? `Semana ${s.numero}` : 'Semana'}
-      </Title>
-      <Text className={c.subtitulo}>Clique num dia para marcar simulado ou folga. Arraste um dia sobre outro para trocar os dois.</Text>
+    <Casca larga ativo="Calendário" aoNavegar={aoNavegar} pilulas={pilulas} acoes={acoes} aoDesfazer={aoDesfazer} aoRefazer={aoRefazer} aviso={aviso}>
+      <div className={d.comTitulo}>
+        <Title order={1} className={`${c.titulo} foco`} ref={refDoTitulo} tabIndex={-1}>
+          {s ? `Semana ${s.numero}` : 'Semana'}
+        </Title>
+        <AjudaDaTela painel="calendario" />
+      </div>
       {(metas || cartao) && (
         <div className={c.resumo}>
           {metas}
@@ -131,7 +135,7 @@ export function Semana({ semPlano, semana: s, sentido, cartao, naoLidas, hoje, c
       {s && (
         <div key={s.segunda} className={`${c.grade} ${deslize.deslize}`} data-dias="" data-sentido={sentido}>
           {s.dias.map((dia) => (
-            <DiaDaSemana key={dia.dia} dia={dia} blocos={s.blocos} materias={s.materias} atividades={s.atividades_fixas} trocaveis={s.dias.filter((x) => x.trocavel).map((x) => x.dia)} edicao={edicao} />
+            <DiaDaSemana key={dia.dia} dia={dia} materias={s.materias} atividades={s.atividades_fixas} trocaveis={s.dias.filter((x) => x.trocavel).map((x) => x.dia)} edicao={edicao} />
           ))}
         </div>
       )}
@@ -154,7 +158,7 @@ type PropsDoBanco = Pick<Props, 'semPlano' | 'aoMontarGrade' | 'aoEscolherDia'> 
 
 /** A Semana de verdade: lida do núcleo, relida quando os dados mudam, com Desfazer e Refazer. */
 export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGrade, aoNavegar, aoEscolherDia, aviso }: PropsDoBanco) {
-  const { semana, sentido, cartao, toast, erro, focar, versao, menu, troca, focarCelula } = usarSemana(loja);
+  const { semana, sentido, cartao, toast, erro, focar, versao, menu, troca, estudando, focarCelula } = usarSemana(loja);
   const titulo = useRef<HTMLHeadingElement>(null);
   // a semana do dia escolhido no Mês chegou: o foco vai para o título "Semana N"
   useEffect(() => {
@@ -183,7 +187,6 @@ export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGr
         semana={semana}
         sentido={sentido}
         cartao={cartao}
-        naoLidas={0}
         hoje={dataLocal()}
         carregarMes={commands.mes}
         aoIr={(passo) => void loja.ir(passo)}
@@ -209,9 +212,11 @@ export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGr
           aoAbrirDoDia: loja.abrirMenuDoDia,
           aoEscolherTipo: mudarTipo,
           aoTrocar: loja.trocarDias,
+          estudando,
+          aoEstudar: loja.abrirEstudar,
         }}
       />
-      <Aviso aviso={dadosDoToast} aoFechar={loja.fecharToast} />
+      <AvisoDaTela aviso={dadosDoToast} aoFechar={loja.fecharToast} />
       {troca && (
         <AplicarATroca
           troca={troca.troca}
@@ -222,6 +227,19 @@ export function SemanaDoBanco({ loja, voltar, reorganizada, semPlano, aoMontarGr
           versao={versao ?? ''}
           aoFechar={loja.fecharTroca}
           aoAplicado={(_efeitos, _alcance, texto) => void reorganizada(texto, toastDaTroca(troca.troca))}
+        />
+      )}
+      {estudando && (
+        <EstudarNoDia
+          dia={estudando}
+          materias={semana?.materias ?? []}
+          versao={chaveDeLeitura(versao ?? '', agoraLocal())}
+          aoFechar={loja.fecharEstudar}
+          aoIrParaOHoje={() => {
+            loja.fecharEstudar(); // na volta, a Semana não reabre com ela
+            aoNavegar('Hoje');
+          }}
+          aoAplicado={(texto, aviso) => void reorganizada(texto, aviso)}
         />
       )}
     </>

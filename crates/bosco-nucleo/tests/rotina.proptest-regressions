@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 136f97d3f5f9cfec68c9089d5f4a89bf33807d69162208d4a882e88b1c2ada66 # shrinks to s = Sorteio { dias: 0, hora: 11, minuto: 0, por_materia: 4, blocos: [1, 1, 2, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], marcas: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], dobra: [], repetida: None, troca: Some((5, 0, true)), livre: 151, adiantadas: [], presa: None, especial: None, resolvido: false }, lugares = [(1, 0)], c = 0, extra = [(0, 0, 1, 0)]

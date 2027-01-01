@@ -1,0 +1,31 @@
+/* As questões do bloco de Revisão: cada uma é uma linha como a da tarefa (Tarefa.module.css). */
+.questoes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* a pílula fica junto do texto cortado, e não em cima dele */
+.questao {
+  gap: 10px;
+}
+
+/* o círculo já traz a margem dele */
+.questao > :first-child {
+  margin-right: 2px;
+}
+
+.pe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

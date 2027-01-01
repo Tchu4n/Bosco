@@ -46,8 +46,10 @@ const minusculo = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const masculino = (iso: string) => /^(Sábado|Domingo)/.test(semana(iso));
 const toda = (iso: string) => `${masculino(iso) ? 'Todo' : 'Toda'} ${minusculo(semana(iso))}`;
 const artigo = (iso: string) => `${masculino(iso) ? 'o' : 'a'} ${minusculo(semana(iso))}`;
+/** "bloco Plantão"; o nome que já diz ("Bloco 4", o que o app sugere) fica como está. */
+export const comBloco = (nome: string) => (/^bloco(\s|$)/i.test(nome) ? nome : `bloco ${nome}`);
 // shortcut: só manhã, tarde e noite viram locução; outro nome de bloco fica "no bloco <nome>"
-export const noBloco = (bloco: string) => ({ manhã: 'de manhã', tarde: 'à tarde', noite: 'à noite' })[bloco.toLowerCase()] ?? `no bloco ${bloco}`;
+export const noBloco = (bloco: string) => ({ manhã: 'de manhã', tarde: 'à tarde', noite: 'à noite' })[bloco.toLowerCase()] ?? `no ${comBloco(bloco)}`;
 
 /** O topo: "terça 12 · tarde" (célula) ou "terça 12 ⇄ quinta 14" (dias). */
 export const cabecalho = (troca: Troca, bloco = '') =>
@@ -119,11 +121,12 @@ export function cartaoDaTroca(troca: Troca, o: OpcaoDeAlcance_Serialize, r: Rotu
   return `${oQueMudou(troca, o, r)}: ${efeitoNoCartao(o.efeitos, o.evento, r.hoje)}`;
 }
 
-export const virouTipo = (tipo: TipoDia) => (tipo === 'Normal' ? 'voltou a ser dia normal' : `virou ${tipo.toLowerCase()}`);
+/** `livre`: sem tipo, o dia não é de estudo. */
+export const virouTipo = (tipo: TipoDia, livre = false) => (tipo === 'Normal' ? `voltou a ser dia ${livre ? 'livre' : 'normal'}` : `virou ${tipo.toLowerCase()}`);
 
 /** O cartão e o toast do dia que mudou de tipo (D8), com o número da semana mostrada. */
-export function cartaoDoTipo(dia: string, tipo: TipoDia, s: Pick<Semana_Serialize, 'numero' | 'evento'>, efeitos: Efeito_Serialize[], hoje?: string): { cartao: string; toast: string } {
-  const toast = `${semana(dia)} ${virouTipo(tipo)}`;
+export function cartaoDoTipo(dia: string, tipo: TipoDia, s: Pick<Semana_Serialize, 'numero' | 'evento'> & { dias: { dia: string; de_estudo: boolean }[] }, efeitos: Efeito_Serialize[], hoje?: string): { cartao: string; toast: string } {
+  const toast = `${semana(dia)} ${virouTipo(tipo, s.dias.some((d) => d.dia === dia && !d.de_estudo))}`;
   // `mudar_semana` não diz o evento do efeito (o de hoje), e o da semana mostrada pode já ser a data
   // limite; quem passa do evento sem passar do limite mostra que ele é a reta final
   const evento = efeitos.some((e) => e.termina && e.passa_do_evento && !e.passa_do_limite) ? 'RetaFinal' : s.evento;

@@ -11,8 +11,8 @@ Como o Bosco funciona por dentro: as regras em vigor, as lógicas e os diagramas
 ```mermaid
 flowchart LR
     ASS[Assistente inicial<br/>perfil, blocos, grade,<br/>matérias, fases] --> PLANO[Plano]
-    CFG[Configuração<br/>filas, grade,<br/>matérias, perfil] --> PLANO
-    ROT[Configuração<br/>datas, blocos e eventos] --> PLANO
+    CFG[Configuração<br/>filas, grade, matérias,<br/>perfil, datas, blocos] --> PLANO
+    EVE[Configuração<br/>eventos] --> PLANO
     PLANO --> MOTOR{{Motor}}
     MOTOR --> DIA[Hoje<br/>blocos e tarefas]
     MOTOR --> CAL[Calendário<br/>semana e mês]
@@ -21,18 +21,19 @@ flowchart LR
     CAL -->|simulado, folga, troca,<br/>edição em níveis| MOTOR
     SIM[Simulados<br/>acertos por assunto] --> REV[Revisão sugerida]
     PEND[Pendências] -.assunto adiado.- REV
+    PEND -->|questão errada| DIA
     DIA --> REV
     IA[IA via MCP] --> OPS[(Operações<br/>e histórico)]
     OPS -.toda mudança.- MOTOR
     classDef futuro stroke-dasharray:6 4
-    class METAS,SIM,REV,PEND,ROT futuro
+    class METAS,SIM,REV,EVE futuro
 ```
 
 As caixas tracejadas ainda não existem no código. Onde cada regra está programada: [mapa do núcleo](../arquitetura.md#mapa-do-núcleo).
 
 ## O que já existe
 
-Situação em 2026-12-24. Cada nota começa dizendo o que falta nela.
+Situação em 2026-12-28. Cada nota começa dizendo o que falta nela.
 
 | Regra | Situação |
 |---|---|
@@ -41,11 +42,11 @@ Situação em 2026-12-24. Cada nota começa dizendo o que falta nela.
 | [Edição em níveis](edicao-em-niveis.md) | pronto |
 | [Operações, desfazer e IA](operacoes-desfazer-ia.md) | em parte: falta quase tudo da IA |
 | [Assistente inicial](assistente-inicial.md) | em parte: faltam o "Mais detalhes", ligar a IA e importar arquivo |
-| [Plano, fases e eventos](plano-fases-eventos.md) | em parte: as datas, os blocos e as fases ainda não mudam depois do Começar |
+| [Plano, fases e eventos](plano-fases-eventos.md) | em parte: faltam os eventos e mudar as fases do meio |
 | [Diagnóstico](diagnostico.md) | em parte: falta a tela |
-| [Revisão](revisao.md) | planejado |
+| [Revisão](revisao.md) | em parte: a questão errada está pronta; o resto planejado |
 | [Metas](metas.md) | planejado |
-| [Pendências e notificações](pendencias-notificacoes.md) | planejado |
+| [Pendências e notificações](pendencias-notificacoes.md) | pronto |
 | [Simulados](simulados-e-provas.md) | planejado |
 | [Desempenho](desempenho.md) | planejado |
 
@@ -53,16 +54,16 @@ A ordem do que falta está em [Próximas fatias](../proximas-fatias.md).
 
 ## Notas
 
-- [Assistente inicial](assistente-inicial.md): primeiro uso, reta final, tempo livre, Mais detalhes
+- [Assistente inicial](assistente-inicial.md): primeiro uso, reta final, grade do modelo ENEM, aviso de que não cabe, Mais detalhes
 - [Glossário](glossario.md): o vocabulário do sistema
 - [Modelo de dados](modelo-de-dados.md): as peças do sistema e como se ligam
 - [Plano, fases e eventos](plano-fases-eventos.md): estrutura do plano, herança entre fases, data limite
 - [Motor de reorganização](motor.md): como o plano se reencaixa a cada evento
 - [Edição em níveis](edicao-em-niveis.md): grade, dia, semana e o alcance de cada mudança
-- [Dia e tarefas](dia-e-tarefas.md): estados da tarefa, arrasto entre blocos, dia completo
-- [Revisão](revisao.md): bloco de revisão, sugestões, confirmação, assunto adiado
+- [Dia e tarefas](dia-e-tarefas.md): estados da tarefa, arrasto entre blocos, estudar num dia livre, dia completo
+- [Revisão](revisao.md): bloco de revisão, questão errada, sugestões, confirmação, assunto adiado
 - [Metas](metas.md): tipos, estados e saídas quando estoura
-- [Pendências e notificações](pendencias-notificacoes.md): lembretes, insistência, sino
+- [Pendências e notificações](pendencias-notificacoes.md): lembretes, questão errada, prazo e repetição, sino
 - [Simulados](simulados-e-provas.md): categorias, partes da prova, nota, nível, diagnóstico
 - [Operações, desfazer e IA](operacoes-desfazer-ia.md): a camada única de mudanças
 - [Diagnóstico](diagnostico.md): registro de erros que a pessoa manda ao suporte

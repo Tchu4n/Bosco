@@ -4,6 +4,7 @@ import { MoonIcon, PlusIcon, SunHorizonIcon, SunIcon, WarningIcon, XIcon } from 
 import type { DadosBloco, Periodo } from '../telas/tipos';
 import a from './adesivo.module.css';
 import { BotaoAdesivo } from './BotaoAdesivo';
+import { QuestoesDoBloco } from './QuestoesDoBloco';
 import c from './Bloco.module.css';
 import { Selo } from './Selo';
 import { Tarefa } from './Tarefa';
@@ -14,11 +15,12 @@ export const seloDoPeriodo: Record<Periodo, { Icone: typeof SunIcon; cor: string
   noite: { Icone: MoonIcon, cor: 'var(--selo-noite)' },
 };
 
-/** Bloco do dia: card com a Etiqueta saindo da borda, as tarefas, a revisão sugerida e o rodapé. */
-export function Bloco({ periodo, nome, agora, tarefas, revisoes, rodape, semAssuntos = [], aoAdicionarAssuntos }: DadosBloco) {
-  const rotulo = agora ? `${nome} · agora` : nome;
+/** Bloco do dia: card com a Etiqueta saindo da borda, as tarefas, as questões, a revisão sugerida e o rodapé. */
+export function Bloco({ periodo, nome, agora, revisao, tarefas, questoes, revisoes, rodape, semAssuntos = [], aoAdicionarAssuntos }: DadosBloco) {
+  const partes = [nome, revisao && 'Revisão', agora && 'agora'].filter(Boolean);
+  const rotulo = partes.join(' · ');
   return (
-    <Paper component="section" className={c.bloco} data-agora={agora || undefined} aria-label={agora ? `${nome}, agora` : nome}>
+    <Paper component="section" className={c.bloco} data-agora={agora || undefined} aria-label={partes.join(', ')}>
       <div className={c.etiqueta}>
         <Selo {...seloDoPeriodo[periodo]} />
         {rotulo}
@@ -37,6 +39,7 @@ export function Bloco({ periodo, nome, agora, tarefas, revisoes, rodape, semAssu
             )}
           </div>
         ))}
+        {questoes && <QuestoesDoBloco {...questoes} />}
       </div>
       {revisoes.length > 0 && (
         <div className={c.revisoes}>

@@ -6,7 +6,7 @@ use std::error::Error;
 
 use bosco_nucleo::banco::Erro;
 use bosco_nucleo::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, Bloco, Celula, Conteudo, DiaEspecial, Fase, Materia,
+    Agendada, Assunto, AssuntoId, Ate, Bloco, Celula, Conteudo, DiaEspecial, Fase, Linha, Materia,
     MateriaId, MudancaNaGrade, Plano, Tarefa, TipoAssunto, TipoDia, TipoFase,
 };
 use bosco_nucleo::modelos::dias_padrao;
@@ -122,7 +122,9 @@ fn tarefa(dia: Date, bloco: u8, assunto: u32) -> Tarefa {
 /// Na segunda, Matemática (101) e Biologia (301) feitas; Física (201) ficou aberta.
 fn segunda_com_fisica_aberta() -> Plano {
     let mut p = plano(3, 4, 120);
-    p.feitas = vec![tarefa(SEG, 0, 101), tarefa(SEG, 2, 301)];
+    p.feitas = [tarefa(SEG, 0, 101), tarefa(SEG, 2, 301)]
+        .map(Into::into)
+        .to_vec();
     p
 }
 
@@ -139,11 +141,13 @@ fn aplicar(plano: &mut Plano, ops: &[Operacao]) -> Result<Vec<Operacao>, Box<dyn
 #[test]
 fn tudo_feito_nao_abre() {
     let mut p = plano(3, 4, 120);
-    p.feitas = vec![
+    p.feitas = [
         tarefa(SEG, 0, 101),
         tarefa(SEG, 1, 201),
         tarefa(SEG, 2, 301),
-    ];
+    ]
+    .map(Into::into)
+    .to_vec();
     assert_eq!(ontem::ficou_de_ontem(&p, TER.at(7, 0, 0, 0)), None);
 }
 
@@ -151,11 +155,12 @@ fn tudo_feito_nao_abre() {
 fn uma_aberta() -> R {
     let mut p = segunda_com_fisica_aberta();
     // o que é feito hoje não muda o que ontem deixou aberto
-    p.feitas.push(tarefa(TER, 2, 302));
+    p.feitas.push(tarefa(TER, 2, 302).into());
     let f = ontem::ficou_de_ontem(&p, TER.at(7, 0, 0, 0)).ok_or("devia abrir")?;
     assert_eq!(f.dia, SEG);
     assert_eq!(f.tempo_livre, Some((SAB, 2)));
-    assert_eq!(f.blocos, vec!["Bloco 0", "Bloco 1", "Bloco 2"]);
+    assert_eq!(f.blocos[0].nomes, ["Bloco 0", "Bloco 1", "Bloco 2"]);
+    assert_eq!((f.blocos.len(), f.blocos[0].desde), (1, TER));
     assert_eq!(f.tarefas.len(), 1);
     let a = &f.tarefas[0];
     assert_eq!(a.tarefa, tarefa(SEG, 1, 201));
@@ -194,15 +199,19 @@ fn efeitos() -> R {
     assert_eq!(e[0].nome, "Física");
     assert_eq!(e[0].dias, 1);
     assert_eq!(e[0].termina, Some(SEX));
-    for destino in [
-        Destino::TempoLivre,
+    for (destino, dias, termina) in [
+        // o tempo livre é no sábado, depois do fim da fila, na quinta
+        (Destino::TempoLivre, 2, SAB),
         // o bloco de Matemática na quinta: tarefa a mais, a fila de Física não muda
-        Destino::Dia { dia: QUI, bloco: 0 },
+        (Destino::Dia { dia: QUI, bloco: 0 }, 0, QUI),
     ] {
         let e = ontem::efeito(&p, &[(fisica, destino)], TER.at(7, 0, 0, 0))?.efeitos;
         assert_eq!(e.len(), 1);
-        assert_eq!(e[0].dias, 0, "{destino:?}");
-        assert_eq!(e[0].termina, Some(QUI));
+        assert_eq!(
+            (e[0].dias, e[0].termina),
+            (dias, Some(termina)),
+            "{destino:?}"
+        );
     }
     Ok(())
 }
@@ -670,14 +679,14 @@ fn dia_no_bloco_da_propria_materia_empurra_a_fila() -> R {
 #[test]
 fn feita_hoje_sai_do_ficou_de_ontem_sem_mexer_no_resto() -> R {
     let mut p = plano(3, 4, 120);
-    p.feitas = vec![tarefa(SEG, 0, 101)];
+    p.feitas = vec![tarefa(SEG, 0, 101).into()];
     let agora = TER.at(7, 0, 0, 0);
     let antes = ontem::ficou_de_ontem(&p, agora).ok_or("devia abrir")?;
     let abertas: Vec<_> = antes.tarefas.iter().map(|a| a.tarefa).collect();
     assert_eq!(abertas, vec![tarefa(SEG, 1, 201), tarefa(SEG, 2, 301)]);
 
     // a Física de ontem, feita hoje
-    p.feitas.push(tarefa(TER, 1, 201));
+    p.feitas.push(tarefa(TER, 1, 201).into());
     let depois = ontem::ficou_de_ontem(&p, agora).ok_or("devia abrir")?;
     let abertas: Vec<_> = depois.tarefas.iter().map(|a| a.tarefa).collect();
     assert_eq!(abertas, vec![tarefa(SEG, 2, 301)]);
@@ -904,7 +913,7 @@ fn trocar_por_livre(p: &mut Plano, dia: Date, bloco: u8) {
     p.mudancas.push(MudancaNaGrade::Celula {
         desde: dia,
         ate: Ate::Dia(dia),
-        bloco,
+        bloco: Linha(bloco),
         conteudo: Conteudo::Livre,
     });
 }

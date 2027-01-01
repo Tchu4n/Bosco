@@ -7,7 +7,7 @@ use std::error::Error;
 use bosco_nucleo::banco::Erro;
 use bosco_nucleo::exemplo;
 use bosco_nucleo::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, Celula, Conteudo, Estado, Fase, Materia, MateriaId,
+    Agendada, Assunto, AssuntoId, Ate, Celula, Conteudo, Estado, Fase, Linha, Materia, MateriaId,
     MudancaNaGrade, Plano, Tarefa, TipoAssunto, TipoDia, TipoFase,
 };
 use bosco_nucleo::modelos::{blocos_padrao, dias_padrao};
@@ -138,12 +138,15 @@ fn feita_fica_feita() -> R {
     let mut plano = exemplo_pronto()?;
     let antes = motor::hoje(&plano, datetime(2026, 12, 14, 7, 0, 0, 0));
     let t = &antes.blocos[0].tarefas[0];
-    Operacao::MarcarFeita(Tarefa {
-        dia: date(2026, 12, 14),
-        bloco: t.bloco,
-        assunto: t.assunto,
-        parte: t.parte,
-    })
+    Operacao::MarcarFeita(
+        Tarefa {
+            dia: date(2026, 12, 14),
+            bloco: t.bloco,
+            assunto: t.assunto,
+            parte: t.parte,
+        }
+        .into(),
+    )
     .aplicar(&mut plano)?;
     let h = motor::hoje(&plano, datetime(2026, 12, 14, 7, 0, 0, 0));
     let manha = &h.blocos[0];
@@ -243,12 +246,15 @@ const MANHA: u8 = 0;
 const TARDE: u8 = 1;
 
 fn marcar(plano: &mut Plano, bloco: u8, assunto: u32) -> R {
-    Operacao::MarcarFeita(Tarefa {
-        dia: date(2026, 12, 14),
-        bloco,
-        assunto: AssuntoId(assunto),
-        parte: 1,
-    })
+    Operacao::MarcarFeita(
+        Tarefa {
+            dia: date(2026, 12, 14),
+            bloco,
+            assunto: AssuntoId(assunto),
+            parte: 1,
+        }
+        .into(),
+    )
     .aplicar(plano)?;
     Ok(())
 }
@@ -744,12 +750,15 @@ mod semana {
             .map(|t| (t.assunto, t.parte))
             .ok_or("sem tarefa na manhã")?;
         let marcar = |plano: &mut Plano, bloco: u8, (assunto, parte): (AssuntoId, u8)| {
-            Operacao::MarcarFeita(Tarefa {
-                dia: terca,
-                bloco,
-                assunto,
-                parte,
-            })
+            Operacao::MarcarFeita(
+                Tarefa {
+                    dia: terca,
+                    bloco,
+                    assunto,
+                    parte,
+                }
+                .into(),
+            )
             .aplicar(plano)
         };
         marcar(&mut plano, 0, manha)?;
@@ -784,12 +793,15 @@ mod semana {
         let mut plano = semana()?;
         let agora = segunda.at(20, 0, 0, 0);
         let fisica = plano.filas[&MateriaId(2)][0].id;
-        plano.feitas = vec![Tarefa {
-            dia: segunda,
-            bloco: 2,
-            assunto: fisica,
-            parte: 1,
-        }];
+        plano.feitas = vec![
+            Tarefa {
+                dia: segunda,
+                bloco: 2,
+                assunto: fisica,
+                parte: 1,
+            }
+            .into(),
+        ];
         let minutos = |p: &Plano| -> Vec<u16> {
             let hoje = motor::hoje(p, agora);
             let tarefas = hoje.blocos.iter().flat_map(|b| &b.tarefas);
@@ -888,12 +900,15 @@ mod semana {
             .and_then(|b| b.tarefas.first())
             .map(|t| (t.assunto, t.parte))
             .ok_or("sem tarefa na manhã")?;
-        Operacao::MarcarFeita(Tarefa {
-            dia: SABADO,
-            bloco: 0,
-            assunto: manha.0,
-            parte: manha.1,
-        })
+        Operacao::MarcarFeita(
+            Tarefa {
+                dia: SABADO,
+                bloco: 0,
+                assunto: manha.0,
+                parte: manha.1,
+            }
+            .into(),
+        )
         .aplicar(&mut plano)?;
         especial(&mut plano, SABADO, TipoDia::Folga)?;
         let dia = motor::hoje(&plano, SABADO.to_datetime(time(14, 5, 0, 0)));
@@ -1046,7 +1061,7 @@ fn atividade_marcada_sobrevive() -> R {
     Operacao::MudarGrade(MudancaNaGrade::Celula {
         desde: SEG,
         ate: Ate::Sempre,
-        bloco: NOITE,
+        bloco: Linha(NOITE),
         conteudo: Conteudo::Materia(MateriaId(1)),
     })
     .aplicar(&mut p)?;
@@ -1066,7 +1081,7 @@ fn atividade_marcada_sobrevive() -> R {
         Operacao::MudarGrade(MudancaNaGrade::Celula {
             desde: SEG,
             ate: Ate::Sempre,
-            bloco: NOITE,
+            bloco: Linha(NOITE),
             conteudo,
         })
         .aplicar(&mut p)?;
@@ -1168,5 +1183,76 @@ fn bloco_sem_atividade_e_recusado() -> R {
         ));
     }
     assert_eq!(motor::hoje(&folga, as_9h()).blocos, []);
+    Ok(())
+}
+
+/// A Revisão de um bloco (D6 do plano 12): a da grade do dia de estudo, com ou sem tarefa presa; um
+/// dia livre ou de folga não tem, mesmo com tarefa presa ali.
+#[test]
+fn bloco_de_revisao() -> R {
+    let mut plano = plano_sem_assuntos();
+    let (seg, dom) = (date(2026, 12, 14), date(2026, 12, 20));
+    if let Some(grade) = plano.fases[0].grade.as_mut() {
+        for dia_semana in [Weekday::Monday, Weekday::Sunday] {
+            grade.push(Celula {
+                dia_semana,
+                bloco: 2,
+                conteudo: Conteudo::Revisao,
+            });
+        }
+    }
+    let assunto = Assunto {
+        id: AssuntoId(1),
+        materia: MateriaId(2),
+        nome: "Tese".into(),
+        blocos: 2,
+        adiamentos: 0,
+        tipo: TipoAssunto::Aula,
+    };
+    plano.filas.insert(MateriaId(2), vec![assunto]);
+    for (parte, dia) in [(1, seg), (2, dom)] {
+        plano.agendadas.push(Agendada {
+            assunto: AssuntoId(1),
+            parte,
+            dia,
+            bloco: 2,
+            minutos: 60,
+        });
+    }
+    let revisoes = |plano: &Plano, dia: Date| -> Vec<(String, bool)> {
+        let blocos = motor::hoje(plano, dia.at(7, 0, 0, 0)).blocos;
+        blocos.into_iter().map(|b| (b.nome, b.revisao)).collect()
+    };
+    let noite = |revisao| ("Noite".to_owned(), revisao);
+    assert_eq!(
+        revisoes(&plano, seg),
+        [
+            ("Manhã".into(), false),
+            ("Tarde".into(), false),
+            noite(true)
+        ]
+    );
+    assert_eq!(revisoes(&plano, dom), [noite(false)]);
+    let presa = &motor::hoje(&plano, seg.at(7, 0, 0, 0)).blocos[2].tarefas[0];
+    assert_eq!(presa.materia_id, MateriaId(2));
+
+    let mut folga = plano.clone();
+    Operacao::DefinirTipoDia {
+        dia: seg,
+        tipo: TipoDia::Folga,
+    }
+    .aplicar(&mut folga)?;
+    assert_eq!(revisoes(&folga, seg), [noite(false)]);
+
+    // a segunda trocada com a terça leva a Revisão
+    plano.agendadas.clear();
+    plano.mudancas = vec![MudancaNaGrade::Troca {
+        desde: seg,
+        ate: Ate::Dia(date(2026, 12, 15)),
+        a: Weekday::Monday,
+        b: Weekday::Tuesday,
+    }];
+    assert_eq!(revisoes(&plano, seg)[2], noite(false));
+    assert_eq!(revisoes(&plano, date(2026, 12, 15))[2], noite(true));
     Ok(())
 }

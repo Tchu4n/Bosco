@@ -7,7 +7,7 @@ tags: [design, v2, configuracao, metas, fases]
 # Mapa da configuração e do planejamento
 
 > [!NOTE]
-> **Situação em 2026-12-24:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês) e, na Configuração, Perfil, "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
+> **Situação em 2026-12-28:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês), [Pendências](#pendências) com o sino e, na Configuração, Perfil, "Plano", "Blocos e dias", "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
 
 Regras que cada tela fixou. Este mapa é vivo: cada tarefa do plano acrescenta a sua parte. A origem das regras está na spec.
 
@@ -18,6 +18,14 @@ Regras que cada tela fixou. Este mapa é vivo: cada tarefa do plano acrescenta a
 - O menu abre e recolhe **com animação**: menu, conteúdo e aviso andam juntos, e os nomes somem e voltam aos poucos. Com animações desligadas no sistema, a troca é instantânea. Ao abrir o app já recolhido, não anima (decisão de 2026-12-24).
 - O item tem a troca **Metas | Fases**, no mesmo padrão da troca Semana/Mês/Ano do Calendário.
 - O popup "Metas" do Hoje continua e mostra só as metas da semana.
+
+## Dicas
+
+(≠) As imagens não têm o "?" nem o sublinhado. Pedido do dono em 2026-12-26; textos e regras no [desenho das dicas](../specs/2026-12-27-dicas-design.md).
+
+- **"?" ao lado do título:** Hoje, Calendário, Configuração (o painel segue a seção aberta), Pendências e passos 2 a 5 do assistente. Não há "?" no Hoje, no Calendário e em Pendências sem plano, no passo 1 e no Resumo.
+- **Palavras marcadas:** simulado e folga (Calendário, frase abaixo do título); Grade semanal e No ritmo atual (cartão Grade semanal); Tempo livre planejado (cartão Blocos e dias e passo 4); Histórico de alterações (título do cartão); "Até quando vale cada opção?" (janela Aplicar a troca, à esquerda do Cancelar); Ficou de ontem (título da janela); Revisão (no "?" do Hoje e de Pendências).
+- **Desligar:** a caixinha "Sublinhar as palavras com explicação", no pé do painel do "?", vale para todas as telas e fica guardada no computador, fora do Desfazer. Desligada, a pergunta da janela Aplicar a troca também some.
 
 ## Metas
 Telas: "Planejamento — metas", "Planejamento — metas, nova meta" e "Planejamento — metas, estourada".
@@ -77,6 +85,48 @@ Tela: "Semana — editar, aplicar mudança".
 - Os dias que já passaram não mudam, e tudo pode ser desfeito.
 - O modal encosta à direita (`sobreposicao(direita=True)`) para a célula alterada continuar à vista.
 
+## Estudar num dia livre
+Regras em [Dia e tarefas](../sistema/dia-e-tarefas.md#estudar-num-dia-livre). (≠) O desenho não tem imagem do item nem da janela.
+
+- **Onde abre:** em Calendário, visão Semana, no menu do nome do dia ("Sáb 26"). Num dia livre, o menu mostra **Dia livre** no lugar de "Dia normal" e ganha **Estudar neste dia…** no fim. O item só aparece de hoje até a data limite, em fase de Conteúdo, num dia sem folga nem simulado. Ele só fica apagado com os blocos de hoje todos acabados, com "Os blocos de hoje já acabaram.". Com um bloco ainda em andamento ele abre, mesmo que nenhum possa mudar, e a janela diz "Nenhum bloco deste dia pode mudar agora.".
+- **A janela:** "Estudar no sábado, 26 de dezembro" ("Estudar na segunda-feira, 28 de dezembro"). Uma linha por bloco, com o nome, o horário e "Escolher assunto". O bloco de hoje que já acabou fica apagado, com "já acabou". O travado mostra as tarefas, sem seletor. O **X** do campo ("Esvaziar Manhã") tira a tarefa do bloco. Embaixo, o efeito e **Cancelar | Aplicar**.
+- **A lista:** busca pelo nome e grupos por matéria. A que não termina a tempo vem em vermelho, com a data no texto ("Física · termina 18 nov, depois da reta final", ou "Física · não termina: faltam blocos na grade"). Cada opção leva a data, se houver, e, se o assunto tem mais de uma parte, "parte 2 de 2".
+  - Sem busca, aparecem os 10 primeiros de cada matéria, com o aviso "A lista mostra os 10 próximos de cada matéria. Para os outros, busque pelo nome.". O assunto do próprio bloco aparece sempre e não entra nessa conta. A busca procura em todos, pela matéria e pelo nome, sem ligar para acento. Sem resultado: "Nenhum assunto com esse nome".
+- **O efeito** muda a cada escolha, com as frases da Grade semanal, que trazem a data. Se nenhuma previsão muda: "Nenhuma matéria muda de data".
+- **Aplicar** fica apagado enquanto nada mudou. Sem nada para oferecer: "Todos os assuntos já estão planejados para antes deste dia.".
+- **Falhas:** "Não deu para ler o dia. Tente de novo.", com **Tentar de novo** e sem o efeito; e "Não deu para gravar. Tente de novo.". Em nenhuma as escolhas se perdem.
+- **"Ficou de ontem" sem resposta:** a janela abre. Só a escolha que mexeria nele mostra "Primeiro responda o que ficou de ontem.", com o botão **Ir para o Hoje**, e apaga o Aplicar. As escolhas continuam na tela, mas ir para o Hoje fecha a janela sem gravá-las.
+- **Depois de aplicar:** a janela fecha, o foco volta ao nome do dia e o aviso diz "3 tarefas no sábado 26" ("1 tarefa…", ou "Nenhuma tarefa…" se o dia ficou vazio), com Desfazer. O cartão "Semana reorganizada" repete o efeito. Na coluna, o "Livre" tracejado sai enquanto o dia tiver tarefa.
+
+## Pendências
+Telas: "Pendências", "… vazio", "… novo lembrete", "… nova categoria" e "Hoje — notificações abertas". Regras em [Pendências e notificações](../sistema/pendencias-notificacoes.md); o botão e as questões do Hoje, em [Dia e tarefas](../sistema/dia-e-tarefas.md#questões-no-hoje). Diferenças do desenho estão marcadas com (≠).
+
+### A página
+- Abre pelo menu lateral.
+- **Topo:** pílulas "Semana 2 de 34" (só dentro do plano), "9 pendências" (tudo o que está aberto) e "2 para hoje" (as abertas do primeiro cartão), o botão **+ Lembrete** e o sino.
+- **Filtros:** Todas, Questão e as categorias com algo aberto, com a contagem; a escolhida, ou com algo feito hoje, fica com "0" até o dia virar. Passam para a linha de baixo se não couberem. O filtro vale para todos os cartões, também Encerrados. À direita, **Categorias** (≠, no desenho é "Nova categoria"). Filtro sem nada diz "Nada pendente em <filtro>".
+- **Cartões** (o vazio não aparece): (≠) **Para hoje**, com o vencido em vermelho (o desenho diz "Vencem hoje"); (≠) **Questões para refazer**, cartão próprio; **Esta semana**; **Com prazo longo**. **Encerrados** é uma linha fechada no fim, com a contagem. (≠) Sem o cartão "Assunto adiado" (fatia Revisão) e sem a frase no rodapé (vai para o "?").
+- **Linha:** (≠) círculo de concluir à esquerda, texto, detalhes embaixo, pílula da matéria à direita e menu com Editar e Apagar. A questão tem também **Errei de novo**.
+- **Detalhes,** nesta ordem: a categoria ou "Questão"; o link ou referência; o prazo ("vence hoje", "até sex 8", "venceu sáb 9", com o ano quando for outro); a repetição ou, sem ela, "aberta há 3 dias", contados da criação. O ícone da categoria abre a linha; no que venceu, entra o triângulo de aviso, para não depender só da cor. Exemplos: "Questão · PDF, página 4 · aberta há 3 dias", "Isolada · até sex 8 · toda sexta", "Aula · venceu sáb 9 · aberta há 9 dias".
+- **Avisos,** também no [bloco do Hoje](../sistema/revisao.md#a-questão-errada): concluir diz "Feita: Questão 12"; Errei de novo, "Volta na semana seguinte: Questão 12". Os dois com Desfazer.
+- **Foco:** se a linha some, vai para a seguinte ou, sem ela, para a anterior; sem nenhuma, para o título. Se fica riscada, continua nela.
+- **Vazia:** "Nada pendente" com **+ Lembrete**. (≠) Sem plano: o mesmo quadro, com o botão que leva a montar o plano.
+
+### A janela Novo lembrete
+- No alto, **Lembrete** ou **Refazer questão** (≠, o desenho tem um tipo só). Ao editar, o tipo aparece e não se troca. Campos em duas colunas; em 1280×720, se não couber, rola por dentro com os botões à vista.
+- **Refazer questão:** "Qual questão?", "Matéria", "Link ou referência (opcional)", a linha da volta e **Cancelar | Salvar questão**.
+- **Lembrete:** "O que precisa fazer?", "Categoria" e "Matéria (opcional)", "Prazo" e "Repetir", "Repetir até (opcional)" e "Link ou referência (opcional)", **Cancelar | Salvar lembrete**. (≠) Sem anexo nem hora.
+- **Repetir:** Não repete, Todo dia, Toda <dia da semana do prazo>, Todo dia <número> do mês. Sem repetição, no lugar de "Repetir até" aparece a chave **Depois do prazo, não vale mais**, desligada.
+- **A volta**, só ao criar: "Volta na Revisão: sex 15 jan, Noite.". Sem bloco de Revisão à frente: "Fica em Pendências: não há bloco de Revisão daqui até o fim do plano."
+- **Começa com** o Prazo de hoje, a primeira categoria e Não repete. Pelo Hoje, com a matéria da tarefa.
+- Salvar avisa "Lembrete salvo" ou "Questão anotada", com Desfazer. Se o lembrete mudou com a janela aberta: "Este lembrete mudou. Confira de novo.".
+- **Categorias:** a lista, um lápis para mudar nome e ícone, e **Nova categoria**, com o nome (contador de 24) e um dos oito ícones. Sem apagar.
+
+### Painel do sino
+- Em qualquer tela. Os itens para hoje com o círculo, a linha "3 questões para refazer", que leva à página, e os botões **+ Lembrete** e **Pendências**. Lista longa rola por dentro. Sem nada, "Nada para hoje"; antes de haver plano, só isso, sem botões. (≠) Sem abas nem "marcar como lida".
+- O que se conclui ali fica riscado até o painel fechar, sem aviso: o círculo desmarca. O que já estava feito antes de abrir não aparece.
+- Esc fecha e devolve o foco ao sino, também ao fechar a janela aberta pelo painel.
+
 ## Configuração
 Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "… nova matéria" (modal), "… filas e histórico" e "… revisão".
 
@@ -85,12 +135,13 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
   - nome e aniversário;
   - o nome alimenta as saudações, e o aniversário abre uma mensagem no Hoje.
 - **Plano:**
-  - nome, início e **data limite**; a reta final é uma fase (ver Plano genérico, abaixo);
+  - nome, início, **data limite** e (≠) **reta final** (ver [Plano, blocos e dias](#plano-blocos-e-dias-decisões-de-2026-12-25));
   - mudar uma data recalcula a previsão de todas as matérias;
   - "Duplicar plano" copia fases, grade, metas e filas, e só as datas mudam;
   - os planos arquivados ficam listados, com "Duplicar" e "Abrir";
+  - (≠) "Duplicar plano", "Salvar como modelo", "Arquivar plano" e os arquivados não aparecem até existirem;
   - fases e metas ficam em Planejamento, não aqui.
-- **Blocos e dias:** os blocos com nome, início e fim, mais os dias ativos (de Seg a Dom) e os dias livres por semana.
+- **Blocos e dias:** os blocos com nome, início e fim, os dias ativos (de Seg a Dom) e (≠) o tempo livre em horas por semana. (≠) **Sem "Dias livres por semana"**, que está no desenho: ele repete os dias de estudo.
 - **Grade:**
   - a célula Treino é uma **atividade fixa**: não vem da fila e volta toda semana no mesmo bloco;
   - o botão "+ Atividade fixa" fica no card. Ver [Perfil, grade e matérias](#perfil-grade-e-matérias).
@@ -107,15 +158,27 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 ### Perfil, grade e matérias
 Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "… grade, escolher célula", "… nova matéria" e "… nova atividade fixa". Textos e regras na [spec](../specs/2026-12-24-configuracao-rotina-design.md). Diferenças do desenho estão marcadas com (≠).
 
-- Nas **Seções** abrem **Perfil**, **Grade semanal** e **Matérias e cores**, além de Cursos e filas e Histórico; Plano, Blocos e dias, Revisão, IA e Temas continuam com "Em breve".
-- (≠) Ao lado das Seções, **um grupo de cartões por vez**: Perfil; Grade semanal em cima e Matérias e cores embaixo; ou Cursos e filas ao lado do Histórico (o grupo que abre). Clicar numa seção mostra o grupo e leva o foco ao cartão.
-- **Perfil:** grava ao sair do campo, com Enter ou ao fechar a janela, sem botão Salvar, com o aviso "Perfil salvo" e Desfazer. Valor inválido não grava, e o erro aparece embaixo do campo. (≠) O texto de apoio é só "O nome aparece nas saudações."
+- Nas **Seções** abrem **Perfil**, **Plano**, **Blocos e dias**, **Grade semanal** e **Matérias e cores**, além de Cursos e filas e Histórico; Revisão, IA e Temas continuam com "Em breve".
+- (≠) Ao lado das Seções, **um grupo de cartões por vez**: Perfil em cima e Plano embaixo; Blocos e dias em cima, depois Grade semanal e Matérias e cores; ou Cursos e filas ao lado do Histórico (o grupo que abre). Clicar numa seção mostra o grupo e leva o foco ao cartão.
+- **Perfil:** grava ao sair do campo, com Enter ou ao fechar a janela, sem botão Salvar, com o aviso "Perfil salvo" e Desfazer. Valor inválido não grava, e o erro aparece embaixo do campo.
 - **Matérias e cores:** uma pílula por matéria (clicar edita) e "+ Matéria". A que não está em nenhuma célula diz "sem bloco na grade". O assistente inicial usa a mesma janela. **Apagar matéria** fica na janela de editar e confirma ali mesmo, dizendo o que sai e o que fica.
-- **Grade semanal:** blocos nas linhas, segunda a domingo nas colunas, com uma nota dizendo que as trocas com fim não aparecem ([Edição em níveis](../sistema/edicao-em-niveis.md#configuração--grade-semanal)).
+- **Grade semanal:** blocos nas linhas, segunda a domingo nas colunas, sem as trocas com fim, o que o "?" da tela explica ([Edição em níveis](../sistema/edicao-em-niveis.md#configuração--grade-semanal)).
 - (≠) **Quando termina**, embaixo da tabela (não está no desenho): até quando o plano recebe assunto, quando termina no ritmo atual e uma data por matéria. Se passa, vermelho com ícone e texto, dizendo quem passa ([Motor](../sistema/motor.md#quando-termina)).
 - (≠) **Confirmação no menu:** clicar na célula abre o menu do Calendário; escolher um item não grava, e o mesmo menu mostra a troca, a data em que passa a valer, o efeito e **Cancelar | Trocar**.
 - (≠) **Nova atividade fixa:** nome, dias (só os de estudo) e bloco, com o efeito antes de criar. **Sem duração e sem "Vale em"**: a atividade ocupa o bloco inteiro.
 - No menu da célula da Semana, "+" e "+ atividade fixa" abrem a Configuração com a janela correspondente.
+
+### Plano, blocos e dias (decisões de 2026-12-25)
+Telas: "Configuração — perfil e plano" e "… blocos, grade, matérias". Textos na [spec](../specs/2026-12-25-configuracao-plano-e-blocos-design.md). Regras em [Plano, fases e eventos](../sistema/plano-fases-eventos.md#mudar-o-nome-as-datas-e-a-reta-final) e [Motor](../sistema/motor.md#rotina-blocos-dias-e-tempo-livre). Diferenças do desenho estão marcadas com (≠).
+
+- **Cartão Plano:** Nome do plano, Início, Data limite e (≠) **Reta final** (Sem, ou o dia em que começa; o desenho a deixa só em Planejamento). O nome grava como no Perfil. (≠) Uma data não grava ao ser escolhida: o cartão mostra o efeito embaixo, com o vermelho da Grade semanal para quem passa, e **Cancelar | Mudar datas**. Data de outro ano leva o ano.
+  - (≠) Os campos de data são os do assistente (digitados, sem calendário). Clicar no dia, no mês ou no ano seleciona só aquela parte, e as outras não mudam. A **Reta final** fica na linha de baixo, com uma chave de liga e desliga. Desligada, o plano fica sem reta final e o campo, cinza, não se edita; ligada de novo, volta a data de antes, ou o campo pede uma. No dia da data limite ela só se lê, com "Só muda até a véspera da data limite". Sem os três botões de plano (Duplicar, Modelo, Arquivar) até existirem.
+- **Cartão Blocos e dias:** os campos do passo "Dia" do assistente, menos o Dividir e a escolha de como usar o período: uma linha por bloco (nome, início e fim, lixeira), **+ Bloco**, os dias de estudo e o tempo livre.
+  - (≠) As mudanças ficam no cartão até salvar, com "Mudanças não salvas" sempre à vista, em amarelo e com ícone, mesmo com os botões abaixo da borda; embaixo, "Vale a partir de: Hoje | Amanhã", o efeito e **Cancelar | Salvar**. Sair da seção descarta. Se os blocos gravados mudarem por outro caminho (a IA, o Desfazer do menu), o cartão mostra os gravados e diz "Os blocos mudaram. Confira de novo.".
+  - Mudando só nomes, o efeito diz "Só o nome muda."; com tempo livre novo, de quando ele vale ("O tempo livre novo vale de seg 28 dez.").
+  - Depois de criar um bloco, o aviso leva ao próximo passo: "Bloco Tarde 2 criado, ainda sem matéria. Escolha na Grade semanal.".
+- Depois de gravar, nos dois cartões, o aviso traz **Desfazer**.
+- **"Ficou de ontem":** em "Num dia que eu escolher", os blocos são os do dia escolhido.
 
 ### Filas e histórico (decisões de 2026-12-24)
 Tela: "Configuração — filas e histórico". Regras na [spec](../specs/2026-12-24-configuracao-filas-design.md). Diferenças do desenho estão marcadas com (≠).
@@ -167,7 +230,7 @@ Spec: plano genérico. Telas: "Configuração — novo evento", "Simulados — E
   - no Plano, cada linha mostra o escopo, a data e a previsão ("Matemática termina 11 ago, 11 dias antes");
   - os eventos aparecem na faixa de fases, com ícone e nome, e no calendário do Mês e ano;
   - um evento de matéria aparece no Hoje **só na semana do evento**, como aviso Info no topo dos blocos.
-- **Reta final:** não é mais um campo do Plano, é só uma fase do tipo "Só simulados".
+- **Reta final:** continua sendo uma fase do tipo "Só simulados", e (≠) tem um campo no cartão Plano para a [data dela](#plano-blocos-e-dias-decisões-de-2026-12-25).
 - **"Salvar como modelo"** fica ao lado de "Duplicar plano". Por enquanto, o único modelo pronto é o ENEM.
 - **Simulados:**
   - a categoria define as **partes da prova** (nome, cor, questões), como pontua (acertos, nota com **escala livre**, ou feito/não feito), quantos dias tem a prova e a meta de tempo;
@@ -188,8 +251,10 @@ Spec: [assistente](../specs/2026-12-13-assistente-configuracao-design.md). Regra
 
 ### Mudanças de 2026-12-14 (pedidas pelo dono, aprovadas)
 - **"Marcos" virou "Eventos"** em todas as telas e regras.
-- **Reta final no passo 2:** Sem · Padrão · Personalizada. Padrão começa 9 semanas antes da data limite e acompanha a data. Personalizada pede a data de início ou quantas semanas antes; o 2º semestre encolhe para caber. Sem: o plano todo é de conteúdo, e a reta final pode ser criada depois em Planejamento → Fases. Plano do zero e plano curto vêm com Sem.
-- **Tempo livre planejado no passo 4** (e em Configuração → Blocos e dias): quanto (horas) e por qual período (semana, mês ou fase). Regra no [motor](../sistema/motor.md#tempo-livre-planejado).
+- **Reta final no passo 2:** uma chave de liga e desliga, e ao lado Padrão · Personalizada, cinza com ela desligada. Ligar de novo traz a escolha de antes. Padrão começa 9 semanas antes da data limite e acompanha a data. Personalizada pede a data de início ou quantas semanas antes; o 2º semestre encolhe para caber. Desligada: o plano todo é de conteúdo, e a reta final pode ser criada depois no cartão Plano da Configuração. Plano do zero e plano curto vêm com ela desligada.
+- **Tempo livre planejado no passo 4** (e em Configuração → Blocos e dias): quanto (horas) e por qual período (semana, mês ou fase). (≠) Por enquanto, só por semana. Regra no [motor](../sistema/motor.md#tempo-livre-planejado).
+- **Dividir, no passo 4** (≠, fora do desenho): botão redondo ao lado da lixeira de cada bloco, com o menu "Em 2 blocos" e "Em 3 blocos". Abaixo dos dias de estudo, quando muda a grade, a escolha "Quando um período tem mais de um bloco": Matérias diferentes ou Uma matéria só.
+- **Aviso de que não cabe** (≠, fora do desenho): caixa vermelha embaixo da semana, na prévia dos passos 4 e 5, e no topo do Resumo, com Ajustar. Regra em [Assistente inicial](../sistema/assistente-inicial.md#regras).
 - **Resumo:** além de Começar, tem **Configurar mais detalhes** (secundário).
 - **Mais detalhes** (opcional): lista com Eventos, Fases, Metas, Atividades fixas, Simulados, Lembretes, Revisão e Conectar a IA. Cada linha abre a seção, que usa as mesmas janelas da Configuração; uma seção já feita mostra o resumo ("3 eventos") e Editar. Concluir leva ao Hoje a qualquer momento. Na seção Eventos, a faixa da prévia mostra os eventos só com ícone, porque os nomes estão na lista.
 - **Fim do dia com tarefa aberta** (tela "Hoje — ficou de ontem"): na abertura seguinte, a janela "Ficou de ontem" (ícone `person-simple-run`) pergunta: No próximo tempo livre · Num dia que eu escolher · A fila anda, com o efeito de cada opção e um aviso Info para a opção marcada. A caixa "Não perguntar de novo" vem desmarcada. Regra em [Dia e tarefas](../sistema/dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta).
@@ -199,17 +264,19 @@ Pedido do dono: fechar todas as telas do computador.
 
 - **Mais detalhes, uma tela por seção:** Fases, Metas, Atividades fixas, Simulados, Lembretes e Revisão, além de Eventos. Todas usam o molde do assistente: topo "Mais detalhes · <seção>", Voltar, Pular por enquanto e Salvar. A prévia destaca a parte que a seção muda: a faixa do plano em Fases e Eventos, a semana em Atividades fixas (a atividade fica escura, como a pílula Treino). Nas outras seções, nada fica em destaque.
   - Metas começa vazia, com os 4 tipos e um exemplo de cada; Criar abre a janela Nova meta já com o tipo.
-  - Lembretes traz as categorias do modelo ENEM (Questão, Aula, Anki, Isolada) já ligadas; quem não usar desliga.
+  - Lembretes traz as categorias do modelo ENEM (Aula, Anki, Isolada) já ligadas; quem não usar desliga (planejado: hoje categoria não se desliga nem se apaga).
   - Simulados traz as categorias do modelo (ENEM e Treinamento Enem), com Editar.
 - **Ficou de ontem:**
   - "dia escolhido": abaixo da opção aparecem o dia (campo de data) e o bloco. Se o bloco estourar, aparece um aviso vermelho, mas a escolha continua possível (avisa, não bloqueia);
   - "várias tarefas": cada tarefa tem o próprio destino (Tempo livre · Escolher dia · Fila anda), e "Para todas" aplica um destino a todas de uma vez. O aviso mostra o efeito somado.
 - **Registrar simulado:** categoria, prova, data, tempo (vem do cronômetro, se usado) e acertos por parte da categoria, com o total. "Erros por assunto" é opcional e alimenta as sugestões de revisão.
 - **Registrar lista:** lista, data, acertos, tempo e o diagnóstico calculado na hora (chip do semáforo).
+- **Dias que passaram:** na página Calendário, a coluna fica cinza, com o texto legível e os ícones apagados. No calendário do Mês, o número perde o círculo e o negrito; o dourado continua dourado.
+- **Lembrar o último mês:** caixinha no pé do calendário do botão Mês, desligada de fábrica. Ligada, ele reabre no último mês visto; desligada, no mês de hoje. Desmarcar já volta ao mês de hoje. Fica guardada neste computador, fora do Desfazer, como o menu recolhido.
 - **Calendário do Mês (e o do "Ficou de ontem"):** o dia sob o mouse fica em `ligado`, para mostrar qual será escolhido; o dia que não se escolhe não muda.
 - **Semana — dois dias trocados:** depois de arrastar um dia sobre outro, a janela "Aplicar a troca" pergunta o alcance ([edição em níveis](../sistema/edicao-em-niveis.md)); aplicada, um toast traz Desfazer. O dia se pega por qualquer parte (nome, cartão ou espaço vazio); os seis pontinhos são a dica e o caminho pelo teclado. Hoje e os dias que passaram não se arrastam.
 - **Nova atividade fixa:** nome, dias e bloco, com o efeito na matéria que perde o tempo. (≠) Sem duração nem "Vale em", que estão no desenho (2026-12-24).
-- **Nova categoria de lembrete:** nome e ícone; a categoria vira um filtro em Pendências.
+- **Nova categoria de lembrete:** nome e ícone; a categoria vira um filtro em [Pendências](#pendências).
 - **Gerar relatório:** período, o que entra (caixas), a prévia do texto, e os botões Copiar texto e Baixar arquivo. Nada sai do Bosco sem a pessoa copiar ou baixar.
 
 ## Assistente de conectar a IA (2026-12-14)

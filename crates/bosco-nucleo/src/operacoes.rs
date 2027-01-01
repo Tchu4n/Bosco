@@ -1,15 +1,19 @@
 //! Toda mudança no plano é uma operação com inversa (`docs/sistema/operacoes-desfazer-ia.md`).
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
 use jiff::civil::{Date, DateTime, Weekday};
 
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, AtividadeFeita, Bloco, Conteudo, DiaEspecial, Estado, Fase,
-    Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Tarefa, TipoAssunto, TipoDia,
+    Agendada, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, Categoria, CategoriaId, Conteudo,
+    DiaEspecial, Estado, Fase, Feita, Lembrete, LembreteFeito, LembreteId, Linha, Materia,
+    MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao, RotinaDoPlano, Tarefa, TipoAssunto,
+    TipoDeLembrete, TipoDia,
 };
-use crate::modelos;
+use crate::modelos::{self, Modelo};
 use crate::motor;
 use crate::ontem;
 
@@ -32,9 +36,11 @@ pub enum Operacao {
     },
     /// Troca nome, blocos e tipo do assunto com esse id, na mesma matéria; a inversa é o de antes.
     DefinirAssunto(Assunto),
-    MarcarFeita(Tarefa),
-    /// A inversa de `MarcarFeita`.
-    DesmarcarFeita(Tarefa),
+    /// Recusada se a tarefa já está feita, com quaisquer minutos.
+    MarcarFeita(Feita),
+    /// A inversa de `MarcarFeita`. Acha a feita só pela tarefa; a inversa dela leva os minutos que
+    /// estavam guardados.
+    DesmarcarFeita(Feita),
     CriarMateria(MateriaId, Materia),
     /// Troca o nome, o ícone, a cor e a data em que foi apagada; a inversa é a matéria de antes.
     /// Serve para editar e para apagar.
@@ -56,6 +62,18 @@ pub enum Operacao {
         dias_ativos: Vec<Weekday>,
         #[serde(default)]
         tempo_livre_minutos_semana: u16,
+    },
+    /// A lista inteira de `Plano::rotinas`; a inversa é a de antes.
+    DefinirRotinas(Vec<RotinaDoPlano>),
+    /// O nome, as datas e as fases do plano. `ate` troca o fim das mudanças da grade que seguem uma
+    /// fase que mudou de início ou saiu, pela posição delas na lista. A inversa são os valores de
+    /// antes, nas mesmas posições.
+    DefinirDatas {
+        nome: String,
+        inicio: Date,
+        limite: Date,
+        fases: Vec<Fase>,
+        ate: Vec<(u32, Ate)>,
     },
     /// Nome e aniversário da pessoa; a inversa é o perfil de antes.
     DefinirPerfil(Perfil),
@@ -88,12 +106,38 @@ pub enum Operacao {
     MarcarAtividade(AtividadeFeita),
     /// A inversa de `MarcarAtividade`.
     DesmarcarAtividade(AtividadeFeita),
+    CriarCategoria(CategoriaId, Categoria),
+    /// Troca o nome e o ícone; a inversa é a categoria de antes.
+    DefinirCategoria(CategoriaId, Categoria),
+    /// Só a inversa de `CriarCategoria` e a troca de plano.
+    RemoverCategoria(CategoriaId),
+    CriarLembrete(LembreteId, Lembrete),
+    /// Troca o lembrete inteiro, também a data em que foi apagado; a inversa é o de antes. Serve
+    /// para editar e para apagar.
+    DefinirLembrete(LembreteId, Lembrete),
+    /// Só a inversa de `CriarLembrete` e a troca de plano: apagar é `DefinirLembrete`. Recusada se há
+    /// vez feita dele.
+    RemoverLembrete(LembreteId),
+    /// Recusada se essa vez já foi marcada.
+    MarcarLembrete(LembreteFeito),
+    /// A inversa de `MarcarLembrete`.
+    DesmarcarLembrete(LembreteFeito),
     /// Marca que este lote desfez, pelo Histórico, o lote desse número. Não muda o plano.
     DesfezLote(u64),
 }
 
 /// Limite do nome da matéria e da atividade fixa, em caracteres (`docs/sistema/modelo-de-dados.md`).
 pub(crate) const NOME_MATERIA: usize = 24;
+
+/// Limite do nome da categoria de lembrete, em caracteres.
+const NOME_CATEGORIA: usize = 24;
+
+/// Limites do lembrete, em caracteres (D8 do plano 12).
+const TEXTO_LEMBRETE: usize = 120;
+const REFERENCIA: usize = 200;
+
+/// A maior data limite de um plano: um ano digitado errado (9999) travaria a previsão por segundos.
+pub(crate) const LIMITE_MAXIMO: Date = jiff::civil::date(2150, 12, 31);
 
 /// Limite do nome da pessoa, em caracteres.
 const NOME_PESSOA: usize = 40;
@@ -141,8 +185,12 @@ impl Operacao {
                 || self.clone(),
                 |(a, _)| Operacao::DefinirAssunto(a.clone()),
             ),
-            Operacao::MarcarFeita(t) => Operacao::DesmarcarFeita(*t),
-            Operacao::DesmarcarFeita(t) => Operacao::MarcarFeita(*t),
+            Operacao::MarcarFeita(f) => Operacao::DesmarcarFeita(*f),
+            Operacao::DesmarcarFeita(f) => {
+                let mut feitas = antes.feitas.iter();
+                let guardada = feitas.find(|x| x.tarefa == f.tarefa);
+                Operacao::MarcarFeita(*guardada.unwrap_or(f))
+            }
             Operacao::CriarMateria(id, _) => Operacao::RemoverMateria(*id),
             Operacao::DefinirMateria(id, _) => antes.materias.get(id).map_or_else(
                 || self.clone(),
@@ -160,6 +208,22 @@ impl Operacao {
                 blocos: antes.blocos.clone(),
                 dias_ativos: antes.dias_ativos.clone(),
                 tempo_livre_minutos_semana: antes.tempo_livre_minutos_semana,
+            },
+            Operacao::DefinirRotinas(_) => Operacao::DefinirRotinas(antes.rotinas.clone()),
+            Operacao::DefinirDatas { ate, .. } => Operacao::DefinirDatas {
+                nome: antes.nome.clone(),
+                inicio: antes.inicio,
+                limite: antes.limite,
+                fases: antes.fases.clone(),
+                ate: ate
+                    .iter()
+                    .filter_map(|(i, _)| {
+                        let m = antes.mudancas.get(usize::try_from(*i).ok()?)?;
+                        let (MudancaNaGrade::Celula { ate, .. }
+                        | MudancaNaGrade::Troca { ate, .. }) = m;
+                        Some((*i, ate.clone()))
+                    })
+                    .collect(),
             },
             Operacao::DefinirPerfil(_) => Operacao::DefinirPerfil(antes.perfil.clone()),
             Operacao::Agendar(a) => Operacao::Desagendar(*a),
@@ -189,16 +253,66 @@ impl Operacao {
             },
             Operacao::MarcarAtividade(a) => Operacao::DesmarcarAtividade(a.clone()),
             Operacao::DesmarcarAtividade(a) => Operacao::MarcarAtividade(a.clone()),
+            Operacao::CriarCategoria(..)
+            | Operacao::DefinirCategoria(..)
+            | Operacao::RemoverCategoria(_)
+            | Operacao::CriarLembrete(..)
+            | Operacao::DefinirLembrete(..)
+            | Operacao::RemoverLembrete(_)
+            | Operacao::MarcarLembrete(_)
+            | Operacao::DesmarcarLembrete(_) => self.inversa_de_lembrete(antes),
             Operacao::DesfezLote(_) => self.clone(),
         }
     }
 
-    /// A operação como vai ser gravada: o nome da matéria sem os espaços das pontas. Fica fora de
-    /// `aplicar`, para o histórico antigo refazer igual.
+    /// `inversa` das operações dos lembretes e das categorias deles.
+    fn inversa_de_lembrete(&self, antes: &Estado) -> Operacao {
+        match self {
+            Operacao::CriarCategoria(id, _) => Operacao::RemoverCategoria(*id),
+            Operacao::DefinirCategoria(id, _) => antes.categorias.get(id).map_or_else(
+                || self.clone(),
+                |c| Operacao::DefinirCategoria(*id, c.clone()),
+            ),
+            Operacao::RemoverCategoria(id) => antes.categorias.get(id).map_or_else(
+                || self.clone(),
+                |c| Operacao::CriarCategoria(*id, c.clone()),
+            ),
+            Operacao::CriarLembrete(id, _) => Operacao::RemoverLembrete(*id),
+            Operacao::DefinirLembrete(id, _) => antes.lembretes.get(id).map_or_else(
+                || self.clone(),
+                |l| Operacao::DefinirLembrete(*id, l.clone()),
+            ),
+            Operacao::RemoverLembrete(id) => antes
+                .lembretes
+                .get(id)
+                .map_or_else(|| self.clone(), |l| Operacao::CriarLembrete(*id, l.clone())),
+            Operacao::MarcarLembrete(f) => Operacao::DesmarcarLembrete(*f),
+            Operacao::DesmarcarLembrete(f) => Operacao::MarcarLembrete(*f),
+            _ => self.clone(),
+        }
+    }
+
+    /// A operação como vai ser gravada: o nome da matéria sem os espaços das pontas, e os textos do
+    /// lembrete e da categoria também numa linha só. Fica fora de `aplicar`, para o histórico antigo
+    /// refazer igual.
     #[must_use]
     pub(crate) fn arrumada(mut self) -> Operacao {
-        if let Operacao::CriarMateria(_, m) | Operacao::DefinirMateria(_, m) = &mut self {
-            m.nome = m.nome.trim().to_owned();
+        let numa_linha = |t: &str| {
+            let t = t.replace("\r\n", " ").replace(['\r', '\n'], " ");
+            t.trim().to_owned()
+        };
+        match &mut self {
+            Operacao::CriarMateria(_, m) | Operacao::DefinirMateria(_, m) => {
+                m.nome = m.nome.trim().to_owned();
+            }
+            Operacao::CriarCategoria(_, c) | Operacao::DefinirCategoria(_, c) => {
+                c.nome = numa_linha(&c.nome);
+            }
+            Operacao::CriarLembrete(_, l) | Operacao::DefinirLembrete(_, l) => {
+                l.texto = numa_linha(&l.texto);
+                l.referencia = numa_linha(&l.referencia);
+            }
+            _ => {}
         }
         self
     }
@@ -209,7 +323,8 @@ impl Operacao {
     /// # Errors
     /// Assunto sem nome ou com 0 blocos; nome de matéria vazio, longo ou repetido entre as ativas;
     /// nome da pessoa com mais de 40 caracteres; plano sem bloco, sem dia de estudo ou com blocos que
-    /// se sobrepõem, ou com fases fora de ordem.
+    /// se sobrepõem, ou com fases fora de ordem; rotinas que não valem; categoria ou lembrete que
+    /// não vale (`conferir_categoria`, `conferir_lembrete`), ou marcar um lembrete que não existe.
     pub fn validar(&self, estado: &Estado) -> Result<(), Erro> {
         match self {
             Operacao::CriarAssunto(a)
@@ -240,7 +355,27 @@ impl Operacao {
                     return Err(Erro::NomeDeMateriaRepetido(m.nome.clone()));
                 }
             }
+            Operacao::CriarCategoria(id, c) | Operacao::DefinirCategoria(id, c) => {
+                conferir_categoria(*id, c, estado)?;
+            }
+            Operacao::CriarLembrete(_, l) | Operacao::DefinirLembrete(_, l) => {
+                conferir_lembrete(l, estado)?;
+            }
+            Operacao::MarcarLembrete(f) if !estado.lembretes.contains_key(&f.lembrete) => {
+                return Err(Erro::LembreteMudou);
+            }
             Operacao::DefinirPerfil(perfil) => conferir_perfil(perfil)?,
+            Operacao::DefinirRotinas(rotinas) => conferir_rotinas(rotinas)?,
+            // o nome é conferido em `datas`: o do assistente pode passar do limite e continua valendo
+            Operacao::DefinirDatas {
+                inicio,
+                limite,
+                fases,
+                ..
+            } => {
+                let blocos = motor::blocos_do_comeco(estado).len();
+                conferir_fases(*inicio, *limite, fases, blocos)?;
+            }
             Operacao::Agendar(a) => {
                 let assunto = estado
                     .filas
@@ -251,7 +386,7 @@ impl Operacao {
                 if !(1..=assunto.blocos).contains(&a.parte) {
                     return Err(Erro::ParteInexistente(*a));
                 }
-                if usize::from(a.bloco) >= estado.blocos.len() {
+                if !motor::tem_blocos(estado) || motor::linha_em(estado, a.dia, a.bloco).is_none() {
                     return Err(Erro::BlocoInexistente(a.bloco));
                 }
                 if !(estado.inicio..=estado.limite).contains(&a.dia) {
@@ -259,7 +394,8 @@ impl Operacao {
                 }
             }
             Operacao::MudarGrade(m) | Operacao::InserirMudancaNaGrade { mudanca: m, .. } => {
-                conferir_mudanca(m, estado)?;
+                let inserida = matches!(self, Operacao::InserirMudancaNaGrade { .. });
+                conferir_mudanca(m, inserida, estado)?;
             }
             Operacao::DefinirTipoDia { dia, .. } => conferir_dia(*dia, estado)?,
             Operacao::DefinirPlano {
@@ -271,20 +407,7 @@ impl Operacao {
                 ..
             } => {
                 conferir_blocos(blocos, dias_ativos)?;
-                // toda célula das grades aponta para um bloco que existe
-                let celulas = fases.iter().filter_map(|f| f.grade.as_deref()).flatten();
-                if celulas
-                    .into_iter()
-                    .any(|c| usize::from(c.bloco) >= blocos.len())
-                {
-                    return Err(Erro::FasesInvalidas);
-                }
-                // cada fase com início antes do fim, e as fases em ordem, sem sobreposição
-                let em_ordem = fases.iter().all(|f| f.inicio <= f.fim)
-                    && fases.windows(2).all(|par| par[0].fim < par[1].inicio);
-                if inicio > limite || !em_ordem {
-                    return Err(Erro::FasesInvalidas);
-                }
+                conferir_fases(*inicio, *limite, fases, blocos.len())?;
             }
             _ => {}
         }
@@ -382,6 +505,81 @@ impl Operacao {
         Ok(())
     }
 
+    /// As operações das matérias.
+    fn aplicar_materias(&self, estado: &mut Estado) -> Result<(), Erro> {
+        match self {
+            Operacao::CriarMateria(id, m) => {
+                if estado.materias.contains_key(id) {
+                    return Err(Erro::MateriaJaExiste(*id));
+                }
+                estado.materias.insert(*id, m.clone());
+            }
+            Operacao::DefinirMateria(id, m) => {
+                let atual = estado.materias.get_mut(id);
+                atual.ok_or(Erro::MateriaInexistente(*id))?.clone_from(m);
+            }
+            Operacao::RemoverMateria(id) => {
+                estado
+                    .materias
+                    .remove(id)
+                    .ok_or(Erro::MateriaInexistente(*id))?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// As operações dos lembretes e das categorias deles.
+    fn aplicar_lembretes(&self, estado: &mut Estado) -> Result<(), Erro> {
+        match self {
+            Operacao::CriarCategoria(id, c) => {
+                if estado.categorias.contains_key(id) {
+                    return Err(Erro::CategoriaJaExiste(*id));
+                }
+                estado.categorias.insert(*id, c.clone());
+            }
+            Operacao::DefinirCategoria(id, c) => {
+                let atual = estado.categorias.get_mut(id);
+                atual.ok_or(Erro::CategoriaInexistente(*id))?.clone_from(c);
+            }
+            Operacao::RemoverCategoria(id) => {
+                let tirou = estado.categorias.remove(id);
+                tirou.ok_or(Erro::CategoriaInexistente(*id))?;
+            }
+            Operacao::CriarLembrete(id, l) => {
+                if estado.lembretes.contains_key(id) {
+                    return Err(Erro::LembreteJaExiste(*id));
+                }
+                estado.lembretes.insert(*id, l.clone());
+            }
+            Operacao::DefinirLembrete(id, l) => {
+                let atual = estado.lembretes.get_mut(id);
+                atual.ok_or(Erro::LembreteMudou)?.clone_from(l);
+            }
+            Operacao::RemoverLembrete(id) => {
+                // a vez ficaria sem dono, e o próximo com esse número nasceria feito
+                let mut feitos = estado.lembretes_feitos.iter();
+                if feitos.any(|f| f.lembrete == *id) {
+                    return Err(Erro::LembreteMudou);
+                }
+                estado.lembretes.remove(id).ok_or(Erro::LembreteMudou)?;
+            }
+            Operacao::MarcarLembrete(f) => {
+                let mut feitos = estado.lembretes_feitos.iter();
+                if feitos.any(|x| (x.lembrete, x.vez) == (f.lembrete, f.vez)) {
+                    return Err(Erro::LembreteMudou);
+                }
+                estado.lembretes_feitos.insert(*f);
+            }
+            Operacao::DesmarcarLembrete(f) => {
+                let tirou = estado.lembretes_feitos.remove(f);
+                tirou.then_some(()).ok_or(Erro::LembreteMudou)?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     /// As operações dos assuntos: a ordem da fila é a da lista, e não a dos números.
     fn aplicar_fila(&self, estado: &mut Estado) -> Result<(), Erro> {
         match self {
@@ -457,7 +655,9 @@ impl Operacao {
     /// # Errors
     /// Assunto repetido ou inexistente (também o vizinho de `antes_de` que não está na fila da
     /// matéria, e `DefinirAssunto` com outra matéria); tarefa já feita ou não feita;
-    /// matéria repetida ou inexistente; atividade já feita naquele bloco, ou não feita.
+    /// matéria repetida ou inexistente; atividade já feita naquele bloco, ou não feita; posição de
+    /// `DefinirDatas` sem mudança na grade; categoria ou lembrete repetido ou inexistente; vez de um
+    /// lembrete já marcada, ou não marcada; tirar um lembrete com vez feita.
     pub fn aplicar(&self, estado: &mut Estado) -> Result<(), Erro> {
         match self {
             Operacao::CriarAssunto(_)
@@ -465,37 +665,24 @@ impl Operacao {
             | Operacao::RemoverAssunto(_)
             | Operacao::MoverAssunto { .. }
             | Operacao::DefinirAssunto(_) => self.aplicar_fila(estado)?,
-            Operacao::MarcarFeita(t) => {
-                let i = estado.feitas.partition_point(|f| f < t);
-                if estado.feitas.get(i) == Some(t) {
-                    return Err(Erro::TarefaJaFeita(*t));
+            Operacao::MarcarFeita(nova) => {
+                if estado.esta_feita(&nova.tarefa) {
+                    return Err(Erro::TarefaJaFeita(nova.tarefa));
                 }
-                estado.feitas.insert(i, *t);
+                let i = estado.feitas.partition_point(|f| f < nova);
+                estado.feitas.insert(i, *nova);
             }
-            Operacao::DesmarcarFeita(t) => {
+            Operacao::DesmarcarFeita(feita) => {
                 let i = estado
                     .feitas
                     .iter()
-                    .position(|f| f == t)
-                    .ok_or(Erro::TarefaNaoFeita(*t))?;
+                    .position(|f| f.tarefa == feita.tarefa)
+                    .ok_or(Erro::TarefaNaoFeita(feita.tarefa))?;
                 estado.feitas.remove(i);
             }
-            Operacao::CriarMateria(id, m) => {
-                if estado.materias.contains_key(id) {
-                    return Err(Erro::MateriaJaExiste(*id));
-                }
-                estado.materias.insert(*id, m.clone());
-            }
-            Operacao::DefinirMateria(id, m) => {
-                let atual = estado.materias.get_mut(id);
-                atual.ok_or(Erro::MateriaInexistente(*id))?.clone_from(m);
-            }
-            Operacao::RemoverMateria(id) => {
-                estado
-                    .materias
-                    .remove(id)
-                    .ok_or(Erro::MateriaInexistente(*id))?;
-            }
+            Operacao::CriarMateria(..)
+            | Operacao::DefinirMateria(..)
+            | Operacao::RemoverMateria(_) => self.aplicar_materias(estado)?,
             Operacao::DefinirPlano {
                 nome,
                 inicio,
@@ -513,6 +700,34 @@ impl Operacao {
                 estado.dias_ativos.clone_from(dias_ativos);
                 estado.tempo_livre_minutos_semana = *tempo_livre_minutos_semana;
             }
+            Operacao::DefinirRotinas(rotinas) => estado.rotinas.clone_from(rotinas),
+            Operacao::DefinirDatas {
+                nome,
+                inicio,
+                limite,
+                fases,
+                ate,
+            } => {
+                // confere todas antes de mudar: recusada, a operação não muda nada
+                let quantas = estado.mudancas.len();
+                if ate
+                    .iter()
+                    .any(|(i, _)| usize::try_from(*i).map_or(true, |i| i >= quantas))
+                {
+                    return Err(Erro::MudancaInexistente);
+                }
+                for (i, m) in (0u32..).zip(&mut estado.mudancas) {
+                    let (MudancaNaGrade::Celula { ate: atual, .. }
+                    | MudancaNaGrade::Troca { ate: atual, .. }) = m;
+                    if let Some((_, novo)) = ate.iter().find(|(posicao, _)| *posicao == i) {
+                        atual.clone_from(novo);
+                    }
+                }
+                estado.nome.clone_from(nome);
+                estado.inicio = *inicio;
+                estado.limite = *limite;
+                estado.fases.clone_from(fases);
+            }
             Operacao::DefinirPerfil(perfil) => estado.perfil.clone_from(perfil),
             Operacao::Agendar(_)
             | Operacao::Desagendar(_)
@@ -525,6 +740,14 @@ impl Operacao {
             | Operacao::DefinirTipoDia { .. }
             | Operacao::MarcarAtividade(_)
             | Operacao::DesmarcarAtividade(_) => self.aplicar_agenda(estado)?,
+            Operacao::CriarCategoria(..)
+            | Operacao::DefinirCategoria(..)
+            | Operacao::RemoverCategoria(_)
+            | Operacao::CriarLembrete(..)
+            | Operacao::DefinirLembrete(..)
+            | Operacao::RemoverLembrete(_)
+            | Operacao::MarcarLembrete(_)
+            | Operacao::DesmarcarLembrete(_) => self.aplicar_lembretes(estado)?,
             Operacao::DesfezLote(_) => {}
         }
         Ok(())
@@ -559,7 +782,7 @@ fn conferir_dia(dia: Date, estado: &Estado) -> Result<(), Erro> {
 /// A mudança aponta para o que existe: bloco e matéria da célula, `desde` dentro do plano, um
 /// `Ate` que não termina antes de `desde` e que segue uma fase que começa onde diz, e dois dias
 /// diferentes na troca. Quem remove matéria ou bloco reescreve as mudanças no mesmo lote.
-fn conferir_mudanca(m: &MudancaNaGrade, estado: &Estado) -> Result<(), Erro> {
+fn conferir_mudanca(m: &MudancaNaGrade, inserida: bool, estado: &Estado) -> Result<(), Erro> {
     let (desde, ate) = match m {
         MudancaNaGrade::Celula {
             desde,
@@ -567,8 +790,15 @@ fn conferir_mudanca(m: &MudancaNaGrade, estado: &Estado) -> Result<(), Erro> {
             bloco,
             conteudo,
         } => {
-            if usize::from(*bloco) >= estado.blocos.len() {
-                return Err(Erro::BlocoInexistente(*bloco));
+            // em alguma rotina: a mudança fica guardada nos dias em que a linha não tem bloco
+            let existe = if estado.rotinas.is_empty() {
+                usize::from(bloco.0) < estado.blocos.len()
+            } else {
+                let mut blocos = estado.rotinas.iter().flat_map(|r| &r.blocos);
+                blocos.any(|b| b.linha == *bloco)
+            };
+            if !existe {
+                return Err(Erro::BlocoInexistente(bloco.0));
             }
             if let Conteudo::Materia(id) = conteudo
                 && !estado.materias.contains_key(id)
@@ -585,7 +815,11 @@ fn conferir_mudanca(m: &MudancaNaGrade, estado: &Estado) -> Result<(), Erro> {
             (*desde, ate)
         }
     };
-    conferir_dia(desde, estado)?;
+    // a da Grade semanal pode vir de antes do início: ajustada antes de o plano começar
+    let sem_inicio = inserida && *ate == crate::modelo::Ate::Sempre && desde < estado.inicio;
+    if !sem_inicio {
+        conferir_dia(desde, estado)?;
+    }
     match ate {
         crate::modelo::Ate::Dia(fim) if *fim < desde => Err(Erro::DiaForaDoPlano(*fim)),
         crate::modelo::Ate::FimDaFase { inicio, .. }
@@ -595,6 +829,58 @@ fn conferir_mudanca(m: &MudancaNaGrade, estado: &Estado) -> Result<(), Erro> {
         }
         _ => Ok(()),
     }
+}
+
+/// Nome de 1 a 24 caracteres, diferente do das outras (sem olhar maiúsculas) e de "Questão", e um
+/// dos oito ícones.
+fn conferir_categoria(id: CategoriaId, c: &Categoria, estado: &Estado) -> Result<(), Erro> {
+    let nome = c.nome.trim().to_lowercase();
+    if !(1..=NOME_CATEGORIA).contains(&c.nome.trim().chars().count())
+        || !modelos::ICONES_DE_CATEGORIA.contains(&c.icone.as_str())
+    {
+        return Err(Erro::NomeDeCategoriaInvalido);
+    }
+    let mut outras = estado.categorias.iter().filter(|(x, _)| **x != id);
+    if nome == "questão" || outras.any(|(_, x)| x.nome.trim().to_lowercase() == nome) {
+        return Err(Erro::NomeDeCategoriaRepetido);
+    }
+    Ok(())
+}
+
+/// Os textos dentro dos limites, a matéria e a categoria que existem (a matéria pode estar apagada),
+/// a questão com matéria e as datas que valem. O que depende do dia de hoje não é conferido aqui.
+fn conferir_lembrete(l: &Lembrete, estado: &Estado) -> Result<(), Erro> {
+    if !(1..=TEXTO_LEMBRETE).contains(&l.texto.trim().chars().count()) {
+        return Err(Erro::TextoDeLembreteInvalido);
+    }
+    if l.referencia.trim().chars().count() > REFERENCIA {
+        return Err(Erro::ReferenciaLonga);
+    }
+    if let Some(id) = l.materia
+        && !estado.materias.contains_key(&id)
+    {
+        return Err(Erro::MateriaInexistente(id));
+    }
+    match l.tipo {
+        TipoDeLembrete::Questao => {
+            l.materia.ok_or(Erro::LembreteSemMateria)?;
+        }
+        TipoDeLembrete::Tarefa {
+            categoria,
+            desde,
+            repete,
+            ate,
+        } => {
+            if !estado.categorias.contains_key(&categoria) {
+                return Err(Erro::CategoriaInexistente(categoria));
+            }
+            let ate = ate.unwrap_or(desde);
+            if ate < desde || ate > LIMITE_MAXIMO || (repete == Repeticao::Nao && ate != desde) {
+                return Err(Erro::PrazoInvalido);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Nome da pessoa com até 40 caracteres e aniversário que existe.
@@ -636,12 +922,43 @@ pub(crate) fn conferir_blocos(blocos: &[Bloco], dias_ativos: &[Weekday]) -> Resu
     Ok(())
 }
 
-/// O lote de marcar `tarefa` como feita: a marcação, o `MarcarDiaCompleto` se ela fecha todas as
-/// tarefas do dia de `agora` (decisão D6 do plano 3) e o `DefinirDiaResolvido` se nenhum dia
-/// passado ficou aberto (`ontem::dias_sem_aberta`).
+/// Toda célula das grades aponta para um dos `blocos` do começo do plano; e cada fase tem início
+/// antes do fim, em ordem e sem sobreposição.
+fn conferir_fases(inicio: Date, limite: Date, fases: &[Fase], blocos: usize) -> Result<(), Erro> {
+    let mut celulas = fases.iter().filter_map(|f| f.grade.as_deref()).flatten();
+    let em_ordem = fases.iter().all(|f| f.inicio <= f.fim)
+        && fases.windows(2).all(|par| par[0].fim < par[1].inicio);
+    if celulas.any(|c| usize::from(c.bloco) >= blocos) || inicio > limite || !em_ordem {
+        return Err(Erro::FasesInvalidas);
+    }
+    Ok(())
+}
+
+/// As rotinas em ordem de `desde`, sem repetir; em cada uma, os blocos e os dias de um plano
+/// (`conferir_blocos`) e cada bloco com a sua linha.
+fn conferir_rotinas(rotinas: &[RotinaDoPlano]) -> Result<(), Erro> {
+    if rotinas.windows(2).any(|par| par[0].desde >= par[1].desde) {
+        return Err(Erro::RotinasInvalidas);
+    }
+    for r in rotinas {
+        let blocos: Vec<Bloco> = r.blocos.iter().map(|b| b.bloco.clone()).collect();
+        conferir_blocos(&blocos, &r.dias_ativos)?;
+        let linhas: BTreeSet<Linha> = r.blocos.iter().map(|b| b.linha).collect();
+        if linhas.len() != r.blocos.len() {
+            return Err(Erro::RotinasInvalidas);
+        }
+    }
+    Ok(())
+}
+
+/// O lote de marcar `tarefa` como feita: a marcação, com os minutos que o Hoje mostra nela; o
+/// `MarcarDiaCompleto`, se ela fecha todas as tarefas do dia de `agora` (decisão D6 do plano 3); e o
+/// `DefinirDiaResolvido`, se nenhum dia passado ficou aberto (`ontem::dias_sem_aberta`).
 #[must_use]
 pub fn marcar_feita(plano: &Plano, tarefa: Tarefa, agora: DateTime) -> Vec<Operacao> {
-    let marcar = Operacao::MarcarFeita(tarefa);
+    // o Hoje do dia da tarefa: a tela pode ter passado da meia-noite com ele aberto
+    let minutos = motor::minutos_no_hoje(plano, &tarefa, agora.time());
+    let marcar = Operacao::MarcarFeita(Feita { tarefa, minutos });
     let dia = agora.date();
     let mut depois = plano.clone();
     let fecha = marcar.aplicar(&mut depois).is_ok()
@@ -671,9 +988,7 @@ pub fn prender_no_bloco(plano: &Plano, origem: Tarefa) -> Vec<Operacao> {
         parte: origem.parte,
         dia: origem.dia,
         bloco: origem.bloco,
-        minutos: motor::blocos_do_plano(plano)
-            .get(usize::from(origem.bloco))
-            .map_or(0, Bloco::minutos),
+        minutos: motor::minutos_em(plano, origem.dia, origem.bloco),
     }));
     ops
 }
@@ -683,7 +998,7 @@ pub fn prender_no_bloco(plano: &Plano, origem: Tarefa) -> Vec<Operacao> {
 #[must_use]
 pub fn desmarcar_feita(plano: &Plano, tarefa: Tarefa, agora: DateTime) -> Vec<Operacao> {
     let dia = agora.date();
-    let mut ops = vec![Operacao::DesmarcarFeita(tarefa)];
+    let mut ops = vec![Operacao::DesmarcarFeita(tarefa.into())];
     if tarefa.dia == dia && plano.dias_completos.contains(&dia) {
         ops.push(Operacao::DesmarcarDiaCompleto(dia));
     }
@@ -745,10 +1060,22 @@ fn atividade_de_hoje(
 
 /// A primeira metade de `importar`: esvazia `estado`.
 fn tirar(estado: &Estado) -> impl Iterator<Item = Operacao> + '_ {
-    estado
-        .feitas
-        .iter()
-        .map(|t| Operacao::DesmarcarFeita(*t))
+    let feitos = estado.lembretes_feitos.iter();
+    feitos
+        .map(|f| Operacao::DesmarcarLembrete(*f))
+        .chain(
+            estado
+                .lembretes
+                .keys()
+                .map(|id| Operacao::RemoverLembrete(*id)),
+        )
+        .chain(
+            estado
+                .categorias
+                .keys()
+                .map(|id| Operacao::RemoverCategoria(*id)),
+        )
+        .chain(estado.feitas.iter().map(|f| Operacao::DesmarcarFeita(*f)))
         .chain(
             estado
                 .atividades_feitas
@@ -797,8 +1124,8 @@ fn tirar(estado: &Estado) -> impl Iterator<Item = Operacao> + '_ {
 }
 
 /// As operações que trocam `estado` por `plano`: tiram as feitas (também as atividades), os
-/// assuntos e as matérias de agora e põem as do plano. Num lote só, um desfazer volta ao estado
-/// de antes.
+/// assuntos, os lembretes, as categorias e as matérias de agora e põem as do plano. Num lote só, um
+/// desfazer volta ao estado de antes.
 #[must_use]
 pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
     // um JSON do Plano 1 não tem blocos nem dias: entram os padrões
@@ -811,6 +1138,15 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
         modelos::dias_padrao()
     } else {
         plano.dias_ativos
+    };
+    // nem as categorias, que são da versão 9 do banco
+    let categorias = if plano.categorias.is_empty() {
+        (1..)
+            .map(CategoriaId)
+            .zip(modelos::categorias(Modelo::DoZero))
+            .collect()
+    } else {
+        plano.categorias
     };
     let definir = Operacao::DefinirPlano {
         nome: plano.nome,
@@ -828,6 +1164,23 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
         .materias
         .into_iter()
         .map(|(id, m)| Operacao::CriarMateria(id, m))
+        .chain(
+            categorias
+                .into_iter()
+                .map(|(id, c)| Operacao::CriarCategoria(id, c)),
+        )
+        .chain(
+            plano
+                .lembretes
+                .into_iter()
+                .map(|(id, l)| Operacao::CriarLembrete(id, l)),
+        )
+        .chain(
+            plano
+                .lembretes_feitos
+                .into_iter()
+                .map(Operacao::MarcarLembrete),
+        )
         .chain(
             plano
                 .filas
@@ -868,7 +1221,8 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
                 }),
         );
     tirar(estado)
-        .chain([definir])
+        // as do plano novo; sem elas, os blocos dele valem desde o começo
+        .chain([Operacao::DefinirRotinas(plano.rotinas), definir])
         .chain(perfil)
         .chain(por)
         .collect()
@@ -880,7 +1234,7 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
 pub fn proximo_assunto(estado: &Estado) -> AssuntoId {
     let filas = estado.filas.values().flatten().map(|a| a.id.0);
     let maior = filas
-        .chain(estado.feitas.iter().map(|t| t.assunto.0))
+        .chain(estado.feitas.iter().map(|f| f.tarefa.assunto.0))
         .chain(estado.agendadas.iter().map(|a| a.assunto.0))
         .max();
     // no teto do u32, repete o id e `InserirAssunto` recusa, em vez de estourar
@@ -911,9 +1265,10 @@ pub fn partes_feitas(estado: &Estado, assunto: &Assunto) -> usize {
     estado
         .feitas
         .iter()
+        .map(|f| f.tarefa)
         .filter(|t| t.assunto == assunto.id && (1..=assunto.blocos).contains(&t.parte))
         .map(|t| t.parte)
-        .collect::<std::collections::BTreeSet<_>>()
+        .collect::<BTreeSet<_>>()
         .len()
 }
 

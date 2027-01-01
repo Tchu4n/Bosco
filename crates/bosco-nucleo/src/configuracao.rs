@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use jiff::civil::{Date, DateTime};
 use serde::Serialize;
 
-use crate::modelo::{Assunto, AssuntoId, MateriaId, Plano, TipoAssunto, TipoFase};
+use crate::datas;
+use crate::modelo::{Assunto, AssuntoId, MateriaId, Plano, TipoAssunto};
 use crate::motor::{self, EstadoTarefa};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -104,11 +105,7 @@ pub fn configuracao(
     Some(Configuracao {
         nome: plano.nome.clone(),
         inicio: plano.inicio,
-        reta_final: plano
-            .fases
-            .iter()
-            .find(|f| f.tipo == TipoFase::SoSimulados)
-            .map(|f| f.inicio),
+        reta_final: datas::reta_final(plano).map(|f| f.inicio),
         limite: plano.limite,
         materias,
         materia,
@@ -140,8 +137,8 @@ fn linhas(plano: &Plano, fila: &[Assunto], atual: Option<AssuntoId>) -> Vec<Linh
         let feitas: BTreeMap<u8, Date> = plano
             .feitas
             .iter()
-            .filter(|t| t.assunto == a.id)
-            .map(|t| (t.parte, t.dia))
+            .filter(|f| f.tarefa.assunto == a.id)
+            .map(|f| (f.tarefa.parte, f.tarefa.dia))
             .collect();
         // o dia em que cada parte que falta está presa, se está
         let faltam: Vec<Option<Date>> = (1..=a.blocos)

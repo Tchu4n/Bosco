@@ -8,7 +8,7 @@ use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
-use crate::modelo::{Agendada, AssuntoId, Bloco, MateriaId, Plano, Tarefa, TipoFase};
+use crate::modelo::{Agendada, AssuntoId, Feita, MateriaId, Plano, Tarefa, TipoFase};
 use crate::motor;
 use crate::operacoes::Operacao;
 use crate::semana;
@@ -23,12 +23,22 @@ pub struct FicouDeOntem {
     pub tarefas: Vec<Aberta>,
     /// O "No próximo tempo livre"; `None` se não há nenhum até a data limite.
     pub tempo_livre: Option<(Date, u8)>,
-    /// Os nomes dos blocos do plano, na ordem do bloco (para escolher o bloco de um dia).
-    pub blocos: Vec<String>,
+    /// Os blocos de hoje em diante, para escolher o bloco de um dia: os de hoje e os de cada
+    /// rotina que ainda vai começar, em ordem de data.
+    pub blocos: Vec<BlocosDesde>,
     /// Os blocos de hoje que já tinham acabado em `agora`: não servem de destino para hoje.
     pub blocos_acabados: Vec<u8>,
     /// A data limite do plano (para o aviso de que uma matéria passa dela).
     pub limite: Date,
+}
+
+/// Os blocos que valem de `desde` até a entrada seguinte.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct BlocosDesde {
+    pub desde: Date,
+    /// Na ordem do bloco.
+    pub nomes: Vec<String>,
 }
 
 /// Uma tarefa que ficou aberta.
@@ -178,7 +188,18 @@ pub struct Efeitos {
 #[must_use]
 pub fn ficou_de_ontem(plano: &Plano, agora: DateTime) -> Option<FicouDeOntem> {
     let assuntos = motor::assuntos(plano);
-    let blocos = motor::blocos_do_plano(plano);
+    let hoje = agora.date();
+    let mais_tarde = plano.rotinas.iter().map(|r| r.desde).filter(|d| *d > hoje);
+    let blocos_desde = std::iter::once(hoje)
+        .chain(mais_tarde)
+        .map(|desde| BlocosDesde {
+            desde,
+            nomes: motor::blocos_em(plano, desde)
+                .iter()
+                .map(|b| b.nome.clone())
+                .collect(),
+        })
+        .collect();
     let abertas: Vec<Tarefa> = abertas(plano, agora.date())
         .into_iter()
         .filter(|t| assuntos.contains_key(&t.assunto))
@@ -197,7 +218,7 @@ pub fn ficou_de_ontem(plano: &Plano, agora: DateTime) -> Option<FicouDeOntem> {
                 nome: a.nome.clone(),
                 materia: materia.map_or_else(String::new, |m| m.nome.clone()),
                 materia_cor: materia.map_or_else(String::new, |m| m.cor.clone()),
-                minutos: minutos(plano, &blocos, &tarefa),
+                minutos: minutos(plano, &tarefa),
                 padrao: match livre {
                     Some((_, true)) => Destino::TempoLivre,
                     _ => Destino::FilaAnda,
@@ -210,10 +231,10 @@ pub fn ficou_de_ontem(plano: &Plano, agora: DateTime) -> Option<FicouDeOntem> {
         dia: tarefas.last()?.tarefa.dia,
         tarefas,
         tempo_livre: tempo_livre(plano, agora),
-        blocos: blocos.iter().map(|b| b.nome.clone()).collect(),
+        blocos: blocos_desde,
         blocos_acabados: (0..=u8::MAX)
-            .take(blocos.len())
-            .filter(|b| acabou(&blocos, agora, agora.date(), *b))
+            .take(motor::blocos_em(plano, hoje).len())
+            .filter(|b| acabou(plano, agora, hoje, *b))
             .collect(),
         limite: plano.limite,
     })
@@ -250,7 +271,7 @@ pub(crate) fn abertas(plano: &Plano, hoje: Date) -> Vec<Tarefa> {
         naquele_dia.feitas = plano
             .feitas
             .iter()
-            .filter(|t| t.dia <= dia)
+            .filter(|f| f.tarefa.dia <= dia)
             .copied()
             .collect();
         naquele_dia.agendadas.clone_from(&plano.agendadas);
@@ -287,9 +308,9 @@ pub(crate) fn abertas(plano: &Plano, hoje: Date) -> Vec<Tarefa> {
 }
 
 /// O `bloco` do `dia` é de hoje e já acabou em `agora`.
-fn acabou(blocos: &[Bloco], agora: DateTime, dia: Date, bloco: u8) -> bool {
+fn acabou(plano: &Plano, agora: DateTime, dia: Date, bloco: u8) -> bool {
     dia == agora.date()
-        && blocos
+        && motor::blocos_em(plano, dia)
             .get(usize::from(bloco))
             .is_some_and(|b| b.fim <= agora.time())
 }
@@ -307,10 +328,8 @@ fn tempo_livre(plano: &Plano, agora: DateTime) -> Option<(Date, u8)> {
 fn tempo_livre_da_semana(plano: &Plano, agora: DateTime) -> Vec<(Date, u8)> {
     let hoje = agora.date();
     let desde = hoje.max(plano.inicio);
-    let blocos = motor::blocos_do_plano(plano);
-    let n = u8::try_from(blocos.len()).unwrap_or(u8::MAX);
     let serve = |(dia, bloco): &(Date, u8)| {
-        desde <= *dia && *dia <= plano.limite && !acabou(&blocos, agora, *dia, *bloco)
+        desde <= *dia && *dia <= plano.limite && !acabou(plano, agora, *dia, *bloco)
     };
     let mut segunda = desde
         .iso_week_date()
@@ -331,7 +350,10 @@ fn tempo_livre_da_semana(plano: &Plano, agora: DateTime) -> Vec<(Date, u8)> {
                         && motor::dia_especial(plano, *dia).is_none()
                         && semana::fase_de(plano, *dia).is_none_or(|f| f.tipo == TipoFase::Conteudo)
                 })
-                .filter_map(|dia| (0..n).map(|b| (dia, b)).find(serve)),
+                .filter_map(|dia| {
+                    let n = motor::blocos_em(plano, dia).len();
+                    (0..=u8::MAX).take(n).map(|b| (dia, b)).find(serve)
+                }),
         );
         if !livres.is_empty() {
             livres.sort_unstable();
@@ -359,13 +381,12 @@ fn no_tempo_livre(
     agora: DateTime,
     escolhas: &[(Tarefa, Destino)],
 ) -> Vec<Option<((Date, u8), bool)>> {
-    let blocos = motor::blocos_do_plano(plano);
     let livres = tempo_livre_da_semana(plano, agora);
     let mut sobra: Vec<u16> = livres
         .iter()
-        .map(|(_, b)| blocos.get(usize::from(*b)).map_or(0, Bloco::minutos))
+        .map(|(dia, b)| motor::minutos_em(plano, *dia, *b))
         .collect();
-    for (celula, m) in ja_ocupado(plano, &blocos, escolhas) {
+    for (celula, m) in ja_ocupado(plano, escolhas) {
         if let Some(i) = livres.iter().position(|c| *c == celula)
             && let Some(resto) = sobra.get_mut(i)
         {
@@ -379,7 +400,7 @@ fn no_tempo_livre(
                 return None;
             }
             let ultimo = *livres.last()?;
-            let precisa = minutos(plano, &blocos, t);
+            let precisa = minutos(plano, t);
             match sobra.iter().position(|m| *m >= precisa) {
                 Some(i) => {
                     let m = sobra.get_mut(i)?;
@@ -393,44 +414,32 @@ fn no_tempo_livre(
 }
 
 /// As tarefas presas fora desta janela (as desta saem da agenda), pelos minutos gravados.
-fn presas_de_fora(
-    plano: &Plano,
-    blocos: &[Bloco],
-    escolhas: &[(Tarefa, Destino)],
-) -> Vec<((Date, u8), u16)> {
+fn presas_de_fora(plano: &Plano, escolhas: &[(Tarefa, Destino)]) -> Vec<((Date, u8), u16)> {
     let nesta_janela: BTreeSet<(AssuntoId, u8)> =
         escolhas.iter().map(|(t, _)| (t.assunto, t.parte)).collect();
     plano
         .agendadas
         .iter()
         .filter(|a| !nesta_janela.contains(&(a.assunto, a.parte)))
-        .map(|a| ((a.dia, a.bloco), motor::minutos_da_agendada(a, blocos)))
+        .map(|a| ((a.dia, a.bloco), motor::minutos_da_agendada(plano, a)))
         .collect()
 }
 
 /// As escolhas `Dia` desta janela, pelos minutos da tarefa.
-fn dias_escolhidos(
-    plano: &Plano,
-    blocos: &[Bloco],
-    escolhas: &[(Tarefa, Destino)],
-) -> Vec<((Date, u8), u16)> {
+fn dias_escolhidos(plano: &Plano, escolhas: &[(Tarefa, Destino)]) -> Vec<((Date, u8), u16)> {
     escolhas
         .iter()
         .filter_map(|(t, d)| match *d {
-            Destino::Dia { dia, bloco } => Some(((dia, bloco), minutos(plano, blocos, t))),
+            Destino::Dia { dia, bloco } => Some(((dia, bloco), minutos(plano, t))),
             _ => None,
         })
         .collect()
 }
 
 /// O que já ocupa as células: as presas de fora e as escolhas `Dia` desta janela.
-fn ja_ocupado(
-    plano: &Plano,
-    blocos: &[Bloco],
-    escolhas: &[(Tarefa, Destino)],
-) -> Vec<((Date, u8), u16)> {
-    let mut v = presas_de_fora(plano, blocos, escolhas);
-    v.extend(dias_escolhidos(plano, blocos, escolhas));
+fn ja_ocupado(plano: &Plano, escolhas: &[(Tarefa, Destino)]) -> Vec<((Date, u8), u16)> {
+    let mut v = presas_de_fora(plano, escolhas);
+    v.extend(dias_escolhidos(plano, escolhas));
     v
 }
 
@@ -444,11 +453,10 @@ fn uso_do_tempo_livre(
     if !escolhas.iter().any(|(_, d)| *d == Destino::TempoLivre) {
         return None;
     }
-    let blocos = motor::blocos_do_plano(plano);
     let livres = tempo_livre_da_semana(plano, agora);
     let total: u32 = livres
         .iter()
-        .map(|(_, b)| u32::from(blocos.get(usize::from(*b)).map_or(0, Bloco::minutos)))
+        .map(|(dia, b)| u32::from(motor::minutos_em(plano, *dia, *b)))
         .sum();
     let nos_livres = |v: Vec<((Date, u8), u16)>| -> u32 {
         v.into_iter()
@@ -456,13 +464,13 @@ fn uso_do_tempo_livre(
             .map(|(_, m)| u32::from(m))
             .sum()
     };
-    let ocupado = nos_livres(presas_de_fora(plano, &blocos, escolhas));
+    let ocupado = nos_livres(presas_de_fora(plano, escolhas));
     let novos: u32 = escolhas
         .iter()
         .filter(|(_, d)| *d == Destino::TempoLivre)
-        .map(|(t, _)| u32::from(minutos(plano, &blocos, t)))
+        .map(|(t, _)| u32::from(minutos(plano, t)))
         .sum::<u32>()
-        + nos_livres(dias_escolhidos(plano, &blocos, escolhas));
+        + nos_livres(dias_escolhidos(plano, escolhas));
     let passa = no_tempo_livre(plano, agora, escolhas)
         .iter()
         .any(|l| matches!(l, Some((_, false))));
@@ -476,14 +484,14 @@ fn uso_do_tempo_livre(
 
 /// A duração para a qual a tarefa foi planejada: a gravada, se ela já está presa
 /// (`motor::minutos_da_agendada`); senão, a do bloco em que estava.
-fn minutos(plano: &Plano, blocos: &[Bloco], t: &Tarefa) -> u16 {
+fn minutos(plano: &Plano, t: &Tarefa) -> u16 {
     plano
         .agendadas
         .iter()
         .find(|a| (a.assunto, a.parte) == (t.assunto, t.parte))
         .map_or_else(
-            || blocos.get(usize::from(t.bloco)).map_or(0, Bloco::minutos),
-            |a| motor::minutos_da_agendada(a, blocos),
+            || motor::minutos_em(plano, t.dia, t.bloco),
+            |a| motor::minutos_da_agendada(plano, a),
         )
 }
 
@@ -511,7 +519,9 @@ pub fn efeito(
 ) -> Result<Efeitos, Erro> {
     let hoje = agora.date();
     let mut feito = plano.clone();
-    feito.feitas.extend(escolhas.iter().map(|(t, _)| *t));
+    feito
+        .feitas
+        .extend(escolhas.iter().map(|(t, _)| Feita::from(*t)));
     let mut escolhido = plano.clone();
     for op in resolver(plano, escolhas, agora)? {
         op.aplicar(&mut escolhido)?;
@@ -544,7 +554,6 @@ pub fn resolver(
     let hoje = agora.date();
     let ontem = hoje.yesterday().map_err(|_| Erro::DiaForaDoPlano(hoje))?;
     let livres = no_tempo_livre(plano, agora, escolhas);
-    let blocos = motor::blocos_do_plano(plano);
     let mut ops = Vec::new();
     for ((t, destino), livre) in escolhas.iter().zip(livres) {
         let onde = match *destino {
@@ -553,7 +562,7 @@ pub fn resolver(
             Destino::Dia { dia, .. } if dia < hoje || dia > plano.limite => {
                 return Err(Erro::DiaForaDoPlano(dia));
             }
-            Destino::Dia { dia, bloco } if acabou(&blocos, agora, dia, bloco) => {
+            Destino::Dia { dia, bloco } if acabou(plano, agora, dia, bloco) => {
                 return Err(Erro::BlocoJaAcabou(bloco));
             }
             Destino::Dia { dia, bloco } => Some((dia, bloco)),
@@ -571,7 +580,7 @@ pub fn resolver(
                 parte: t.parte,
                 dia,
                 bloco,
-                minutos: minutos(plano, &blocos, t),
+                minutos: minutos(plano, t),
             }));
         }
     }

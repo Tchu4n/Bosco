@@ -60,7 +60,7 @@ describe('BotoesDaJanela', () => {
 
 describe('Casca', () => {
   it('a barra de pílulas e o topo do menu são área de arrastar; botões e pílulas dentro não', () => {
-    const arvore = CascaView({ pilulas: [['Semana', (() => null) as never]], naoLidas: 0, recolhido: false, aoRecolher: vi.fn() });
+    const arvore = CascaView({ pilulas: [['Semana', (() => null) as never]], recolhido: false, aoRecolher: vi.fn() });
     const areas = achar(arvore, (e) => 'data-tauri-drag-region' in e.props);
     expect(areas.map((e) => e.type)).toEqual(['div', 'header']);
     const dentro = areas.flatMap((a) => achar(a.props.children as ReactNode, (e) => 'data-tauri-drag-region' in e.props));
@@ -72,7 +72,7 @@ describe('Assistente', () => {
   it('o topo das perguntas e a barra da janela são área de arrastar; nada dentro delas é', () => {
     const r: Rascunho_Serialize = {
       versao: 1, modelo: 'Enem', passo: 1, perfil: { nome: '', aniversario: null }, nome_plano: '', inicio: '2027-01-04', limite: null,
-      reta_final: 'Sem', materias: [], blocos: [], dias_ativos: [1], tempo_livre_minutos_semana: 0,
+      reta_final: 'Sem', materias: [], blocos: [], dias_ativos: [1], tempo_livre_minutos_semana: 0, uso_do_periodo: 'Variado',
     };
     vi.stubEnv('MODE', 'production');
     const html = renderToStaticMarkup(<MantineProvider><Assistente rascunho={r} aoSair={vi.fn()} aoComecar={vi.fn()} /></MantineProvider>);

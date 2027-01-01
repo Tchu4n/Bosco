@@ -66,6 +66,7 @@ Serve a dois leitores: quem continua o projeto e precisa da memória dele, e o p
 
 - Só fica o que vale hoje. O que for superado é apagado (o git guarda o histórico) ou, se for do design, vai para `~/Documents/Figma/Bosco/historico/`. Os links são corrigidos (skill `obsidian-notes`).
 - **Um plano só termina com o vault em dia:** a [Arquitetura](arquitetura.md), a situação de cada regra em [Sistema](sistema/INDEX.md#o-que-já-existe) e as [Próximas fatias](proximas-fatias.md).
+- **Quem muda uma regra em `sistema/` confere a dica que fala dela** em `app/src/dicas/textos.ts`: o texto é afirmação, e nenhum teste sabe se ele ainda é verdade.
 - Os planos concluídos ficam como registro do que foi feito; a regra que vale está em `sistema/`.
 - Uma nota por decisão nova em [decisoes/](decisoes/INDEX.md). Regra que muda é editada em `sistema/`, e a decisão diz o porquê.
 - Lint do vault antes de cada pull request.
