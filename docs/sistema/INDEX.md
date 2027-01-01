@@ -44,7 +44,7 @@ Situação em 2026-12-28. Cada nota começa dizendo o que falta nela.
 | [Assistente inicial](assistente-inicial.md) | em parte: faltam o "Mais detalhes", ligar a IA e importar arquivo |
 | [Plano, fases e eventos](plano-fases-eventos.md) | em parte: faltam os eventos e mudar as fases do meio |
 | [Diagnóstico](diagnostico.md) | em parte: falta a tela |
-| [Revisão](revisao.md) | em parte: a questão errada está pronta; o resto planejado |
+| [Revisão](revisao.md) | em parte: a questão errada está pronta; as sugestões (fatia Revisão, aprovada) e o resto estão planejados |
 | [Metas](metas.md) | planejado |
 | [Pendências e notificações](pendencias-notificacoes.md) | pronto |
 | [Simulados](simulados-e-provas.md) | planejado |
@@ -61,7 +61,7 @@ A ordem do que falta está em [Próximas fatias](../proximas-fatias.md).
 - [Motor de reorganização](motor.md): como o plano se reencaixa a cada evento
 - [Edição em níveis](edicao-em-niveis.md): grade, dia, semana e o alcance de cada mudança
 - [Dia e tarefas](dia-e-tarefas.md): estados da tarefa, arrasto entre blocos, estudar num dia livre, dia completo
-- [Revisão](revisao.md): bloco de revisão, questão errada, sugestões, confirmação, assunto adiado
+- [Revisão](revisao.md): bloco de revisão, questão errada, sugestões e respostas, intervalos, assunto adiado
 - [Metas](metas.md): tipos, estados e saídas quando estoura
 - [Pendências e notificações](pendencias-notificacoes.md): lembretes, questão errada, prazo e repetição, sino
 - [Simulados](simulados-e-provas.md): categorias, partes da prova, nota, nível, diagnóstico

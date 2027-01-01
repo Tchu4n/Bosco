@@ -10,8 +10,8 @@ use jiff::civil::{Date, DateTime, Weekday};
 use crate::modelo::{
     Agendada, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, Categoria, CategoriaId, Conteudo,
     DiaEspecial, Estado, Fase, Feita, Lembrete, LembreteFeito, LembreteId, Linha, Materia,
-    MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao, RotinaDoPlano, Tarefa, TipoAssunto,
-    TipoDeLembrete, TipoDia,
+    MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao, RevisaoRespondida, RotinaDoPlano, Tarefa,
+    TipoAssunto, TipoDeLembrete, TipoDia,
 };
 use crate::modelos::{self, Modelo};
 use crate::motor;
@@ -122,6 +122,12 @@ pub enum Operacao {
     MarcarLembrete(LembreteFeito),
     /// A inversa de `MarcarLembrete`.
     DesmarcarLembrete(LembreteFeito),
+    /// Recusada se o assunto já tem resposta nesse dia, qualquer que seja.
+    MarcarRevisao(RevisaoRespondida),
+    /// A inversa de `MarcarRevisao`.
+    DesmarcarRevisao(RevisaoRespondida),
+    /// Os intervalos das revisões, em dias; `None` é o padrão. A inversa são os de antes.
+    DefinirIntervalos(Option<Vec<u16>>),
     /// Marca que este lote desfez, pelo Histórico, o lote desse número. Não muda o plano.
     DesfezLote(u64),
 }
@@ -135,6 +141,9 @@ const NOME_CATEGORIA: usize = 24;
 /// Limites do lembrete, em caracteres (D8 do plano 12).
 const TEXTO_LEMBRETE: usize = 120;
 const REFERENCIA: usize = 200;
+
+/// Quantos intervalos de revisão a pessoa pode ter.
+const INTERVALOS: usize = 6;
 
 /// A maior data limite de um plano: um ano digitado errado (9999) travaria a previsão por segundos.
 pub(crate) const LIMITE_MAXIMO: Date = jiff::civil::date(2150, 12, 31);
@@ -215,15 +224,7 @@ impl Operacao {
                 inicio: antes.inicio,
                 limite: antes.limite,
                 fases: antes.fases.clone(),
-                ate: ate
-                    .iter()
-                    .filter_map(|(i, _)| {
-                        let m = antes.mudancas.get(usize::try_from(*i).ok()?)?;
-                        let (MudancaNaGrade::Celula { ate, .. }
-                        | MudancaNaGrade::Troca { ate, .. }) = m;
-                        Some((*i, ate.clone()))
-                    })
-                    .collect(),
+                ate: ate_de_antes(ate, antes),
             },
             Operacao::DefinirPerfil(_) => Operacao::DefinirPerfil(antes.perfil.clone()),
             Operacao::Agendar(a) => Operacao::Desagendar(*a),
@@ -261,6 +262,9 @@ impl Operacao {
             | Operacao::RemoverLembrete(_)
             | Operacao::MarcarLembrete(_)
             | Operacao::DesmarcarLembrete(_) => self.inversa_de_lembrete(antes),
+            Operacao::MarcarRevisao(r) => Operacao::DesmarcarRevisao(*r),
+            Operacao::DesmarcarRevisao(r) => Operacao::MarcarRevisao(*r),
+            Operacao::DefinirIntervalos(_) => Operacao::DefinirIntervalos(antes.intervalos.clone()),
             Operacao::DesfezLote(_) => self.clone(),
         }
     }
@@ -324,7 +328,8 @@ impl Operacao {
     /// Assunto sem nome ou com 0 blocos; nome de matéria vazio, longo ou repetido entre as ativas;
     /// nome da pessoa com mais de 40 caracteres; plano sem bloco, sem dia de estudo ou com blocos que
     /// se sobrepõem, ou com fases fora de ordem; rotinas que não valem; categoria ou lembrete que
-    /// não vale (`conferir_categoria`, `conferir_lembrete`), ou marcar um lembrete que não existe.
+    /// não vale (`conferir_categoria`, `conferir_lembrete`), ou marcar um lembrete que não existe;
+    /// responder à revisão de um assunto que não existe, ou intervalos que não valem.
     pub fn validar(&self, estado: &Estado) -> Result<(), Erro> {
         match self {
             Operacao::CriarAssunto(a)
@@ -364,6 +369,10 @@ impl Operacao {
             Operacao::MarcarLembrete(f) if !estado.lembretes.contains_key(&f.lembrete) => {
                 return Err(Erro::LembreteMudou);
             }
+            Operacao::MarcarRevisao(r) if na_fila(estado, r.assunto).is_none() => {
+                return Err(Erro::RevisaoMudou);
+            }
+            Operacao::DefinirIntervalos(Some(dias)) => conferir_intervalos(dias)?,
             Operacao::DefinirPerfil(perfil) => conferir_perfil(perfil)?,
             Operacao::DefinirRotinas(rotinas) => conferir_rotinas(rotinas)?,
             // o nome é conferido em `datas`: o do assistente pode passar do limite e continua valendo
@@ -580,6 +589,26 @@ impl Operacao {
         Ok(())
     }
 
+    /// As operações das revisões.
+    fn aplicar_revisoes(&self, estado: &mut Estado) -> Result<(), Erro> {
+        match self {
+            Operacao::MarcarRevisao(r) => {
+                let mut respondidas = estado.revisoes.iter();
+                if respondidas.any(|x| (x.assunto, x.dia) == (r.assunto, r.dia)) {
+                    return Err(Erro::RevisaoMudou);
+                }
+                estado.revisoes.insert(*r);
+            }
+            Operacao::DesmarcarRevisao(r) => {
+                let tirou = estado.revisoes.remove(r);
+                tirou.then_some(()).ok_or(Erro::RevisaoMudou)?;
+            }
+            Operacao::DefinirIntervalos(dias) => estado.intervalos.clone_from(dias),
+            _ => {}
+        }
+        Ok(())
+    }
+
     /// As operações dos assuntos: a ordem da fila é a da lista, e não a dos números.
     fn aplicar_fila(&self, estado: &mut Estado) -> Result<(), Erro> {
         match self {
@@ -657,7 +686,8 @@ impl Operacao {
     /// matéria, e `DefinirAssunto` com outra matéria); tarefa já feita ou não feita;
     /// matéria repetida ou inexistente; atividade já feita naquele bloco, ou não feita; posição de
     /// `DefinirDatas` sem mudança na grade; categoria ou lembrete repetido ou inexistente; vez de um
-    /// lembrete já marcada, ou não marcada; tirar um lembrete com vez feita.
+    /// lembrete já marcada, ou não marcada; tirar um lembrete com vez feita; revisão já respondida
+    /// nesse dia, ou sem a resposta a desmarcar.
     pub fn aplicar(&self, estado: &mut Estado) -> Result<(), Erro> {
         match self {
             Operacao::CriarAssunto(_)
@@ -748,10 +778,24 @@ impl Operacao {
             | Operacao::RemoverLembrete(_)
             | Operacao::MarcarLembrete(_)
             | Operacao::DesmarcarLembrete(_) => self.aplicar_lembretes(estado)?,
+            Operacao::MarcarRevisao(_)
+            | Operacao::DesmarcarRevisao(_)
+            | Operacao::DefinirIntervalos(_) => self.aplicar_revisoes(estado)?,
             Operacao::DesfezLote(_) => {}
         }
         Ok(())
     }
+}
+
+/// O `ate` que as mudanças na grade nas posições de `ate` têm em `antes`.
+fn ate_de_antes(ate: &[(u32, Ate)], antes: &Estado) -> Vec<(u32, Ate)> {
+    ate.iter()
+        .filter_map(|(i, _)| {
+            let m = antes.mudancas.get(usize::try_from(*i).ok()?)?;
+            let (MudancaNaGrade::Celula { ate, .. } | MudancaNaGrade::Troca { ate, .. }) = m;
+            Some((*i, ate.clone()))
+        })
+        .collect()
 }
 
 /// O assunto `id` e o vizinho seguinte na fila (`None`: é o último).
@@ -879,6 +923,15 @@ fn conferir_lembrete(l: &Lembrete, estado: &Estado) -> Result<(), Erro> {
                 return Err(Erro::PrazoInvalido);
             }
         }
+    }
+    Ok(())
+}
+
+/// Até 6 intervalos, em ordem e sem repetir, cada um de 1 a 365 dias.
+fn conferir_intervalos(dias: &[u16]) -> Result<(), Erro> {
+    let em_ordem = dias.windows(2).all(|par| par[0] < par[1]);
+    if dias.len() > INTERVALOS || !em_ordem || dias.iter().any(|n| !(1..=365).contains(n)) {
+        return Err(Erro::IntervalosInvalidos);
     }
     Ok(())
 }
@@ -1065,6 +1118,13 @@ fn tirar(estado: &Estado) -> impl Iterator<Item = Operacao> + '_ {
         .map(|f| Operacao::DesmarcarLembrete(*f))
         .chain(
             estado
+                .revisoes
+                .iter()
+                .map(|r| Operacao::DesmarcarRevisao(*r)),
+        )
+        .chain((estado.intervalos.is_some()).then_some(Operacao::DefinirIntervalos(None)))
+        .chain(
+            estado
                 .lembretes
                 .keys()
                 .map(|id| Operacao::RemoverLembrete(*id)),
@@ -1123,11 +1183,27 @@ fn tirar(estado: &Estado) -> impl Iterator<Item = Operacao> + '_ {
         )
 }
 
+/// As respostas e os intervalos do plano que entra. A resposta sem dono fica de fora (D4 do plano
+/// 13).
+fn por_revisoes(plano: &Plano) -> Vec<Operacao> {
+    let assuntos: BTreeSet<AssuntoId> = plano.filas.values().flatten().map(|a| a.id).collect();
+    let com_dono = plano
+        .revisoes
+        .iter()
+        .filter(|r| assuntos.contains(&r.assunto));
+    let intervalos = plano.intervalos.clone();
+    com_dono
+        .map(|r| Operacao::MarcarRevisao(*r))
+        .chain(intervalos.map(|dias| Operacao::DefinirIntervalos(Some(dias))))
+        .collect()
+}
+
 /// As operações que trocam `estado` por `plano`: tiram as feitas (também as atividades), os
-/// assuntos, os lembretes, as categorias e as matérias de agora e põem as do plano. Num lote só, um
-/// desfazer volta ao estado de antes.
+/// assuntos, as respostas das revisões, os intervalos, os lembretes, as categorias e as matérias de
+/// agora e põem as do plano. Num lote só, um desfazer volta ao estado de antes.
 #[must_use]
 pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
+    let revisoes = por_revisoes(&plano);
     // um JSON do Plano 1 não tem blocos nem dias: entram os padrões
     let blocos = if plano.blocos.is_empty() {
         modelos::blocos_padrao()
@@ -1192,6 +1268,7 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
                 }),
         )
         .chain(plano.feitas.into_iter().map(Operacao::MarcarFeita))
+        .chain(revisoes)
         .chain(
             plano
                 .atividades_feitas
@@ -1228,14 +1305,15 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
         .collect()
 }
 
-/// O próximo id de assunto livre: um depois do maior das filas, das feitas e das agendadas. As
-/// feitas e as agendadas ficam depois que o assunto sai, e um id reusado as herdaria.
+/// O próximo id de assunto livre: um depois do maior das filas, das feitas, das agendadas e das
+/// respostas das revisões. As três ficam depois que o assunto sai, e um id reusado as herdaria.
 #[must_use]
 pub fn proximo_assunto(estado: &Estado) -> AssuntoId {
     let filas = estado.filas.values().flatten().map(|a| a.id.0);
     let maior = filas
         .chain(estado.feitas.iter().map(|f| f.tarefa.assunto.0))
         .chain(estado.agendadas.iter().map(|a| a.assunto.0))
+        .chain(estado.revisoes.iter().map(|r| r.assunto.0))
         .max();
     // no teto do u32, repete o id e `InserirAssunto` recusa, em vez de estourar
     AssuntoId(maior.map_or(1, |m| m.saturating_add(1)))

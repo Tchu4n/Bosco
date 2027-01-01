@@ -65,6 +65,9 @@ const ICONE: Record<Variante, Icon> = {
   DesmarcouLembrete: XIcon,
   CriouCategoria: PlusIcon,
   EditouCategoria: PencilSimpleIcon,
+  RespondeuRevisao: CheckIcon,
+  DesmarcouRevisao: XIcon,
+  MudouIntervalos: CalendarBlankIcon,
   Desfez: ArrowUUpLeftIcon,
   Outra: ClockCounterClockwiseIcon,
 };
@@ -74,10 +77,11 @@ export function Linha({ linha, frase, hoje, aoDesfazer }: { linha: LinhaDoHistor
   const motivo = linha.impedimento ? fraseDoImpedimento(linha.impedimento) : undefined;
   const idDoMotivo = motivo ? `historico-motivo-${linha.lote}` : undefined;
   const variante = (typeof linha.acao === 'string' ? linha.acao : Object.keys(linha.acao)[0]) as Variante;
-  const errou = typeof linha.acao === 'object' && linha.acao.ConcluiuLembrete?.errou;
+  const acao = typeof linha.acao === 'object' ? linha.acao : undefined;
+  const semCheck = acao?.ConcluiuLembrete?.errou || (acao?.RespondeuRevisao && acao.RespondeuRevisao.resposta !== 'Revisou');
   return (
     <li className={c.linha}>
-      <Selo Icone={errou ? XIcon : ICONE[variante]} cor="var(--fundo-superficie)" tamanho={28} />
+      <Selo Icone={semCheck ? XIcon : ICONE[variante]} cor="var(--fundo-superficie)" tamanho={28} />
       <div className={c.texto}>
         <Text className={c.frase}>{frase}</Text>
         <Text className={c.quem}>{quemEQuando(linha.autor, linha.quando, hoje)}</Text>

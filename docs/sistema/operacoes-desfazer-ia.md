@@ -141,6 +141,24 @@ A linha usa o nome da época.
 
 Aqui, "mudou depois" vale também para o lembrete, ou a categoria, que mudou e voltou a ficar igual: a escolha que vale é a de depois, como na matéria. A exceção é quando voltou por um Desfazer: aí a linha antiga se desfaz.
 
+### Revisões
+
+Chegam com a fatia [Revisão](revisao.md#sugestões-de-revisão) (em construção).
+
+| Mudança | Linha no Histórico |
+|---|---|
+| responder | "Revisou Dilatação linear", "Vai rever Dilatação linear", "Dispensou a revisão de Dilatação linear" |
+| desmarcar | "Desmarcou a revisão de Dilatação linear" |
+| intervalos | "Mudou os intervalos das revisões para 7 e 30 dias", "Tirou os intervalos das revisões" |
+
+| Caso | Frase |
+|---|---|
+| a resposta já foi desmarcada, há outra no mesmo dia, ou o número do assunto já é de outro | "Esta revisão mudou depois" |
+| os intervalos mudaram depois, ou o plano foi trocado | "Os intervalos mudaram depois" |
+
+- Como no lembrete, desfazer não passa pelas proteções da fila nem espera o "Ficou de ontem".
+- A linha da revisão de uma matéria apagada pode ser desfeita. A sugestão só reaparece se a matéria voltar.
+
 ## Estudar num dia livre
 
 Aplicar em [Estudar num dia livre](dia-e-tarefas.md#estudar-num-dia-livre) grava um lote só: um passo do Desfazer. O aviso diz quantas tarefas o dia ficou tendo ("3 tarefas no sábado 26") e traz Desfazer. A linha no Histórico é "Planejou sábado 26", com o ano quando for outro. Ela se desfaz pelas regras acima.

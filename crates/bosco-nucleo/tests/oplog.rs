@@ -12,8 +12,9 @@ use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::modelo::{
     Agendada, Aniversario, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, BlocoDaRotina,
     Categoria, CategoriaId, Celula, Conteudo, Estado, Fase, Feita, Lembrete, LembreteFeito,
-    LembreteId, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao, RotinaDoPlano,
-    Tarefa, TipoAssunto, TipoDeLembrete, TipoDia, TipoFase,
+    LembreteId, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao,
+    RespostaDaRevisao, RevisaoRespondida, RotinaDoPlano, Tarefa, TipoAssunto, TipoDeLembrete,
+    TipoDia, TipoFase,
 };
 use bosco_nucleo::modelos;
 use bosco_nucleo::motor::{self, encaixar};
@@ -638,7 +639,7 @@ fn migracao_v1_para_v2() -> R {
 
     let v2 = rusqlite::Connection::open(pasta.banco())?;
     let versao: i64 = v2.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 9);
+    assert_eq!(versao, 10);
     Ok(())
 }
 
@@ -764,8 +765,16 @@ fn feito(id: u32, vez: i8, dia: i8, errou: bool) -> LembreteFeito {
     }
 }
 
-/// Cada operação de lembrete e categoria, aplicada e desfeita, devolve o plano idêntico, também
-/// com o banco reaberto no meio.
+fn resposta(assunto: u32, dia: i8, resposta: RespostaDaRevisao) -> RevisaoRespondida {
+    RevisaoRespondida {
+        assunto: AssuntoId(assunto),
+        dia: d(2027, 1, dia),
+        resposta,
+    }
+}
+
+/// Cada operação de lembrete, categoria e revisão, aplicada e desfeita, devolve o plano idêntico,
+/// também com o banco reaberto no meio.
 #[test]
 fn inversa() -> R {
     let pasta = Pasta::nova("inversa-lembretes");
@@ -787,6 +796,13 @@ fn inversa() -> R {
         Operacao::RemoverLembrete(id),
         Operacao::RemoverLembrete(LembreteId(2)),
         Operacao::RemoverCategoria(cat),
+        Operacao::MarcarRevisao(resposta(1, 11, RespostaDaRevisao::Revisou)),
+        Operacao::MarcarRevisao(resposta(1, 12, RespostaDaRevisao::VaiRever)),
+        Operacao::MarcarRevisao(resposta(2, 11, RespostaDaRevisao::Dispensou)),
+        Operacao::DesmarcarRevisao(resposta(1, 11, RespostaDaRevisao::Revisou)),
+        Operacao::DefinirIntervalos(Some(vec![])),
+        Operacao::DefinirIntervalos(Some(vec![1, 7])),
+        Operacao::DefinirIntervalos(None),
     ] {
         let antes = banco.estado().clone();
         banco.aplicar(lote(vec![op.clone()]))?;
@@ -803,6 +819,94 @@ fn inversa() -> R {
         assert_eq!(Banco::abrir(&pasta.banco())?.estado(), &antes, "{op:?}");
         banco.refazer()?;
     }
+    Ok(())
+}
+
+/// A mesma revisão respondida de novo, a que não foi respondida, e a de um assunto que não existe.
+#[test]
+fn revisao_que_mudou_e_recusada() -> R {
+    let pasta = Pasta::nova("revisao-mudou");
+    let mut banco = banco_com_plano(&pasta)?;
+    let [revisou, vai_rever] = [RespostaDaRevisao::Revisou, RespostaDaRevisao::VaiRever];
+    banco.aplicar(lote(vec![Operacao::MarcarRevisao(resposta(
+        1, 11, revisou,
+    ))]))?;
+    for op in [
+        Operacao::MarcarRevisao(resposta(1, 11, revisou)),
+        Operacao::MarcarRevisao(resposta(1, 11, vai_rever)),
+        Operacao::DesmarcarRevisao(resposta(1, 12, revisou)),
+        Operacao::DesmarcarRevisao(resposta(1, 11, vai_rever)),
+        Operacao::DesmarcarRevisao(resposta(2, 11, revisou)),
+        Operacao::MarcarRevisao(resposta(99, 11, revisou)),
+    ] {
+        assert_eq!(recusa(&mut banco, &op)?, "revisao_mudou", "{op:?}");
+    }
+    // noutro dia e noutro assunto, entra
+    banco.aplicar(lote(vec![
+        Operacao::MarcarRevisao(resposta(1, 12, revisou)),
+        Operacao::MarcarRevisao(resposta(2, 11, vai_rever)),
+    ]))?;
+    assert_eq!(banco.estado().revisoes.len(), 3);
+    Ok(())
+}
+
+#[test]
+fn intervalos_das_revisoes() -> R {
+    let pasta = Pasta::nova("intervalos");
+    let mut banco = banco_com_plano(&pasta)?;
+    for invalidos in [
+        vec![0],
+        vec![366],
+        vec![7, 7],
+        vec![30, 7],
+        vec![1, 2, 3, 4, 5, 6, 7],
+    ] {
+        let op = Operacao::DefinirIntervalos(Some(invalidos));
+        assert_eq!(recusa(&mut banco, &op)?, "intervalos_invalidos", "{op:?}");
+    }
+    for validos in [
+        Some(vec![1]),
+        Some(vec![365]),
+        Some(vec![1, 7, 15, 30, 60, 90]),
+        Some(vec![]),
+        None,
+    ] {
+        banco.aplicar(lote(vec![Operacao::DefinirIntervalos(validos.clone())]))?;
+        assert_eq!(banco.estado().intervalos, validos);
+    }
+    Ok(())
+}
+
+/// O número do assunto apagado com resposta não vai para outro, que nasceria revisto; e desfazer a
+/// exclusão, pelo Ctrl+Z ou pela linha, o traz com ela (D4 do plano 13).
+#[test]
+fn numero_de_assunto_com_resposta_nao_volta() -> R {
+    let pasta = Pasta::nova("id-revisao");
+    let mut banco = banco_com_plano(&pasta)?;
+    let agora = d(2027, 1, 11).at(7, 0, 0, 0);
+    let maior = operacoes::proximo_assunto(banco.estado()).0 - 1;
+    let dele = resposta(maior, 11, RespostaDaRevisao::Revisou);
+    let feita = Feita::from(tarefa(maior));
+    banco.aplicar(lote(vec![Operacao::MarcarFeita(feita)]))?;
+    banco.aplicar(lote(vec![Operacao::MarcarRevisao(dele)]))?;
+    banco.aplicar(lote(vec![Operacao::DesmarcarFeita(feita)]))?;
+    let antes = banco.estado().clone();
+    let apagou = banco.aplicar(lote(vec![Operacao::RemoverAssunto(AssuntoId(maior))]))?;
+    assert_eq!(banco.estado().revisoes, [dele].into());
+    banco.desfazer()?;
+    assert_eq!(banco.estado(), &antes);
+    banco.refazer()?;
+
+    banco.criar_assuntos(Autor::Pessoa, "Física", vec!["Novo".into()], 1, agora)?;
+    let numeros = |b: &Banco| -> Vec<u32> {
+        let filas = b.estado().filas.values().flatten();
+        filas.map(|a| a.id.0).collect()
+    };
+    assert!(!numeros(&banco).contains(&maior));
+    assert!(numeros(&banco).contains(&(maior + 1)));
+    banco.desfazer_lote(apagou, agora)?;
+    assert!(numeros(&banco).contains(&maior));
+    assert_eq!(banco.estado().revisoes, [dele].into());
     Ok(())
 }
 
@@ -1518,6 +1622,15 @@ fn mudanca() -> impl Strategy<Value = MudancaNaGrade> {
     })
 }
 
+fn revisao_sorteada() -> impl Strategy<Value = RevisaoRespondida> {
+    let qual = prop::sample::select(vec![
+        RespostaDaRevisao::Revisou,
+        RespostaDaRevisao::VaiRever,
+        RespostaDaRevisao::Dispensou,
+    ]);
+    (1..4u32, 1..3i8, qual).prop_map(|(id, dia, r)| resposta(id, dia, r))
+}
+
 fn atividade() -> impl Strategy<Value = AtividadeFeita> {
     (1..3i8, 0..2u8, prop::bool::ANY).prop_map(|(dia, bloco, treino)| AtividadeFeita {
         dia: d(2027, 1, dia),
@@ -1559,6 +1672,12 @@ fn operacao() -> impl Strategy<Value = Operacao> {
         }),
         1 => atividade().prop_map(Operacao::MarcarAtividade),
         1 => atividade().prop_map(Operacao::DesmarcarAtividade),
+        // só passa com o assunto na fila
+        4 => revisao_sorteada().prop_map(Operacao::MarcarRevisao),
+        2 => revisao_sorteada().prop_map(Operacao::DesmarcarRevisao),
+        // `[0]` é recusado e o lote inteiro sai
+        1 => prop::option::of(prop::collection::vec(0..3u16, 0..2))
+            .prop_map(Operacao::DefinirIntervalos),
         // início em 3 de janeiro passa do limite e é recusado: o lote inteiro sai
         1 => (0..3i8, 0..3u16, 0..3usize, 1..7usize).prop_map(|(dia, livre, blocos, dias)| {
             Operacao::DefinirPlano {

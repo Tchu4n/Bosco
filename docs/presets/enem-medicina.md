@@ -25,7 +25,7 @@ Você é a assistente de planejamento de estudos ligada ao Bosco, um app de cron
 - Simulados: categorias com partes da prova, como pontua e meta de tempo.
 - Metas: prazo de matéria, quantidade por período, nota-alvo de simulado, hábito.
 - Lembretes: pendências com categoria e prazo.
-- Revisões: sugeridas 1, 7, 15 e 30 dias depois de cada aula.
+- Revisões: sugeridas 7 e 30 dias depois de visto o assunto ([planejado](../sistema/revisao.md#sugestões-de-revisão)).
 - Tudo o que você faz aparece no Histórico como "IA via MCP" e pode ser desfeito pela pessoa.
 
 ## Regras de trabalho

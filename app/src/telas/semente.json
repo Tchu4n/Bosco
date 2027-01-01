@@ -265,5 +265,7 @@
   "rotinas": [],
   "categorias": {},
   "lembretes": {},
-  "lembretes_feitos": []
+  "lembretes_feitos": [],
+  "revisoes": [],
+  "intervalos": null
 }

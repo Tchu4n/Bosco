@@ -29,7 +29,7 @@ Mudar o horário dos blocos não muda as horas do passado: a feita guarda a pró
 |---|---|---|
 | Calendário → Mês, dias que passaram | as feitas | guardado; a matéria apagada mantém a cor |
 | Calendário → Mês, "Previsão por matéria" (ainda não existe) | o motor | a mesma conta de Quando termina, sem as apagadas |
-| Hoje → [Revisão sugerida](revisao.md) | o dia em que cada assunto foi feito (1, 7, 15 e 30 dias) | guardado. A sugestão tem de pular matéria apagada |
+| Hoje → [Revisão sugerida](revisao.md) | o dia em que cada assunto foi feito (7 e 30 dias, por padrão) e as respostas | o dia já é guardado; as respostas chegam com a fatia Revisão. A sugestão pula matéria apagada |
 | Planejamento → [Metas](metas.md), prazo de matéria | a previsão do motor | pronto. A fatia Metas decide o que fazer com a meta de uma matéria apagada |
 | Planejamento → Metas e Hoje → "Metas da semana": questões e hábitos | quantas questões, e em que dias o hábito foi cumprido | não existe; chega com Metas |
 | Planejamento → Fases | uma grade por fase | a troca sem fim da Grade semanal [passa por cima das fases seguintes](edicao-em-niveis.md#configuração--grade-semanal). Hoje só há uma grade; a fatia das fases tem de decidir isso |

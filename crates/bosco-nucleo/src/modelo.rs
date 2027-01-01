@@ -265,6 +265,26 @@ pub struct LembreteFeito {
     pub errou: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum RespostaDaRevisao {
+    Revisou,
+    /// "Rever de novo": volta na semana seguinte.
+    VaiRever,
+    Dispensou,
+}
+
+/// O que a pessoa respondeu à revisão de um assunto (`docs/sistema/revisao.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct RevisaoRespondida {
+    pub assunto: AssuntoId,
+    pub dia: Date,
+    pub resposta: RespostaDaRevisao,
+}
+
+/// Os dias, depois de visto o assunto, em que a revisão dele abre, se a pessoa não escolheu outros.
+pub(crate) const INTERVALOS_PADRAO: [u16; 2] = [7, 30];
+
 /// Até quando uma `MudancaNaGrade` vale (decisão D1 do plano 4).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -427,6 +447,12 @@ pub struct Plano {
     /// No máximo um por (lembrete, vez).
     #[serde(default)]
     pub lembretes_feitos: BTreeSet<LembreteFeito>,
+    /// No máximo uma por (assunto, dia). As de um assunto apagado ficam (D4 do plano 13).
+    #[serde(default)]
+    pub revisoes: BTreeSet<RevisaoRespondida>,
+    /// Em ordem; vazio é "nenhum", e `None`, o padrão (`intervalos_das_revisoes`).
+    #[serde(default)]
+    pub intervalos: Option<Vec<u16>>,
 }
 
 impl Plano {
@@ -436,6 +462,12 @@ impl Plano {
             .iter()
             .filter(|(_, m)| m.apagada.is_none())
             .map(|(id, m)| (*id, m))
+    }
+
+    /// Os intervalos das revisões que valem: os da pessoa ou o padrão.
+    #[must_use]
+    pub fn intervalos_das_revisoes(&self) -> &[u16] {
+        self.intervalos.as_deref().unwrap_or(&INTERVALOS_PADRAO)
     }
 
     /// Esta tarefa, neste dia e bloco, está feita.

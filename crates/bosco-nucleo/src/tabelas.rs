@@ -11,8 +11,9 @@ use crate::banco::Erro;
 use crate::modelo::{
     Agendada, Aniversario, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, BlocoDaRotina,
     Categoria, CategoriaId, Celula, Conteudo, DiaEspecial, Fase, Feita, Lembrete, LembreteFeito,
-    LembreteId, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao, RotinaDoPlano,
-    Tarefa, TipoAssunto, TipoDeLembrete, TipoDia, TipoFase,
+    LembreteId, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao,
+    RespostaDaRevisao, RevisaoRespondida, RotinaDoPlano, Tarefa, TipoAssunto, TipoDeLembrete,
+    TipoDia, TipoFase,
 };
 
 /// Troca tudo o que as tabelas guardam por `plano`.
@@ -24,6 +25,7 @@ use crate::modelo::{
 /// Falha do SQLite.
 pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
     for tabela in [
+        "revisao",
         "lembrete_feito",
         "lembrete",
         "categoria_de_lembrete",
@@ -49,13 +51,18 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
         tx.execute(&format!("DELETE FROM {tabela}"), [])?;
     }
     tx.execute(
-        "INSERT INTO plano (id, nome, inicio, limite, tempo_livre_minutos_semana, dia_resolvido) VALUES (1, ?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO plano (id, nome, inicio, limite, tempo_livre_minutos_semana, dia_resolvido, intervalos) VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6)",
         params![
             plano.nome,
             plano.inicio.to_string(),
             plano.limite.to_string(),
             plano.tempo_livre_minutos_semana,
-            plano.dia_resolvido.map(|d| d.to_string())
+            plano.dia_resolvido.map(|d| d.to_string()),
+            plano
+                .intervalos
+                .as_ref()
+                .map(serde_json::to_string)
+                .transpose()?
         ],
     )?;
     tx.execute(
@@ -116,7 +123,43 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
     gravar_grade(tx, plano)?;
     gravar_rotinas(tx, &plano.rotinas)?;
     gravar_lembretes(tx, plano)?;
+    gravar_revisoes(tx, &plano.revisoes)
+}
+
+fn gravar_revisoes(
+    tx: &Transaction<'_>,
+    revisoes: &BTreeSet<RevisaoRespondida>,
+) -> Result<(), Erro> {
+    let mut revisao =
+        tx.prepare_cached("INSERT INTO revisao (assunto, dia, resposta) VALUES (?1, ?2, ?3)")?;
+    for r in revisoes {
+        let resposta = match r.resposta {
+            RespostaDaRevisao::Revisou => "Revisou",
+            RespostaDaRevisao::VaiRever => "VaiRever",
+            RespostaDaRevisao::Dispensou => "Dispensou",
+        };
+        revisao.execute(params![r.assunto.0, r.dia.to_string(), resposta])?;
+    }
     Ok(())
+}
+
+fn ler_revisoes(tx: &Transaction<'_>) -> Result<BTreeSet<RevisaoRespondida>, Erro> {
+    let mut consulta = tx.prepare_cached("SELECT assunto, dia, resposta FROM revisao")?;
+    let revisoes = consulta
+        .query_map([], |l| {
+            Ok(RevisaoRespondida {
+                assunto: AssuntoId(l.get(0)?),
+                dia: data(l, 1)?,
+                resposta: match l.get::<_, String>(2)?.as_str() {
+                    "Revisou" => RespostaDaRevisao::Revisou,
+                    "VaiRever" => RespostaDaRevisao::VaiRever,
+                    "Dispensou" => RespostaDaRevisao::Dispensou,
+                    _ => return Err(invalido(2)),
+                },
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(revisoes)
 }
 
 /// Os lembretes, as categorias deles e as vezes feitas.
@@ -540,7 +583,7 @@ fn gravar_fases(tx: &Transaction<'_>, fases: &[Fase]) -> Result<(), Erro> {
 pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
     let cabecalho = tx
         .query_row(
-            "SELECT nome, inicio, limite, tempo_livre_minutos_semana, dia_resolvido FROM plano WHERE id = 1",
+            "SELECT nome, inicio, limite, tempo_livre_minutos_semana, dia_resolvido, intervalos FROM plano WHERE id = 1",
             [],
             |l| {
                 Ok((
@@ -549,11 +592,16 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
                     data(l, 2)?,
                     l.get::<_, u16>(3)?,
                     data_opcional(l, 4)?,
+                    l.get::<_, Option<String>>(5)?
+                        .map(|json| serde_json::from_str(&json).map_err(|_| invalido(5)))
+                        .transpose()?,
                 ))
             },
         )
         .optional()?;
-    let Some((nome, inicio, limite, tempo_livre_minutos_semana, dia_resolvido)) = cabecalho else {
+    let Some((nome, inicio, limite, tempo_livre_minutos_semana, dia_resolvido, intervalos)) =
+        cabecalho
+    else {
         return Ok(Plano::default());
     };
     let mut materias = BTreeMap::new();
@@ -595,6 +643,36 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
         let a = linha?;
         filas.entry(a.materia).or_default().push(a);
     }
+    let (agendadas, dias_completos) = ler_agenda(tx)?;
+    let (mudancas, dias_especiais) = ler_grade(tx)?;
+    Ok(Plano {
+        nome,
+        perfil: ler_perfil(tx)?,
+        blocos: ler_blocos(tx)?,
+        dias_ativos: ler_dias_ativos(tx)?,
+        inicio,
+        limite,
+        fases: ler_fases(tx)?,
+        materias,
+        filas,
+        feitas: ler_feitas(tx)?,
+        tempo_livre_minutos_semana,
+        agendadas,
+        dias_completos,
+        dia_resolvido,
+        mudancas,
+        dias_especiais,
+        atividades_feitas: ler_atividades(tx)?,
+        rotinas: ler_rotinas(tx)?,
+        categorias: ler_categorias(tx)?,
+        lembretes: ler_lembretes(tx)?,
+        lembretes_feitos: ler_lembretes_feitos(tx)?,
+        revisoes: ler_revisoes(tx)?,
+        intervalos,
+    })
+}
+
+fn ler_feitas(tx: &Transaction<'_>) -> Result<Vec<Feita>, Erro> {
     let mut consulta =
         tx.prepare_cached("SELECT dia, bloco, assunto, parte, minutos FROM feita ORDER BY ordem")?;
     let feitas = consulta
@@ -610,31 +688,7 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
             })
         })?
         .collect::<Result<_, _>>()?;
-    let (agendadas, dias_completos) = ler_agenda(tx)?;
-    let (mudancas, dias_especiais) = ler_grade(tx)?;
-    Ok(Plano {
-        nome,
-        perfil: ler_perfil(tx)?,
-        blocos: ler_blocos(tx)?,
-        dias_ativos: ler_dias_ativos(tx)?,
-        inicio,
-        limite,
-        fases: ler_fases(tx)?,
-        materias,
-        filas,
-        feitas,
-        tempo_livre_minutos_semana,
-        agendadas,
-        dias_completos,
-        dia_resolvido,
-        mudancas,
-        dias_especiais,
-        atividades_feitas: ler_atividades(tx)?,
-        rotinas: ler_rotinas(tx)?,
-        categorias: ler_categorias(tx)?,
-        lembretes: ler_lembretes(tx)?,
-        lembretes_feitos: ler_lembretes_feitos(tx)?,
-    })
+    Ok(feitas)
 }
 
 /// As partes agendadas e os dias completos.

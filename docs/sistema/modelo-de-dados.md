@@ -74,6 +74,21 @@ erDiagram
     SIMULADO ||--o{ RESULTADO_PARTE : "por parte"
 ```
 
+### Revisões
+
+Versão 10 do banco (fatia [Revisão](revisao.md#sugestões-de-revisão), aprovada em 2027-01-01).
+
+| O que | Como |
+|---|---|
+| **Resposta** (tabela `revisao`) | assunto, dia e qual foi: revisou, vai rever ou dispensou. No máximo uma por assunto e dia |
+| **Intervalos** (coluna `plano.intervalos`) | os dias depois de visto em que o assunto volta. Nulo é o padrão, 7 e 30; lista vazia é "nenhum". Assim o banco antigo, o plano novo e o JSON importado ganham o padrão sem código próprio |
+
+- A **sugestão não é gravada**: o núcleo a calcula a cada leitura.
+- Só contam as respostas de **depois** do dia em que o assunto foi visto: desmarcar e marcar de novo recomeça a conta sem apagar nada.
+- Apagar um assunto **não apaga** as respostas dele. Elas ficam sem dono, e o número do próximo assunto passa a contá-las: o número nunca vai para outro assunto, e desfazer a exclusão traz tudo de volta.
+- Importar um plano troca as respostas e os intervalos; resposta sem dono que vier no arquivo não entra.
+- O `bosco-mcp` antigo recusará o banco; o app e o conector são trocados juntos.
+
 ## Peças
 
 | Peça | O que guarda |

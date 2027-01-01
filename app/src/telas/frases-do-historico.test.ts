@@ -68,6 +68,16 @@ describe('fraseDaAcao', () => {
     [{ Desfez: { ConcluiuLembrete: { texto: 'Questão 12', questao: true, errou: false } } }, 'Desfez: Concluiu Questão 12'],
     [{ Desfez: { Desfez: { ConcluiuLembrete: { texto: 'Questão 12', questao: true, errou: false } } } }, 'Refez: Concluiu Questão 12'],
     [{ Desfez: { ConcluiuLembrete: { texto: 'Questão 12', questao: true, errou: true } } }, 'Desfez: Errou de novo Questão 12'],
+    [{ RespondeuRevisao: { nome: 'Gases', resposta: 'Revisou' } }, 'Revisou Gases'],
+    [{ RespondeuRevisao: { nome: 'Gases', resposta: 'VaiRever' } }, 'Vai rever Gases'],
+    [{ RespondeuRevisao: { nome: 'Gases', resposta: 'Dispensou' } }, 'Dispensou a revisão de Gases'],
+    [{ DesmarcouRevisao: { nome: 'Gases' } }, 'Desmarcou a revisão de Gases'],
+    [{ MudouIntervalos: { intervalos: [7, 30] } }, 'Mudou os intervalos das revisões para 7 e 30 dias'],
+    [{ MudouIntervalos: { intervalos: [1, 7, 15, 30] } }, 'Mudou os intervalos das revisões para 1, 7, 15 e 30 dias'],
+    [{ MudouIntervalos: { intervalos: [7] } }, 'Mudou os intervalos das revisões para 7 dias'],
+    [{ MudouIntervalos: { intervalos: [1] } }, 'Mudou os intervalos das revisões para 1 dia'],
+    [{ MudouIntervalos: { intervalos: [] } }, 'Tirou os intervalos das revisões'],
+    [{ Desfez: { RespondeuRevisao: { nome: 'Gases', resposta: 'Revisou' } } }, 'Desfez: Revisou Gases'],
     ['Outra', 'Outra mudança'],
     [{ Desfez: { Desfez: { ReordenouFila: { materia: 'Química' } } } }, 'Refez: Reordenou a fila de Química'],
     [{ Desfez: { Desfez: { Desfez: { ReordenouFila: { materia: 'Química' } } } } }, 'Desfez: Reordenou a fila de Química'],
@@ -105,6 +115,13 @@ it.each([[false, CheckIcon], [true, XIcon]])('o ícone da questão respondida, c
   expect(selo.props.Icone).toBe(icone);
 });
 
+it.each([['Revisou', CheckIcon], ['VaiRever', XIcon], ['Dispensou', XIcon]] as const)('o ícone da revisão respondida com %s', (resposta, icone) => {
+  const acao: Acao = { RespondeuRevisao: { nome: 'Gases', resposta } };
+  const linha = Linha({ linha: { lote: 7, autor: 'Pessoa', quando: '2027-01-09T11:12:00Z', acao, impedimento: null }, frase: '', hoje: HOJE, aoDesfazer: vi.fn() });
+  const [selo] = (linha.props as { children: { props: { Icone: unknown } }[] }).children;
+  expect(selo.props.Icone).toBe(icone);
+});
+
 describe('fraseDoImpedimento (D7)', () => {
   const casos: [Impedimento, string][] = [
     ['AssuntoMudou', 'Este assunto mudou depois'],
@@ -134,6 +151,8 @@ describe('fraseDoImpedimento (D7)', () => {
     ['CategoriaMudou', 'Esta categoria mudou depois'],
     ['CategoriaEmUso', 'Esta categoria está em uso'],
     ['NomeDeCategoriaRepetido', 'Já existe outra categoria com este nome'],
+    ['RevisaoMudou', 'Esta revisão mudou depois'],
+    ['IntervalosMudaram', 'Os intervalos mudaram depois'],
   ];
   it.each(casos)('%j', (i, frase) => expect(fraseDoImpedimento(i)).toBe(frase));
 });

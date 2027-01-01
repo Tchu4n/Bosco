@@ -10,7 +10,7 @@ use bosco_nucleo::banco::Banco;
 use bosco_nucleo::modelo::{
     Aniversario, AssuntoId, Ate, BlocoDaRotina, Categoria, CategoriaId, Conteudo, Lembrete,
     LembreteFeito, LembreteId, Linha, MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao,
-    RotinaDoPlano, Tarefa, TipoDeLembrete, TipoDia,
+    RespostaDaRevisao, RevisaoRespondida, RotinaDoPlano, Tarefa, TipoDeLembrete, TipoDia,
 };
 use bosco_nucleo::modelos;
 use bosco_nucleo::motor::encaixar;
@@ -348,6 +348,76 @@ fn importar_troca_os_lembretes() -> Result<(), Box<dyn Error>> {
     assert!(depois.lembretes.is_empty() && depois.lembretes_feitos.is_empty());
     banco.desfazer()?;
     assert_eq!(banco.recarregar()?, &antes);
+    drop(banco);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+/// As respostas das revisões e os intervalos são os do plano novo; a resposta sem dono do JSON não
+/// entra, e a do plano antigo volta com o desfazer (D4 do plano 13).
+#[test]
+fn importar_troca_as_revisoes() -> Result<(), Box<dyn Error>> {
+    let pasta =
+        std::env::temp_dir().join(format!("bosco-importar-revisoes-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    std::fs::create_dir_all(&pasta)?;
+    let mut banco = Banco::abrir(&pasta.join("bosco.db"))?;
+    banco.semear_exemplo()?;
+    let resposta = |id, dia, resposta| RevisaoRespondida {
+        assunto: AssuntoId(id),
+        dia: date(2027, 1, dia),
+        resposta,
+    };
+    // o 5 sai depois de respondido: a resposta fica sem dono
+    let orfa = resposta(5, 11, RespostaDaRevisao::VaiRever);
+    for operacoes in [
+        vec![
+            Operacao::MarcarRevisao(resposta(1, 11, RespostaDaRevisao::Revisou)),
+            Operacao::MarcarRevisao(orfa),
+            Operacao::DefinirIntervalos(Some(vec![1, 7, 15, 30])),
+        ],
+        vec![Operacao::RemoverAssunto(AssuntoId(5))],
+    ] {
+        banco.aplicar(Lote {
+            id: 0,
+            autor: Autor::Pessoa,
+            operacoes,
+        })?;
+    }
+    let antes = banco.estado().clone();
+    assert!(antes.revisoes.contains(&orfa));
+
+    // o JSON do núcleo inteiro, com uma de outro assunto com o mesmo número e uma sem dono
+    let mut plano: Plano = include_str!("fixtures/enem_medicina.json").parse()?;
+    assert!(plano.revisoes.is_empty() && plano.intervalos.is_none());
+    let primeiro = plano.filas[&MateriaId(1)][0].id.0;
+    let com_dono = resposta(primeiro, 11, RespostaDaRevisao::Dispensou);
+    plano.revisoes = [com_dono, resposta(999_999, 11, RespostaDaRevisao::Revisou)].into();
+    plano.intervalos = Some(vec![]);
+    let json = serde_json::to_string(&plano)?;
+    let lote = banco.importar(Autor::Pessoa, json.parse()?)?;
+    plano.revisoes = [com_dono].into();
+    let plano = com_aula(plano);
+    assert_eq!(banco.recarregar()?, &plano);
+    assert_eq!(banco.desfazer()?, Some(lote));
+    assert_eq!(banco.recarregar()?, &antes);
+    assert_eq!(banco.refazer()?, Some(lote));
+    assert_eq!(banco.recarregar()?, &plano);
+    banco.desfazer()?;
+
+    // o JSON antigo não os tem: saem as respostas, e valem 7 e 30
+    for antigo in [
+        include_str!("fixtures/enem_medicina.json"),
+        include_str!("fixtures/enem_medicina_plano1.json"),
+    ] {
+        banco.importar(Autor::Pessoa, antigo.parse()?)?;
+        let depois = banco.recarregar()?;
+        assert!(depois.revisoes.is_empty());
+        assert_eq!(depois.intervalos, None);
+        assert_eq!(depois.intervalos_das_revisoes(), [7, 30]);
+        banco.desfazer()?;
+        assert_eq!(banco.recarregar()?, &antes);
+    }
     drop(banco);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())

@@ -127,6 +127,19 @@ Telas: "Pendências", "… vazio", "… novo lembrete", "… nova categoria" e "
 - O que se conclui ali fica riscado até o painel fechar, sem aviso: o círculo desmarca. O que já estava feito antes de abrir não aparece.
 - Esc fecha e devolve o foco ao sino, também ao fechar a janela aberta pelo painel.
 
+## Revisão no Hoje
+**Planejado** (fatia Revisão). Regras em [Revisão](../sistema/revisao.md#sugestões-de-revisão).
+
+- (≠) O desenho mostra pílulas com ✕ sob "Revisão sugerida" e a janela "Marcar esta revisão?" (telas "Hoje — confirmar revisão" e "Hoje — revisão marcada"). No lugar vai uma **linha igual à da questão**, sem janela.
+- **Título "Para revisar",** embaixo das tarefas do bloco. Cada linha: círculo (revisei), nome, detalhe, **Rever de novo** e **✕** (Não precisa). No bloco de Revisão a linha leva também a pílula da matéria, depois das questões.
+- **Detalhe:** "vista há 7 dias", "vista ontem"; no que voltou, "rever de novo · vista há 14 dias".
+- Nome que não cabe é cortado com "…", e o inteiro aparece ao parar o mouse; os botões ficam dentro do bloco.
+- **Respondidas:** "1 respondida hoje", "3 respondidas hoje", fechada. Aberta, cada linha riscada com "revisada", "vai rever" ou "dispensada"; desmarcar devolve. No bloco que tem também questões, o leitor de tela distingue: "3 respondidas hoje, questões" e "2 respondidas hoje, revisões".
+- **Avisos,** com Desfazer: "Revisada: X", "Volta na semana seguinte: X", "Revisão dispensada: X".
+- **Erro:** "Esta revisão mudou depois".
+- **Foco:** como na questão. Depois de responder, vai para a próxima linha; sem ela, para "N respondidas hoje".
+- Sem sugestão nem resposta, não há título. Nenhuma explicação solta na tela: ela fica no "?" do Hoje e na palavra marcada **Revisão**.
+
 ## Configuração
 Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "… nova matéria" (modal), "… filas e histórico" e "… revisão".
 
@@ -145,9 +158,12 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 - **Grade:**
   - a célula Treino é uma **atividade fixa**: não vem da fila e volta toda semana no mesmo bloco;
   - o botão "+ Atividade fixa" fica no card. Ver [Perfil, grade e matérias](#perfil-grade-e-matérias).
-- **Revisão:**
-  - intervalos editáveis (Rev 1 = 1 dia, Rev 2 = 7, Rev 3 = 15, Rev 4 = 30), com um botão para acrescentar uma revisão;
-  - as sugestões seguem a ordem mais erros → pendentes → semana anterior, e a ordem se muda arrastando.
+- **Revisão** (planejado, fatia Revisão; [regras](../sistema/revisao.md#intervalos)):
+  - cartão **Intervalos das revisões**: um campo por revisão (Rev 1, Rev 2…), em dias, de 1 a 365, em ordem crescente, até 6. (≠) De fábrica, 7 e 30; o desenho mostra 1, 7, 15 e 30;
+  - **+** acrescenta um campo e cada um tem o botão de tirar; com seis o + some, e sem nenhum fica só ele;
+  - **Salvar** e "Mudanças não salvas", como em Blocos e dias;
+  - erros no campo: "De 1 a 365 dias." e "Cada revisão vem depois da anterior.". No Desfazer recusado: "Os intervalos mudaram depois";
+  - (≠) sem o cartão "Ordem das sugestões" (chega com a fatia Simulados) e sem a frase solta embaixo do título, que vai para o "?".
 - **Nova matéria** (pedido do dono, 2026-12-12):
   - nome livre, com até 24 caracteres e contador, cortado com "…" nas telas estreitas;
   - **ícone**: 48 ícones genéricos em 8 campos do conhecimento (Exatas, Natureza, Humanas, Linguagens, Tecnologia, Artes, Saúde, Negócios e direito), com busca. O app não é só para o ENEM: serve também a um curso online ou a um semestre de faculdade;

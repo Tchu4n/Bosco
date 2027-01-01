@@ -2,6 +2,7 @@
 // Só apresentação: os dados vêm do núcleo (`historico`).
 import type { Acao, Autor, Conteudo, Impedimento, MudancaNaGrade, Troca } from '../bindings';
 import { tituloDoDia } from './assistente/formato-data';
+import { lista } from './assistente/itens-do-resumo';
 import { dataLocal } from './hoje-do-banco';
 import { data, noBloco, oQueMudou, toastDaTroca, virouTipo } from './modais/aplicar-a-troca';
 import { pilulaDo } from './semana-do-banco';
@@ -103,6 +104,16 @@ export function fraseDaAcao(acao: Acao, hoje: string, desfeita = false): string 
   if (acao.DesmarcouLembrete) return `Desmarcou ${acao.DesmarcouLembrete.texto}`;
   if (acao.CriouCategoria) return `Criou a categoria ${acao.CriouCategoria.nome}`;
   if (acao.EditouCategoria) return `Editou a categoria ${acao.EditouCategoria.nome}`;
+  if (acao.RespondeuRevisao) {
+    const { nome, resposta } = acao.RespondeuRevisao;
+    return `${{ Revisou: 'Revisou', VaiRever: 'Vai rever', Dispensou: 'Dispensou a revisão de' }[resposta]} ${nome}`;
+  }
+  if (acao.DesmarcouRevisao) return `Desmarcou a revisão de ${acao.DesmarcouRevisao.nome}`;
+  if (acao.MudouIntervalos) {
+    const { intervalos } = acao.MudouIntervalos;
+    if (intervalos.length === 0) return 'Tirou os intervalos das revisões';
+    return `Mudou os intervalos das revisões para ${lista(intervalos.map(String))} ${intervalos.at(-1) === 1 ? 'dia' : 'dias'}`;
+  }
   // desfazer um "Desfez" é refazer; no terceiro nível volta a ser desfazer
   const dentro = fraseDaAcao(acao.Desfez, hoje, true);
   return dentro.startsWith('Desfez: ') ? `Refez: ${dentro.slice(8)}` : `Desfez: ${dentro.replace(/^Refez: /, '')}`;
@@ -133,6 +144,8 @@ const IMPEDIMENTO: Record<Extract<Impedimento, string>, string> = {
   CategoriaMudou: 'Esta categoria mudou depois',
   CategoriaEmUso: 'Esta categoria está em uso',
   NomeDeCategoriaRepetido: 'Já existe outra categoria com este nome',
+  RevisaoMudou: 'Esta revisão mudou depois',
+  IntervalosMudaram: 'Os intervalos mudaram depois',
 };
 
 export function fraseDoImpedimento(i: Impedimento): string {

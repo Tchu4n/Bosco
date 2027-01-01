@@ -54,7 +54,7 @@ Regra do [ADR-006](../stack/adr/ADR-006-mantine.md): usar o componente do Mantin
 | Chip, Pílula de grade | `Badge` | |
 | Pílula de matéria | `Badge` com cor por propriedade | a cor é um nome de token do tema (`materia/…`); cor livre, com o texto escolhido sozinho (AA), é planejada |
 | Botão de nível | `Chip` (em `Chip.Group`) | semáforo + barras: nunca só cor |
-| Sugestão de revisão | `Pill` com `withRemoveButton` | X com alvo de 24 |
+| Sugestão de revisão | linha com `CirculoDeConcluir`, "Rever de novo" e ✕ | como a questão errada; ✕ com alvo de 24 |
 | Amostra de cor, Círculo de cores | `ColorSwatch`, `ColorPicker` | 12 pastéis; qualquer cor é planejada (vai com os Temas) |
 | Modais | `Modal` | Esc fecha; "Ficou de ontem" com X = a fila anda |
 | Popups do topo do Hoje | `Popover` | |

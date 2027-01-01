@@ -61,7 +61,7 @@ Card com 30 de espaço em cima (a etiqueta sai da borda) e 16 nas laterais e emb
 | Foco de teclado | Regra para **toda** peça clicável, não é componente: o mesmo anel navy tracejado, no raio da peça. Exemplos na folha (selo, botão de ícone, caixa, item de menu) |
 | Botão de nível | Nível (Básico, Intermediário, Avançado) × Selecionado. Cor de semáforo e sinal de 1, 2 ou 3 barras; o selecionado tem contorno de 2,5 e um check |
 | Item de menu | Ativo, Inativo |
-| Chip, Sugestão de revisão, Relógio, Toast desfazer | — (a sugestão é clicável e pede confirmação; o X dela recusa) |
+| Chip, Sugestão de revisão, Relógio, Toast desfazer | — (a sugestão virou uma linha com círculo, "Rever de novo" e ✕, sem confirmação: [Revisão no Hoje](mapa-telas.md#revisão-no-hoje)) |
 | Dia | Normal, Passado, Hoje, Ouro, Domingo, Simulado, Folga. As marcas de matéria se escondem por instância |
 | Pendência | Normal, Com link, Vencida |
 | Aviso | Alerta (vermelho) e Info (azul, `info/cor` sobre `info/fundo`, contorno 2): os dois se destacam na tela, porque só aparecem em coisa importante |

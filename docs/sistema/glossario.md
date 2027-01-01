@@ -33,7 +33,8 @@ Inclui os nomes das partes que ainda não existem no código; a [tabela do Siste
 | **Atrasada** | Tarefa arrastada de um bloco anterior do mesmo dia. |
 | **Tarefa presa** | No código, `Agendada`. Parte de um assunto presa a um dia e bloco, fora do fluxo da fila. Não é arrastada. |
 | **Assunto adiado** | Assunto que a pessoa deixou para depois 3 vezes seguidas (planejado: nada conta isso ainda); ganha um card com saídas. Chamado de "assunto emperrado" até 2026-12-14. |
-| **Revisão sugerida** | Sugestão do que revisar num bloco de revisão (mais erros, revisões pendentes, semana anterior). |
+| **Revisão sugerida** | Assunto já visto que o Hoje lembra de rever, no bloco da matéria ou no de Revisão. Vence sem cobrar ([Revisão](revisao.md#sugestões-de-revisão); planejada). |
+| **Rever de novo** | Resposta a uma revisão que não ficou boa: o assunto volta na semana seguinte e não vence. Na questão errada, o botão é **Errei de novo**. |
 | **Dia completo** | Dia em que todas as tarefas propostas foram feitas no mesmo dia; fica dourado. |
 | **Meta** | Prazo de matéria, quantidade por período, nota-alvo ou hábito; cabe, apertada ou estoura. |
 | **Pendência** | O que está aberto na página [Pendências](pendencias-notificacoes.md): lembrete ou questão para refazer. |

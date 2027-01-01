@@ -12,8 +12,8 @@ use crate::fila;
 use crate::horarios;
 use crate::modelo::{
     Agendada, Assunto, AssuntoId, Ate, AtividadeFeita, CategoriaId, Conteudo, Fase, Feita,
-    Lembrete, LembreteId, Linha, Materia, MateriaId, MudancaNaGrade, Plano, Tarefa, TipoDeLembrete,
-    TipoDia,
+    INTERVALOS_PADRAO, Lembrete, LembreteId, Linha, Materia, MateriaId, MudancaNaGrade, Plano,
+    RespostaDaRevisao, Tarefa, TipoDeLembrete, TipoDia,
 };
 use crate::motor;
 use crate::ontem;
@@ -140,6 +140,18 @@ pub enum Acao {
     EditouCategoria {
         nome: String,
     },
+    /// `nome` é o do assunto.
+    RespondeuRevisao {
+        nome: String,
+        resposta: RespostaDaRevisao,
+    },
+    DesmarcouRevisao {
+        nome: String,
+    },
+    /// Os que passaram a valer; vazio se a pessoa tirou todos.
+    MudouIntervalos {
+        intervalos: Vec<u16>,
+    },
     /// O Desfazer, pelo Histórico, de um lote que não era o último.
     Desfez(Box<Acao>),
     Outra,
@@ -191,6 +203,8 @@ pub enum Impedimento {
     CategoriaEmUso,
     /// O nome da categoria que voltaria já é de outra.
     NomeDeCategoriaRepetido,
+    RevisaoMudou,
+    IntervalosMudaram,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -261,8 +275,8 @@ impl Gravado {
         })
     }
 
-    /// Só mexe em lembretes e nas categorias deles.
-    fn so_lembretes(&self) -> bool {
+    /// Só mexe no que não muda a fila nem o dia: lembretes, categorias deles e revisões.
+    fn fora_da_fila(&self) -> bool {
         self.ops().all(|op| {
             matches!(
                 op,
@@ -274,9 +288,23 @@ impl Gravado {
                     | Operacao::RemoverLembrete(_)
                     | Operacao::MarcarLembrete(_)
                     | Operacao::DesmarcarLembrete(_)
+                    | Operacao::MarcarRevisao(_)
+                    | Operacao::DesmarcarRevisao(_)
+                    | Operacao::DefinirIntervalos(_)
                     | Operacao::DesfezLote(_)
             )
         })
+    }
+
+    /// Por que desfazer o lote não mudaria nada: era de um dia que passou, ou a fila já está assim.
+    fn sem_o_que_voltar(&self) -> Impedimento {
+        if self.so_presas() {
+            Impedimento::JaPassou
+        } else if self.fora_da_fila() {
+            Impedimento::LembreteMudou
+        } else {
+            Impedimento::AssuntoMudou
+        }
     }
 
     /// Onde cada parte estava presa antes do lote e onde ele a deixou.
@@ -522,6 +550,10 @@ impl Volta {
                 | Operacao::DefinirLembrete(..)
                 | Operacao::RemoverLembrete(_)
                 | Operacao::MarcarLembrete(_) => Impedimento::LembreteMudou,
+                Operacao::MarcarRevisao(_) | Operacao::DesmarcarRevisao(_) => {
+                    Impedimento::RevisaoMudou
+                }
+                Operacao::DefinirIntervalos(_) => Impedimento::IntervalosMudaram,
                 _ => Impedimento::TarefaMudou,
             })?;
         self.ops.push(op);
@@ -648,14 +680,14 @@ impl<'a> Registro<'a> {
     }
 
     /// As operações que desfazem só o lote `lote`, que não é o mais novo, já com as proteções
-    /// da fila (menos o que é só de lembretes).
+    /// da fila (menos o que está `fora_da_fila`).
     pub fn desfazer(&self, lote: u64) -> Result<Vec<Operacao>, Erro> {
         let (i, l) = self
             .lote(lote)
             .ok_or(Erro::NaoDesfaz(Impedimento::JaDesfeita))?;
         let mut volta = self.montar(i, l).map_err(Erro::NaoDesfaz)?;
-        // o lembrete não mexe na fila: nada a proteger, nem dia a responder
-        if l.so_lembretes() {
+        // o lembrete e a revisão não mexem na fila: nada a proteger, nem dia a responder
+        if l.fora_da_fila() {
             return Ok(volta.ops);
         }
         // antes da proteção: o dia que passou sem nada aberto não ganha tarefa a perguntar
@@ -948,6 +980,11 @@ impl<'a> Registro<'a> {
                 | Operacao::DesmarcarLembrete(_) => {
                     self.voltar_nos_lembretes(&mut volta, i, op, inversa)?;
                 }
+                Operacao::MarcarRevisao(_)
+                | Operacao::DesmarcarRevisao(_)
+                | Operacao::DefinirIntervalos(_) => {
+                    self.voltar_nas_revisoes(&mut volta, i, op, inversa)?;
+                }
                 // os blocos e as datas já voltaram (`voltar_plano`); a grade e as presas voltam no
                 // fim; o dia dourado, com a conclusão; o respondido, não
                 Operacao::DefinirRotinas(_)
@@ -967,14 +1004,7 @@ impl<'a> Registro<'a> {
         self.voltar_presas(&mut volta, i, l)?;
         self.soltar_da_folga(&mut volta)?;
         if volta.depois == *self.plano {
-            // não sobrou o que voltar: era de um dia que passou, ou a fila já está assim
-            return Err(if l.so_presas() {
-                Impedimento::JaPassou
-            } else if l.so_lembretes() {
-                Impedimento::LembreteMudou
-            } else {
-                Impedimento::AssuntoMudou
-            });
+            return Err(l.sem_o_que_voltar());
         }
         Ok(volta)
     }
@@ -1003,6 +1033,43 @@ impl<'a> Registro<'a> {
             || self.feitas_depois(i).any(mudou)
         {
             return Err(Impedimento::PerfilMudou);
+        }
+        Ok(())
+    }
+
+    /// Desfaz uma resposta ou a desmarcação dela, se o assunto ainda é o mesmo, ou a mudança dos
+    /// intervalos, se ninguém os mudou depois.
+    fn voltar_nas_revisoes(
+        &self,
+        volta: &mut Volta,
+        i: usize,
+        op: &Operacao,
+        inversa: &Operacao,
+    ) -> Result<(), Impedimento> {
+        match inversa {
+            Operacao::MarcarRevisao(r) | Operacao::DesmarcarRevisao(r)
+                if self.reusado(r.assunto, i) =>
+            {
+                return Err(Impedimento::RevisaoMudou);
+            }
+            Operacao::DefinirIntervalos(_) => self.conferir_intervalos(i, op)?,
+            _ => {}
+        }
+        volta.por(inversa.clone())
+    }
+
+    fn conferir_intervalos(&self, i: usize, op: &Operacao) -> Result<(), Impedimento> {
+        // como em `conferir_perfil`; e os de outro plano não são os que a linha mudou
+        let mudou = |op: &Operacao| {
+            matches!(
+                op,
+                Operacao::DefinirIntervalos(_) | Operacao::DefinirPlano { .. }
+            )
+        };
+        if *op != Operacao::DefinirIntervalos(self.plano.intervalos.clone())
+            || self.feitas_depois(i).any(mudou)
+        {
+            return Err(Impedimento::IntervalosMudaram);
         }
         Ok(())
     }
@@ -2126,6 +2193,7 @@ impl<'a> Registro<'a> {
             .or_else(|| self.acao_na_rotina(i, l))
             .or_else(|| self.acao_no_dia(i, l))
             .or_else(|| self.acao_no_lembrete(i, l))
+            .or_else(|| self.acao_na_revisao(i, l))
             .unwrap_or(Acao::Outra)
     }
 
@@ -2349,6 +2417,22 @@ impl<'a> Registro<'a> {
             }),
             Operacao::DefinirCategoria(_, c) => Some(Acao::EditouCategoria {
                 nome: c.nome.clone(),
+            }),
+            _ => None,
+        })
+    }
+
+    fn acao_na_revisao(&self, i: usize, l: &Gravado) -> Option<Acao> {
+        l.ops().find_map(|op| match op {
+            Operacao::MarcarRevisao(r) => Some(Acao::RespondeuRevisao {
+                nome: self.nome(r.assunto, i),
+                resposta: r.resposta,
+            }),
+            Operacao::DesmarcarRevisao(r) => Some(Acao::DesmarcouRevisao {
+                nome: self.nome(r.assunto, i),
+            }),
+            Operacao::DefinirIntervalos(dias) => Some(Acao::MudouIntervalos {
+                intervalos: dias.as_deref().unwrap_or(&INTERVALOS_PADRAO).to_vec(),
             }),
             _ => None,
         })

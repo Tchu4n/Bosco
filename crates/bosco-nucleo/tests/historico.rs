@@ -22,7 +22,7 @@ use bosco_nucleo::lembretes::{self, DadosDoLembrete, EstadoDaLinha, Mostrado};
 use bosco_nucleo::modelo::{
     Agendada, Assunto, AssuntoId, Ate, Bloco, Categoria, CategoriaId, Conteudo, Estado, Feita,
     Lembrete, LembreteFeito, LembreteId, Linha, MateriaId, MudancaNaGrade, Perfil, Plano,
-    Repeticao, Tarefa, TipoAssunto, TipoDeLembrete, TipoDia,
+    Repeticao, RespostaDaRevisao, RevisaoRespondida, Tarefa, TipoAssunto, TipoDeLembrete, TipoDia,
 };
 use bosco_nucleo::modelos::Modelo;
 use bosco_nucleo::motor;
@@ -6294,4 +6294,207 @@ fn nao_mexe_no_plano() -> R {
         historia_com_lembretes,
         &tipos,
     )
+}
+
+// ---------- as revisões (tarefa 1 do plano 13) ----------
+
+fn resposta(assunto: u32, dia: Date, resposta: RespostaDaRevisao) -> RevisaoRespondida {
+    RevisaoRespondida {
+        assunto: AssuntoId(assunto),
+        dia,
+        resposta,
+    }
+}
+
+/// As três respostas, a desmarcada e os intervalos: a linha de cada um, e o Desfazer dela e o Refazer
+/// depois de reabrir o banco, com e sem "Ficou de ontem" por responder. O lote é só a volta: não
+/// responde o dia que passou nem prende tarefa.
+#[test]
+fn um_de_cada_da_revisao() -> R {
+    use RespostaDaRevisao::{Dispensou, Revisou, VaiRever};
+    let mut t = novo()?;
+    let hoje = segunda().date();
+    let [um, dois, tres] = [
+        resposta(1001, hoje, Revisou),
+        resposta(1002, hoje, VaiRever),
+        resposta(3001, hoje, Dispensou),
+    ];
+    let quatro = resposta(1003, hoje, VaiRever);
+    t.gravar(vec![Operacao::MarcarRevisao(quatro)])?;
+    let passos = [
+        (Operacao::MarcarRevisao(um), Operacao::DesmarcarRevisao(um)),
+        (
+            Operacao::MarcarRevisao(dois),
+            Operacao::DesmarcarRevisao(dois),
+        ),
+        (
+            Operacao::MarcarRevisao(tres),
+            Operacao::DesmarcarRevisao(tres),
+        ),
+        (
+            Operacao::DesmarcarRevisao(quatro),
+            Operacao::MarcarRevisao(quatro),
+        ),
+        (
+            Operacao::DefinirIntervalos(Some(vec![1, 7, 15])),
+            Operacao::DefinirIntervalos(None),
+        ),
+    ];
+    let mut lotes = Vec::new();
+    for (op, volta) in passos {
+        lotes.push((t.gravar(vec![op])?, volta));
+    }
+    let nome = |t: &Teste, id| {
+        let mut assuntos = t.banco.estado().filas.values().flatten();
+        let achado = assuntos.find(|a| a.id == AssuntoId(id));
+        achado.map_or_else(String::new, |a| a.nome.clone())
+    };
+    let respondeu = |id, resposta| Acao::RespondeuRevisao {
+        nome: nome(&t, id),
+        resposta,
+    };
+    let acoes = [
+        respondeu(1001, Revisou),
+        respondeu(1002, VaiRever),
+        respondeu(3001, Dispensou),
+        Acao::DesmarcouRevisao {
+            nome: nome(&t, 1003),
+        },
+        Acao::MudouIntervalos {
+            intervalos: vec![1, 7, 15],
+        },
+    ];
+    assert_eq!(t.acoes(5)?, acoes);
+    t.outra()?;
+    let caminho = t.pasta.join("bosco.db");
+    for (agora, por_responder) in [(as_h(hoje, 15), false), (as_h(hoje.tomorrow()?, 15), true)] {
+        let ontem = ontem::ficou_de_ontem(t.banco.estado(), agora);
+        assert_eq!(ontem.is_some(), por_responder);
+        for ((lote, volta), acao) in lotes.iter().zip(&acoes) {
+            t.banco = Banco::abrir(&caminho)?;
+            let novo = t.desfazer(*lote, agora)?;
+            assert_eq!(
+                gravadas(&t, novo)?,
+                [Operacao::DesfezLote(*lote), volta.clone()]
+            );
+            assert_eq!(
+                t.linha(novo, agora)?.acao,
+                Acao::Desfez(Box::new(acao.clone()))
+            );
+            // o Desfazer dela também se desfaz pela linha, e tudo volta a ser como era
+            t.outra()?;
+            t.banco = Banco::abrir(&caminho)?;
+            t.recusa(*lote, agora, Impedimento::JaDesfeita)?;
+            t.desfazer(novo, agora)?;
+            for _ in 0..3 {
+                t.banco.desfazer()?;
+            }
+            assert_eq!(t.linha(*lote, agora)?.impedimento, None);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn intervalos_mudaram_depois() -> R {
+    let mut t = novo()?;
+    let mudar = |dias: Option<&[u16]>| vec![Operacao::DefinirIntervalos(dias.map(<[u16]>::to_vec))];
+    let primeira = t.gravar(mudar(Some(&[10])))?;
+    let segunda_vez = t.gravar(mudar(Some(&[20])))?;
+    t.outra()?;
+    t.recusa(primeira, segunda(), Impedimento::IntervalosMudaram)?;
+    // de novo os mesmos: a escolha que vale é a de depois
+    let de_novo = t.gravar(mudar(Some(&[10])))?;
+    t.outra()?;
+    t.recusa(primeira, segunda(), Impedimento::IntervalosMudaram)?;
+    t.desfazer(de_novo, segunda())?;
+    t.desfazer(segunda_vez, segunda())?;
+    assert_eq!(t.banco.estado().intervalos, Some(vec![10]));
+
+    // os que valem, também quando são o padrão ou nenhum
+    let padrao = t.gravar(mudar(None))?;
+    t.gravar(mudar(Some(&[])))?;
+    assert_eq!(
+        t.acoes(2)?,
+        [vec![7, 30], vec![]].map(|intervalos| Acao::MudouIntervalos { intervalos })
+    );
+    t.banco.desfazer()?;
+    // outro plano, também no padrão: a linha é do de antes
+    let plano = t.banco.estado().clone();
+    assert_eq!(plano.intervalos, None);
+    t.banco.importar(Autor::Pessoa, plano)?;
+    t.outra()?;
+    t.recusa(padrao, segunda(), Impedimento::IntervalosMudaram)?;
+    Ok(())
+}
+
+/// A linha só vale com a resposta como ela a deixou.
+#[test]
+fn revisao_mudou_depois() -> R {
+    use RespostaDaRevisao::{Revisou, VaiRever};
+    let mut t = novo()?;
+    let hoje = segunda().date();
+    let revisou = resposta(1001, hoje, Revisou);
+    let marcou = t.gravar(vec![Operacao::MarcarRevisao(revisou)])?;
+    let desmarcou = t.gravar(vec![Operacao::DesmarcarRevisao(revisou)])?;
+    t.outra()?;
+    t.recusa(marcou, segunda(), Impedimento::RevisaoMudou)?;
+    // outra resposta no mesmo dia: nenhuma das duas linhas mexe nela
+    t.gravar(vec![Operacao::MarcarRevisao(resposta(
+        1001, hoje, VaiRever,
+    ))])?;
+    t.outra()?;
+    t.recusa(marcou, segunda(), Impedimento::RevisaoMudou)?;
+    t.recusa(desmarcou, segunda(), Impedimento::RevisaoMudou)?;
+    // num plano sem o assunto, não há o que marcar
+    t.banco.desfazer()?;
+    t.banco.desfazer()?;
+    t.gravar(vec![apagar(1001)])?;
+    t.outra()?;
+    t.recusa(desmarcou, segunda(), Impedimento::RevisaoMudou)
+}
+
+/// Nenhuma linha antiga mexe na resposta do assunto que ficou com o número de outro: criado depois,
+/// ou de outro plano.
+#[test]
+fn numero_reusado_na_revisao() -> R {
+    let mut t = novo()?;
+    let revisou = resposta(9000, segunda().date(), RespostaDaRevisao::Revisou);
+    t.gravar(vec![inserir(9000, MAT, "X", None)])?;
+    let marcou = t.gravar(vec![Operacao::MarcarRevisao(revisou)])?;
+    let desmarcou = t.gravar(vec![Operacao::DesmarcarRevisao(revisou)])?;
+    t.gravar(vec![apagar(9000)])?;
+    t.gravar(vec![inserir(9000, MAT, "Y", None)])?;
+    t.outra()?;
+    t.recusa(desmarcou, segunda(), Impedimento::RevisaoMudou)?;
+    let de_y = t.gravar(vec![Operacao::MarcarRevisao(revisou)])?;
+    t.outra()?;
+    t.recusa(marcou, segunda(), Impedimento::RevisaoMudou)?;
+    let respondeu = |nome: &str| Acao::RespondeuRevisao {
+        nome: nome.into(),
+        resposta: RespostaDaRevisao::Revisou,
+    };
+    assert_eq!(t.linha(marcou, segunda())?.acao, respondeu("X"));
+    assert_eq!(t.linha(de_y, segunda())?.acao, respondeu("Y"));
+    // o mesmo plano importado: os números são de outros
+    let plano = t.banco.estado().clone();
+    t.banco.importar(Autor::Pessoa, plano)?;
+    t.outra()?;
+    t.recusa(de_y, segunda(), Impedimento::RevisaoMudou)
+}
+
+/// A resposta não mexe na fila: a linha vale também com a matéria apagada, como a de lembrete.
+#[test]
+fn revisao_de_materia_apagada() -> R {
+    let mut t = novo()?;
+    let revisou = resposta(3001, segunda().date(), RespostaDaRevisao::Revisou);
+    let marcou = t.gravar(vec![Operacao::MarcarRevisao(revisou)])?;
+    t.banco.aplicar_montando(Autor::Pessoa, |p| {
+        let mut qui = p.materias[&QUI].clone();
+        qui.apagada = Some(segunda().date());
+        Ok(vec![Operacao::DefinirMateria(QUI, qui)])
+    })?;
+    t.desfazer(marcou, segunda())?;
+    assert!(t.banco.estado().revisoes.is_empty());
+    Ok(())
 }

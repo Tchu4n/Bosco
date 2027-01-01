@@ -7,7 +7,7 @@ tags: [sistema, hoje, tarefas]
 # Dia e tarefas
 
 > [!NOTE]
-> **Situação em 2026-12-28:** **pronto**, também [as questões no Hoje](#questões-no-hoje). Faltam as pílulas do topo, o relógio grande, a mensagem de aniversário, o aviso da semana de evento, a revisão sugerida e o "Não perguntar de novo".
+> **Situação em 2027-01-01:** **pronto**, também [as questões no Hoje](#questões-no-hoje). Faltam as pílulas do topo, o relógio grande, a mensagem de aniversário, o aviso da semana de evento, a [revisão sugerida](#revisão-no-hoje) (fatia Revisão) e o "Não perguntar de novo".
 
 O Hoje mostra os blocos do dia (ex.: Manhã, Tarde, Noite), cada um com suas tarefas. O bloco em andamento fica em destaque ("agora").
 
@@ -91,6 +91,13 @@ Vale quando a pessoa muda os blocos e escolhe **Hoje** ([rotina](motor.md#rotina
 - O marcador de página é o ícone da questão no app inteiro: o sino já é o das notificações, e o lápis já quer dizer "editar".
 - A etiqueta do bloco de Revisão diz "Noite · Revisão" (ou "Noite · Revisão · agora"), e dentro dele aparecem as questões que voltaram ([Revisão](revisao.md#a-questão-errada)).
 - A questão não é tarefa: não vira Atrasada, não entra no "Ficou de ontem", não impede o dia dourado e não doura um dia sem tarefa.
+
+## Revisão no Hoje
+
+**Planejado** (fatia Revisão). Regras em [Revisão](revisao.md#sugestões-de-revisão).
+
+- No bloco de uma matéria, embaixo das tarefas, até 2 assuntos dela já vistos, sob "Para revisar". No bloco de Revisão, eles entram depois das questões.
+- A sugestão não é tarefa: não vira Atrasada, não entra no "Ficou de ontem", não impede o dia dourado, não doura um dia sem tarefa e o tempo dela não entra na conta do bloco.
 
 ## Dia de folga, de simulado e dia trocado
 
@@ -221,7 +228,7 @@ Se a pessoa liga aquele dia da semana em Configuração > Blocos e dias, as tare
 - **Saudação** com o nome do Perfil e uma frase de contexto do momento do dia, mais uma citação do dia.
 - **Aniversário:** na primeira abertura do dia do aniversário, uma mensagem aparece uma vez, sobre o Hoje.
 - **Semana de evento de matéria:** aviso no topo dos blocos.
-- **Revisão sugerida** dentro do bloco de revisão (ver [Revisão](revisao.md)).
+- **Revisão sugerida** no bloco da matéria e no de Revisão: [Revisão no Hoje](#revisão-no-hoje) (planejada).
 - O Hoje não tem gráficos.
 
 Related: [Sistema](INDEX.md) · [Motor](motor.md) · [Revisão](revisao.md) · [Pendências e notificações](pendencias-notificacoes.md)

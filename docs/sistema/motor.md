@@ -7,7 +7,7 @@ tags: [sistema, motor]
 # Motor de reorganização
 
 > [!NOTE]
-> **Situação em 2026-12-26:** **pronto.** Faltam só as ligações com partes que ainda não existem: metas, eventos de matéria, notificações, sugestões de revisão e a contagem de adiamentos.
+> **Situação em 2027-01-01:** **pronto.** Faltam só as ligações com partes que ainda não existem: metas, eventos de matéria, notificações e a contagem de adiamentos. As [sugestões de revisão](revisao.md#sugestões-de-revisão) (planejadas, fatia Revisão) não pedem nada ao motor: ele não lê revisões.
 
 ## Ideia
 
@@ -52,7 +52,7 @@ Cada dia usa a última **rotina** que já valia nele: os blocos, os dias de estu
 |---|---|
 | Matéria | sim, o próximo assunto daquela matéria |
 | Atividade fixa (ex.: Treino) | não; volta toda semana no mesmo bloco |
-| Revisão | não; mostra as questões erradas e, depois, sugestões (ver [Revisão](revisao.md)) |
+| Revisão | não; mostra as questões erradas e, no que sobrar de vaga, as sugestões, estas planejadas (ver [Revisão](revisao.md)) |
 | Simulado | não |
 | Livre | não |
 

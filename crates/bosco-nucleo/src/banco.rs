@@ -22,7 +22,7 @@ use crate::rascunho::Rascunho;
 use crate::tabelas;
 
 /// Versão do esquema que este código usa (`PRAGMA user_version`).
-const VERSAO: u32 = 9;
+const VERSAO: u32 = 10;
 
 /// Índice, em `MIGRACOES`, da migração que leva o plano do JSON de `estado` para as tabelas:
 /// depois de todo o SQL, `tabelas::copiar_estado_antigo` converte o que o banco já tinha (só
@@ -205,6 +205,15 @@ const MIGRACOES: [&str; VERSAO as usize] = [
          errou INTEGER NOT NULL,
          PRIMARY KEY (lembrete, vez)
      );",
+    // 10: o que o plano 13 guarda de novo: as respostas das revisões e os intervalos delas, em JSON
+    // (nulo é o padrão).
+    "CREATE TABLE revisao (
+         assunto INTEGER NOT NULL,
+         dia TEXT NOT NULL,
+         resposta TEXT NOT NULL,
+         PRIMARY KEY (assunto, dia)
+     );
+     ALTER TABLE plano ADD COLUMN intervalos TEXT;",
 ];
 
 #[derive(Debug)]
@@ -329,8 +338,20 @@ pub enum Erro {
     PrazoInvalido,
     /// A série nova começaria numa data que já foi feita noutro dia: a linha sumiria.
     PrazoJaFeito,
+    /// A revisão não está mais como a tela mostrava: o assunto não existe, já tem resposta nesse
+    /// dia, ou a resposta a desmarcar não está lá.
+    RevisaoMudou,
+    /// Mais de 6 intervalos, fora de ordem, repetidos, ou um fora de 1 a 365 dias.
+    IntervalosInvalidos,
     /// Falha ao ler ou gravar um arquivo ao lado do banco (o rascunho do assistente).
     Io(std::io::Error),
+}
+
+fn hoje_nao_da(motivo: &HojeNaoDa, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match motivo {
+        HojeNaoDa::ComFeito(b) => write!(f, "o bloco \"{b}\" de hoje já tem algo feito"),
+        HojeNaoDa::SemBloco => write!(f, "hoje ficaria sem nenhum bloco"),
+    }
 }
 
 impl fmt::Display for Erro {
@@ -400,10 +421,7 @@ impl fmt::Display for Erro {
                 f,
                 "as rotinas precisam estar em ordem de data, cada bloco com a sua linha"
             ),
-            Erro::HojeNaoDa(HojeNaoDa::ComFeito(b)) => {
-                write!(f, "o bloco \"{b}\" de hoje já tem algo feito")
-            }
-            Erro::HojeNaoDa(HojeNaoDa::SemBloco) => write!(f, "hoje ficaria sem nenhum bloco"),
+            Erro::HojeNaoDa(motivo) => hoje_nao_da(motivo, f),
             Erro::PlanoTerminou(d) => write!(f, "o plano terminou em {d}"),
             Erro::AniversarioInvalido => write!(f, "o aniversário precisa ser um dia que existe"),
             Erro::NomeDoPlanoInvalido => {
@@ -433,6 +451,8 @@ impl fmt::Display for Erro {
             Erro::ReferenciaLonga => write!(f, "a referência passa de 200 caracteres"),
             Erro::PrazoInvalido => write!(f, "o prazo do lembrete não vale"),
             Erro::PrazoJaFeito => write!(f, "o lembrete já foi feito nesse prazo"),
+            Erro::RevisaoMudou => write!(f, "a revisão mudou"),
+            Erro::IntervalosInvalidos => write!(f, "os intervalos das revisões não valem"),
             Erro::Io(e) => write!(f, "arquivo: {}", e.kind()),
         }
     }
@@ -510,6 +530,8 @@ impl Erro {
             Erro::ReferenciaLonga => "referencia_longa",
             Erro::PrazoInvalido => "prazo_invalido",
             Erro::PrazoJaFeito => "prazo_ja_feito",
+            Erro::RevisaoMudou => "revisao_mudou",
+            Erro::IntervalosInvalidos => "intervalos_invalidos",
             Erro::Io(_) => "io",
         }
     }
@@ -591,7 +613,9 @@ impl Erro {
             | Erro::TextoDeLembreteInvalido
             | Erro::ReferenciaLonga
             | Erro::PrazoInvalido
-            | Erro::PrazoJaFeito => self.to_string(),
+            | Erro::PrazoJaFeito
+            | Erro::RevisaoMudou
+            | Erro::IntervalosInvalidos => self.to_string(),
             // o `io::Error` do std não cita o caminho, mas quem monta mensagem por cima dele pode: por
             // precaução vai só o tipo do erro
             Erro::Io(e) => format!("arquivo: {}", e.kind()),

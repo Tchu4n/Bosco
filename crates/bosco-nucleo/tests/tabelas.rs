@@ -11,11 +11,12 @@ use std::time::Instant;
 use aula::com_aula;
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::exemplo;
+use bosco_nucleo::lembretes;
 use bosco_nucleo::modelo::{
     Agendada, Aniversario, AssuntoId, Ate, AtividadeFeita, Bloco, BlocoDaRotina, CategoriaId,
     Conteudo, DiaEspecial, Estado, Lembrete, LembreteFeito, LembreteId, Linha, MateriaId,
-    MudancaNaGrade, Perfil, Plano, Repeticao, RotinaDoPlano, Tarefa, TipoAssunto, TipoDeLembrete,
-    TipoDia,
+    MudancaNaGrade, Perfil, Plano, Repeticao, RespostaDaRevisao, RevisaoRespondida, RotinaDoPlano,
+    Tarefa, TipoAssunto, TipoDeLembrete, TipoDia,
 };
 use bosco_nucleo::modelos::{self, Modelo};
 use bosco_nucleo::motor;
@@ -254,7 +255,7 @@ fn banco_v1_migra() -> R {
     {
         let conexao = Connection::open(&caminho)?;
         let versao: u32 = conexao.pragma_query_value(None, "user_version", |l| l.get(0))?;
-        assert_eq!(versao, 9);
+        assert_eq!(versao, 10);
         let sobrou: bool = conexao.query_row(
             "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'estado')",
             [],
@@ -495,7 +496,7 @@ fn banco_v3_migra() -> R {
     assert_eq!(banco.historico()?, vec![1, 2, 3, 4]);
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 9);
+    assert_eq!(versao, 10);
     // o último lote antigo desfaz, e o novo vive junto do antigo
     assert_eq!(banco.desfazer()?, Some(4));
     assert_eq!(banco.estado().feitas.len(), 2);
@@ -562,7 +563,7 @@ fn banco_v4_migra() -> R {
     assert_eq!(banco.historico()?, vec![1, 2, 3, 4, 5, 6]);
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 9);
+    assert_eq!(versao, 10);
     // o último lote antigo desfaz, e as tabelas novas vivem junto do histórico antigo
     assert_eq!(banco.desfazer()?, Some(6));
     assert_eq!(banco.estado().dias_completos.len(), 0);
@@ -607,7 +608,7 @@ fn banco_v5_migra() -> R {
     let mut banco = Banco::abrir(&caminho)?;
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 9);
+    assert_eq!(versao, 10);
     assert_eq!(banco.historico()?, (1..=11).collect::<Vec<_>>());
     assert_eq!(Some(banco.estado()), passos.next());
     while let Some(lote) = banco.desfazer()? {
@@ -652,7 +653,7 @@ fn banco_da_versao_6() -> R {
     let mut banco = Banco::abrir(&caminho)?;
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 9);
+    assert_eq!(versao, 10);
     assert_eq!(banco.historico()?, (1..=20).collect::<Vec<_>>());
     assert_eq!(Some(banco.estado()), passos.next());
     assert_eq!(banco.estado().materias.len(), 4);
@@ -706,7 +707,7 @@ fn banco_da_versao_7() -> R {
     let mut banco = Banco::abrir(&caminho)?;
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 9);
+    assert_eq!(versao, 10);
     assert_eq!(banco.historico()?, (1..=28).collect::<Vec<_>>());
     let estado = banco.estado();
     assert_eq!(Some(estado), passos.next());
@@ -927,7 +928,7 @@ fn banco_da_versao_8() -> R {
     let mut banco = Banco::abrir(&caminho)?;
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 9);
+    assert_eq!(versao, 10);
     assert_eq!(banco.historico()?, (1..=24).collect::<Vec<_>>());
     let estado = banco.estado();
     assert_eq!(Some(estado), passos.next());
@@ -1101,5 +1102,126 @@ fn lembretes_vao_e_voltam() -> R {
     })
     .into();
     assert_eq!(ida_e_volta("lembretes", &plano)?, plano);
+    Ok(())
+}
+
+/// O que a versão 9 deixou em `banco_v9_passos.json`.
+#[derive(serde::Deserialize)]
+struct PassosDaV9 {
+    agora: DateTime,
+    /// O `motor::hoje` e o `lembretes::ler` em `agora`.
+    tela: serde_json::Value,
+    pendencias: serde_json::Value,
+    previsao: BTreeMap<MateriaId, Date>,
+    /// Como em `PassosDaV8`.
+    passos: Vec<Estado>,
+}
+
+#[test]
+fn banco_da_versao_9() -> R {
+    // fixtures/banco_v9.db: criado pelo código da versão 9, com os 24 primeiros lotes do da versão 8
+    // e mais 16: três de categoria, questões erradas (uma errada de novo), uma série com a vez de
+    // hoje marcada, desmarcada e marcada, um prazo vencido, um lembrete apagado, um desfeito pelo
+    // Histórico e, no fim, um lote por refazer.
+    let p = pasta("v9")?;
+    let caminho = p.join("bosco.db");
+    std::fs::copy("tests/fixtures/banco_v9.db", &caminho)?;
+    let v9: PassosDaV9 = serde_json::from_str(include_str!("fixtures/banco_v9_passos.json"))?;
+    let mut passos = v9.passos.iter();
+    let mut banco = Banco::abrir(&caminho)?;
+    let versao: i64 =
+        Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
+    assert_eq!(versao, 10);
+    assert_eq!(banco.historico()?, (1..=39).collect::<Vec<_>>());
+    let estado = banco.estado();
+    assert_eq!(Some(estado), passos.next());
+    let tela = serde_json::to_value(motor::hoje(estado, v9.agora))?;
+    assert!(contem(&tela, &v9.tela), "{tela:#}");
+    let pendencias = serde_json::to_value(lembretes::ler(estado, v9.agora))?;
+    assert!(contem(&pendencias, &v9.pendencias), "{pendencias:#}");
+    assert_eq!(
+        motor::encaixar(estado, v9.agora.date()).previsao,
+        v9.previsao
+    );
+    assert!(estado.revisoes.is_empty());
+    assert_eq!(estado.intervalos, None);
+    assert_eq!(estado.intervalos_das_revisoes(), [7, 30]);
+    while let Some(lote) = banco.desfazer()? {
+        assert_eq!(Some(banco.estado()), passos.next(), "desfazer {lote}");
+    }
+    assert_eq!(banco.estado(), &Estado::default());
+    while let Some(lote) = banco.refazer()? {
+        assert_eq!(Some(banco.estado()), passos.next(), "refazer {lote}");
+    }
+    assert_eq!(passos.next(), None);
+    assert_eq!(Banco::abrir(&caminho)?.estado(), banco.estado());
+    drop(banco);
+    let _ = std::fs::remove_dir_all(&p);
+    Ok(())
+}
+
+/// O padrão, "nenhum" e os da pessoa são três coisas diferentes (D3 do plano 13).
+#[test]
+fn revisoes_e_intervalos_vao_e_voltam() -> R {
+    let mut plano = exemplo_aplicado()?;
+    // o 99 não está na fila: a resposta de um assunto apagado fica
+    plano.revisoes = [
+        (1, 11, RespostaDaRevisao::Revisou),
+        (1, 12, RespostaDaRevisao::VaiRever),
+        (2, 11, RespostaDaRevisao::Dispensou),
+        (99, 11, RespostaDaRevisao::Revisou),
+    ]
+    .map(|(id, dia, resposta)| RevisaoRespondida {
+        assunto: AssuntoId(id),
+        dia: date(2027, 1, dia),
+        resposta,
+    })
+    .into();
+    for (intervalos, valem) in [
+        (None, &[7, 30][..]),
+        (Some(vec![]), &[]),
+        (Some(vec![1, 7, 15, 30]), &[1, 7, 15, 30]),
+    ] {
+        plano.intervalos = intervalos;
+        assert_eq!(plano.intervalos_das_revisoes(), valem);
+        assert_eq!(ida_e_volta("revisoes", &plano)?, plano);
+    }
+    Ok(())
+}
+
+/// Um valor que o núcleo não conhece é erro de leitura, como nas outras colunas, e não pânico; e sai
+/// com a causa.
+#[test]
+fn revisao_ilegivel() -> R {
+    let p = pasta("revisao-ilegivel")?;
+    let caminho = p.join("bosco.db");
+    Banco::abrir(&caminho)?.semear_exemplo()?;
+    let conexao = Connection::open(&caminho)?;
+    for (estraga, conserta) in [
+        (
+            "UPDATE plano SET intervalos = '[7,'",
+            "UPDATE plano SET intervalos = NULL",
+        ),
+        (
+            "UPDATE plano SET intervalos = '[-7]'",
+            "UPDATE plano SET intervalos = NULL",
+        ),
+        (
+            "INSERT INTO revisao VALUES (1, '2027-01-11', 'Talvez')",
+            "DELETE FROM revisao",
+        ),
+        (
+            "INSERT INTO revisao VALUES (1, '11 de janeiro', 'Revisou')",
+            "DELETE FROM revisao",
+        ),
+    ] {
+        conexao.execute(estraga, [])?;
+        let erro = Banco::abrir(&caminho).err().ok_or(estraga)?;
+        assert_eq!(erro.tipo(), "sqlite", "{estraga}");
+        conexao.execute(conserta, [])?;
+        Banco::abrir(&caminho)?;
+    }
+    drop(conexao);
+    let _ = std::fs::remove_dir_all(&p);
     Ok(())
 }
