@@ -2,7 +2,7 @@
 title: "Plano 12: Pendências, sino e questão errada"
 date: 2026-12-27
 tags: [plano, pendencias, notificacoes, revisao]
-status: construído e testado no Linux em 2027-01-01; ainda sem teste no Windows
+status: concluído em 2027-01-01 (PR #6), testado no Linux; ainda sem teste no Windows
 ---
 
 # Plano 12: Pendências, sino e questão errada
