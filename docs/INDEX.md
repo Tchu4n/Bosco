@@ -28,7 +28,8 @@ App de computador para planejar estudos, que se reorganiza sozinho quando a vida
 - [Spec: estudar num dia livre](specs/2026-12-26-estudar-num-dia-livre-design.md): aprovada em 2026-12-26
 - [Spec: dicas que ensinam o app](specs/2026-12-27-dicas-design.md): o "?" de cada tela e as palavras marcadas (aprovada em 2026-12-27)
 - [Spec: Pendências, sino e questão errada](specs/2026-12-27-pendencias-design.md): aprovada em 2026-12-27
-- [Spec: Configuração C, parte 1, a IA monta as filas](specs/2027-01-01-ia-monta-as-filas-design.md): a divisão da parte C e o que o conector precisa ganhar; proposta, espera o dono
+- [Spec: Revisão](specs/2027-01-01-revisao-design.md): o que revisar, sugerido no bloco da matéria no Hoje; aprovada
+- [Spec: Configuração C, parte 1, a IA monta as filas](specs/2027-01-01-ia-monta-as-filas-design.md): a divisão da parte C e o que o conector precisa ganhar; proposta, para depois de Simulados
 - [Spec: Configuração C, parte 5, colar a planilha](specs/2027-01-01-importar-planilha-design.md): trazer todas as matérias de uma vez, sem IA; proposta, passou para depois
 - [Spec: assistente inicial](specs/2026-12-13-assistente-configuracao-design.md) e [spec: assistente de IA](specs/2026-12-14-assistente-ia-design.md): detalhes dos dois assistentes que não estão em `sistema/`
 - [Presets](presets/INDEX.md): pedidos prontos para a IA configurar o plano

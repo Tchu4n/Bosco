@@ -2,10 +2,12 @@
 title: "Spec: Configuração C, parte 1: a IA monta as filas"
 date: 2027-01-01
 tags: [spec, configuracao, filas, ia, mcp]
-status: proposta, espera o dono
+status: proposta, para depois de Simulados
 ---
 
 # Configuração C, parte 1: a IA monta as filas
+
+> **Espera em 2027-01-01.** Antes vêm [Revisão](2027-01-01-revisao-design.md) e Simulados, o mínimo que a cliente pediu para começar a usar. A ordem abaixo é a de dentro da Configuração C.
 
 ## Por que esta parte vem primeiro
 

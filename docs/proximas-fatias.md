@@ -13,17 +13,19 @@ flowchart LR
     subgraph PRONTO[Pronto]
         F1[Assistente inicial<br/>e o Hoje] --> F2[O dia se<br/>reorganiza] --> F3[Semana] --> F4A[Configuração A<br/>filas e Histórico] --> F4B1[Configuração B1<br/>perfil, matérias e grade] --> F4B2[Configuração B2<br/>datas, blocos e dias] --> F5[Pendências, sino e<br/>questão errada]
     end
-    F5 --> F4C[Configuração C<br/>extras]
-    F4C --> F6[Revisão e<br/>assunto adiado] --> F7[Metas<br/>e fases]
-    F7 --> F8[Simulados e<br/>cronômetro] --> F9[Desempenho] --> F10[IA completa]
+    F5 --> F6[Revisão]
+    F6 --> F8[Simulados e<br/>cronômetro] --> F4C[Configuração C<br/>extras]
+    F4C --> F7[Metas<br/>e fases] --> F9[Desempenho] --> F10[IA completa]
 ```
+
+**Por que esta ordem:** no [teste de 2026-12-27](auditorias/2026-12-27-teste-no-windows.md), a cliente disse o mínimo para começar a usar: pendências, revisão e simulado. Em 2027-01-01 o dono decidiu seguir daí.
 
 | Fatia | O que a pessoa passa a fazer | Regras |
 |---|---|---|
-| **Configuração C: extras** | [montar as filas com a IA](specs/2027-01-01-ia-monta-as-filas-design.md) (proposta, a primeira), criar eventos, importar planilha e PDF, duplicar e arquivar planos, ajuda; material, link, anexo e prazo do assunto | [Plano e eventos](sistema/plano-fases-eventos.md), [Diagnóstico](sistema/diagnostico.md) |
-| **Revisão** | receber sugestões do que revisar; tratar o assunto adiado 3 vezes | [Revisão](sistema/revisao.md) |
-| **Metas e fases** (tela Planejamento) | ver se o que quer cabe no plano; dividir e mudar as fases. Hoje só a primeira fase pode ter grade própria; quando outra puder, conferir o trecho de Conteúdo que nasce depois de uma Folga: ele herda a grade da fase anterior | [Metas](sistema/metas.md), [Plano e fases](sistema/plano-fases-eventos.md) |
+| **Revisão** ([desenho](specs/2027-01-01-revisao-design.md) e [plano](planos/2027-01-01-revisao.md) aprovados) | ver no Hoje o que revisar da semana passada; o assunto adiado 3 vezes fica para depois | [Revisão](sistema/revisao.md) |
 | **Simulados** | registrar provas e listas, com cronômetro | [Simulados](sistema/simulados-e-provas.md) |
+| **Configuração C: extras** | [montar as filas com a IA](specs/2027-01-01-ia-monta-as-filas-design.md) (proposta, a primeira), criar eventos, importar planilha e PDF, duplicar e arquivar planos, ajuda; material, link, anexo e prazo do assunto | [Plano e eventos](sistema/plano-fases-eventos.md), [Diagnóstico](sistema/diagnostico.md) |
+| **Metas e fases** (tela Planejamento) | ver se o que quer cabe no plano; dividir e mudar as fases. Hoje só a primeira fase pode ter grade própria; quando outra puder, conferir o trecho de Conteúdo que nasce depois de uma Folga: ele herda a grade da fase anterior | [Metas](sistema/metas.md), [Plano e fases](sistema/plano-fases-eventos.md) |
 | **Desempenho** | ver a evolução em gráficos e gerar o relatório | [Mapa das telas](design/mapa-telas.md) |
 | **IA completa** | ligar a IA pelo assistente e montar o plano com um [preset](presets/INDEX.md) | [Assistente de IA](specs/2026-12-14-assistente-ia-design.md) |
 
