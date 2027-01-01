@@ -284,7 +284,7 @@ Ordem: 0 e 1 juntas; depois 2 e 3 juntas, cada uma na sua cópia, com `bindings.
   - clicar no texto da questão não marca; só o círculo e Errei de novo agem, com a vez da linha; o foco vai para a próxima questão, ou para "respondidas hoje" se era a última; o bloco inteiro funciona só com o teclado;
   - texto de 120 letras e matéria de 24, na tarefa atual, em 1280×720: o botão cabe, o nome do assunto continua legível, e o texto cortado aparece inteiro ao parar o mouse;
   - o "?" do Hoje troca o "Dia dourado" pelo item da questão, e o do Calendário ganha o "Dia dourado", os dois com até cinco itens.
-- [x] Implementar. O exemplo do Hoje mostra o botão; se a comparação com `Hoje.png` passar de 2%, parar e mostrar ao dono, sem trocar a imagem de referência. Passou: três telas do Hoje ficam entre 2,0% e 2,5% por causa do botão novo, e a decisão é do dono.
+- [x] Implementar. O exemplo do Hoje mostra o botão; se a comparação com `Hoje.png` passar de 2%, parar e mostrar ao dono, sem trocar a imagem de referência. Passou: três telas do Hoje ficaram entre 2,0% e 2,5% por causa do botão novo. Em 2027-01-01 o dono decidiu pôr o botão no desenho e manter o limite de 2%; com as três imagens novas, elas ficam entre 1,4% e 1,9%.
 - [x] Pronto: os testes passam; nenhum teste antigo do Hoje muda o que esperava, fora o "?".
 
 ### Tarefa 8: revisão final
