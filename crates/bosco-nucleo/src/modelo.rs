@@ -276,6 +276,7 @@ pub enum RespostaDaRevisao {
 
 /// O que a pessoa respondeu à revisão de um assunto (`docs/sistema/revisao.md`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct RevisaoRespondida {
     pub assunto: AssuntoId,
     pub dia: Date,

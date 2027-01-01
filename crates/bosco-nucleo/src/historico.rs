@@ -588,6 +588,9 @@ pub(crate) struct Registro<'a> {
     /// outro. O desfazer de um apagar não conta: devolve o mesmo assunto, ou usa um número que
     /// nunca existiu.
     criados: BTreeMap<AssuntoId, usize>,
+    /// O mesmo, contando também a criação desfeita: o outro saiu, mas as respostas e as linhas
+    /// dele ficaram com o número.
+    tomados: BTreeMap<AssuntoId, usize>,
     epocas: Vec<Epoca>,
     /// As tarefas de hoje nos blocos que já começaram, calculadas quando a primeira linha pede.
     comecadas: OnceCell<Vec<Tarefa>>,
@@ -607,8 +610,8 @@ impl<'a> Registro<'a> {
         }
         let mut mexidos = BTreeMap::new();
         let mut criados = BTreeMap::new();
+        let mut tomados = BTreeMap::new();
         for (i, l) in lotes.iter().enumerate() {
-            let em_vigor = l.desfez().is_none() && !desfeitos.contains(&l.lote);
             let troca_o_plano = l.troca_o_plano();
             let mut tirados = BTreeSet::new();
             for op in l.ops() {
@@ -616,8 +619,11 @@ impl<'a> Registro<'a> {
                     Operacao::CriarAssunto(a) | Operacao::InserirAssunto { assunto: a, .. } => {
                         mexidos.insert(a.id, i);
                         // a troca de matéria tira e põe o mesmo assunto; a importação, outro
-                        if em_vigor && (troca_o_plano || !tirados.contains(&a.id)) {
-                            criados.insert(a.id, i);
+                        if l.desfez().is_none() && (troca_o_plano || !tirados.contains(&a.id)) {
+                            tomados.insert(a.id, i);
+                            if !desfeitos.contains(&l.lote) {
+                                criados.insert(a.id, i);
+                            }
                         }
                     }
                     Operacao::RemoverAssunto(id) => {
@@ -639,6 +645,7 @@ impl<'a> Registro<'a> {
             desfeitos,
             mexidos,
             criados,
+            tomados,
             epocas,
             comecadas: OnceCell::new(),
             comecados: OnceCell::new(),
@@ -1530,7 +1537,7 @@ impl<'a> Registro<'a> {
     }
 
     /// Põe de volta um assunto tirado: antes do vizinho de antes, e com número novo se o dele já
-    /// é de outro.
+    /// foi de outro.
     fn devolver(
         &self,
         volta: &mut Volta,
@@ -1550,7 +1557,8 @@ impl<'a> Registro<'a> {
             })
         });
         let mut assunto = assunto.clone();
-        if self.reusado(assunto.id, i) || no_plano(&volta.depois, assunto.id).is_some() {
+        let tomado = self.tomados.get(&assunto.id).is_some_and(|j| *j > i);
+        if tomado || no_plano(&volta.depois, assunto.id).is_some() {
             // acima de todo número que já existiu, para nenhuma linha antiga o tomar por outro
             let maior = self.mexidos.keys().next_back().map_or(0, |id| id.0);
             let livre = operacoes::proximo_assunto(&volta.depois).0;

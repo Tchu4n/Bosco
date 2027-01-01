@@ -20,6 +20,7 @@ export const semPendencias: Pendencias_Serialize = {
   ],
   sino: { numero: 0, lembretes: 0, questoes: 0 },
   no_hoje: null,
+  revisoes: [],
 };
 
 const linha = (id: number, texto: string, categoria: number, vez: string, repete: 'Nao' | 'TodoDia', referencia = ''): Linha => ({

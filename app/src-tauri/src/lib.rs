@@ -12,12 +12,15 @@ use bosco_nucleo::historico::Historico;
 use bosco_nucleo::horarios::{self, EfeitoNosHorarios, Horarios, PedidoDeHorarios};
 use bosco_nucleo::lembretes::{self, DadosDoLembrete, Mostrado, Pendencias, VoltaNaRevisao};
 use bosco_nucleo::mes::Mes;
-use bosco_nucleo::modelo::{Bloco, Categoria, CategoriaId, LembreteId, MateriaId, Tarefa};
+use bosco_nucleo::modelo::{
+    AssuntoId, Bloco, Categoria, CategoriaId, LembreteId, MateriaId, RespostaDaRevisao, Tarefa,
+};
 use bosco_nucleo::modelos::{self, Modelo, SugestaoDeMateria};
 use bosco_nucleo::motor::Hoje;
 use bosco_nucleo::ontem::{self, Destino, Efeito, Efeitos, FicouDeOntem};
 use bosco_nucleo::operacoes::{self, Autor, Operacao};
 use bosco_nucleo::rascunho::{self, Conferencia, Leitura, Previa, Rascunho};
+use bosco_nucleo::revisao;
 use bosco_nucleo::rotina::{self, EfeitoNaRotina, MudancaNaRotina, Rotina};
 use bosco_nucleo::semana::{self, MudancaNaSemana, OpcaoDeAlcance, Semana, Troca};
 use jiff::civil::{Date, DateTime};
@@ -69,7 +72,7 @@ fn registrar(comando: &str, o_que: &str, e: &Erro) -> String {
 
 /// Como `registrar`, mas devolve o código fixo (`Erro::tipo`) que a tela do assistente traduz em
 /// frase (`mensagemDoErro`), e não o texto do `Display`. As recusas do dia a dia (`LoteVazio`,
-/// "nada mudaria", e as da fila, da rotina, dos blocos, das datas e do Histórico) não são falha: ficam no nível debug.
+/// "nada mudaria", e as da fila, da rotina, dos blocos, das datas, da revisão e do Histórico) não são falha: ficam no nível debug.
 fn registrar_codigo(comando: &str, o_que: &str, e: &Erro) -> String {
     if matches!(
         e,
@@ -108,6 +111,8 @@ fn registrar_codigo(comando: &str, o_que: &str, e: &Erro) -> String {
             | Erro::NomeDeCategoriaRepetido
             | Erro::PrazoInvalido
             | Erro::PrazoJaFeito
+            | Erro::RevisaoMudou
+            | Erro::IntervalosInvalidos
     ) {
         tracing::debug!(comando, tipo = e.tipo(), "{o_que}");
     } else {
@@ -911,6 +916,63 @@ fn salvar_categoria(
     gravada.ok_or_else(|| TRAVADO.to_owned())
 }
 
+/// Responde à revisão do assunto que a tela mostrava no dia `visto`, num lote da pessoa.
+///
+/// # Errors
+/// O código `revisao_mudou` se ela já não vale, ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn responder_revisao(
+    assunto: AssuntoId,
+    resposta: RespostaDaRevisao,
+    visto: Date,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<(), String> {
+    travar("responder_revisao", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            revisao::responder(p, assunto, resposta, visto, agora.date())
+        })
+        .map(|_| ())
+        .map_err(|e| registrar_codigo("responder_revisao", "responder à revisão", &e))
+}
+
+/// Desmarca a resposta que o assunto teve em `dia`, num lote da pessoa.
+///
+/// # Errors
+/// O código `revisao_mudou` se ela já não está lá, ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn desmarcar_revisao(
+    assunto: AssuntoId,
+    dia: Date,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<(), String> {
+    travar("desmarcar_revisao", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            revisao::desmarcar(p, assunto, dia, agora.date())
+        })
+        .map(|_| ())
+        .map_err(|e| registrar_codigo("desmarcar_revisao", "desmarcar a revisão", &e))
+}
+
+/// Muda os intervalos das revisões, em dias, num lote da pessoa; vazio é "nenhum".
+///
+/// # Errors
+/// O código (`Erro::tipo`) que a tela traduz: `lote_vazio` quando nada mudaria e
+/// `intervalos_invalidos`; ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn definir_intervalos(intervalos: Vec<u16>, dados: State<'_, Dados>) -> Result<(), String> {
+    travar("definir_intervalos", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            revisao::definir_intervalos(p, intervalos)
+        })
+        .map(|_| ())
+        .map_err(|e| registrar_codigo("definir_intervalos", "mudar os intervalos", &e))
+}
+
 /// As `quantas` linhas mais novas do Histórico.
 ///
 /// # Errors
@@ -1013,6 +1075,9 @@ pub fn construtor<R: Runtime>() -> tauri_specta::Builder<R> {
         marcar_lembrete,
         desmarcar_lembrete,
         salvar_categoria,
+        responder_revisao,
+        desmarcar_revisao,
+        definir_intervalos,
         historico,
         desfazer_lote,
         desfazer,

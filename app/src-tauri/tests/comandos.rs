@@ -1484,3 +1484,54 @@ fn lembrete_de_ponta_a_ponta() -> R {
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }
+
+#[test]
+fn revisao_de_ponta_a_ponta() -> R {
+    let (pasta, _app, janela) = app_da_semana("revisao")?;
+    let t = json!({ "dia": "2027-01-04", "bloco": 0, "assunto": 1001, "parte": 1 });
+    invocar(&janela, "marcar_feita", json!({ "t": t, "agora": INICIO }))?;
+
+    // os comandos só convertem: a lista é a conta do núcleo, serializada
+    let agora = "2027-01-11T05:00:00";
+    let lidas = pendencias(&janela, agora)?;
+    let fora = Banco::abrir(&pasta.join("bosco.db"))?;
+    let conta = lembretes::ler(fora.estado(), date(2027, 1, 11).at(5, 0, 0, 0));
+    assert_eq!(lidas, serde_json::to_value(conta)?);
+    let linha = lidas["revisoes"][0]["abertas"][0].clone();
+    assert_eq!(linha["assunto"], 1001);
+
+    let responder = json!({
+        "assunto": linha["assunto"], "resposta": "VaiRever", "visto": "2027-01-11", "agora": agora,
+    });
+    invocar(&janela, "responder_revisao", responder.clone())?;
+    let bloco = pendencias(&janela, agora)?["revisoes"][0].clone();
+    assert_eq!(bloco["abertas"], json!([]));
+    assert_eq!(bloco["respondidas"][0]["resposta"]["resposta"], "VaiRever");
+    let versao = fora.versao_dados()?;
+    let codigo = json!("revisao_mudou");
+    assert_eq!(recusa(&janela, "responder_revisao", responder)?, codigo);
+    assert_eq!(fora.versao_dados()?, versao);
+
+    let desmarcar = json!({ "assunto": 1001, "dia": "2027-01-11", "agora": agora });
+    invocar(&janela, "desmarcar_revisao", desmarcar.clone())?;
+    assert_eq!(pendencias(&janela, agora)?, lidas);
+    assert_eq!(recusa(&janela, "desmarcar_revisao", desmarcar)?, codigo);
+
+    let valem = || -> R<Value> {
+        let lida = json!({ "materia": null, "agora": agora });
+        Ok(invocar(&janela, "configuracao", lida)?["intervalos"].clone())
+    };
+    assert_eq!(valem()?, json!([7, 30]));
+    let definir = |dias: &[u16]| json!({ "intervalos": dias });
+    invocar(&janela, "definir_intervalos", definir(&[1, 7, 15]))?;
+    assert_eq!(valem()?, json!([1, 7, 15]));
+    for (dias, codigo) in [
+        (&[1, 7, 15][..], "lote_vazio"),
+        (&[7, 1], "intervalos_invalidos"),
+    ] {
+        let r = recusa(&janela, "definir_intervalos", definir(dias))?;
+        assert_eq!(r, json!(codigo));
+    }
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}

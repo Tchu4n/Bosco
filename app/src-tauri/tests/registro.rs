@@ -104,6 +104,9 @@ fn sem_erro_de_recusa(linhas: &[Value], texto: &str) {
         "desmarcar_lembrete",
         "apagar_lembrete",
         "salvar_categoria",
+        "responder_revisao",
+        "desmarcar_revisao",
+        "definir_intervalos",
     ];
     let erro = linhas.iter().find(|v| {
         v["level"] == "ERROR"
@@ -240,6 +243,26 @@ fn recusar_lembretes(janela: &WebviewWindow<MockRuntime>) -> Result<(), Box<dyn 
     Ok(())
 }
 
+/// As recusas da revisão: a linha que mudou noutro lugar e os intervalos fora da regra.
+fn recusar_revisoes(janela: &WebviewWindow<MockRuntime>) {
+    let dia = "2027-01-11";
+    let agora = "2027-01-11T08:00:00";
+    let responder = serde_json::json!({
+        "assunto": 999, "resposta": "Revisou", "visto": dia, "agora": agora,
+    });
+    let desmarcar = serde_json::json!({ "assunto": 999, "dia": dia, "agora": agora });
+    let definir = serde_json::json!({ "intervalos": [0] });
+    for (comando, args, codigo) in [
+        ("responder_revisao", responder, "revisao_mudou"),
+        ("desmarcar_revisao", desmarcar, "revisao_mudou"),
+        ("definir_intervalos", definir, "intervalos_invalidos"),
+    ] {
+        let r = chamar(janela, comando, args);
+        let recusou = r.as_ref().is_err_and(|e| e.contains(codigo));
+        assert!(recusou, "{comando}: {r:?}");
+    }
+}
+
 /// Um panic com o banco travado o deixa envenenado: o comando passa a falhar.
 fn envenenar(app: &tauri::App<MockRuntime>) {
     let estado = app.state::<bosco_app::Dados>();
@@ -274,6 +297,7 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
     recusar_lote_vazio(&janela)?;
     recusar_na_fila(&pasta)?;
     recusar_lembretes(&janela)?;
+    recusar_revisoes(&janela);
     envenenar(&app);
     assert!(
         chamar(

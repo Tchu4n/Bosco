@@ -6498,3 +6498,110 @@ fn revisao_de_materia_apagada() -> R {
     assert!(t.banco.estado().revisoes.is_empty());
     Ok(())
 }
+
+/// X apagado, Y criado com o número dele e com as `ops` de Y; depois "Criou Y" e "Apagou X"
+/// desfeitos pelas linhas. Devolve o número com que X voltou e os lotes das `ops`.
+fn volta_depois_do_outro(
+    t: &mut Teste,
+    ops: &[Operacao],
+) -> Result<(AssuntoId, Vec<u64>), Box<dyn Error>> {
+    t.gravar(vec![inserir(9000, MAT, "X", None)])?;
+    let apagou = t.gravar(vec![apagar(9000)])?;
+    let criou = t.gravar(vec![inserir(9000, MAT, "Y", None)])?;
+    let lotes = ops.iter().map(|op| t.gravar(vec![op.clone()]));
+    let lotes = lotes.collect::<Result<_, _>>()?;
+    t.outra()?;
+    t.desfazer(criou, segunda())?;
+    t.desfazer(apagou, segunda())?;
+    let mut fila = t.banco.estado().filas[&MAT].iter();
+    let x = fila.find(|a| a.nome == "X").ok_or("X não voltou")?;
+    Ok((x.id, lotes))
+}
+
+/// O número foi de outro, mesmo com a criação dele desfeita: o apagado volta com um novo, sem a
+/// resposta que o outro deixou.
+#[test]
+fn apagado_volta_sem_a_resposta_do_outro() -> R {
+    let mut t = novo()?;
+    let revisou = resposta(9000, segunda().date(), RespostaDaRevisao::Revisou);
+    let (x, _) = volta_depois_do_outro(&mut t, &[Operacao::MarcarRevisao(revisou)])?;
+    let revisoes = &t.banco.estado().revisoes;
+    assert_eq!(revisoes, &[revisou].into());
+    assert!(revisoes.iter().all(|r| r.assunto != x));
+    Ok(())
+}
+
+/// E a linha "Desmarcou" do outro não a traz de volta.
+#[test]
+fn apagado_volta_sem_a_resposta_desmarcada_do_outro() -> R {
+    let mut t = novo()?;
+    let revisou = resposta(9000, segunda().date(), RespostaDaRevisao::Revisou);
+    let ops = [
+        Operacao::MarcarRevisao(revisou),
+        Operacao::DesmarcarRevisao(revisou),
+    ];
+    let (_, lotes) = volta_depois_do_outro(&mut t, &ops)?;
+    t.outra()?;
+    t.recusa(lotes[1], segunda(), Impedimento::RevisaoMudou)?;
+    assert!(t.banco.estado().revisoes.is_empty());
+    Ok(())
+}
+
+/// O mesmo com a tarefa feita do outro.
+#[test]
+fn apagado_volta_sem_a_feita_do_outro() -> R {
+    let mut t = novo()?;
+    let feita = Feita::from(Tarefa {
+        dia: segunda().date(),
+        bloco: 0,
+        assunto: AssuntoId(9000),
+        parte: 1,
+    });
+    let ops = [
+        Operacao::MarcarFeita(feita),
+        Operacao::DesmarcarFeita(feita),
+    ];
+    let (_, lotes) = volta_depois_do_outro(&mut t, &ops)?;
+    t.outra()?;
+    t.recusa(lotes[1], segunda(), Impedimento::TarefaMudou)?;
+    assert_eq!(t.banco.estado().feitas, []);
+    Ok(())
+}
+
+/// A troca de matéria tira e põe o mesmo assunto: desfeita, as linhas antigas dele ainda valem, e o
+/// número é o mesmo.
+#[test]
+fn troca_de_materia_desfeita_guarda_o_numero() -> R {
+    let mut t = novo()?;
+    let revisou = resposta(1001, segunda().date(), RespostaDaRevisao::Revisou);
+    // "Apagou" desfeito duas vezes: a linha entre as duas ainda vale, e também devolve o assunto
+    let apagou = t.gravar(vec![apagar(1001)])?;
+    t.outra()?;
+    let voltou = t.desfazer(apagou, segunda())?;
+    t.outra()?;
+    let tirou = t.desfazer(voltou, segunda())?;
+    t.outra()?;
+    t.desfazer(apagou, segunda())?;
+    let respondeu = t.gravar(vec![Operacao::MarcarRevisao(revisou)])?;
+    let atual = t.banco.estado().filas[&MAT][0].clone();
+    assert_eq!(atual.id, AssuntoId(1001));
+    let m = MudancaNaFila::Editar {
+        assunto: atual.id,
+        dados: DadosDoAssunto {
+            materia: QUI,
+            ..dados(&atual)
+        },
+        lugar: None,
+    };
+    let trocou = t.na_fila(&m, segunda())?;
+    assert!(t.fila(QUI).contains(&1001));
+    t.outra()?;
+    t.desfazer(trocou, segunda())?;
+    t.desfazer(respondeu, segunda())?;
+    assert!(t.banco.estado().revisoes.is_empty());
+    t.gravar(vec![apagar(1001)])?;
+    t.outra()?;
+    t.desfazer(tirou, segunda())?;
+    assert_eq!(t.fila(MAT), [1001, 1002, 1003, 1004]);
+    Ok(())
+}

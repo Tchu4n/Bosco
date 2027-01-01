@@ -22,6 +22,8 @@ pub struct Configuracao {
     pub materia: MateriaId,
     /// Os concluídos, pela data em que terminaram, e depois os abertos, na ordem da fila.
     pub linhas: Vec<LinhaDaFila>,
+    /// Os intervalos das revisões que valem, em dias.
+    pub intervalos: Vec<u16>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -114,6 +116,7 @@ pub fn configuracao(
             plano.filas.get(&materia).map_or(&[], Vec::as_slice),
             atual,
         ),
+        intervalos: plano.intervalos_das_revisoes().to_vec(),
     })
 }
 

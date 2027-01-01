@@ -2,6 +2,7 @@
 //! sino, as questões do Hoje e os lotes de salvar, marcar e apagar. O `motor` não lê nada daqui.
 
 use std::cmp::Reverse;
+use std::collections::BTreeSet;
 
 use jiff::ToSpan;
 use jiff::civil::{Date, DateTime};
@@ -14,10 +15,11 @@ use crate::modelo::{
 };
 use crate::motor;
 use crate::operacoes::Operacao;
+use crate::revisao::{self, RevisoesDoBloco};
 use crate::semana::{self, MateriaDaSemana};
 
-/// Quantas questões o bloco de Revisão mostra por vez.
-const QUESTOES_POR_VEZ: usize = 5;
+/// Quantas linhas o bloco de Revisão mostra por vez: as questões e, se sobrar, os assuntos.
+pub(crate) const LINHAS_NA_REVISAO: usize = 5;
 
 /// Tudo o que as telas mostram de lembretes, numa leitura só.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -47,6 +49,8 @@ pub struct Pendencias {
     pub sino: Sino,
     /// As questões do bloco de Revisão de hoje; `None` sem bloco, ou sem aberta nem respondida.
     pub no_hoje: Option<QuestoesDoHoje>,
+    /// Os assuntos para revisar hoje, em ordem de bloco; só os blocos com alguma linha.
+    pub revisoes: Vec<RevisoesDoBloco>,
 }
 
 /// "Semana `numero` de `total`", como na tela Semana.
@@ -321,7 +325,7 @@ fn conta_de(plano: &Plano, linha: &LinhaDePendencia, hoje: Date) -> Date {
 }
 
 /// A segunda-feira em que volta a questão que conta de `dia`.
-fn segunda_da_volta(dia: Date) -> Date {
+pub(crate) fn segunda_da_volta(dia: Date) -> Date {
     motor::segunda_de(dia).saturating_add(1.week())
 }
 
@@ -388,6 +392,8 @@ pub fn ler(plano: &Plano, agora: DateTime) -> Pendencias {
         0
     };
     let tarefas = || hoje.iter().chain(&esta_semana).chain(&longo);
+    let questoes_do_hoje = no_hoje(plano, agora, &revisoes, &podem_voltar, &questoes);
+    let a_vista = questoes_do_hoje.as_ref().map_or(0, |q| q.abertas.len());
     Pendencias {
         tem_plano: !plano.fases.is_empty(),
         semana: dentro.then(|| {
@@ -403,7 +409,8 @@ pub fn ler(plano: &Plano, agora: DateTime) -> Pendencias {
             lembretes: para_hoje,
             questoes: no_sino,
         },
-        no_hoje: no_hoje(plano, agora, &revisoes, &podem_voltar, &questoes),
+        no_hoje: questoes_do_hoje,
+        revisoes: revisao::no_hoje(plano, agora, a_vista),
         hoje,
         questoes,
         esta_semana,
@@ -412,7 +419,7 @@ pub fn ler(plano: &Plano, agora: DateTime) -> Pendencias {
     }
 }
 
-fn materia(plano: &Plano, id: MateriaId) -> Option<MateriaDaSemana> {
+pub(crate) fn materia(plano: &Plano, id: MateriaId) -> Option<MateriaDaSemana> {
     plano.materias.get(&id).map(|m| MateriaDaSemana {
         id,
         nome: m.nome.clone(),
@@ -444,7 +451,17 @@ fn categorias<'a, L: Iterator<Item = &'a LinhaDePendencia>>(
         .collect()
 }
 
-/// As questões do bloco de Revisão em andamento ou do próximo; depois do último, nele.
+/// Dos `blocos` de hoje, o em andamento; antes ou entre eles, o próximo; depois do último, ele.
+pub(crate) fn bloco_da_vez(plano: &Plano, agora: DateTime, blocos: &BTreeSet<u8>) -> Option<u8> {
+    let do_dia = motor::blocos_em(plano, agora.date());
+    let nao_acabou = |bloco: &&u8| {
+        let bloco = do_dia.get(usize::from(**bloco));
+        bloco.is_some_and(|b| agora.time() < b.fim)
+    };
+    blocos.iter().find(nao_acabou).or(blocos.last()).copied()
+}
+
+/// As questões do bloco de Revisão da vez.
 fn no_hoje(
     plano: &Plano,
     agora: DateTime,
@@ -452,26 +469,18 @@ fn no_hoje(
     podem_voltar: &[&LinhaDePendencia],
     questoes: &[LinhaDePendencia],
 ) -> Option<QuestoesDoHoje> {
-    let blocos = motor::blocos_em(plano, agora.date());
-    let de_hoje = || {
-        let de_hoje = revisoes.iter().filter(|(dia, _)| *dia == agora.date());
-        de_hoje.map(|(_, bloco)| *bloco)
-    };
-    let nao_acabou = |bloco: &u8| {
-        let bloco = blocos.get(usize::from(*bloco));
-        bloco.is_some_and(|b| agora.time() < b.fim)
-    };
-    let bloco = de_hoje().find(nao_acabou).or(de_hoje().next_back())?;
+    let de_hoje = revisoes.iter().filter(|(dia, _)| *dia == agora.date());
+    let bloco = bloco_da_vez(plano, agora, &de_hoje.map(|(_, bloco)| *bloco).collect())?;
     let respondidas: Vec<_> = questoes.iter().filter(|l| !aberta(l)).cloned().collect();
     if podem_voltar.is_empty() && respondidas.is_empty() {
         return None;
     }
-    let mais = podem_voltar.len().saturating_sub(QUESTOES_POR_VEZ);
+    let mais = podem_voltar.len().saturating_sub(LINHAS_NA_REVISAO);
     Some(QuestoesDoHoje {
         bloco,
         abertas: podem_voltar
             .iter()
-            .take(QUESTOES_POR_VEZ)
+            .take(LINHAS_NA_REVISAO)
             .map(|l| (*l).clone())
             .collect(),
         mais: u32::try_from(mais).unwrap_or(u32::MAX),

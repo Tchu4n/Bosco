@@ -25,4 +25,5 @@ export const configuracaoExemplo: Configuracao_Serialize = {
     linha(5, 'Separação de misturas 1, 2 e 3', 2, 'Espera'),
     linha(6, 'Estequiometria', 4, 'Espera'),
   ],
+  intervalos: [7, 30],
 };

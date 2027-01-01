@@ -989,7 +989,7 @@ impl Hoje {
 }
 
 /// A situação do `data` no `plano`.
-fn situacao_do_dia(plano: &Plano, data: Date) -> Situacao {
+pub(crate) fn situacao_do_dia(plano: &Plano, data: Date) -> Situacao {
     if plano.fases.is_empty() {
         Situacao::SemPlano
     } else if data < plano.inicio {

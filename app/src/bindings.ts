@@ -332,6 +332,28 @@ export const commands = {
 	 */
 	salvarCategoria: (id: CategoriaId | null, categoria: Categoria, options?: InvokeOptions) => __TAURI_INVOKE<CategoriaId>("salvar_categoria", { id, categoria }, options),
 	/**
+	 * Responde à revisão do assunto que a tela mostrava no dia `visto`, num lote da pessoa.
+	 * 
+	 * # Errors
+	 * O código `revisao_mudou` se ela já não vale, ou a falha do banco; nada muda.
+	 */
+	responderRevisao: (assunto: AssuntoId, resposta: RespostaDaRevisao, visto: string, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("responder_revisao", { assunto, resposta, visto, agora }, options),
+	/**
+	 * Desmarca a resposta que o assunto teve em `dia`, num lote da pessoa.
+	 * 
+	 * # Errors
+	 * O código `revisao_mudou` se ela já não está lá, ou a falha do banco; nada muda.
+	 */
+	desmarcarRevisao: (assunto: AssuntoId, dia: string, agora: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("desmarcar_revisao", { assunto, dia, agora }, options),
+	/**
+	 * Muda os intervalos das revisões, em dias, num lote da pessoa; vazio é "nenhum".
+	 * 
+	 * # Errors
+	 * O código (`Erro::tipo`) que a tela traduz: `lote_vazio` quando nada mudaria e
+	 * `intervalos_invalidos`; ou a falha do banco; nada muda.
+	 */
+	definirIntervalos: (intervalos: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("definir_intervalos", { intervalos }, options),
+	/**
 	 * As `quantas` linhas mais novas do Histórico.
 	 * 
 	 * # Errors
@@ -961,6 +983,8 @@ export type Configuracao_Deserialize = {
 	materia: MateriaId,
 	/**  Os concluídos, pela data em que terminaram, e depois os abertos, na ordem da fila. */
 	linhas: LinhaDaFila[],
+	/**  Os intervalos das revisões que valem, em dias. */
+	intervalos: number[],
 };
 
 export type Configuracao_Serialize = {
@@ -974,6 +998,8 @@ export type Configuracao_Serialize = {
 	materia: MateriaId,
 	/**  Os concluídos, pela data em que terminaram, e depois os abertos, na ordem da fila. */
 	linhas: LinhaDaFila[],
+	/**  Os intervalos das revisões que valem, em dias. */
+	intervalos: number[],
 };
 
 /**  O que uma célula (dia × bloco) da grade semanal recebe. */
@@ -1747,6 +1773,32 @@ export type LinhaDePendencia_Serialize = {
 	aberta_ha: number,
 };
 
+export type LinhaDeRevisao = LinhaDeRevisao_Serialize | LinhaDeRevisao_Deserialize;
+
+export type LinhaDeRevisao_Deserialize = {
+	assunto: AssuntoId,
+	nome: string,
+	materia: MateriaDaSemana,
+	/**  Dias desde que foi visto. */
+	vista_ha: number,
+	/**  Voltou por um "Rever de novo"; na respondida, era o que a linha mostrava. */
+	de_novo: boolean,
+	/**  A de hoje; `None` na aberta. */
+	resposta?: RevisaoRespondida | null,
+};
+
+export type LinhaDeRevisao_Serialize = {
+	assunto: AssuntoId,
+	nome: string,
+	materia: MateriaDaSemana,
+	/**  Dias desde que foi visto. */
+	vista_ha: number,
+	/**  Voltou por um "Rever de novo"; na respondida, era o que a linha mostrava. */
+	de_novo: boolean,
+	/**  A de hoje; `None` na aberta. */
+	resposta: RevisaoRespondida | null,
+};
+
 export type LinhaDoHistorico = LinhaDoHistorico_Serialize | LinhaDoHistorico_Deserialize;
 
 export type LinhaDoHistorico_Deserialize = {
@@ -2222,6 +2274,8 @@ export type Pendencias_Deserialize = {
 	sino: Sino,
 	/**  As questões do bloco de Revisão de hoje; `None` sem bloco, ou sem aberta nem respondida. */
 	no_hoje?: QuestoesDoHoje_Deserialize | null,
+	/**  Os assuntos para revisar hoje, em ordem de bloco; só os blocos com alguma linha. */
+	revisoes: RevisoesDoBloco_Deserialize[],
 };
 
 /**  Tudo o que as telas mostram de lembretes, numa leitura só. */
@@ -2252,6 +2306,8 @@ export type Pendencias_Serialize = {
 	sino: Sino,
 	/**  As questões do bloco de Revisão de hoje; `None` sem bloco, ou sem aberta nem respondida. */
 	no_hoje: QuestoesDoHoje_Serialize | null,
+	/**  Os assuntos para revisar hoje, em ordem de bloco; só os blocos com alguma linha. */
+	revisoes: RevisoesDoBloco_Serialize[],
 };
 
 /**  Quem estuda: o nome e, se a pessoa quiser, o aniversário (`docs/sistema/modelo-de-dados.md`). */
@@ -2473,6 +2529,36 @@ export type RetaFinal =
 "Padrao" | 
 /**  Começa neste dia. */
 { Personalizada: string };
+
+/**  O que a pessoa respondeu à revisão de um assunto (`docs/sistema/revisao.md`). */
+export type RevisaoRespondida = {
+	assunto: AssuntoId,
+	dia: string,
+	resposta: RespostaDaRevisao,
+};
+
+/**  As revisões de um bloco de hoje. */
+export type RevisoesDoBloco = RevisoesDoBloco_Serialize | RevisoesDoBloco_Deserialize;
+
+/**  As revisões de um bloco de hoje. */
+export type RevisoesDoBloco_Deserialize = {
+	/**  A posição do bloco no dia, como em `motor::Hoje`. */
+	bloco: number,
+	/**  Só as que couberam. */
+	abertas: LinhaDeRevisao_Deserialize[],
+	/**  As respondidas hoje que estariam neste bloco: não gastam vaga. */
+	respondidas: LinhaDeRevisao_Deserialize[],
+};
+
+/**  As revisões de um bloco de hoje. */
+export type RevisoesDoBloco_Serialize = {
+	/**  A posição do bloco no dia, como em `motor::Hoje`. */
+	bloco: number,
+	/**  Só as que couberam. */
+	abertas: LinhaDeRevisao_Serialize[],
+	/**  As respondidas hoje que estariam neste bloco: não gastam vaga. */
+	respondidas: LinhaDeRevisao_Serialize[],
+};
 
 /**  O que os três cartões da Configuração mostram (`ler`). */
 export type Rotina = Rotina_Serialize | Rotina_Deserialize;

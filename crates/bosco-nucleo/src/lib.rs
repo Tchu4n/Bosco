@@ -14,6 +14,7 @@ pub mod motor;
 pub mod ontem;
 pub mod operacoes;
 pub mod rascunho;
+pub mod revisao;
 pub mod rotina;
 pub mod semana;
 pub mod tabelas;
