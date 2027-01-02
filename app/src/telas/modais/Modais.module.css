@@ -765,3 +765,53 @@
   color: var(--alerta-cor);
   font-weight: 800;
 }
+
+/* Registrar simulado: o nome da área, os acertos, "de" e o total dela. */
+.topoDosAcertos {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.parte {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px auto 96px;
+  align-items: start;
+  gap: 10px;
+  margin-top: 8px;
+
+  /* o nome e o "de" na altura do campo, também com o erro embaixo dele */
+  & > :first-child,
+  & > .de {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+  }
+}
+
+.nomeDaArea {
+  overflow-wrap: anywhere;
+}
+
+.de {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--texto-secundario);
+}
+
+/* A categoria: cor, nome, questões e o botão de tirar. */
+.areaDaCategoria {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 110px 28px;
+  align-items: start;
+  gap: 10px;
+  margin-top: 8px;
+
+  & > button {
+    margin-top: 3px;
+  }
+
+  & > .motivo {
+    grid-column: 2 / -1;
+    margin-top: -6px;
+  }
+}

@@ -7,7 +7,7 @@ tags: [sistema, dados]
 # Modelo de dados
 
 > [!NOTE]
-> **Situação em 2027-01-02:** **pronto**, com o banco na versão 10. A versão 11, dos [simulados](#simulados), está **em construção** ([Plano 14](../planos/2027-01-01-simulados.md)). O que está em "Planejado" ainda não existe.
+> **Situação em 2027-01-02:** **pronto**, com o banco na versão 11. O que está em "Planejado" ainda não existe.
 
 ## O que existe hoje
 
@@ -75,7 +75,7 @@ Desde a versão 10 do banco ([Revisão](revisao.md#sugestões-de-revisão)).
 
 ## Simulados
 
-Versão 11 do banco ([Simulados](simulados-e-provas.md)). **Em construção (Plano 14).**
+Versão 11 do banco ([Simulados](simulados-e-provas.md)).
 
 ```mermaid
 erDiagram
@@ -145,7 +145,7 @@ Planejadas:
 
 ## No banco
 
-A linha do bloco na grade nunca muda; a posição é traduzida dia a dia ([Motor](motor.md#rotina-blocos-dias-e-tempo-livre)). Um banco de versão anterior abre e migra sem perder nada. O código de hoje está na **versão 10**; a 11 está em construção.
+A linha do bloco na grade nunca muda; a posição é traduzida dia a dia ([Motor](motor.md#rotina-blocos-dias-e-tempo-livre)). Um banco de versão anterior abre e migra sem perder nada. O código de hoje está na **versão 11**.
 
 - **Tabelas do plano:** `plano`, `perfil`, `bloco_inicial`, `dia_ativo`, `rotina`, `bloco_da_rotina`, `dia_da_rotina`, `fase`, `celula`, `materia`, `fila`, `assunto`, `feita`, `agendada` (a tarefa presa), `dia_completo`, `atividade_feita`, `mudanca_na_grade`, `dia_especial`, `categoria_de_lembrete`, `lembrete`, `lembrete_feito` e `revisao`. São regravadas por inteiro na transação de cada lote.
 - **Histórico:** `operacao`, com a operação e a inversa de cada uma.
@@ -154,7 +154,7 @@ A linha do bloco na grade nunca muda; a posição é traduzida dia a dia ([Motor
 - **Versão 8** (2026-12-26): as tabelas `rotina`, `bloco_da_rotina` e `dia_da_rotina`, a coluna `feita.minutos`, e `bloco` passou a se chamar `bloco_inicial`. A troca de nome é de propósito: um `bosco-mcp` da versão 7 ainda aberto falha antes de gravar, em vez de regravar o plano sem os minutos. A versão do banco é conferida dentro de cada gravação. Um banco sem dias de estudo gravados continua sem: vazio quer dizer todos os dias. O arquivo de `bosco-mcp --importar` não muda de formato, e importar um plano põe as rotinas do arquivo no lugar das que havia, no mesmo lote, para o Desfazer devolver as duas coisas.
 
 - **Versão 9** (2026-12-28): as três tabelas de [lembretes](#lembretes). Nenhuma tabela existente muda. Um banco anterior migra sem perder nada. O de qualquer versão com plano, mesmo desfeito, ganha a categoria "Aula" (nos das versões 1 e 2, depois de o estado antigo ir para as tabelas); por isso o Começar só cria as categorias cujo nome ainda não existe. O `bosco-mcp` antigo recusa o banco; o app e o conector são trocados juntos. Importar um plano troca os lembretes, as vezes feitas e as categorias no mesmo lote; o arquivo sem categorias ganha "Aula".
-- **Versão 11** (em construção, Plano 14): as quatro tabelas de [simulados](#simulados). Nenhuma tabela existente muda, e um banco anterior migra sem perder nada. O app e o `bosco-mcp` são trocados juntos.
+- **Versão 11**: as quatro tabelas de [simulados](#simulados). Nenhuma tabela existente muda, e um banco anterior migra sem perder nada. O app e o `bosco-mcp` são trocados juntos.
 
 O rascunho do assistente não entra no banco: fica em `rascunho.json`, ao lado dele, e some no Começar (D4, 2026-12-18).
 

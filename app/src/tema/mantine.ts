@@ -22,6 +22,7 @@ export const tema = createTheme({
   respectReducedMotion: true,
   // Tudo que se clica se move como botão (DESIGN.md): o que vem pronto do Mantine, num lugar só.
   components: {
+    Autocomplete: { classNames: { option: `${a.adesivo} ${a.liso} ${a.opcao}` } },
     Menu: { classNames: { item: `${a.adesivo} ${a.liso}` } },
     Modal: { classNames: { close: `${a.adesivo} ${a.liso}` } },
     NumberInput: { classNames: { control: `${a.adesivo} ${a.vazado}` } }, // dentro do campo: só se desloca

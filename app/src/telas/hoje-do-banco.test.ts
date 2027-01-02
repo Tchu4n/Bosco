@@ -381,3 +381,28 @@ describe('ficouAoMudarODia', () => {
     expect(c.ficouDeOntem).toHaveBeenLastCalledWith('2027-01-13T00:00:00');
   });
 });
+
+// Plano 14, tarefa 6: o simulado no Hoje.
+describe('o simulado no Hoje', () => {
+  const doDia = (situacao: Hoje['situacao'], blocos: BlocoDoDia[] = []): Hoje => ({ situacao, blocos, inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' });
+  const acoes = () => ({ alternar: vi.fn(), alternarAtividade: vi.fn(), registrarSimulado: vi.fn() });
+
+  it('o bloco marcado diz Simulado, com a ação, e a tarefa arrastada para ele continua', () => {
+    const a = acoes();
+    const blocos = [bloco('Manhã', '06:00:00', '10:50:00', { simulado: true, tarefas: [tarefa] }), bloco('Tarde', '14:00:00', '18:00:00')];
+    const dados = dadosDoDia(doDia('DiaDeEstudo', blocos), '2027-01-11', a);
+    expect(dados.blocos.map((b) => b.simulado)).toEqual([true, false]);
+    expect(dados.blocos[0].tarefas).toHaveLength(1); // o simulado não é tarefa
+    expect(dados.blocos[0].aoRegistrarSimulado).toBe(a.registrarSimulado);
+    expect(dados.aoRegistrarSimulado).toBeUndefined();
+  });
+
+  it.each(['Simulado', 'SoSimulados'] as const)('%s: a ação vai junto da frase do dia', (situacao) => {
+    const a = acoes();
+    expect(dadosDoDia(doDia(situacao), '2027-01-12', a).aoRegistrarSimulado).toBe(a.registrarSimulado);
+  });
+
+  it.each(['DiaDeEstudo', 'Folga', 'DiaLivre', 'Revisao', 'AntesDoInicio', 'DepoisDoLimite'] as const)('%s: sem ação na frase', (situacao) => {
+    expect(dadosDoDia(doDia(situacao), '2027-01-12', acoes()).aoRegistrarSimulado).toBeUndefined();
+  });
+});

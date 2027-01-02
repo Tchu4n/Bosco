@@ -67,6 +67,10 @@ export type DadosBloco = {
   semAssuntos?: { id: number; nome: string }[];
   /** "Adicionar assuntos" da matéria; sem ele, o botão não aparece. */
   aoAdicionarAssuntos?: (materia: { id: number; nome: string }) => void;
+  /** A grade do dia põe Simulado neste bloco. */
+  simulado?: boolean;
+  /** "Registrar simulado" do bloco; sem ele, o botão não aparece. */
+  aoRegistrarSimulado?: () => void;
 };
 
 /** O que vem só do design (pílulas, saudação, citação, relógio) é opcional: o modelo ainda não
@@ -83,4 +87,6 @@ export type DadosHoje = {
   blocos: DadosBloco[];
   /** Dia sem blocos (livre, antes do início, depois do limite): a frase no lugar deles; no especial (folga, simulado, revisão), embaixo. */
   frase?: string;
+  /** "Registrar simulado" junto da frase: dia marcado como simulado e reta final. */
+  aoRegistrarSimulado?: () => void;
 };

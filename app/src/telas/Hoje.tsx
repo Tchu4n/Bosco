@@ -1,8 +1,9 @@
 import { Paper, Text, Title } from '@mantine/core';
 import type { Ref } from 'react';
-import { CalendarBlankIcon, MoonIcon, SunHorizonIcon, SunIcon, TimerIcon, type Icon } from '@phosphor-icons/react';
+import { CalendarBlankIcon, MoonIcon, PlusIcon, SunHorizonIcon, SunIcon, TimerIcon, type Icon } from '@phosphor-icons/react';
 
 import { Bloco } from '../componentes/Bloco';
+import { BotaoAdesivo } from '../componentes/BotaoAdesivo';
 import { AjudaDaTela } from '../dicas/AjudaDaTela';
 import d from '../dicas/dicas.module.css';
 import { Casca, type ItemDoMenu } from './Casca';
@@ -77,7 +78,16 @@ export function Hoje({ dados, aoDesfazer, aoRefazer, aviso, aoNavegar, aoEscolhe
           <Bloco key={i} {...b} />
         ))}
       </div>
-      {dados.frase && <Text className={c.frase}>{dados.frase}</Text>}
+      {dados.frase && (
+        <Text className={c.frase}>
+          {dados.frase}
+          {dados.aoRegistrarSimulado && (
+            <BotaoAdesivo type="button" Icone={PlusIcon} ml={12} onClick={dados.aoRegistrarSimulado}>
+              Registrar simulado
+            </BotaoAdesivo>
+          )}
+        </Text>
+      )}
     </Casca>
   );
 }

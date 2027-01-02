@@ -7,7 +7,7 @@ tags: [sistema, hoje, tarefas]
 # Dia e tarefas
 
 > [!NOTE]
-> **Situação em 2027-01-02:** **pronto**, também [as questões](#questões-no-hoje) e [a revisão](#revisão-no-hoje) no Hoje; o [simulado no Hoje](#simulado-no-hoje) está em construção. Faltam as pílulas do topo, o relógio grande, a mensagem de aniversário, o aviso da semana de evento e o "Não perguntar de novo".
+> **Situação em 2027-01-02:** **pronto**, também [as questões](#questões-no-hoje), [a revisão](#revisão-no-hoje) e o [simulado](#simulado-no-hoje) no Hoje. Faltam as pílulas do topo, o relógio grande, a mensagem de aniversário, o aviso da semana de evento e o "Não perguntar de novo".
 
 O Hoje mostra os blocos do dia (ex.: Manhã, Tarde, Noite), cada um com suas tarefas. O bloco em andamento fica em destaque ("agora").
 
@@ -101,7 +101,7 @@ Regras em [Revisão](revisao.md#sugestões-de-revisão).
 
 ## Simulado no Hoje
 
-**Em construção (Plano 14).** Regras em [Simulados](simulados-e-provas.md).
+Regras em [Simulados](simulados-e-provas.md).
 
 - Num dia de estudo, o bloco que a grade do dia marca como **Simulado** diz "Simulado", com o botão **Registrar simulado**. Numa troca de dias, vai junto. Se uma tarefa foi arrastada para ele, aparecem os dois.
 - No dia marcado como simulado e na reta final, o botão fica ao lado da frase do dia. Folga, dia livre e dia de revisão não têm botão.

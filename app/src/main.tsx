@@ -72,7 +72,7 @@ function App() {
   }, [semana, configuracao, aberta]);
 
   // o mesmo caminho serve os simulados: o aviso com Desfazer é o do lembrete
-  const gravarSimulado = useCallback((comando: () => Promise<unknown>, texto: string) => gravarLembrete(comando, texto, lembreteGravado), [gravarLembrete, lembreteGravado]);
+  const gravarSimulado = useCallback((comando: () => Promise<unknown>, texto: string, aoRecusar?: (codigo: string) => void) => gravarLembrete(comando, texto, lembreteGravado, aoRecusar), [gravarLembrete, lembreteGravado]);
 
   // pedida pelo sino: a página recomeça (filtro em "Todas"), também se já estava aberta
   const [pedidaPeloSino, setPedidaPeloSino] = useState(0);

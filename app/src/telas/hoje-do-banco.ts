@@ -60,6 +60,8 @@ type Acoes = {
   adicionar?: (materia: { id: number; nome: string }) => void;
   /** "Anotar questão errada", com a matéria da tarefa. */
   anotar?: (materia: number, assunto: string) => void;
+  /** Abre a página Simulados com a janela de registrar. */
+  registrarSimulado?: () => void;
 };
 
 /** A linha da atividade fixa: não é tarefa, só o nome, a duração do bloco e o círculo. */
@@ -89,6 +91,7 @@ export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: stri
         : nadaParaRevisar
           ? `${FRASES.Revisao} Nada para revisar hoje.`
           : FRASES[hoje.situacao],
+    aoRegistrarSimulado: hoje.situacao === 'Simulado' || hoje.situacao === 'SoSimulados' ? acoes?.registrarSimulado : undefined,
     blocos: hoje.blocos.map((bloco, numero) => {
       const anotar = acoes?.anotar;
       const tempo = minutosDoDia(bloco.fim) - minutosDoDia(bloco.inicio);
@@ -107,6 +110,8 @@ export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: stri
             : { horario },
         semAssuntos: bloco.sem_assuntos,
         aoAdicionarAssuntos: acoes?.adicionar,
+        simulado: bloco.simulado,
+        aoRegistrarSimulado: bloco.simulado ? acoes?.registrarSimulado : undefined,
         tarefas: bloco.tarefas.map((t): DadosTarefa => {
           const cores = coresDaMateria(t.materia_cor);
           return {

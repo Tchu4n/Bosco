@@ -58,6 +58,8 @@ for (const pagina of [
   '/exemplo-assistente.html?passo=3&nome=Fulana',
   '/exemplo-assistente.html?passo=4&nome=Fulana',
   '/exemplo-assistente.html?passo=5&nome=Fulana',
+  '/exemplo-hoje.html?bloco-simulado=Tarde,Noite',
+  '/exemplo-hoje.html?situacao=SoSimulados',
 ]) {
   test(`tudo que se clica se move: ${pagina}`, async ({ page }) => {
     await page.goto(pagina);
@@ -83,6 +85,10 @@ for (const secao of ['Cursos e filas', 'Matérias e cores', 'Grade semanal', 'Bl
 }
 
 const MENU = '[role="menu"], [role="dialog"], [role="listbox"]';
+const simulados = async (p: Page) => {
+  await p.getByRole('link', { name: 'Simulados', exact: true }).click();
+  await expect(p.getByRole('heading', { level: 1, name: 'Simulados' })).toBeFocused();
+};
 const terca = (p: Page) => p.getByRole('region', { name: 'Terça, 12 de janeiro' });
 for (const [nome, pagina, abrir] of [
   ['o menu do dia', '/exemplo-semana.html', (p) => terca(p).getByRole('button', { name: /^Ter 12/ }).click()],
@@ -98,6 +104,10 @@ for (const [nome, pagina, abrir] of [
   ['a janela Novo lembrete', '/exemplo-modais.html?lembretes', (p) => p.getByRole('button', { name: 'Abrir Novo lembrete' }).click()],
   ['a janela Categorias', '/exemplo-modais.html?lembretes', (p) => p.getByRole('button', { name: 'Abrir Categorias' }).click()],
   ['a janela Nova categoria', '/exemplo-modais.html?lembretes', async (p) => { await p.getByRole('button', { name: 'Abrir Categorias' }).click(); await p.getByRole('button', { name: 'Nova categoria' }).click(); await p.getByRole('textbox', { name: 'Nome' }).fill('Redação'); }],
+  ['a janela Registrar simulado, com as sugestões', '/exemplo-hoje.html?simulados=cheio', async (p) => { await simulados(p); await p.getByRole('button', { name: 'Registrar simulado' }).click(); await p.getByRole('combobox', { name: 'Prova' }).pressSequentially('ENEM'); }],
+  ['a janela Registrar simulado', '/exemplo-hoje.html?simulados=cheio', async (p) => { await simulados(p); await p.getByRole('button', { name: 'Registrar simulado' }).click(); await p.getByRole('combobox', { name: 'Prova' }).fill('Prova'); }],
+  ['a janela da categoria de simulado', '/exemplo-hoje.html?simulados=cheio', async (p) => { await simulados(p); await p.getByRole('button', { name: 'Editar a categoria ENEM' }).click(); }],
+  ['as cores da área', '/exemplo-hoje.html?simulados=cheio', async (p) => { await simulados(p); await p.getByRole('button', { name: 'Editar a categoria ENEM' }).click(); await p.getByRole('button', { name: 'Cor de Natureza' }).click(); }],
 ] as [string, string, (p: Page) => Promise<void>][]) {
   test(`tudo que se clica se move: ${nome}`, async ({ page }) => {
     await page.goto(pagina);

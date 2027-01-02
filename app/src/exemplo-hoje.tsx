@@ -18,6 +18,8 @@
 // `__iaConcluiTarefa(assunto)`: a IA a conclui sem a versão mudar ainda: marcá-la é recusado.
 // `?simulados=cheio|vazio|largo|sem-meta`: a página Simulados (simulados-exemplo); sem o parâmetro, não há categoria.
 // `?falha-simulados`: a leitura deles falha; `__simuladosFalham = true`, dali em diante. `__iaApagaSimulado(id)`: a IA apaga um registro sem a versão mudar ainda.
+// `__iaMudaSimulado(id, prova)` e `__iaApagaCategoriaDeSimulado(id)`: idem. `?lento-lugar`: a resposta de que o registro vai para a 2ª vez demora.
+// `?bloco-simulado=Tarde,Noite`: a grade põe Simulado nesses blocos.
 // `?soSegunda`: só 11/01 tem Revisão. `?arrasto`: o toast de uma tarefa arrastada, sem o "Ficou de ontem".
 // `__iaApagaLembrete(id)`: a IA apaga um lembrete sem a versão mudar ainda, como se a pessoa clicasse antes da releitura;
 // `__iaCriaLembrete(dia)`: a IA cria um para o dia (AAAA-MM-DD), e a versão muda.
@@ -87,7 +89,7 @@ const dia = (): Hoje => {
   const atual = manha.find((x) => !x.feita);
   if (atual && agoraEm === 'Manhã') atual.estado = 'Atual';
   const revisao = pagina?.no_hoje != null && temRevisao(new Date().getDate());
-  const bloco = (nome: string, inicio: string, fim: string, extra: Partial<BlocoDoDia> = {}): BlocoDoDia => ({ nome, inicio, fim, agora: nome === agoraEm, revisao: revisao && (nome === 'Noite' || nome === 'Madrugada'), simulado: false, tarefas: [], atividade: null, sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0, ...extra });
+  const bloco = (nome: string, inicio: string, fim: string, extra: Partial<BlocoDoDia> = {}): BlocoDoDia => ({ nome, inicio, fim, agora: nome === agoraEm, revisao: revisao && (nome === 'Noite' || nome === 'Madrugada'), simulado: (consulta.get('bloco-simulado') ?? '').split(',').includes(nome), tarefas: [], atividade: null, sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0, ...extra });
   return {
     situacao,
     inicio_do_plano: null, arrastadas: ficouAberto || consulta.has('arrasto') ? [arrasto] : [], dia_completo: false, nome: '', saudacao: '', mensagem: '',
@@ -145,6 +147,9 @@ const mexer = (onde: 'Tarde' | 'fora') => (assunto: number) => {
 
 const simulados = criarFalsoDeSimulados({ base: PAGINAS_DE_SIMULADOS[consulta.get('simulados') ?? ''], gravou: (voltar, refazer) => anotar(refazer, voltar) });
 (window as unknown as { __iaApagaSimulado: (id: number) => void }).__iaApagaSimulado = simulados.apagarFora;
+(window as unknown as { __iaMudaSimulado: (id: number, prova: string) => void }).__iaMudaSimulado = simulados.mudarFora;
+(window as unknown as { __iaMudaCategoriaDeSimulado: typeof simulados.mudarCategoriaFora }).__iaMudaCategoriaDeSimulado = simulados.mudarCategoriaFora;
+(window as unknown as { __iaApagaCategoriaDeSimulado: (id: number) => void }).__iaApagaCategoriaDeSimulado = simulados.apagarCategoriaFora;
 
 mockIPC(async (cmd, args) => {
   const a = (args ?? {}) as Record<string, unknown>;
@@ -192,7 +197,20 @@ mockIPC(async (cmd, args) => {
       if (consulta.has('falha-simulados') || (window as unknown as { __simuladosFalham?: boolean }).__simuladosFalham) throw 'os simulados não puderam ser lidos';
       return simulados.ler();
     case 'apagar_simulado':
+      if (lento) await new Promise((r) => setTimeout(r, 500));
       return simulados.apagar(Number(a.id));
+    case 'salvar_simulado':
+      if (lento) await new Promise((r) => setTimeout(r, 500));
+      return simulados.salvar(a.mostrado as Parameters<typeof simulados.salvar>[0], a.dados as Parameters<typeof simulados.salvar>[1]);
+    case 'lugar_do_simulado': {
+      const vez = simulados.lugar(a.id as number | null, a.dados as Parameters<typeof simulados.lugar>[1]);
+      if (vez > 1 && consulta.has('lento-lugar')) await new Promise((r) => setTimeout(r, 1000));
+      return vez;
+    }
+    case 'salvar_categoria_de_simulado':
+      return simulados.salvarCategoria(a.mostrada as Parameters<typeof simulados.salvarCategoria>[0], a.categoria as Parameters<typeof simulados.salvarCategoria>[1]);
+    case 'apagar_categoria_de_simulado':
+      return simulados.apagarCategoria(Number(a.id));
     case 'usar_categorias_do_enem':
       if (lento) await new Promise((r) => setTimeout(r, 500));
       return simulados.usarDoEnem();

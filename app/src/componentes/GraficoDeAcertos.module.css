@@ -1,0 +1,145 @@
+/* O cartão e a etiqueta são os do Bloco; o gráfico, os eixos e a grade do desenho ("Simulados.png"). */
+.cartao {
+  margin-top: 40px;
+}
+
+.titulo {
+  margin: 0;
+}
+
+.area {
+  position: relative;
+  min-height: 304px;
+}
+
+.grafico {
+  display: block;
+  overflow: visible;
+}
+
+.grade {
+  stroke: var(--borda-padrao);
+  stroke-width: 1;
+}
+
+.eixo {
+  stroke: var(--contorno);
+  stroke-width: 1.5;
+}
+
+.numero {
+  font-size: 11px;
+  text-anchor: end;
+  fill: var(--texto-secundario);
+}
+
+.prova {
+  display: flex;
+  flex-direction: column;
+  padding: 0 2px;
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+  color: var(--texto-secundario);
+  overflow-wrap: anywhere;
+
+  & span {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+.guia {
+  fill: none;
+  stroke: var(--texto-secundario);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+/* o contorno por baixo é o que deixa ver a linha de cor clara sobre o cartão */
+.contorno,
+.traco {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.contorno {
+  stroke: var(--contorno);
+  stroke-width: 4.5;
+}
+
+.traco {
+  stroke-width: 2.5;
+}
+
+.marca {
+  stroke: var(--contorno);
+  stroke-width: 1.5;
+}
+
+.anel {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-dasharray: 4 3;
+}
+
+.ponto {
+  outline: none;
+
+  &:focus-visible .anel {
+    stroke: var(--contorno);
+  }
+}
+
+.rotulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--texto-primario);
+
+  & i {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 99px;
+    box-shadow: inset 0 0 0 1.5px var(--contorno);
+  }
+
+  & span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 700;
+  }
+
+  & b {
+    flex: none;
+    font-weight: 900;
+  }
+}
+
+.dica {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(360px, calc(50% - 14px));
+  padding: 6px 12px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+  background: var(--fundo-superficie);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--texto-primario);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+
+  & p {
+    margin: 0;
+  }
+}

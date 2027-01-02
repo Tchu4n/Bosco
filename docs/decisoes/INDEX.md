@@ -29,3 +29,4 @@ Uma nota por decisão, nomeada `AAAA-MM-DD-assunto.md`. Uma decisão nunca é ed
 - [Espera do banco](2027-01-01-espera-do-banco.md): com o outro programa gravando, olha a cada 5 ms, por até 5 segundos
 - [Pendências, sino e questão errada](2027-01-01-pendencias.md): a última resposta vale no Histórico; uma gravação espera a outra; banco na versão 9
 - [Revisão no Hoje e dia de revisão](2027-01-01-revisao-e-dia-de-revisao.md): marcar o dia de revisão não muda nenhum outro; a resposta leva o dia da lista; banco na versão 10
+- [Simulados, parte 1](2027-01-02-simulados.md): área de mesmo número não é a mesma área; quando o aviso da 2ª vez aparece; banco na versão 11

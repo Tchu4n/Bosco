@@ -16,7 +16,7 @@ import { AvisoDaTela, PendenciasContexto } from './PendenciasContexto';
 type Props = {
   /** O que `usarHoje` devolve: o dia lido do banco e as ações sobre ele. */
   estado: ReturnType<typeof usarHoje>;
-  aoNavegar: (item: ItemDoMenu) => void;
+  aoNavegar: (item: ItemDoMenu, pedido?: { registrar: true }) => void;
   /** Um dia escolhido no Mês: abre a Semana dele. */
   aoEscolherDia: (dia: string) => void;
   /** O título do Hoje, que o App foca quando a pessoa volta pelo menu. */
@@ -66,6 +66,7 @@ export function HojeDoBanco({ estado, aoNavegar, aoEscolherDia, refDoTitulo }: P
       alternar: (t) => void alternarTarefa(t),
       alternarAtividade: (a) => void alternarAtividade(a),
       adicionar: setAdicionando,
+      registrarSimulado: () => aoNavegar('Simulados', { registrar: true }),
       anotar:
         abrirLembrete &&
         ((materia, assunto) => {

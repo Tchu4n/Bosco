@@ -16,7 +16,7 @@ export const seloDoPeriodo: Record<Periodo, { Icone: typeof SunIcon; cor: string
 };
 
 /** Bloco do dia: card com a Etiqueta saindo da borda, as tarefas, as questões, os assuntos para revisar e o rodapé. */
-export function Bloco({ periodo, nome, agora, revisao, tarefas, questoes, revisoes, rodape, semAssuntos = [], aoAdicionarAssuntos }: DadosBloco) {
+export function Bloco({ periodo, nome, agora, revisao, tarefas, questoes, revisoes, rodape, semAssuntos = [], aoAdicionarAssuntos, simulado, aoRegistrarSimulado }: DadosBloco) {
   const partes = [nome, revisao && 'Revisão', agora && 'agora'].filter(Boolean);
   const rotulo = partes.join(' · ');
   return (
@@ -39,6 +39,17 @@ export function Bloco({ periodo, nome, agora, revisao, tarefas, questoes, reviso
             )}
           </div>
         ))}
+        {simulado && (
+          // a mesma pílula da matéria sem assuntos
+          <div className={c.semAssuntos}>
+            <Text className={c.semAssuntosTexto}>Simulado</Text>
+            {aoRegistrarSimulado && (
+              <BotaoAdesivo type="button" Icone={PlusIcon} onClick={aoRegistrarSimulado} aria-label={`Registrar simulado do bloco ${nome}`}>
+                Registrar simulado
+              </BotaoAdesivo>
+            )}
+          </div>
+        )}
         {questoes && <QuestoesDoBloco {...questoes} deQuais={revisoes && 'questões'} />}
         {revisoes && <RevisoesDoBloco {...revisoes} comMateria={revisao} deQuais={questoes && 'revisões'} />}
       </div>

@@ -11,10 +11,10 @@ use crate::datas;
 use crate::fila;
 use crate::horarios;
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, AtividadeFeita, CategoriaDeSimulado, CategoriaDeSimuladoId,
-    CategoriaId, Conteudo, Fase, Feita, Formato, INTERVALOS_PADRAO, Lembrete, LembreteId, Linha,
-    Materia, MateriaId, MudancaNaGrade, Plano, RespostaDaRevisao, Simulado, SimuladoId, Tarefa,
-    TipoDeLembrete, TipoDia,
+    Agendada, Area, Assunto, AssuntoId, Ate, AtividadeFeita, CategoriaDeSimulado,
+    CategoriaDeSimuladoId, CategoriaId, Conteudo, Fase, Feita, Formato, INTERVALOS_PADRAO,
+    Lembrete, LembreteId, Linha, Materia, MateriaId, MudancaNaGrade, Plano, RespostaDaRevisao,
+    Simulado, SimuladoId, Tarefa, TipoDeLembrete, TipoDia,
 };
 use crate::motor;
 use crate::ontem;
@@ -1699,6 +1699,18 @@ impl<'a> Registro<'a> {
             },
             (_, None) => return Err(Impedimento::CategoriaDeSimuladoMudou),
         };
+        // a área que este desfazer mudaria ou tiraria é a que o lote deixou, e não outra com o número dela
+        let areas_de = |c: &CategoriaDeSimulado| match &c.formato {
+            Formato::Areas(areas) => areas.clone(),
+            Formato::Inteira { .. } => vec![],
+        };
+        let novas = areas_de(&nova);
+        let depois = self.areas_antes.range(i + 1..).next();
+        let depois = depois.map_or(&self.areas, |(_, areas)| areas);
+        let outra = |a: &Area| depois.get(&(id, a.id)) != self.areas.get(&(id, a.id));
+        if atual.is_some_and(|c| areas_de(c).iter().any(|a| !novas.contains(a) && outra(a))) {
+            return Err(Impedimento::CategoriaDeSimuladoMudou);
+        }
         if nova.apagada.is_some() {
             nova.apagada = hoje;
             // também a criação que voltou por outra linha e é desfeita de novo

@@ -10,7 +10,7 @@ use std::process::ExitCode;
 use std::sync::{Mutex, MutexGuard};
 
 use bosco_nucleo::banco::{Banco, Erro};
-use bosco_nucleo::modelo::Plano;
+use bosco_nucleo::modelo::{Plano, Simulado};
 use bosco_nucleo::operacoes::{self, Autor};
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::{ServerHandler, ServiceExt, schemars, tool, tool_handler, tool_router};
@@ -190,7 +190,17 @@ fn importar(arquivo: &Path, caminho: &Path) -> Result<String, Box<dyn Error>> {
     let materias = plano.materias.len();
     let assuntos: usize = plano.filas.values().map(Vec::len).sum();
     // os apagados não contam: a pessoa já não os vê
-    let vivos = |p: &Plano| p.lembretes.values().filter(|l| l.apagado.is_none()).count();
+    let vivos = |p: &Plano| {
+        let categorias = &p.categorias_de_simulado;
+        let a_vista = |s: &&Simulado| {
+            let categoria = categorias.get(&s.categoria);
+            s.apagado.is_none() && categoria.is_some_and(|c| c.apagada.is_none())
+        };
+        [
+            p.lembretes.values().filter(|l| l.apagado.is_none()).count(),
+            p.simulados.values().filter(a_vista).count(),
+        ]
+    };
     let entraram = vivos(&plano);
     let mut banco = Banco::abrir(caminho).map_err(|e| {
         registrar("--importar", "abrir o banco", &e);
@@ -200,13 +210,14 @@ fn importar(arquivo: &Path, caminho: &Path) -> Result<String, Box<dyn Error>> {
     let lote = banco
         .importar(Autor::Pessoa, plano)
         .map_err(|e| registrar("--importar", "gravar o plano", &e))?;
-    let lembretes = if sairam + entraram > 0 {
-        format!(". Lembretes: saíram {sairam}, entraram {entraram}")
-    } else {
-        String::new()
+    let trocados = |o_que: &str, i: usize| match (sairam[i], entraram[i]) {
+        (0, 0) => String::new(),
+        (sairam, entraram) => format!(". {o_que}: saíram {sairam}, entraram {entraram}"),
     };
     Ok(format!(
-        "{materias} matérias, {assuntos} assuntos (lote {lote}){lembretes}"
+        "{materias} matérias, {assuntos} assuntos (lote {lote}){}{}",
+        trocados("Lembretes", 0),
+        trocados("Simulados", 1)
     ))
 }
 

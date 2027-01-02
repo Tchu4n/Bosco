@@ -59,3 +59,8 @@ describe('fraseDaFalha', () => {
 });
 
 it('o aviso de quem reordenou diz a matéria', () => expect(filaReordenada('Química')).toBe('Fila de Química reordenada'));
+
+it('cada recusa das janelas dos simulados tem a sua frase (plano 14)', () => {
+  const codigos = ['simulado_mudou', 'categoria_de_simulado_mudou', 'nome_de_categoria_de_simulado_invalido', 'nome_de_categoria_de_simulado_repetido', 'areas_invalidas', 'area_em_uso', 'questoes_invalidas', 'meta_invalida', 'prova_invalida', 'data_do_simulado_invalida', 'acertos_invalidos', 'tempo_invalido'];
+  for (const codigo of codigos) expect(fraseDaFalha(codigo), codigo).not.toBe(fraseDaFalha('outro_qualquer'));
+});

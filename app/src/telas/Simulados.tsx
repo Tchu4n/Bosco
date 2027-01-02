@@ -15,13 +15,14 @@ import {
   TrashIcon,
   type Icon,
 } from '@phosphor-icons/react';
-import { useContext, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 
 import { usarAtalhosDeHistorico } from '../atalhos';
 import { commands, type CategoriaLida_Serialize as Categoria, type LinhaDeSimulado_Serialize as Linha, type Placar, type RegistroLido_Serialize as Registro, type ResultadoDaLista, type Simulados_Serialize } from '../bindings';
 import a from '../componentes/adesivo.module.css';
 import { BotaoAdesivo } from '../componentes/BotaoAdesivo';
 import { BotaoRedondo } from '../componentes/BotaoRedondo';
+import { GraficoDeAcertos } from '../componentes/GraficoDeAcertos';
 import { coresDaMateria } from '../componentes/materia';
 import { AjudaDaTela } from '../dicas/AjudaDaTela';
 import d from '../dicas/dicas.module.css';
@@ -32,6 +33,8 @@ import { agoraLocal } from './hoje-do-banco';
 import v from './HojeVazio.module.css';
 import { usarLinhaFocada } from './linha-focada';
 import { umaVez } from './modais/aplicar-a-troca';
+import { CategoriaDeSimulado } from './modais/CategoriaDeSimulado';
+import { RegistrarSimulado, type Gravar } from './modais/RegistrarSimulado';
 import { pilulaDaSemana } from './pendencias-do-banco';
 import p from './Pendencias.module.css';
 import { AvisoDaTela, PendenciasContexto } from './PendenciasContexto';
@@ -53,13 +56,13 @@ const idsDe = (l: Linha) => l.registros.map((r) => r.id);
 const linhaDe = (id: number) => `[data-linha~="${id}"] [aria-expanded]`;
 const menuDe = (id: number) => `[data-registro="${id}"] [aria-haspopup="menu"]`;
 
-type Janela = { qual?: 'registrar' | 'categoria'; vez: number; inicial?: Registro | Categoria };
+type Janela = { qual?: 'registrar' | 'categoria'; vez: number; registro?: Registro; categoria?: Categoria };
 
 type Props = {
   /** `undefined` até a primeira leitura dar certo. */
   lidos?: Simulados_Serialize;
   /** Grava pela fila dos lembretes: o aviso com Desfazer, o clique duplo e a releitura são dela. */
-  gravar: (comando: () => Promise<unknown>, texto: string) => Promise<boolean>;
+  gravar: Gravar;
   /** Pedida já com a janela de registrar (o botão do Hoje). */
   registrar?: boolean;
   semPlano: boolean;
@@ -85,12 +88,16 @@ export function Simulados({ lidos, gravar, registrar, semPlano, aoMontarPlano, a
   const categoria = categorias.find((x) => x.id === escolhida) ?? categorias[0];
   const linhas = categoria?.linhas ?? [];
 
-  // sem categoria não há o que registrar: só a página, com o quadro
-  const [janela, setJanela] = useState<Janela>(() => (registrar && categorias.length > 0 ? { qual: 'registrar', vez: 1 } : { vez: 0 }));
-  const abrirJanela = (qual: NonNullable<Janela['qual']>, inicial?: Janela['inicial']) => {
+  const [janela, setJanela] = useState<Janela>({ vez: 0 });
+  const abrirJanela = (qual: NonNullable<Janela['qual']>, inicial?: Pick<Janela, 'registro' | 'categoria'>) => {
     contexto?.fecharAviso(); // o Desfazer dele agiria por baixo da janela
-    setJanela((j) => ({ qual, vez: j.vez + 1, inicial }));
+    setJanela((j) => ({ qual, vez: j.vez + 1, ...inicial }));
   };
+  // Num efeito, e não no estado inicial: o App põe o foco no título antes de a janela abrir, e é para
+  // ele que ela o devolve. Sem categoria não há o que registrar: só a página, com o quadro.
+  useEffect(() => {
+    if (registrar && categorias.length > 0) abrirJanela('registrar');
+  }, []);
 
   const [uma] = useState(() => umaVez((f: () => Promise<void>) => f()));
 
@@ -111,7 +118,26 @@ export function Simulados({ lidos, gravar, registrar, semPlano, aoMontarPlano, a
   // sem o abrir e fechar: é a pessoa quem faz, e o foco fica onde ela o deixou
   const mostradas = `${categoria?.id} ${linhas.map((l) => idsDe(l).join(' ')).join()}`;
   const focada = usarLinhaFocada<string[]>('[data-linha], [data-registro]', mostradas, focar);
+  const abrirCategoria = (id: number) => {
+    focada.current = undefined; // trocar de categoria não é a linha sumir
+    setEscolhida(id);
+  };
   const seguintes = (i: number) => (linhas[i + 1] ? idsDe(linhas[i + 1]).map(linhaDe) : []);
+  // Quem abriu a janela pode ter saído da tela (o botão do quadro, a linha que se refez): se, depois de
+  // ela sair, o foco caiu no vazio, vai para a linha de antes ou o título. Num efeito, para rodar com ela
+  // já fora; e a lista pode chegar depois disso: `focada` cuida.
+  const fecharJanela = () => {
+    focada.current ??= [];
+    setJanela((j) => ({ ...j, qual: undefined }));
+  };
+  const [saidas, setSaidas] = useState(0);
+  const janelaSaiu = () => setSaidas((n) => n + 1);
+  useEffect(() => {
+    if (saidas === 0) return;
+    // o Mantine devolve o foco 10 ms depois de fechar, e sem animação a janela sai antes disso
+    const espera = setTimeout(() => document.activeElement === document.body && focar(focada.current ?? []), 30);
+    return () => clearTimeout(espera);
+  }, [saidas]);
 
   const registrarSimulado = (
     <BotaoAdesivo type="button" tipo="aceitar" Icone={PlusIcon} tamanhoSelo={22} onClick={() => abrirJanela('registrar')}>
@@ -242,7 +268,7 @@ export function Simulados({ lidos, gravar, registrar, semPlano, aoMontarPlano, a
                                   <span>{r.simulado.minutos ? textoDoTempo(r.simulado.minutos) : ''}</span>
                                   <MenuDoRegistro
                                     rotulo={`Opções de ${l.prova}, ${data}`}
-                                    aoEditar={() => abrirJanela('registrar', r)}
+                                    aoEditar={() => abrirJanela('registrar', { registro: r })}
                                     aoApagar={() => void gravar(() => commands.apagarSimulado(r.id, agoraLocal()), `Apagado: ${l.prova}`)}
                                   />
                                 </li>
@@ -294,21 +320,17 @@ export function Simulados({ lidos, gravar, registrar, semPlano, aoMontarPlano, a
                   tamanhoSelo={22}
                   tipo={x === categoria ? 'ligado' : 'normal'}
                   aria-pressed={x === categoria}
-                  onClick={() => {
-                    focada.current = undefined; // trocar de categoria não é a linha sumir
-                    setEscolhida(x.id);
-                  }}
+                  onClick={() => abrirCategoria(x.id)}
                 >
                   {x.categoria.nome}
                 </BotaoAdesivo>
               ))}
               {novaCategoria}
             </div>
-            <BotaoRedondo rotulo={`Editar a categoria ${categoria.categoria.nome}`} Icone={PencilSimpleIcon} aoClicar={() => abrirJanela('categoria', categoria)} />
+            <BotaoRedondo rotulo={`Editar a categoria ${categoria.categoria.nome}`} Icone={PencilSimpleIcon} aoClicar={() => abrirJanela('categoria', { categoria })} />
           </div>
         )}
-        {/* data-janela: a janela pedida, que a tarefa 4 desenha */}
-        <div ref={lista} data-janela={janela.qual}>
+        <div ref={lista}>
           {semPlano
             ? quadro(
                 'Nenhum simulado registrado',
@@ -339,10 +361,21 @@ export function Simulados({ lidos, gravar, registrar, semPlano, aoMontarPlano, a
                 </>,
               )}
           {categoria && (linhas.length === 0 ? quadro('Nenhum simulado registrado', registrarSimulado) : tabela(categoria))}
-          {/* o gráfico (categoria.evolucao) entra aqui: tarefa 5 */}
+          {categoria && <GraficoDeAcertos key={categoria.id} categoria={categoria} />}
         </div>
       </Casca>
-      <AvisoDaTela aoFechar={nada} />
+      <AvisoDaTela aoFechar={nada} segura={janela.qual !== undefined} />
+      <RegistrarSimulado aberto={janela.qual === 'registrar'} vez={janela.vez} inicial={janela.registro} categoria={categoria?.id} categorias={categorias} hoje={hoje} aoFechar={fecharJanela} aoSair={janelaSaiu} gravar={gravar} aoRegistrar={abrirCategoria} />
+      <CategoriaDeSimulado
+        aberto={janela.qual === 'categoria'}
+        vez={janela.vez}
+        inicial={janela.categoria}
+        categorias={categorias}
+        aoFechar={fecharJanela}
+        aoSair={janelaSaiu}
+        gravar={gravar}
+        aoSalvar={abrirCategoria}
+      />
     </>
   );
 }

@@ -7149,6 +7149,53 @@ fn area_que_voltou_pela_cadeia_e_a_mesma() -> R {
     Ok(())
 }
 
+/// A linha que mudou o nome de uma área não muda o de outra que voltou com o mesmo número: os acertos
+/// dela apareceriam com o nome errado.
+#[test]
+fn nome_de_area_nao_passa_para_a_de_mesmo_numero() -> R {
+    let mut t = novo()?;
+    let com_humanas = com_areas("ENEM", &[1, 2]);
+    let mut com_matematica = com_humanas.clone();
+    if let Formato::Areas(areas) = &mut com_matematica.formato {
+        areas[1].nome = "Matemática".into();
+    }
+    t.gravar(criar_categoria(ENEM, com_humanas.clone()))?;
+    let tirou = t.gravar(definir_categoria(ENEM, com_areas("ENEM", &[1])))?;
+    let pos = t.gravar(definir_categoria(ENEM, com_humanas))?;
+    let mudou_o_nome = t.gravar(definir_categoria(ENEM, com_matematica))?;
+    t.outra()?;
+    let desfez = t.desfazer(mudou_o_nome, segunda())?;
+    t.outra()?;
+    // com a mesma área, a linha se desfaz
+    assert_eq!(t.linha(desfez, segunda())?.impedimento, None);
+    t.desfazer(pos, segunda())?;
+    t.desfazer(tirou, segunda())?; // a 2 é de novo a do começo
+    t.gravar(registrar(1, simulado("ENEM 2011", &[(2, 10, 45)])))?;
+    t.outra()?;
+    t.recusa(desfez, segunda(), Impedimento::CategoriaDeSimuladoMudou)
+}
+
+/// Nem tira a outra: a linha que trouxe uma área de volta só tira essa.
+#[test]
+fn a_linha_que_trouxe_a_area_nao_tira_a_de_mesmo_numero() -> R {
+    let mut t = novo()?;
+    let com_humanas = com_areas("ENEM", &[1, 2]);
+    let sem_humanas = com_areas("ENEM", &[1]);
+    t.gravar(criar_categoria(ENEM, com_humanas.clone()))?;
+    let tirou_a = t.gravar(definir_categoria(ENEM, sem_humanas.clone()))?;
+    let pos_b = t.gravar(definir_categoria(ENEM, com_humanas))?;
+    let tirou_b = t.gravar(definir_categoria(ENEM, sem_humanas))?;
+    t.outra()?;
+    let trouxe_b = t.desfazer(tirou_b, segunda())?;
+    t.outra()?;
+    // com a mesma área, a linha se desfaz
+    assert_eq!(t.linha(trouxe_b, segunda())?.impedimento, None);
+    t.desfazer(pos_b, segunda())?;
+    t.desfazer(tirou_a, segunda())?; // a 2 é de novo a do começo
+    t.outra()?;
+    t.recusa(trouxe_b, segunda(), Impedimento::CategoriaDeSimuladoMudou)
+}
+
 /// A importação tira as categorias e põe as do plano novo: as áreas dele seguem a mesma regra.
 #[test]
 fn area_de_plano_importado() -> R {

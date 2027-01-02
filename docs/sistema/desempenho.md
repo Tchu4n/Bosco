@@ -35,7 +35,7 @@ As revisões respondidas não aparecem em nenhum gráfico nem no relatório. Os 
 | Planejamento → [Metas](metas.md), prazo de matéria | a previsão do motor | pronto. A fatia Metas decide o que fazer com a meta de uma matéria apagada |
 | Planejamento → Metas e Hoje → "Metas da semana": questões e hábitos | quantas questões, e em que dias o hábito foi cumprido | não existe; chega com Metas |
 | Planejamento → Fases | uma grade por fase | a troca sem fim da Grade semanal [passa por cima das fases seguintes](edicao-em-niveis.md#configuração--grade-semanal). Hoje só há uma grade; a fatia das fases tem de decidir isso |
-| Simulados | acertos e tempo; depois, cronômetro e erros por assunto | acertos e tempo em construção, em tabelas próprias ([Modelo de dados](modelo-de-dados.md#simulados)); o resto é a parte 2 |
+| Simulados | acertos e tempo; depois, cronômetro e erros por assunto | acertos e tempo prontos, em tabelas próprias ([Modelo de dados](modelo-de-dados.md#simulados)); o resto é a parte 2 |
 | Pendências → "Assunto adiado" | quantas vezes seguidas o assunto foi adiado | **ninguém conta hoje**: a resposta "A fila anda" grava só que o dia foi respondido. A contagem começa com a fatia [Assunto adiado](revisao.md#assunto-adiado) |
 | Hoje → atividade fixa (Treino) | em que dias foi feita | [guardado](dia-e-tarefas.md#atividade-fixa-no-hoje), com a duração do bloco |
 

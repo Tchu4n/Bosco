@@ -46,9 +46,7 @@ export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, foca
         void abrirConfiguracao(pedido && !('registrar' in pedido) ? pedido : undefined);
         focarHoje();
       } else if (item === 'Simulados') {
-        const registrar = pedido !== undefined && 'registrar' in pedido;
-        if (registrar) fecharAviso(); // o Desfazer dele agiria por baixo da janela
-        pedirRegistro(registrar);
+        pedirRegistro(pedido !== undefined && 'registrar' in pedido);
         setAberta(item);
         focarHoje();
       } else if (item === 'Pendências') {

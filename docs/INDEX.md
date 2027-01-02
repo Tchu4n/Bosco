@@ -18,7 +18,7 @@ App de computador para planejar estudos, que se reorganiza sozinho quando a vida
 **Para construir**
 - [Próximas fatias](proximas-fatias.md): o que já foi entregue, o que falta e em que ordem
 - [Workflow](workflow.md): como o projeto é desenvolvido, passo a passo
-- [Planos](planos/INDEX.md): um por fatia; o último é o [Plano 7: Configuração, parte B2](planos/2026-12-25-configuracao-plano-e-blocos.md)
+- [Planos](planos/INDEX.md): um por fatia; o último é o [Plano 14: Simulados, parte 1](planos/2027-01-01-simulados.md)
 - [Kit do Claude Code](planos/2026-12-14-kit-claude-code.md): prompts-modelo e critério de pronto para cada tipo de tarefa
 - [Stack](stack/INDEX.md): ADRs e spikes
 - [Design](design/INDEX.md): handoff, design system, mapa das telas, telas em imagem e tokens
@@ -29,7 +29,7 @@ App de computador para planejar estudos, que se reorganiza sozinho quando a vida
 - [Spec: dicas que ensinam o app](specs/2026-12-27-dicas-design.md): o "?" de cada tela e as palavras marcadas (aprovada em 2026-12-27)
 - [Spec: Pendências, sino e questão errada](specs/2026-12-27-pendencias-design.md): aprovada em 2026-12-27
 - [Spec: Revisão](specs/2027-01-01-revisao-design.md): o que revisar, sugerido no bloco da matéria no Hoje; aprovada e construída
-- [Spec: Simulados](specs/2027-01-01-simulados-design.md): registrar provas e listas, e ver a evolução por área; aprovada, falta construir
+- [Spec: Simulados](specs/2027-01-01-simulados-design.md): registrar provas e listas, e ver a evolução por área; aprovada e construída (parte 1)
 - [Spec: Configuração C, parte 1, a IA monta as filas](specs/2027-01-01-ia-monta-as-filas-design.md): a divisão da parte C e o que o conector precisa ganhar; proposta, para depois de Simulados
 - [Spec: Configuração C, parte 5, colar a planilha](specs/2027-01-01-importar-planilha-design.md): trazer todas as matérias de uma vez, sem IA; proposta, passou para depois
 - [Spec: assistente inicial](specs/2026-12-13-assistente-configuracao-design.md) e [spec: assistente de IA](specs/2026-12-14-assistente-ia-design.md): detalhes dos dois assistentes que não estão em `sistema/`

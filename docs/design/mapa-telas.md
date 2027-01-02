@@ -7,7 +7,7 @@ tags: [design, v2, configuracao, metas, fases]
 # Mapa da configuração e do planejamento
 
 > [!NOTE]
-> **Situação em 2027-01-02:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês), [Pendências](#pendências) com o sino e, na Configuração, Perfil, "Plano", "Blocos e dias", "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". [Simulados](#simulados) está em construção. O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
+> **Situação em 2027-01-02:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês), [Pendências](#pendências) com o sino, [Simulados](#simulados) (parte 1) e, na Configuração, Perfil, "Plano", "Blocos e dias", "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". [Simulados](#simulados) está em construção. O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
 
 Regras que cada tela fixou. Este mapa é vivo: cada tarefa do plano acrescenta a sua parte. A origem das regras está na spec.
 
@@ -141,7 +141,7 @@ Regras em [Revisão](../sistema/revisao.md#sugestões-de-revisão).
 - Sem sugestão nem resposta, não há título. Nenhuma explicação solta na tela: ela fica no "?" do Hoje e na palavra marcada **Revisão**.
 
 ## Simulados
-**Em construção (Plano 14).** Regras em [Simulados](../sistema/simulados-e-provas.md). Telas: "Simulados", "… vazio", "… Treinamento ENEM", "… ENCCEJA · Fatec · UERJ", "… registrar simulado", "… Treinamento ENEM, registrar lista" e "… nova categoria". Elas são a origem; diferenças marcadas com (≠).
+Regras em [Simulados](../sistema/simulados-e-provas.md). Telas: "Simulados", "… vazio", "… Treinamento ENEM", "… ENCCEJA · Fatec · UERJ", "… registrar simulado", "… Treinamento ENEM, registrar lista" e "… nova categoria". Elas são a origem; diferenças marcadas com (≠).
 
 ### A página
 - Abre pelo menu lateral.

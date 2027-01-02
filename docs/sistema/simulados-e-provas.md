@@ -7,7 +7,7 @@ tags: [sistema, simulados]
 # Simulados
 
 > [!NOTE]
-> **Situação em 2027-01-02:** a **parte 1** (tudo até [Parte 2](#parte-2-planejada)) está **em construção** ([Plano 14](../planos/2027-01-01-simulados.md), [spec](../specs/2027-01-01-simulados-design.md)). No código já existem o [dia de simulado](#dia-de-simulado), o bloco Simulado na Semana e a fase Só simulados, que ficam sem assunto novo. A [parte 2](#parte-2-planejada) é **planejada**.
+> **Situação em 2027-01-02:** a **parte 1** (tudo até [Parte 2](#parte-2-planejada)) está **pronta** ([decisões da construção](../decisoes/2027-01-02-simulados.md)). A [parte 2](#parte-2-planejada) é **planejada**.
 
 A pessoa faz uma prova antiga, anota quanto acertou em menos de um minuto e vê se está melhorando em cada área. Como cada coisa aparece está no [Mapa das telas](../design/mapa-telas.md#simulados).
 
@@ -42,7 +42,7 @@ O plano criado com o modelo ENEM já traz as três abaixo. O botão **Usar as do
 
 - **Limites:** nome até 40 letras, sem repetir; área até 24, sem repetir na categoria; até 10 áreas; de 1 a 1.000 questões.
 - Mudar as questões vale só para os próximos registros.
-- A área que já tem resultado muda de nome, cor e ordem, mas não sai. A categoria com registros não passa de "com áreas" para "sem áreas", nem o contrário. A com áreas fica com pelo menos uma.
+- A área que já tem resultado muda de nome e de cor, mas não sai. A área nova entra no fim. A categoria com registros não passa de "com áreas" para "sem áreas", nem o contrário. A com áreas fica com pelo menos uma.
 - "Já tem resultado" e "já tem registro" contam **também o que foi apagado**: senão, trazê-lo de volta apontaria para uma área que saiu.
 - A área tem um número próprio, e o registro aponta para ele: mudar o nome ou a ordem não mexe no que já foi anotado.
 - **Apagar é marcar,** na categoria e no registro. Apagar a categoria esconde os registros dela, e o nome fica livre.
@@ -65,6 +65,7 @@ Cada linha é uma prova. A linha abre e mostra cada registro, com data, áreas e
 - A data da linha é a do último registro dela. A mais recente fica em cima; no empate, a que tem esse registro criado por último.
 - O **Total** soma só o que foi feito: "82/115", e não "82/180".
 - A porcentagem é sempre **para baixo**: 59 de 99 é 59%.
+- **Ao registrar,** a página abre na categoria do registro.
 - **Nada disso é gravado:** mudar o nome ou a data junta ou separa na hora, e um registro com data mais antiga pode passar a ser a 1ª vez.
 - Antes de salvar, a janela avisa quando o registro cairia numa 2ª vez: "Este registro vai para a 2ª vez. Para somar ao que já anotou, edite aquele registro.". É o caso de quem faz 25 questões de Matemática num dia e as outras 20 no outro.
 

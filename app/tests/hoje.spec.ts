@@ -1095,3 +1095,99 @@ test('a falha de leitura dos lembretes aparece no Hoje e no Calendário', async 
   await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(/janeiro|dezembro/);
   await expect(frase).toBeVisible();
 });
+
+// Plano 14, tarefa 6: o simulado no Hoje.
+const registrar = (page: Page) => page.getByRole('button', { name: /^Registrar simulado/ });
+const janelaDeRegistro = (page: Page) => page.getByRole('dialog', { name: 'Registrar simulado', exact: true });
+const tituloDaTela = (page: Page) => page.getByRole('heading', { level: 1 });
+
+test('o bloco de Simulado o diz, com o botão; a tarefa arrastada para ele aparece junto', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?bloco-simulado=Manhã');
+  const manha = page.getByRole('region', { name: 'Manhã, agora' });
+  await expect(manha.getByText('Simulado', { exact: true })).toBeVisible();
+  await expect(manha.getByRole('button', { name: 'Registrar simulado do bloco Manhã' })).toHaveText('Registrar simulado');
+  await expect(caixa(page, 'Porcentagem')).toBeVisible();
+  await expect(registrar(page)).toHaveCount(1);
+});
+
+test('dois blocos de Simulado: um botão em cada, com o bloco no nome', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?bloco-simulado=Tarde,Madrugada');
+  for (const nome of ['Tarde', 'Madrugada']) await expect(page.getByRole('region', { name: nome }).getByRole('button', { name: `Registrar simulado do bloco ${nome}` })).toBeVisible();
+  await expect(registrar(page)).toHaveCount(2);
+});
+
+for (const [situacao, frase] of [
+  ['Simulado', 'Hoje é dia de simulado.'],
+  ['SoSimulados', 'Reta final: hoje é dia de simulados.'],
+] as const) {
+  test(`${situacao}: o botão junto da frase do dia, uma vez só`, async ({ page }) => {
+    await page.goto(`/exemplo-hoje.html?situacao=${situacao}`);
+    await expect(page.locator('p').filter({ hasText: frase }).getByRole('button', { name: 'Registrar simulado' })).toBeVisible();
+    await expect(registrar(page)).toHaveCount(1);
+  });
+}
+
+for (const situacao of ['Folga', 'DiaLivre', 'Revisao'] as const) {
+  test(`${situacao}: sem botão de registrar simulado`, async ({ page }) => {
+    await page.goto(`/exemplo-hoje.html?situacao=${situacao}`);
+    await expect(page.getByText(/^Hoje é/)).toBeVisible();
+    await expect(registrar(page)).toHaveCount(0);
+  });
+}
+
+for (const [de, consulta] of [
+  ['do bloco', 'bloco-simulado=Tarde'],
+  ['da frase do dia', 'situacao=SoSimulados'],
+] as const) {
+  test(`o botão ${de} abre a página com a janela; voltar pelo menu não a reabre`, async ({ page }) => {
+    await page.goto(`/exemplo-hoje.html?simulados=cheio&${consulta}`);
+    await registrar(page).click();
+    await expect(janelaDeRegistro(page).getByRole('combobox', { name: 'Prova' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(janelaDeRegistro(page)).toBeHidden();
+    await expect(tituloDaTela(page)).toHaveText('Simulados');
+    await expect(tituloDaTela(page)).toBeFocused();
+    await menu(page, 'Hoje');
+    await expect(registrar(page)).toHaveCount(1);
+    await menu(page, 'Simulados');
+    await expect(tituloDaTela(page)).toBeFocused();
+    await page.waitForTimeout(300);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+}
+
+test('sem categoria, o botão abre só a página, com o quadro', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?bloco-simulado=Tarde');
+  await registrar(page).click();
+  await expect(page.getByRole('heading', { name: 'Nenhuma categoria de simulado' })).toBeVisible();
+  await expect(tituloDaTela(page)).toBeFocused();
+  await page.waitForTimeout(300);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('o aviso de uma marcação não fica por baixo da janela aberta pelo Hoje', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?simulados=cheio&bloco-simulado=Tarde');
+  await caixa(page, 'Porcentagem').check();
+  await expect(page.getByRole('status')).toContainText('Feita: Porcentagem');
+  await registrar(page).click();
+  await expect(janelaDeRegistro(page)).toBeVisible();
+  await expect(page.getByText('Feita: Porcentagem')).toHaveCount(0);
+});
+
+test('sem categoria, nenhuma janela abre e o aviso da marcação fica, com o Desfazer', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?bloco-simulado=Tarde');
+  await caixa(page, 'Porcentagem').check();
+  await registrar(page).click();
+  await expect(page.getByRole('heading', { name: 'Nenhuma categoria de simulado' })).toBeVisible();
+  await expect(page.getByText('Feita: Porcentagem')).toBeVisible();
+});
+
+test('o bloco de Simulado não é tarefa: as caixas e o sino ficam iguais', async ({ page }) => {
+  const sino = page.getByRole('button', { name: /^Notificações/ });
+  const ler = async (consulta: string) => {
+    await page.goto(`/exemplo-hoje.html?lembretes=2${consulta}`);
+    await expect(sino).toHaveAccessibleName(/para hoje/);
+    return [await page.getByRole('checkbox').count(), await sino.getAttribute('aria-label')];
+  };
+  expect(await ler('&bloco-simulado=Tarde')).toEqual(await ler(''));
+});

@@ -42,7 +42,7 @@ describe('criarNavegacao', () => {
     expect(fecharAviso).toHaveBeenCalledTimes(1);
   });
 
-  it('o item Simulados abre a página, com o foco no título e sem a janela; com o pedido de registrar, fecha o aviso', () => {
+  it('o item Simulados abre a página, com o foco no título e sem a janela; com o pedido de registrar, leva o pedido', () => {
     const { nav, ordem, fecharAviso } = montar();
     nav.navegar('Simulados');
     expect(ordem).toEqual(['registrar false', 'aberta Simulados', 'focarHoje']);
@@ -50,8 +50,8 @@ describe('criarNavegacao', () => {
     ordem.length = 0;
     nav.navegar('Simulados', { registrar: true });
     expect(ordem).toEqual(['registrar true', 'aberta Simulados', 'focarHoje']);
-    // o Desfazer dele agiria por baixo da janela
-    expect(fecharAviso).toHaveBeenCalledTimes(1);
+    // quem fecha o aviso é a janela, ao abrir: sem categoria ela não abre, e o Desfazer fica
+    expect(fecharAviso).not.toHaveBeenCalled();
   });
 
   it('o item Pendências abre a página, com o foco no título', () => {

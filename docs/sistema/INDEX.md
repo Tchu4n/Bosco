@@ -47,7 +47,7 @@ Situação em 2027-01-02. Cada nota começa dizendo o que falta nela.
 | [Revisão](revisao.md) | em parte: a questão errada, as sugestões, os intervalos e o dia de revisão estão prontos; os erros dos simulados e o assunto adiado são planejados |
 | [Metas](metas.md) | planejado |
 | [Pendências e notificações](pendencias-notificacoes.md) | pronto |
-| [Simulados](simulados-e-provas.md) | em construção (Plano 14) |
+| [Simulados](simulados-e-provas.md) | parte 1 pronta (registrar, tabela e gráfico); parte 2 planejada (cronômetro, erros por assunto) |
 | [Desempenho](desempenho.md) | planejado |
 
 A ordem do que falta está em [Próximas fatias](../proximas-fatias.md).

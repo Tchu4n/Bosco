@@ -2,7 +2,7 @@
 title: "Plano 14: Simulados, parte 1"
 date: 2027-01-01
 tags: [plano, simulados, hoje]
-status: aprovado pelo dono em 2027-01-01, em construção
+status: entregue em 2027-01-02
 ---
 
 # Plano 14: Simulados, parte 1
@@ -73,10 +73,10 @@ Ordem: 0 e 1 juntas; 2; 3; 4 e 5 juntas, cada uma na sua cópia, e o Claude Code
 
 **Arquivos:** `docs/sistema/{simulados-e-provas,modelo-de-dados,operacoes-desfazer-ia,dia-e-tarefas,revisao,glossario,INDEX}.md`, `docs/design/mapa-telas.md`, `docs/presets/enem-medicina.md`.
 
-- [ ] `simulados-e-provas.md`: o que vale na parte 1 (categorias, registro, linhas, evolução, resultado das listas, limites, D5 a D9) e, separado e marcado como planejado, a parte 2: cronômetro, tela cheia, "Tempo por lista" e erros por assunto. Saem nível, nota com escala e dias de prova; uma linha diz que saíram por decisão do dono em 2027-01-01.
-- [ ] `modelo-de-dados.md`: as quatro tabelas no lugar de CATEGORIA_SIMULADO, PARTE, SIMULADO e RESULTADO_PARTE, e a versão 11. `operacoes-desfazer-ia.md`: a tabela de frases e recusas (D13, D14).
-- [ ] `glossario.md`: **Simulado** (o registro), **Categoria de simulado**, **Área**. `dia-e-tarefas.md`: o bloco de Simulado no Hoje. `mapa-telas.md`: a página, as duas janelas e o Hoje, com (≠). `enem-medicina.md`: as três categorias como a spec diz.
-- [ ] Pronto: nenhuma nota descreve nível, escala ou dias de prova como regra atual; lint das notas sem erro.
+- [x] `simulados-e-provas.md`: o que vale na parte 1 (categorias, registro, linhas, evolução, resultado das listas, limites, D5 a D9) e, separado e marcado como planejado, a parte 2: cronômetro, tela cheia, "Tempo por lista" e erros por assunto. Saem nível, nota com escala e dias de prova; uma linha diz que saíram por decisão do dono em 2027-01-01.
+- [x] `modelo-de-dados.md`: as quatro tabelas no lugar de CATEGORIA_SIMULADO, PARTE, SIMULADO e RESULTADO_PARTE, e a versão 11. `operacoes-desfazer-ia.md`: a tabela de frases e recusas (D13, D14).
+- [x] `glossario.md`: **Simulado** (o registro), **Categoria de simulado**, **Área**. `dia-e-tarefas.md`: o bloco de Simulado no Hoje. `mapa-telas.md`: a página, as duas janelas e o Hoje, com (≠). `enem-medicina.md`: as três categorias como a spec diz.
+- [x] Pronto: nenhuma nota descreve nível, escala ou dias de prova como regra atual; lint das notas sem erro.
 
 ### Tarefa 1: o modelo, o banco e o Histórico
 
@@ -93,8 +93,8 @@ Ordem: 0 e 1 juntas; 2; 3; 4 e 5 juntas, cada uma na sua cópia, e o Claude Code
 - `Impedimento::{SimuladoMudou, CategoriaDeSimuladoMudou, CategoriaDeSimuladoEmUso, CategoriaDeSimuladoSaiu, NomeDeCategoriaDeSimuladoRepetido, AreaSaiu}`.
 - `modelos::categorias_de_simulado() -> Vec<CategoriaDeSimulado>`, as três da spec, com `materia/lin`, `materia/hum`, `materia/nat` e `materia/mat`.
 
-- [ ] **Antes de mudar qualquer código,** gerar `banco_v10.db` com a versão 10, como o `banco_v9.db` foi feito, com respostas de revisão, intervalos, um dia de revisão e um lote desfeito.
-- [ ] Testes, vistos falhar:
+- [x] **Antes de mudar qualquer código,** gerar `banco_v10.db` com a versão 10, como o `banco_v9.db` foi feito, com respostas de revisão, intervalos, um dia de revisão e um lote desfeito.
+- [x] Testes, vistos falhar:
   - `banco_da_versao_10`: abre, sobe para 11, mesmo Hoje e mesmas `Pendencias`, sem categoria nem registro, e cada desfazer de `banco_v10_passos.json` igual;
   - gravar, fechar e abrir devolve igual: categoria com áreas fora da ordem dos números, categoria inteira com e sem meta, registro sem acertos, com uma área, com todas, com 0 certas e apagado;
   - `validar`: cada limite das restrições globais, no último valor aceito e no primeiro recusado, com o código certo; área que não é da categoria, área repetida no registro, área 0 em categoria com áreas e área 1 na inteira → `AcertosInvalidos`; 31 de 30 → `AcertosInvalidos`;
@@ -108,10 +108,10 @@ Ordem: 0 e 1 juntas; 2; 3; 4 e 5 juntas, cada uma na sua cópia, e o Claude Code
   - `area_nova_nao_herda`: registro com a área 3, editado sem ela, área 3 tirada e outra área 3 criada; desfazer a edição pela linha → `AreaSaiu`;
   - desfazer pela linha um "Registrou" que não é o último deixa o registro apagado, sem liberar o número; o Desfazer comum tira de vez;
   - `inversa`, o sorteio do `oplog.rs`, com as seis operações.
-- [ ] Migração 11: `categoria_de_simulado (id INTEGER PRIMARY KEY, nome TEXT NOT NULL, questoes INTEGER, meta INTEGER, apagada TEXT)`, com `questoes` nulo na de áreas; `area_de_simulado (categoria, area, ordem, nome, cor, questoes, PRIMARY KEY (categoria, area))`; `simulado (id INTEGER PRIMARY KEY, categoria, prova, data, minutos, apagado)`; `acerto_de_simulado (simulado, area, certas, questoes, PRIMARY KEY (simulado, area))`. Em `concorrencia.rs`, as versões passam de 11 e 10 para 12 e 11.
-- [ ] `arrumada` tira as pontas, as quebras de linha e os espaços repetidos dos nomes de categoria, área e prova (D5), e põe os acertos em ordem de área.
-- [ ] Conferir em `historico.rs` os `match` com `_ =>`, que não acusam a operação nova.
-- [ ] Pronto: testes e portões passam.
+- [x] Migração 11: `categoria_de_simulado (id INTEGER PRIMARY KEY, nome TEXT NOT NULL, questoes INTEGER, meta INTEGER, apagada TEXT)`, com `questoes` nulo na de áreas; `area_de_simulado (categoria, area, ordem, nome, cor, questoes, PRIMARY KEY (categoria, area))`; `simulado (id INTEGER PRIMARY KEY, categoria, prova, data, minutos, apagado)`; `acerto_de_simulado (simulado, area, certas, questoes, PRIMARY KEY (simulado, area))`. Em `concorrencia.rs`, as versões passam de 11 e 10 para 12 e 11.
+- [x] `arrumada` tira as pontas, as quebras de linha e os espaços repetidos dos nomes de categoria, área e prova (D5), e põe os acertos em ordem de área.
+- [x] Conferir em `historico.rs` os `match` com `_ =>`, que não acusam a operação nova.
+- [x] Pronto: testes e portões passam.
 
 ### Tarefa 2: as contas e os comandos
 
@@ -132,7 +132,7 @@ Ordem: 0 e 1 juntas; 2; 3; 4 e 5 juntas, cada uma na sua cópia, e o Claude Code
 - `BlocoDoDia.simulado: bool`: num dia de estudo, a grade do dia põe Simulado neste bloco.
 - Comandos `simulados()`, `lugar_do_simulado(id, dados)`, `salvar_simulado(mostrado, dados, agora)`, `apagar_simulado(id, agora)`, `salvar_categoria_de_simulado(mostrada, categoria)`, que devolve o número, `apagar_categoria_de_simulado(id, agora)` e `usar_categorias_do_enem()`.
 
-- [ ] Testes das linhas, vistos falhar, na categoria ENEM:
+- [x] Testes das linhas, vistos falhar, na categoria ENEM:
   - as três situações da tabela da spec; "ENEM 2011 Regular" e "  enem  2011 regular" → uma linha, com a grafia do primeiro;
   - Linguagens em 10 jan e em 20 jan, Humanas em 15 jan → a 1ª vez tem as de 10 e 15, a data dela é 15, e a 2ª vez, de 20, fica em cima;
   - com os três acima, outro de Linguagens em 5 jan → passa a ser a 1ª vez, e `lugar` diz 1; em 30 jan → `lugar` diz 3;
@@ -142,16 +142,16 @@ Ordem: 0 e 1 juntas; 2; 3; 4 e 5 juntas, cada uma na sua cópia, e o Claude Code
   - apagar, renomear e mudar a data do registro do meio refazem as linhas; Desfazer devolve a leitura idêntica;
   - 20 de 25 e 35 de 45 → total 55 de 70, 78%; a área não feita não entra; 59 de 99 → 59%;
   - o total de uma categoria que mudou de 45 para 40 questões continua 45 nos registros antigos.
-- [ ] Testes de `provas`: só feita → `ja_tem` vazio; feita e depois Linguagens → "Linguagens", com `falta`; as quatro áreas → sem `falta`, depois das que têm; quatro na 1ª vez e só Linguagens na 2ª → "Linguagens".
-- [ ] Testes das listas: com 20 questões e meta 40, 15 certas em 40 min → `DentroDoTempo`, em 41 → `PassouDoTempo`; 14 em 30 → nada; 12 em 24 → nada; 11 em 24 → `Rapida`, em 25 → nada; meta 30: 18 min → `Rapida`, 19 → nada; sem tempo, sem acertos ou sem meta → nada.
-- [ ] Testes de `proximo_nome`: sem registro e com meta → "Lista 1"; depois de "Lista 5" → "Lista 6"; 3, 4, 5 e a 3 refeita → "Lista 6"; "Treino 09" → "Treino 10"; "Simulado final" e um número que não cabe em 32 bits → vazio; categoria sem meta ou com áreas → vazio.
-- [ ] Testes da evolução: 15 linhas → as 12 últimas, da mais antiga à mais nova; a área que falta pula a posição; linha sem acertos não ocupa posição; um ponto em cada área → vazio; dois numa só → as séries com ponto; categoria inteira → uma série sem `area`.
-- [ ] Testes de `salvar`: hoje → aceito, amanhã → `DataDoSimuladoInvalida`; 31/12/1999 → recusa, 01/01/2000 → aceito; antes do início do plano → aceito; registro mudado ou apagado com a janela aberta → `SimuladoMudou`; categoria apagada com a janela aberta → `CategoriaDeSimuladoMudou`; outra categoria na edição → `SimuladoMudou`; com "Ficou de ontem" por responder → aceito.
-- [ ] Testes do Hoje: modelo ENEM num sábado → `simulado` nos dois blocos; sexta, folga, dia marcado como simulado, dia livre com tarefa presa e reta final → nenhum; sábado trocado com a sexta → na sexta.
-- [ ] `nao_mexe_no_plano`, em sorteio, como o de `revisao.rs`: criar, editar, apagar e desfazer registros e categorias nunca muda `motor::encaixar`, `motor::hoje`, os dias dourados, o dia respondido, `ontem::ficou_de_ontem` nem `lembretes::ler`. No mesmo sorteio: cada registro não apagado de categoria viva está em exatamente uma linha; nenhuma linha tem a mesma área duas vezes; `lugar` antes de gravar é a `vez` depois.
-- [ ] `simulado_de_ponta_a_ponta`, como o de lembrete: cada comando pelo Tauri, com o código de cada recusa. As recusas normais entram na lista de `registrar_codigo`, para não irem ao registro de erros.
-- [ ] 500 registros numa categoria → `simulados::ler` em menos de 50 ms.
-- [ ] Pronto: testes e portões passam; 5.000 histórias sorteadas sem erro, divididas em processos.
+- [x] Testes de `provas`: só feita → `ja_tem` vazio; feita e depois Linguagens → "Linguagens", com `falta`; as quatro áreas → sem `falta`, depois das que têm; quatro na 1ª vez e só Linguagens na 2ª → "Linguagens".
+- [x] Testes das listas: com 20 questões e meta 40, 15 certas em 40 min → `DentroDoTempo`, em 41 → `PassouDoTempo`; 14 em 30 → nada; 12 em 24 → nada; 11 em 24 → `Rapida`, em 25 → nada; meta 30: 18 min → `Rapida`, 19 → nada; sem tempo, sem acertos ou sem meta → nada.
+- [x] Testes de `proximo_nome`: sem registro e com meta → "Lista 1"; depois de "Lista 5" → "Lista 6"; 3, 4, 5 e a 3 refeita → "Lista 6"; "Treino 09" → "Treino 10"; "Simulado final" e um número que não cabe em 32 bits → vazio; categoria sem meta ou com áreas → vazio.
+- [x] Testes da evolução: 15 linhas → as 12 últimas, da mais antiga à mais nova; a área que falta pula a posição; linha sem acertos não ocupa posição; um ponto em cada área → vazio; dois numa só → as séries com ponto; categoria inteira → uma série sem `area`.
+- [x] Testes de `salvar`: hoje → aceito, amanhã → `DataDoSimuladoInvalida`; 31/12/1999 → recusa, 01/01/2000 → aceito; antes do início do plano → aceito; registro mudado ou apagado com a janela aberta → `SimuladoMudou`; categoria apagada com a janela aberta → `CategoriaDeSimuladoMudou`; outra categoria na edição → `SimuladoMudou`; com "Ficou de ontem" por responder → aceito.
+- [x] Testes do Hoje: modelo ENEM num sábado → `simulado` nos dois blocos; sexta, folga, dia marcado como simulado, dia livre com tarefa presa e reta final → nenhum; sábado trocado com a sexta → na sexta.
+- [x] `nao_mexe_no_plano`, em sorteio, como o de `revisao.rs`: criar, editar, apagar e desfazer registros e categorias nunca muda `motor::encaixar`, `motor::hoje`, os dias dourados, o dia respondido, `ontem::ficou_de_ontem` nem `lembretes::ler`. No mesmo sorteio: cada registro não apagado de categoria viva está em exatamente uma linha; nenhuma linha tem a mesma área duas vezes; `lugar` antes de gravar é a `vez` depois.
+- [x] `simulado_de_ponta_a_ponta`, como o de lembrete: cada comando pelo Tauri, com o código de cada recusa. As recusas normais entram na lista de `registrar_codigo`, para não irem ao registro de erros.
+- [x] 500 registros numa categoria → `simulados::ler` em menos de 50 ms.
+- [x] Pronto: testes e portões passam; 5.000 histórias sorteadas sem erro, divididas em processos.
 
 ### Tarefa 3: a página Simulados
 
@@ -165,7 +165,7 @@ Ordem: 0 e 1 juntas; 2; 3; 4 e 5 juntas, cada uma na sua cópia, e o Claude Code
 - Em `Simulados.tsx`, os estados `janela: { qual?: 'registrar' | 'categoria'; vez: number; inicial? }`, que a tarefa 4 usa, e o lugar do gráfico, que a tarefa 5 preenche.
 - `simulados-do-banco.ts`: `textoDoTempo(minutos)`, com a função `duracao` que já existe; `nomeDaLinha(prova, vez)`. A data usa `diaComMes`, de `frases-da-fila.ts`.
 
-- [ ] Testes, vistos falhar:
+- [x] Testes, vistos falhar:
   - o menu abre a página, com o foco no título; sem plano, o quadro leva a montar o plano; sem categoria, "Usar as do ENEM" e "Nova categoria", sem o botão de registrar; sem registro, "Nenhum simulado registrado" com o botão;
   - as pílulas das categorias trocam a tabela e dizem qual está ligada, também para o leitor de tela; se a escolhida some por Desfazer, abre a primeira;
   - com áreas: Prova, Data, uma coluna por área e Total, com "—" no que não foi feito; sem áreas: Prova, Data, Acertos, Acerto e Tempo, e Resultado só com meta; cada resultado com ícone e texto;
@@ -174,9 +174,9 @@ Ordem: 0 e 1 juntas; 2; 3; 4 e 5 juntas, cada uma na sua cópia, e o Claude Code
   - Ctrl+Z, o Desfazer do menu e uma gravação da IA atualizam a tabela sem sair da página;
   - falha na leitura: o aviso aparece e a tabela de antes fica;
   - 10 áreas em 1280×720 → rola dentro do cartão, com a coluna Prova parada; prova com 60 letras → cortada com "…" e inteira na linha aberta.
-- [ ] Dicas: o "?" da página (registrar, juntar áreas no mesmo nome, 2ª vez, o que o gráfico mostra, os três resultados) em até cinco itens de 120 letras. A palavra **simulado**, que hoje só fala do dia, mantém a primeira frase e ganha uma curta, até 160 letras.
-- [ ] `Casca.test.tsx` e `clicavel.spec.ts`: "Simulados" sai da lista dos itens sem tela, e a página cheia, com uma linha aberta, a vazia e a sem categoria entram em "tudo que se clica se move".
-- [ ] Pronto: testes e portões passam.
+- [x] Dicas: o "?" da página (registrar, juntar áreas no mesmo nome, 2ª vez, o que o gráfico mostra, os três resultados) em até cinco itens de 120 letras. A palavra **simulado**, que hoje só fala do dia, mantém a primeira frase e ganha uma curta, até 160 letras.
+- [x] `Casca.test.tsx` e `clicavel.spec.ts`: "Simulados" sai da lista dos itens sem tela, e a página cheia, com uma linha aberta, a vazia e a sem categoria entram em "tudo que se clica se move".
+- [x] Pronto: testes e portões passam.
 
 ### Tarefa 4: as janelas
 
@@ -188,8 +188,8 @@ A data é só o campo: o calendário das outras janelas (`EscolherNoCalendario`)
 
 **Produz:** `lerTempo(texto: string): number | null | undefined`, em minutos (`null` é vazio, `undefined` é inválido).
 
-- [ ] Testes de `lerTempo`, vistos falhar: "5h12", "5:12", "5h", "5 h 12", "5h7" → 312, 312, 300, 312 e 307; "45 min", "45min" e "45" → 45; "" → `null`; "0", "24h01", "1441", "5h60", "4,5" e "abc" → `undefined`; "24h" → 1.440.
-- [ ] Testes de Registrar, vistos falhar:
+- [x] Testes de `lerTempo`, vistos falhar: "5h12", "5:12", "5h", "5 h 12", "5h7" → 312, 312, 300, 312 e 307; "45 min", "45min" e "45" → 45; "" → `null`; "0", "24h01", "1441", "5h60", "4,5" e "abc" → `undefined`; "24h" → 1.440.
+- [x] Testes de Registrar, vistos falhar:
   - abre com a categoria da página, a data de hoje e o foco em Prova; registrar só com o nome e uma área grava e fecha; só com o nome também;
   - a categoria muda os campos de acertos e deixa nome, data e tempo; área em branco não vai no que se grava, e zero vai;
   - o total soma só o preenchido; o "de N" muda só naquele registro;
@@ -200,15 +200,15 @@ A data é só o campo: o calendário das outras janelas (`EscolherNoCalendario`)
   - editar traz tudo, com a categoria parada, o "de N" gravado na área preenchida e o da categoria na que estava em branco; recusa `simulado_mudou` ou `categoria_de_simulado_mudou` aparece na janela, com o digitado no lugar;
   - registrar uma prova e abrir a janela de novo logo depois: o aviso com Desfazer da primeira não aparece por cima;
   - clique duplo em Registrar grava uma vez só; Esc fecha e devolve o foco a quem abriu.
-- [ ] Testes de Categoria, vistos falhar:
+- [x] Testes de Categoria, vistos falhar:
   - nova: nome, a escolha "Com áreas" ou "Prova inteira", e em cada área nome, cor, questões e o botão de tirar; "+ Área" some com 10; sem áreas, questões e meta de tempo, com o mesmo `lerTempo`;
   - editar pelo ✎: área em uso sem o botão de tirar, e a escolha do formato desligada com registro, cada uma com o motivo de D14, também quando o único registro está apagado;
   - salvar a nova abre a tabela dela; nome repetido → a recusa no campo;
   - Apagar, dentro da janela, fecha, avisa "Categoria apagada: X" com Desfazer, e a página abre a primeira que sobrou;
   - "Usar as do ENEM" cria as três, com Desfazer.
-- [ ] As duas janelas entram em "tudo que se clica se move" (`clicavel.spec.ts`).
-- [ ] Só com o teclado e em 1280×720, com 10 áreas: a janela rola por dentro e os botões ficam à vista.
-- [ ] Pronto: testes e portões passam.
+- [x] As duas janelas entram em "tudo que se clica se move" (`clicavel.spec.ts`).
+- [x] Só com o teclado e em 1280×720, com 10 áreas: a janela rola por dentro e os botões ficam à vista.
+- [x] Pronto: testes e portões passam.
 
 ### Tarefa 5: a evolução
 
@@ -218,14 +218,14 @@ A data é só o campo: o calendário das outras janelas (`EscolherNoCalendario`)
 
 **Produz:** `afastarRotulos(alturas: number[], minimo: number, limite: number): number[]`, na mesma ordem da entrada: nenhum par fica a menos de `minimo`, e nenhum sai de 0 a `limite`.
 
-- [ ] Testes, vistos falhar:
+- [x] Testes, vistos falhar:
   - `afastarRotulos`: quatro iguais, quatro em 0, quatro em `limite`, dez juntos e um só; já separados → sem mudança;
   - título "Acertos por área" ("Acertos" na inteira), eixo de 0 a 100%, uma linha por série na cor da área; a falta de uma prova não leva a linha a zero;
   - nome e último valor no fim de cada linha, sem se sobrepor, com 4 e com 10 áreas;
   - cada ponto recebe o foco e diz "ENEM 2011 Regular · Matemática: 20 de 25 (80%)", no mouse e no teclado, também na "2ª vez"; as setas andam na linha e entre linhas, e Tab entra e sai uma vez só;
   - sem série, o cartão não aparece; série de um ponto só → só o ponto.
-- [ ] A cor nunca é o único sinal: o nome fica junto da linha, em texto na cor de texto do tema. Linhas de cores claras têm contorno que se vê sobre o cartão.
-- [ ] Pronto: testes e portões passam.
+- [x] A cor nunca é o único sinal: o nome fica junto da linha, em texto na cor de texto do tema. Linhas de cores claras têm contorno que se vê sobre o cartão.
+- [x] Pronto: testes e portões passam.
 
 ### Tarefa 6: o Hoje
 
@@ -233,22 +233,22 @@ A data é só o campo: o calendário das outras janelas (`EscolherNoCalendario`)
 
 **Consome:** `BlocoDoDia.simulado` e `navegar('Simulados', { registrar: true })`.
 
-- [ ] Testes, vistos falhar:
+- [x] Testes, vistos falhar:
   - o bloco com `simulado` mostra "Simulado" e o botão "Registrar simulado"; com tarefa arrastada para ele, mostra as duas coisas;
   - dia marcado como simulado e reta final: o botão junto da frase do dia, uma vez só; folga, dia livre e dia de revisão: sem botão;
   - o botão abre a página com a janela aberta; sem categoria, só a página, com o quadro; voltar ao Hoje e abrir Simulados pelo menu não reabre a janela;
   - dois blocos de Simulado no dia → um botão em cada, e o nome para o leitor de tela diz o bloco;
   - o bloco não conta como tarefa aberta: o dia dourado e o sino ficam iguais.
-- [ ] O "?" do Hoje não muda: já tem os cinco itens, e o botão se explica sozinho.
-- [ ] Pronto: testes e portões passam, e as quatro imagens do Hoje em `visual.spec.ts` não mudam.
+- [x] O "?" do Hoje não muda: já tem os cinco itens, e o botão se explica sozinho.
+- [x] Pronto: testes e portões passam, e as quatro imagens do Hoje em `visual.spec.ts` não mudam.
 
 ### Tarefa 7: revisão final
 
-- [ ] Revisão do plano inteiro por um revisor novo e pelo Antigravity, em pedidos pequenos, com o foco da revisão; cada achado conferido no código antes de corrigir.
-- [ ] Todos os testes de tela, divididos, e `scripts/portoes.sh` em 0.
-- [ ] No app compilado, com dados de teste e nunca os do dono: um plano do ENEM novo, a primeira prova só com nome e acertos, outra área noutro dia, uma refeita, três listas com os três resultados, uma prova de 2026, editar, apagar, desfazer, criar e apagar uma categoria, o botão do Hoje no sábado; fechar e abrir. Um banco da versão 10 migra com o mesmo Hoje e oferece "Usar as do ENEM".
-- [ ] Cada critério de "Como saber que está pronto", da spec, com o lugar onde foi conferido.
-- [ ] Obsidian em dia: situação em `INDEX.md`, arquitetura, mapa das telas, próximas fatias (a parte 2 passa a ser a seguinte) e uma nota em `docs/decisoes/` com o que mudou na construção. As cópias de trabalho são apagadas depois do commit.
-- [ ] Separar para o commit e avisar o dono de que o app e o conector da IA precisam ser atualizados juntos.
+- [x] Revisão do plano inteiro por um revisor novo e pelo Antigravity, em pedidos pequenos, com o foco da revisão; cada achado conferido no código antes de corrigir.
+- [x] Todos os testes de tela, divididos, e `scripts/portoes.sh` em 0.
+- [x] No app compilado, com dados de teste e nunca os do dono: um plano do ENEM novo, a primeira prova só com nome e acertos, outra área noutro dia, uma refeita, três listas com os três resultados, uma prova de 2026, editar, apagar, desfazer, criar e apagar uma categoria, o botão do Hoje no sábado; fechar e abrir. Um banco da versão 10 migra com o mesmo Hoje e oferece "Usar as do ENEM".
+- [x] Cada critério de "Como saber que está pronto", da spec, com o lugar onde foi conferido.
+- [x] Obsidian em dia: situação em `INDEX.md`, arquitetura, mapa das telas, próximas fatias (a parte 2 passa a ser a seguinte) e uma nota em `docs/decisoes/` com o que mudou na construção. As cópias de trabalho são apagadas depois do commit.
+- [x] Separar para o commit e avisar o dono de que o app e o conector da IA precisam ser atualizados juntos.
 
 Related: [Spec](../specs/2027-01-01-simulados-design.md) · [Simulados](../sistema/simulados-e-provas.md) · [Plano 13](2027-01-01-revisao.md) · [Planos](INDEX.md) · [Próximas fatias](../proximas-fatias.md)

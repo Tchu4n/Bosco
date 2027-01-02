@@ -7,7 +7,7 @@ tags: [sistema, desfazer, ia, mcp]
 # Operações, desfazer e IA
 
 > [!NOTE]
-> **Situação em 2027-01-02:** **em parte.** Operações, Desfazer e Histórico estão prontos, também para [lembretes](#lembretes-e-categorias); para [simulados](#simulados), estão em construção. A IA já lista matérias e assuntos, cria assuntos e desfaz o último passo. Ainda não existem as outras ferramentas dela, o assistente que a liga, a seção IA da Configuração e o relatório.
+> **Situação em 2027-01-02:** **em parte.** Operações, Desfazer e Histórico estão prontos, também para [lembretes](#lembretes-e-categorias) e [simulados](#simulados). A IA já lista matérias e assuntos, cria assuntos e desfaz o último passo. Ainda não existem as outras ferramentas dela, o assistente que a liga, a seção IA da Configuração e o relatório.
 
 Toda mudança no plano, venha da tela ou da IA, passa por uma **camada única de operações**. Cada operação vai para o **Histórico** e pode ser desfeita.
 
@@ -161,7 +161,7 @@ Regras em [Revisão](revisao.md#sugestões-de-revisão).
 
 ### Simulados
 
-**Em construção (Plano 14).** Regras em [Simulados](simulados-e-provas.md).
+Regras em [Simulados](simulados-e-provas.md).
 
 | Mudança | Linha no Histórico | Aviso, com Desfazer |
 |---|---|---|
@@ -175,6 +175,7 @@ Regras em [Revisão](revisao.md#sugestões-de-revisão).
 
 - A linha usa o nome da época.
 - Segue as [regras dos lembretes](#lembretes-e-categorias): "mudou depois" vale também para o que voltou a ficar igual, menos quando voltou por um Desfazer; a linha antiga não alcança o registro nem a categoria de outro plano importado; e desfazer pelo Histórico um "Registrou" que já não é a linha mais nova deixa o registro apagado, sem liberar o número.
+- A área que saiu e a que entrou depois com o mesmo número são **áreas diferentes**: a linha antiga não devolve acertos, não muda o nome nem tira a que entrou. A que volta por um Desfazer é a mesma de antes.
 - Desfazer uma linha que só mexe em simulado não passa pelas proteções da fila, não espera o "Ficou de ontem" nem marca dia respondido.
 
 | Caso | Frase |

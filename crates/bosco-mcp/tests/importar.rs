@@ -113,6 +113,59 @@ fn a_mensagem_conta_os_lembretes_que_sairam_e_entraram() -> R {
     Ok(())
 }
 
+/// O plano com uma categoria de simulado e `vivos` registros, mais um apagado, que não conta.
+fn com_simulados(vivos: u32) -> Result<String, Box<dyn Error>> {
+    let mut plano: Value = serde_json::from_str(&com_lembretes(0)?)?;
+    plano["categorias_de_simulado"] = json!({
+        "1": { "nome": "Listas", "formato": { "Inteira": { "questoes": 15, "meta": 40 } }, "apagada": null },
+    });
+    let simulados = (1..=vivos + 1).map(|id| {
+        let simulado = json!({
+            "categoria": 1, "prova": format!("Lista {id}"), "data": "2026-12-20", "minutos": null,
+            "acertos": [], "apagado": (id > vivos).then_some("2027-01-05"),
+        });
+        (id.to_string(), simulado)
+    });
+    plano["simulados"] = Value::Object(simulados.collect());
+    Ok(plano.to_string())
+}
+
+/// Importar troca também os simulados: a pessoa precisa saber que os dela saíram.
+#[test]
+fn a_mensagem_conta_os_simulados_que_sairam_e_entraram() -> R {
+    let (pasta, banco) = banco_com_exemplo("simulados")?;
+    drop(banco);
+    for (arquivo, conteudo, frase) in [
+        (
+            "dois.json",
+            com_simulados(2)?,
+            "(lote 2). Simulados: saíram 0, entraram 2",
+        ),
+        (
+            "nenhum.json",
+            std::fs::read_to_string(FIXTURE)?,
+            "(lote 3). Simulados: saíram 2, entraram 0",
+        ),
+    ] {
+        std::fs::write(pasta.join(arquivo), conteudo)?;
+        let saida = Command::new(env!("CARGO_BIN_EXE_bosco-mcp"))
+            .env("XDG_DATA_HOME", &pasta)
+            .env("LOCALAPPDATA", &pasta)
+            .env("HOME", &pasta)
+            .args([
+                "--importar".as_ref(),
+                pasta.join(arquivo).as_os_str(),
+                pasta.join("bosco.db").as_os_str(),
+            ])
+            .output()?;
+        let texto = String::from_utf8(saida.stdout)?;
+        assert!(saida.status.success(), "{texto}{:?}", saida.stderr);
+        assert!(texto.contains(frase), "{arquivo}: {texto}");
+    }
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
 #[test]
 fn importar_o_json_do_plano_1() -> R {
     let (pasta, mut banco) = banco_com_exemplo("plano1")?;

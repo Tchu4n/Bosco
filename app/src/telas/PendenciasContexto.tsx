@@ -136,10 +136,12 @@ type PropsDoAviso = {
   aoFechar: () => void;
   /** Uma janela da tela está na frente: o aviso do dia espera. */
   espera?: boolean;
+  /** A janela da tela grava e mostra a própria recusa: todos os avisos esperam, como nas do contexto. */
+  segura?: boolean;
 };
 
 /** O lugar único dos avisos de uma tela: o da última marcação, o da própria tela e, sem eles, o do dia. */
-export function AvisoDaTela({ aviso, aoFechar, espera }: PropsDoAviso) {
+export function AvisoDaTela({ aviso, aoFechar, espera, segura }: PropsDoAviso) {
   const p = useContext(PendenciasContexto);
   // a região entra na tela vazia, e só depois o aviso: o que já nasce dentro dela o leitor de tela pode não ler.
   // Com prazo, porque o efeito sozinho pode rodar no mesmo passo em que a tela entra
@@ -149,7 +151,7 @@ export function AvisoDaTela({ aviso, aoFechar, espera }: PropsDoAviso) {
     return () => clearTimeout(id);
   }, []);
   // com uma das duas janelas aberta, o Desfazer agiria por baixo dela: o aviso espera, e o prazo dele não corre
-  if (!montada || p?.janelaAberta) return <Aviso aoFechar={aoFechar} />;
+  if (!montada || p?.janelaAberta || segura) return <Aviso aoFechar={aoFechar} />;
   if (p?.aviso) return <Aviso aviso={p.aviso} aoFechar={p.fecharAviso} />;
   if (aviso || !p) return <Aviso aviso={aviso} aoFechar={aoFechar} />;
   return <Aviso aviso={espera ? undefined : p.doDia} aoFechar={p.fecharDoDia} />;
