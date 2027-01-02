@@ -10,7 +10,7 @@ use bosco_nucleo::modelo::{
     Agendada, Assunto, AssuntoId, Ate, Celula, Conteudo, Estado, Fase, Linha, Materia, MateriaId,
     MudancaNaGrade, Plano, Tarefa, TipoAssunto, TipoDia, TipoFase,
 };
-use bosco_nucleo::modelos::{blocos_padrao, dias_padrao};
+use bosco_nucleo::modelos::{self, Modelo, UsoDoPeriodo, blocos_padrao, dias_padrao};
 use bosco_nucleo::motor::{self, Arrasto, AtividadeDeHoje, BlocoDoDia, EstadoTarefa, Situacao};
 use bosco_nucleo::ontem;
 use bosco_nucleo::operacoes::{self, Operacao};
@@ -1254,5 +1254,92 @@ fn bloco_de_revisao() -> R {
     }];
     assert_eq!(revisoes(&plano, seg)[2], noite(false));
     assert_eq!(revisoes(&plano, date(2026, 12, 15))[2], noite(true));
+    Ok(())
+}
+
+/// O bloco de Simulado: o que a grade do dia de estudo marca assim, depois das trocas. No sábado do
+/// modelo ENEM são a Manhã e a Tarde.
+#[test]
+fn bloco_de_simulado() -> R {
+    let (sex, sab, dom) = (date(2026, 12, 18), date(2026, 12, 19), date(2026, 12, 20));
+    let mut plano = plano_sem_assuntos();
+    let materias = [Some(MateriaId(1)), Some(MateriaId(2))];
+    let (blocos, dias) = (blocos_padrao(), dias_padrao());
+    let uso = UsoDoPeriodo::Variado;
+    plano.fases[0].grade = Some(modelos::grade(Modelo::Enem, &materias, &blocos, &dias, uso));
+    let assunto = Assunto {
+        id: AssuntoId(1),
+        materia: MateriaId(2),
+        nome: "Tese".into(),
+        blocos: 3,
+        adiamentos: 0,
+        tipo: TipoAssunto::Aula,
+    };
+    plano.filas.insert(MateriaId(2), vec![assunto]);
+    let simulados = |plano: &Plano, dia: Date| -> Vec<(String, bool)> {
+        let blocos = motor::hoje(plano, dia.at(7, 0, 0, 0)).blocos;
+        blocos.into_iter().map(|b| (b.nome, b.simulado)).collect()
+    };
+    let dia = |manha, tarde| {
+        vec![
+            ("Manhã".to_owned(), manha),
+            ("Tarde".into(), tarde),
+            ("Noite".into(), false),
+        ]
+    };
+    assert_eq!(simulados(&plano, sab), dia(true, true));
+    assert_eq!(simulados(&plano, sex), dia(false, false));
+
+    // a sexta trocada com o sábado leva o Simulado
+    let mut trocado = plano.clone();
+    trocado.mudancas = vec![MudancaNaGrade::Troca {
+        desde: sex,
+        ate: Ate::Dia(sab),
+        a: Weekday::Friday,
+        b: Weekday::Saturday,
+    }];
+    assert_eq!(simulados(&trocado, sex), dia(true, true));
+    assert_eq!(simulados(&trocado, sab), dia(false, false));
+
+    // com tarefa presa na Manhã: a grade não vale na folga, no dia marcado nem no dia livre
+    let preso_em = |dia: Date| {
+        let mut p = plano.clone();
+        p.agendadas = vec![Agendada {
+            assunto: AssuntoId(1),
+            parte: 1,
+            dia,
+            bloco: 0,
+            minutos: 60,
+        }];
+        p
+    };
+    let manha = [("Manhã".to_owned(), false)];
+    for tipo in [TipoDia::Folga, TipoDia::Simulado] {
+        let mut marcado = preso_em(sab);
+        Operacao::DefinirTipoDia { dia: sab, tipo }.aplicar(&mut marcado)?;
+        assert_eq!(simulados(&marcado, sab), manha);
+    }
+    let mut revisao = plano.clone();
+    Operacao::DefinirTipoDia {
+        dia: sab,
+        tipo: TipoDia::Revisao,
+    }
+    .aplicar(&mut revisao)?;
+    assert_eq!(simulados(&revisao, sab), dia(false, false));
+    let mut livre = preso_em(dom);
+    if let Some(grade) = livre.fases[0].grade.as_mut() {
+        grade.push(Celula {
+            dia_semana: Weekday::Sunday,
+            bloco: 0,
+            conteudo: Conteudo::Simulado,
+        });
+    }
+    assert_eq!(simulados(&livre, dom), manha);
+    // e no dia de estudo a presa não tira o Simulado
+    assert_eq!(simulados(&preso_em(sab), sab), dia(true, true));
+
+    let mut reta_final = plano.clone();
+    reta_final.fases[0].tipo = TipoFase::SoSimulados;
+    assert_eq!(simulados(&reta_final, sab), []);
     Ok(())
 }

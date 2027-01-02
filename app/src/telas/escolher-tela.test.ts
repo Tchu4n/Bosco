@@ -57,4 +57,8 @@ describe('escolherTela', () => {
     expect(mostraHojeVazio('SemPlano')).toBe(true);
     expect(mostraHojeVazio('DiaLivre')).toBe(false);
   });
+
+  it('com Simulados aberto mostra a página, com ou sem plano (sem plano ela mostra o estado vazio)', () => {
+    for (const situacao of ['SemPlano', 'DiaDeEstudo'] as const) expect(escolherTela({ ...lido, aberta: 'Simulados', situacao })).toBe('simulados');
+  });
 });

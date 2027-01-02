@@ -79,6 +79,15 @@ describe('fraseDaAcao', () => {
     [{ MudouIntervalos: { intervalos: [1] } }, 'Mudou os intervalos das revisões para 1 dia'],
     [{ MudouIntervalos: { intervalos: [] } }, 'Tirou os intervalos das revisões'],
     [{ Desfez: { RespondeuRevisao: { nome: 'Gases', resposta: 'Revisou' } } }, 'Desfez: Revisou Gases'],
+    [{ RegistrouSimulado: { prova: 'ENEM 2011' } }, 'Registrou ENEM 2011'],
+    [{ EditouSimulado: { prova: 'ENEM 2011' } }, 'Editou ENEM 2011'],
+    [{ ApagouSimulado: { prova: 'ENEM 2011' } }, 'Apagou ENEM 2011'],
+    [{ CriouCategoriaDeSimulado: { nome: 'Fuvest' } }, 'Criou a categoria de simulado Fuvest'],
+    ['CriouCategoriasDoEnem', 'Criou as categorias de simulado do ENEM'],
+    [{ EditouCategoriaDeSimulado: { nome: 'Fuvest' } }, 'Editou a categoria de simulado Fuvest'],
+    [{ ApagouCategoriaDeSimulado: { nome: 'Fuvest' } }, 'Apagou a categoria de simulado Fuvest'],
+    [{ Desfez: { ApagouSimulado: { prova: 'ENEM 2011' } } }, 'Desfez: Apagou ENEM 2011'],
+    [{ Desfez: 'CriouCategoriasDoEnem' }, 'Desfez: Criou as categorias de simulado do ENEM'],
     ['Outra', 'Outra mudança'],
     [{ Desfez: { Desfez: { ReordenouFila: { materia: 'Química' } } } }, 'Refez: Reordenou a fila de Química'],
     [{ Desfez: { Desfez: { Desfez: { ReordenouFila: { materia: 'Química' } } } } }, 'Desfez: Reordenou a fila de Química'],
@@ -154,6 +163,12 @@ describe('fraseDoImpedimento (D7)', () => {
     ['NomeDeCategoriaRepetido', 'Já existe outra categoria com este nome'],
     ['RevisaoMudou', 'Esta revisão mudou depois'],
     ['IntervalosMudaram', 'Os intervalos mudaram depois'],
+    ['SimuladoMudou', 'Este simulado mudou depois'],
+    ['CategoriaDeSimuladoMudou', 'Esta categoria mudou depois'],
+    ['CategoriaDeSimuladoEmUso', 'Esta categoria está em uso'],
+    ['CategoriaDeSimuladoSaiu', 'A categoria deste simulado foi apagada'],
+    ['NomeDeCategoriaDeSimuladoRepetido', 'Já existe outra categoria com este nome'],
+    ['AreaSaiu', 'A área de antes saiu da categoria'],
   ];
   it.each(casos)('%j', (i, frase) => expect(fraseDoImpedimento(i)).toBe(frase));
 });

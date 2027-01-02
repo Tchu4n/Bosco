@@ -46,6 +46,7 @@ export function fraseDaAcao(acao: Acao, hoje: string, desfeita = false): string 
   if (acao === 'MudouNomeDoPlano') return 'Mudou o nome do plano';
   if (acao === 'MudouDatas') return 'Mudou as datas do plano';
   if (acao === 'MudouBlocos') return 'Mudou os blocos e dias';
+  if (acao === 'CriouCategoriasDoEnem') return 'Criou as categorias de simulado do ENEM';
   if (acao === 'Outra') return 'Outra mudança';
   if (acao.CriouAssunto) return `Criou ${acao.CriouAssunto.nome} em ${acao.CriouAssunto.materia}`;
   if (acao.ImportouAssuntos) {
@@ -114,6 +115,12 @@ export function fraseDaAcao(acao: Acao, hoje: string, desfeita = false): string 
     if (intervalos.length === 0) return 'Tirou os intervalos das revisões';
     return `Mudou os intervalos das revisões para ${lista(intervalos.map(String))} ${intervalos.at(-1) === 1 ? 'dia' : 'dias'}`;
   }
+  if (acao.RegistrouSimulado) return `Registrou ${acao.RegistrouSimulado.prova}`;
+  if (acao.EditouSimulado) return `Editou ${acao.EditouSimulado.prova}`;
+  if (acao.ApagouSimulado) return `Apagou ${acao.ApagouSimulado.prova}`;
+  if (acao.CriouCategoriaDeSimulado) return `Criou a categoria de simulado ${acao.CriouCategoriaDeSimulado.nome}`;
+  if (acao.EditouCategoriaDeSimulado) return `Editou a categoria de simulado ${acao.EditouCategoriaDeSimulado.nome}`;
+  if (acao.ApagouCategoriaDeSimulado) return `Apagou a categoria de simulado ${acao.ApagouCategoriaDeSimulado.nome}`;
   // desfazer um "Desfez" é refazer; no terceiro nível volta a ser desfazer
   const dentro = fraseDaAcao(acao.Desfez, hoje, true);
   return dentro.startsWith('Desfez: ') ? `Refez: ${dentro.slice(8)}` : `Desfez: ${dentro.replace(/^Refez: /, '')}`;
@@ -146,6 +153,12 @@ const IMPEDIMENTO: Record<Extract<Impedimento, string>, string> = {
   NomeDeCategoriaRepetido: 'Já existe outra categoria com este nome',
   RevisaoMudou: 'Esta revisão mudou depois',
   IntervalosMudaram: 'Os intervalos mudaram depois',
+  SimuladoMudou: 'Este simulado mudou depois',
+  CategoriaDeSimuladoMudou: 'Esta categoria mudou depois',
+  CategoriaDeSimuladoEmUso: 'Esta categoria está em uso',
+  CategoriaDeSimuladoSaiu: 'A categoria deste simulado foi apagada',
+  NomeDeCategoriaDeSimuladoRepetido: 'Já existe outra categoria com este nome',
+  AreaSaiu: 'A área de antes saiu da categoria',
 };
 
 export function fraseDoImpedimento(i: Impedimento): string {

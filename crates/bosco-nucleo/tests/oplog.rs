@@ -1354,6 +1354,17 @@ fn simulado_que_mudou_e_recusado() -> R {
         (Operacao::CriarSimulado(SimuladoId(1), s()), registro),
         (Operacao::DefinirSimulado(SimuladoId(3), s()), registro),
         (Operacao::RemoverSimulado(SimuladoId(3)), registro),
+        // a categoria do registro não muda: quem errou apaga e registra de novo
+        (
+            Operacao::DefinirSimulado(
+                SimuladoId(1),
+                Simulado {
+                    categoria: TREINO,
+                    ..s()
+                },
+            ),
+            registro,
+        ),
         (
             Operacao::CriarCategoriaDeSimulado(TREINO, c()),
             da_categoria,

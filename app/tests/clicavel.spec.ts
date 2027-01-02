@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 // Passa o mouse em cada peça clicável à vista e devolve as que não sobem. Ficam de fora: a palavra
 // marcada (é texto), os campos de escrever, o que está desligado e os itens do menu que ainda não abrem nada.
 const CLICAVEIS = 'button, a[href], [role="button"], [role="menuitem"], [role="option"], input[type="checkbox"], input[type="radio"]';
-const SEM_TELA = ['Planejamento', 'Simulados', 'Desempenho'];
+const SEM_TELA = ['Planejamento', 'Desempenho'];
 const FORA = ':disabled, [aria-disabled="true"], [data-disabled], [class*="palavra"], [aria-readonly="true"], [readonly]';
 
 async function parados(page: Page, dentro = 'body') {
@@ -137,6 +137,29 @@ for (const [nome, abrir] of [
     expect(await parados(page, MENU)).toEqual([]);
   });
 }
+
+for (const [nome, consulta, abrir] of [
+  ['cheia, com uma linha aberta', 'simulados=cheio', (p) => p.getByRole('button', { name: 'ENEM 2012 Regular', exact: true }).click()],
+  ['as listas', 'simulados=cheio', (p) => p.getByRole('button', { name: 'Treinamento ENEM', exact: true }).click()],
+  ['vazia', 'simulados=vazio', () => Promise.resolve()],
+  ['sem categoria', 'x=1', () => Promise.resolve()],
+] as [string, string, (p: Page) => Promise<void>][]) {
+  test(`tudo que se clica se move: Simulados, ${nome}`, async ({ page }) => {
+    await page.goto(`/exemplo-hoje.html?${consulta}`);
+    await page.getByRole('link', { name: 'Simulados', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Simulados' })).toBeFocused();
+    await abrir(page);
+    expect(await parados(page)).toEqual([]);
+  });
+}
+test('tudo que se clica se move: Simulados, a linha, com o mouse fora do botão', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?simulados=cheio');
+  await page.getByRole('link', { name: 'Simulados', exact: true }).click();
+  await page.addStyleTag({ content: '* { transition: none !important; }' });
+  const linha = page.getByRole('button', { name: 'ENEM 2012 Regular', exact: true });
+  await linha.locator('xpath=ancestor::tr').getByRole('cell', { name: '31/45' }).hover();
+  await expect(linha).toHaveCSS('transform', 'matrix(1, 0, 0, 1, -1, -1)');
+});
 
 test('tudo que se clica se move: Hoje, as questões do bloco de Revisão', async ({ page }) => {
   await page.goto('/exemplo-hoje.html?pendencias=revisao');

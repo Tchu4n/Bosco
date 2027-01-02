@@ -22,12 +22,13 @@ import { Pendencias } from './telas/Pendencias';
 import { ProvedorDePendencias } from './telas/PendenciasContexto';
 import { criarSemana } from './telas/semana-do-banco';
 import { SemanaDoBanco } from './telas/Semana';
+import { Simulados } from './telas/Simulados';
 
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function App() {
   const estado = usarHoje();
-  const { hoje, carregado, erro, desfazer, refazer, reler, fecharAviso, perguntarDeNovo } = estado;
+  const { hoje, carregado, erro, desfazer, refazer, reler, fecharAviso, perguntarDeNovo, gravarLembrete } = estado;
   // O rascunho do assistente: `lido` espera a primeira resposta de `rascunho()` (o cartão do Hoje vazio
   // depende dele); `assistente` é o rascunho com que o assistente está aberto.
   const [rascunho, setRascunho] = useState<{ lido: boolean; valor?: Rascunho_Serialize }>({ lido: false });
@@ -39,6 +40,8 @@ function App() {
   // enquanto o app está aberto (D8), indo e voltando do Hoje
   const [aberta, setAberta] = useState<ItemDoMenu>('Hoje');
   const [semana] = useState(() => criarSemana(commands));
+  // a página Simulados abre já com a janela de registrar
+  const [registrar, setRegistrar] = useState(false);
   // uma gravação na Configuração atinge o Hoje (relido, com o "Ficou de ontem") e o cartão da Semana (D8)
   const [configuracao] = useState(() =>
     criarConfiguracao(commands, async () => {
@@ -58,7 +61,7 @@ function App() {
     if (focoNoHoje > 0) tituloDoHoje.current?.focus();
   }, [focoNoHoje]);
   const nav = useMemo(
-    () => criarNavegacao({ loja: semana, reler, desfazer, refazer, setAberta, focarHoje: () => setFocoNoHoje((n) => n + 1), abrirConfiguracao: configuracao.abrir, fecharAviso, perguntarDeNovo }),
+    () => criarNavegacao({ loja: semana, reler, desfazer, refazer, setAberta, focarHoje: () => setFocoNoHoje((n) => n + 1), abrirConfiguracao: configuracao.abrir, fecharAviso, pedirRegistro: setRegistrar, perguntarDeNovo }),
     [semana, configuracao, reler, desfazer, refazer, fecharAviso, perguntarDeNovo],
   );
 
@@ -67,6 +70,9 @@ function App() {
     semana.fecharToast();
     if (aberta === 'Configuração') await configuracao.atualizar();
   }, [semana, configuracao, aberta]);
+
+  // o mesmo caminho serve os simulados: o aviso com Desfazer é o do lembrete
+  const gravarSimulado = useCallback((comando: () => Promise<unknown>, texto: string) => gravarLembrete(comando, texto, lembreteGravado), [gravarLembrete, lembreteGravado]);
 
   // pedida pelo sino: a página recomeça (filtro em "Todas"), também se já estava aberta
   const [pedidaPeloSino, setPedidaPeloSino] = useState(0);
@@ -152,6 +158,21 @@ function App() {
         return <ConfiguracaoDoBanco loja={configuracao} recusaDoPerfil={doPerfil} aoAvisarPerfil={setDoPerfil} aoNavegar={nav.navegar} refDoTitulo={tituloDoHoje} />;
       case 'pendencias':
         return <Pendencias key={pedidaPeloSino} semPlano={mostraHojeVazio(hoje.situacao)} aoMontarPlano={nav.montarGrade} aoNavegar={nav.navegar} refDoTitulo={tituloDoHoje} aoDesfazer={() => void nav.desfazerTudo()} aoRefazer={() => void nav.refazerTudo()} aviso={erro ?? doPerfil} />;
+      case 'simulados':
+        return (
+          <Simulados
+            lidos={estado.simulados}
+            gravar={gravarSimulado}
+            registrar={registrar}
+            semPlano={mostraHojeVazio(hoje.situacao)}
+            aoMontarPlano={nav.montarGrade}
+            aoNavegar={nav.navegar}
+            refDoTitulo={tituloDoHoje}
+            aoDesfazer={() => void nav.desfazerTudo()}
+            aoRefazer={() => void nav.refazerTudo()}
+            aviso={erro ?? doPerfil}
+          />
+        );
       case 'semana':
         return <SemanaDoBanco loja={semana} aviso={erro ?? doPerfil} voltar={nav.voltarNaSemana} reorganizada={nav.reorganizada} semPlano={mostraHojeVazio(hoje.situacao)} aoMontarGrade={nav.montarGrade} aoNavegar={nav.navegar} aoEscolherDia={nav.abrirSemana} />;
     }

@@ -8,7 +8,7 @@ export const PALAVRAS: Record<IdDaPalavra, string> = {
   assunto: 'O que você vai estudar: uma aula, um capítulo, uma lista de questões. Se for grande, pode ocupar vários {bloco:blocos}.',
   'tempo-livre': 'Horas que o Bosco deixa vazias no fim da semana, para o que atrasar. Ex.: com 4 horas, os últimos {bloco:blocos} ficam livres.',
   folga: 'Um dia de descanso que você marca. O que faltava nele volta para a {fila:fila}. Para atrasar menos, ela gasta o {tempo-livre:tempo livre planejado} da semana.',
-  simulado: 'Um dia reservado para uma prova de treino. O que faltava fazer nele volta para a {fila:fila}.',
+  simulado: 'Um dia reservado para uma prova de treino. O que faltava fazer nele volta para a {fila:fila}. Anote os acertos na página Simulados.',
   'dia-livre': 'Um dia da semana em que você não estuda. Quer adiantar algo nele? No Calendário, clique no nome do dia e escolha "Estudar neste dia…".',
   'atividade-fixa': 'Um compromisso que se repete toda semana no mesmo {bloco:bloco}, como treino ou aula. O Bosco não planeja estudo nele.',
   grade: 'Sua semana padrão: a matéria de cada {bloco:bloco}, em cada dia. O que você muda nela se repete toda semana. Para mudar uma só, use o Calendário.',
@@ -22,7 +22,7 @@ export const PALAVRAS: Record<IdDaPalavra, string> = {
   revisao: 'Voltar ao que já foi visto. O Bosco sugere assuntos no {bloco:bloco} da matéria. No de Revisão, vêm antes as questões que você errou.',
 };
 
-export type IdDoPainel = 'hoje' | 'calendario' | 'pendencias' | 'perfil-e-plano' | 'rotina' | 'filas' | 'revisao' | 'passo-2' | 'passo-3' | 'passo-4' | 'passo-5';
+export type IdDoPainel = 'hoje' | 'calendario' | 'pendencias' | 'simulados' | 'perfil-e-plano' | 'rotina' | 'filas' | 'revisao' | 'passo-2' | 'passo-3' | 'passo-4' | 'passo-5';
 
 /** O "?" de cada tela: o que a pessoa quer fazer e o gesto. Sem menu (o assistente), não há Desfazer a citar. */
 export const PAINEIS: Record<IdDoPainel, { itens: [titulo: string, texto: string][]; comMenu: boolean }> = {
@@ -54,6 +54,16 @@ export const PAINEIS: Record<IdDoPainel, { itens: [titulo: string, texto: string
       ['Repete toda semana?', 'Escolha em Repetir. Se você pular uma vez, ela não acumula.'],
       ['Terminou?', 'Clique no círculo. Errou a questão outra vez? Clique em Errei de novo.'],
       ['Passou da validade?', 'Fica em Encerrados, no fim da página.'],
+    ],
+  },
+  simulados: {
+    comMenu: true,
+    itens: [
+      ['Fez uma prova?', 'Clique em Registrar simulado. Área em branco é área que não foi feita.'],
+      ['Em dias diferentes?', 'Use o mesmo nome de prova: as áreas se juntam numa linha só.'],
+      ['2ª vez:', 'a prova já tinha essa área. Clique na linha para ver cada registro.'],
+      ['O gráfico:', 'o acerto de cada área, em %, da prova mais antiga para a mais nova.'],
+      ['Nas listas:', 'com 75%, Dentro do tempo ou passou do tempo. Rápida: menos de 60% em menos de 5/8 da meta.'],
     ],
   },
   'perfil-e-plano': {

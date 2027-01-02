@@ -107,6 +107,11 @@ fn sem_erro_de_recusa(linhas: &[Value], texto: &str) {
         "responder_revisao",
         "desmarcar_revisao",
         "definir_intervalos",
+        "salvar_simulado",
+        "apagar_simulado",
+        "salvar_categoria_de_simulado",
+        "apagar_categoria_de_simulado",
+        "usar_categorias_do_enem",
     ];
     let erro = linhas.iter().find(|v| {
         v["level"] == "ERROR"
@@ -263,6 +268,110 @@ fn recusar_revisoes(janela: &WebviewWindow<MockRuntime>) {
     }
 }
 
+/// As recusas dos simulados, com o nome da prova ou da categoria em cada pedido que leva um.
+fn recusar_simulados(janela: &WebviewWindow<MockRuntime>) -> Result<(), Box<dyn Error>> {
+    let agora = "2027-01-11T08:00:00";
+    let area = |id: u8, questoes: u16| serde_json::json!([{ "id": id, "nome": "SegredoDaArea", "cor": "materia/mat", "questoes": questoes }]);
+    let categoria = |nome: &str, formato: Value| {
+        let categoria = serde_json::json!({ "nome": nome, "formato": formato, "apagada": null });
+        serde_json::json!({ "mostrada": null, "categoria": categoria })
+    };
+    let areas = |id, questoes| serde_json::json!({ "Areas": area(id, questoes) });
+    let inteira = |meta: u16| serde_json::json!({ "Inteira": { "questoes": 15, "meta": meta } });
+    let registro = |categoria: u32, prova: &str, data: &str, minutos: u16, certas: u16| {
+        let acertos = serde_json::json!([{ "area": 1, "certas": certas, "questoes": 45 }]);
+        let dados = serde_json::json!({
+            "categoria": categoria, "prova": prova, "data": data, "minutos": minutos, "acertos": acertos,
+        });
+        serde_json::json!({ "mostrado": null, "dados": dados, "agora": agora })
+    };
+    let (prova, dia) = ("SegredoDaProva", "2027-01-11");
+    let nome = "SegredoDoSimulado";
+    chamar(
+        janela,
+        "salvar_categoria_de_simulado",
+        categoria(nome, areas(0, 45)),
+    )?;
+    chamar(janela, "salvar_simulado", registro(1, prova, dia, 60, 30))?;
+    let id = serde_json::json!({ "id": 999, "agora": agora });
+    let sem_area = serde_json::json!({
+        "nome": nome, "formato": inteira(40), "apagada": null,
+    });
+    let gravada =
+        serde_json::json!([1, { "nome": nome, "formato": areas(1, 45), "apagada": null }]);
+    let troca = serde_json::json!({ "mostrada": gravada, "categoria": sem_area });
+    let longo = nome.repeat(4);
+    for (comando, args, codigo) in [
+        (
+            "salvar_simulado",
+            registro(1, prova, "2027-01-12", 60, 30),
+            "data_do_simulado_invalida",
+        ),
+        (
+            "salvar_simulado",
+            registro(1, &longo, dia, 60, 30),
+            "prova_invalida",
+        ),
+        (
+            "salvar_simulado",
+            registro(1, prova, dia, 0, 30),
+            "tempo_invalido",
+        ),
+        (
+            "salvar_simulado",
+            registro(1, prova, dia, 60, 46),
+            "acertos_invalidos",
+        ),
+        (
+            "salvar_simulado",
+            registro(999, prova, dia, 60, 30),
+            "categoria_de_simulado_mudou",
+        ),
+        ("apagar_simulado", id.clone(), "simulado_mudou"),
+        (
+            "salvar_categoria_de_simulado",
+            categoria(&longo, areas(0, 45)),
+            "nome_de_categoria_de_simulado_invalido",
+        ),
+        (
+            "salvar_categoria_de_simulado",
+            categoria(nome, areas(0, 45)),
+            "nome_de_categoria_de_simulado_repetido",
+        ),
+        (
+            "salvar_categoria_de_simulado",
+            categoria("Segredo", areas(9, 45)),
+            "areas_invalidas",
+        ),
+        (
+            "salvar_categoria_de_simulado",
+            categoria("Segredo", areas(0, 0)),
+            "questoes_invalidas",
+        ),
+        (
+            "salvar_categoria_de_simulado",
+            categoria("Segredo", inteira(0)),
+            "meta_invalida",
+        ),
+        ("salvar_categoria_de_simulado", troca, "area_em_uso"),
+        (
+            "apagar_categoria_de_simulado",
+            id,
+            "categoria_de_simulado_mudou",
+        ),
+        (
+            "usar_categorias_do_enem",
+            serde_json::json!({}),
+            "categoria_de_simulado_mudou",
+        ),
+    ] {
+        let r = chamar(janela, comando, args);
+        let recusou = r.as_ref().is_err_and(|e| e.contains(codigo));
+        assert!(recusou, "{comando}, {codigo}: {r:?}");
+    }
+    Ok(())
+}
+
 /// Um panic com o banco travado o deixa envenenado: o comando passa a falhar.
 fn envenenar(app: &tauri::App<MockRuntime>) {
     let estado = app.state::<bosco_app::Dados>();
@@ -298,6 +407,7 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
     recusar_na_fila(&pasta)?;
     recusar_lembretes(&janela)?;
     recusar_revisoes(&janela);
+    recusar_simulados(&janela)?;
     envenenar(&app);
     assert!(
         chamar(
@@ -379,7 +489,8 @@ fn comando_que_falha_registra_o_erro_sem_conteudo_da_pessoa() -> Result<(), Box<
     let aviso = achar("rascunho", "rascunho_ilegivel")?;
     assert_eq!(aviso["level"], "WARN");
     sem_erro_de_recusa(&linhas, &texto);
-    // "SegredoDaPessoa", "SegredoDoLembrete", "SegredoDoLink", "SegredoDaCategoria"
+    // "SegredoDaPessoa", "SegredoDoLembrete", "SegredoDoLink", "SegredoDaCategoria",
+    // "SegredoDaProva", "SegredoDoSimulado", "SegredoDaArea"
     assert!(!texto.contains("Segredo"), "{texto}");
     // nenhum nome do plano de exemplo
     assert!(

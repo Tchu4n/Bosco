@@ -14,10 +14,12 @@ export function fraseDoSino({ lembretes, questoes }: Pick<Sino, 'lembretes' | 'q
 
 export const questoesParaRefazer = (n: number) => `${quantos(n, 'questão', 'questões')} para refazer`;
 
+/** "Semana 2 de 34", em Pendências e em Simulados; fora do plano não há. */
+export const pilulaDaSemana = (semana: Pendencias_Serialize['semana'] | undefined): [string, Icon][] => (semana ? [[`Semana ${semana.numero} de ${semana.total}`, CalendarBlankIcon]] : []);
+
 /** As pílulas do alto da página; fora do plano não há a da semana. */
 export function pilulasDePendencias({ semana, abertas, para_hoje }: Pick<Pendencias_Serialize, 'semana' | 'abertas' | 'para_hoje'>): [string, Icon][] {
-  const daSemana: [string, Icon][] = semana ? [[`Semana ${semana.numero} de ${semana.total}`, CalendarBlankIcon]] : [];
-  return [...daSemana, [quantos(abertas, 'pendência', 'pendências'), BellIcon], [`${para_hoje} para hoje`, WarningIcon]];
+  return [...pilulaDaSemana(semana), [quantos(abertas, 'pendência', 'pendências'), BellIcon], [`${para_hoje} para hoje`, WarningIcon]];
 }
 
 /** Os oito de `modelos::ICONES_DE_CATEGORIA`, com o nome de cada um. */

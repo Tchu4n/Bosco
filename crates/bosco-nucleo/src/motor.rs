@@ -941,6 +941,8 @@ pub struct BlocoDoDia {
     pub agora: bool,
     /// Bloco de Revisão num dia de estudo (`revisoes_da_semana`).
     pub revisao: bool,
+    /// Num dia de estudo, a grade do dia põe Simulado neste bloco.
+    pub simulado: bool,
     pub tarefas: Vec<TarefaDeHoje>,
     /// A marcada hoje neste bloco; senão, num dia de estudo, a da grade.
     pub atividade: Option<AtividadeDeHoje>,
@@ -1110,6 +1112,7 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
                 fim: b.fim,
                 agora: agora_aqui,
                 revisao: revisoes.contains(&(data, numero)),
+                simulado: simulado_na_grade(da_grade, data, numero),
                 tarefas,
                 atividade,
                 sem_assuntos,
@@ -1271,6 +1274,14 @@ fn tarefas_de_hoje(
     }
 
     (por_bloco, arrastadas)
+}
+
+/// A `grade` põe Simulado no bloco `numero` de `data`.
+fn simulado_na_grade(grade: &[Celula], data: Date, numero: u8) -> bool {
+    let mut celulas = grade.iter();
+    celulas.any(|c| {
+        (c.dia_semana, c.bloco) == (data.weekday(), numero) && c.conteudo == Conteudo::Simulado
+    })
 }
 
 /// A atividade do bloco `numero` de `data`: a marcada, com o nome e a duração guardados; senão,

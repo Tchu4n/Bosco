@@ -2,7 +2,7 @@
 // (outra conexão, como a IA pelo bosco-mcp, gravou). Nada é calculado aqui além do formato.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { commands, type Arrasto, type AtividadeDeHoje, type FicouDeOntem_Serialize, type Hoje, type Pendencias_Serialize, type Situacao, type TarefaDeHoje } from '../bindings';
+import { commands, type Arrasto, type AtividadeDeHoje, type FicouDeOntem_Serialize, type Hoje, type Pendencias_Serialize, type Simulados_Serialize, type Situacao, type TarefaDeHoje } from '../bindings';
 import { coresDaMateria, iconeDaMateria } from '../componentes/materia';
 import { fraseDoDia } from './frases';
 import { fraseDaFalha } from './frases-da-fila';
@@ -203,7 +203,7 @@ const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** O dia de agora, sempre atual: consulta `versao_dados` a cada 500 ms (o único efeito). */
 export function usarHoje() {
   // o dia (`dia`) é o da mesma leitura que trouxe os blocos: título e blocos nunca discordam.
-  const [lido, setLido] = useState<{ hoje: Hoje; pendencias?: Pendencias_Serialize; diaDasPendencias?: string; dia: string; agora: string }>({ hoje: { situacao: 'SemPlano', blocos: [], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' }, dia: dataLocal(), agora: agoraLocal() });
+  const [lido, setLido] = useState<{ hoje: Hoje; pendencias?: Pendencias_Serialize; diaDasPendencias?: string; simulados?: Simulados_Serialize; dia: string; agora: string }>({ hoje: { situacao: 'SemPlano', blocos: [], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' }, dia: dataLocal(), agora: agoraLocal() });
   const vistos = useRef(new Set<string>());
   const [fila, setFila] = useState<AvisoDeArrasto[]>([]);
   const [completo, setCompleto] = useState<string>(); // o dia (AAAA-MM-DD) da janela "Dia completo!" aberta
@@ -225,12 +225,13 @@ export function usarHoje() {
   const reler = useCallback(async () => {
     try {
       const agora = new Date();
-      // separadas: a falha dos lembretes não esconde o dia, e deixa os da leitura anterior
-      const [doHoje, lembretes] = await Promise.allSettled([commands.hoje(agoraLocal(agora)), commands.pendencias(agoraLocal(agora))]);
+      // separadas: a falha dos lembretes ou dos simulados não esconde o dia, e deixa os da leitura anterior
+      const [doHoje, lembretes, dosSimulados] = await Promise.allSettled([commands.hoje(agoraLocal(agora)), commands.pendencias(agoraLocal(agora)), commands.simulados()]);
       if (doHoje.status === 'rejected') throw doHoje.reason;
       const hoje = doHoje.value;
       const pendencias = lembretes.status === 'fulfilled' ? lembretes.value : undefined;
-      setLido((antes) => ({ hoje, ...(pendencias ? { pendencias, diaDasPendencias: dataLocal(agora) } : { pendencias: antes.pendencias, diaDasPendencias: antes.diaDasPendencias }), dia: dataLocal(agora), agora: agoraLocal(agora) }));
+      const simulados = dosSimulados.status === 'fulfilled' ? dosSimulados.value : undefined;
+      setLido((antes) => ({ hoje, ...(pendencias ? { pendencias, diaDasPendencias: dataLocal(agora) } : { pendencias: antes.pendencias, diaDasPendencias: antes.diaDasPendencias }), simulados: simulados ?? antes.simulados, dia: dataLocal(agora), agora: agoraLocal(agora) }));
       // a falha do "Ficou de ontem" fica na tela; a consulta se repete na próxima leitura
       let falhaDoFicou: string | undefined;
       try {
@@ -254,7 +255,8 @@ export function usarHoje() {
       novos.forEach((n) => vistos.current.add(n.chave));
       setFila((f) => [...arrastosVigentes(f, hoje.arrastadas), ...novos]);
       setCarregado(true);
-      setErro(falhaDoFicou ?? (lembretes.status === 'rejected' ? mensagem(lembretes.reason) : undefined));
+      const falha = [lembretes, dosSimulados].find((x) => x.status === 'rejected');
+      setErro(falhaDoFicou ?? (falha ? mensagem(falha.reason) : undefined));
       return hoje;
     } catch (e) {
       setErro(mensagem(e));
@@ -426,5 +428,5 @@ export function usarHoje() {
   const fecharCompleto = useCallback(() => setCompleto(undefined), []);
   const fecharFicou = useCallback(() => setFicou(undefined), []);
 
-  return { hoje: lido.hoje, pendencias: lido.pendencias, diaDasPendencias: lido.diaDasPendencias ?? lido.dia, dia: lido.dia, agora: lido.agora, carregado, erro, aviso, fecharAviso, doDia, fecharDoDia, gravarLembrete, arrasto: fila[0], prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, alternarAtividade, desfazer, refazer, reler, perguntarDeNovo };
+  return { hoje: lido.hoje, pendencias: lido.pendencias, diaDasPendencias: lido.diaDasPendencias ?? lido.dia, simulados: lido.simulados, dia: lido.dia, agora: lido.agora, carregado, erro, aviso, fecharAviso, doDia, fecharDoDia, gravarLembrete, arrasto: fila[0], prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, alternarAtividade, desfazer, refazer, reler, perguntarDeNovo };
 }

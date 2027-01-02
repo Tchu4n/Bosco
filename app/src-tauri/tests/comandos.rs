@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::modelo::{Ate, Conteudo, Linha, MateriaId, MudancaNaGrade};
 use bosco_nucleo::operacoes::{Autor, Operacao};
-use bosco_nucleo::{datas, horarios, lembretes, motor, rotina};
+use bosco_nucleo::{datas, horarios, lembretes, modelos, motor, rotina, simulados};
 use jiff::civil::{date, datetime};
 use serde_json::{Value, json};
 use tauri::http::HeaderMap;
@@ -1532,6 +1532,173 @@ fn revisao_de_ponta_a_ponta() -> R {
         let r = recusa(&janela, "definir_intervalos", definir(dias))?;
         assert_eq!(r, json!(codigo));
     }
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+/// A categoria UERJ com estas áreas, como (número, nome).
+fn uerj(areas: &[(u8, &str)]) -> Value {
+    let area = |&(id, nome): &(u8, &str)| json!({ "id": id, "nome": nome, "cor": "materia/mat", "questoes": 30 });
+    let areas: Vec<Value> = areas.iter().map(area).collect();
+    json!({ "nome": "UERJ", "formato": { "Areas": areas }, "apagada": null })
+}
+
+fn salvar_categoria(mostrada: &Value, categoria: &Value) -> Value {
+    json!({ "mostrada": mostrada, "categoria": categoria })
+}
+
+fn categorias_de_simulado(janela: &WebviewWindow<MockRuntime>) -> R<Vec<Value>> {
+    let lidas = invocar(janela, "simulados", json!({}))?;
+    Ok(lidas["categorias"].as_array().ok_or("sem lista")?.clone())
+}
+
+#[test]
+fn categoria_de_simulado_de_ponta_a_ponta() -> R {
+    let (pasta, _app, janela) = app_da_semana("categoria-de-simulado")?;
+    let comando = "salvar_categoria_de_simulado";
+    let mudou = "categoria_de_simulado_mudou";
+    let ler = || categorias_de_simulado(&janela);
+    assert_eq!(ler()?, [] as [Value; 0]);
+
+    // as do ENEM, uma vez só
+    invocar(&janela, "usar_categorias_do_enem", json!({}))?;
+    let r = recusa(&janela, "usar_categorias_do_enem", json!({}))?;
+    assert_eq!(r, mudou);
+    let lidas: Vec<Value> = ler()?.iter().map(|c| c["categoria"].clone()).collect();
+    let prontas = serde_json::to_value(modelos::categorias_de_simulado())?;
+    assert_eq!(json!(lidas), prontas);
+
+    // criar devolve o número novo; mudar, o mesmo
+    let criar = salvar_categoria(&Value::Null, &uerj(&[(0, "Exatas")]));
+    let id = invocar(&janela, comando, criar.clone())?;
+    assert_eq!(id, 4);
+    let r = recusa(&janela, comando, criar)?;
+    assert_eq!(r, "nome_de_categoria_de_simulado_repetido");
+    let gravada = uerj(&[(1, "Exatas")]);
+    assert_eq!(ler()?[3]["categoria"], gravada);
+    let maior = uerj(&[(1, "Exatas"), (0, "Humanas")]);
+    let editar = salvar_categoria(&json!([id, gravada]), &maior);
+    assert_eq!(invocar(&janela, comando, editar.clone())?, id);
+    assert_eq!(recusa(&janela, comando, editar)?, mudou);
+    let duas = uerj(&[(1, "Exatas"), (2, "Humanas")]);
+    assert_eq!(ler()?[3]["categoria"], duas);
+
+    // cada recusa com o código, sem gravar
+    let registro = json!({
+        "mostrado": null, "agora": INICIO,
+        "dados": {
+            "categoria": id, "prova": "UERJ 2026", "data": "2026-11-08", "minutos": null,
+            "acertos": [{ "area": 1, "certas": 19, "questoes": 30 }],
+        },
+    });
+    invocar(&janela, "salvar_simulado", registro)?;
+    let fora = Banco::abrir(&pasta.join("bosco.db"))?;
+    let versao = fora.versao_dados()?;
+    let inteira = |questoes: u16, meta: u16| {
+        let formato = json!({ "Inteira": { "questoes": questoes, "meta": meta } });
+        json!({ "nome": "Lista", "formato": formato, "apagada": null })
+    };
+    let mut sem_nome = uerj(&[(0, "Exatas")]);
+    sem_nome["nome"] = json!("");
+    let mostrada = json!([id, duas]);
+    for (mostrada, categoria, codigo) in [
+        (&mostrada, duas, "lote_vazio"),
+        (&mostrada, uerj(&[]), "areas_invalidas"),
+        (&mostrada, uerj(&[(2, "Humanas")]), "area_em_uso"),
+        (
+            &Value::Null,
+            sem_nome,
+            "nome_de_categoria_de_simulado_invalido",
+        ),
+        (&Value::Null, inteira(0, 40), "questoes_invalidas"),
+        (&Value::Null, inteira(15, 0), "meta_invalida"),
+    ] {
+        let args = salvar_categoria(mostrada, &categoria);
+        assert_eq!(recusa(&janela, comando, args)?, codigo);
+    }
+    assert_eq!(fora.versao_dados()?, versao);
+
+    let apagar = json!({ "id": id, "agora": INICIO });
+    invocar(&janela, "apagar_categoria_de_simulado", apagar.clone())?;
+    let r = recusa(&janela, "apagar_categoria_de_simulado", apagar)?;
+    assert_eq!(r, mudou);
+    assert_eq!(ler()?.len(), 3);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+#[test]
+fn simulado_de_ponta_a_ponta() -> R {
+    let (pasta, _app, janela) = app_da_semana("simulado")?;
+    let categoria = salvar_categoria(&Value::Null, &uerj(&[(0, "Exatas")]));
+    let id = invocar(&janela, "salvar_categoria_de_simulado", categoria)?;
+    let dados = |data: &str, certas: u16| {
+        json!({
+            "categoria": id, "prova": " UERJ  2026", "data": data, "minutos": 312,
+            "acertos": [{ "area": 1, "certas": certas, "questoes": 30 }],
+        })
+    };
+    let salvar = |mostrado: &Value, dados: Value| json!({ "mostrado": mostrado, "dados": dados, "agora": INICIO });
+    let novo = Value::Null;
+    invocar(
+        &janela,
+        "salvar_simulado",
+        salvar(&novo, dados("2026-11-08", 19)),
+    )?;
+
+    // ler não grava, e os comandos só convertem: a resposta é a conta do núcleo, serializada
+    let fora = Banco::abrir(&pasta.join("bosco.db"))?;
+    let versao = fora.versao_dados()?;
+    let lidas = invocar(&janela, "simulados", json!({}))?;
+    assert_eq!(lidas, serde_json::to_value(simulados::ler(fora.estado()))?);
+    // a segunda vez da mesma área iria para outra linha; na edição, o próprio não conta
+    for (id, vez) in [(Value::Null, 2), (json!(1), 1)] {
+        let args = json!({ "id": id, "dados": dados("2027-01-04", 20) });
+        assert_eq!(invocar(&janela, "lugar_do_simulado", args)?, vez);
+    }
+    let linha = lidas["categorias"][0]["linhas"][0].clone();
+    assert_eq!(linha["prova"], "UERJ 2026");
+    let total = json!({ "certas": 19, "questoes": 30, "por_cento": 63 });
+    assert_eq!(linha["total"], total);
+
+    // cada recusa com o código, sem gravar
+    let mostrado = linha["registros"][0].clone();
+    let com = |campo: &str, valor: Value| {
+        let mut d = dados("2026-11-08", 19);
+        d[campo] = valor;
+        d
+    };
+    let acertos =
+        |certas: u16, questoes: u16| json!([{ "area": 1, "certas": certas, "questoes": questoes }]);
+    let mudou = "categoria_de_simulado_mudou";
+    for (mostrado, dados, codigo) in [
+        (&mostrado, dados("2026-11-08", 19), "lote_vazio"),
+        (&mostrado, com("categoria", json!(99)), "simulado_mudou"),
+        (&novo, com("categoria", json!(99)), mudou),
+        (&novo, dados("2027-01-05", 19), "data_do_simulado_invalida"),
+        (&novo, com("prova", json!(" ")), "prova_invalida"),
+        (&novo, com("minutos", json!(1441)), "tempo_invalido"),
+        (&novo, com("acertos", acertos(31, 30)), "acertos_invalidos"),
+        (&novo, com("acertos", acertos(0, 0)), "questoes_invalidas"),
+    ] {
+        let r = recusa(&janela, "salvar_simulado", salvar(mostrado, dados))?;
+        assert_eq!(r, codigo);
+    }
+    assert_eq!(fora.versao_dados()?, versao);
+
+    // editar, e a janela que ainda mostra o de antes
+    let editar = salvar(&mostrado, dados("2026-11-08", 20));
+    invocar(&janela, "salvar_simulado", editar.clone())?;
+    let r = recusa(&janela, "salvar_simulado", editar)?;
+    assert_eq!(r, "simulado_mudou");
+    let linhas = || -> R<Value> { Ok(categorias_de_simulado(&janela)?[0]["linhas"].clone()) };
+    assert_eq!(linhas()?[0]["total"]["certas"], 20);
+
+    let apagar = json!({ "id": 1, "agora": INICIO });
+    invocar(&janela, "apagar_simulado", apagar.clone())?;
+    let r = recusa(&janela, "apagar_simulado", apagar)?;
+    assert_eq!(r, "simulado_mudou");
+    assert_eq!(linhas()?, json!([]));
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
 }

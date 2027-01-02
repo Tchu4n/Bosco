@@ -59,6 +59,8 @@ const RECUSAS: Record<string, string> = {
   bloco_inexistente: 'Esse bloco não existe mais.',
   lembrete_mudou: 'Este lembrete mudou. Confira de novo.',
   revisao_mudou: 'Esta revisão mudou depois',
+  simulado_mudou: 'Este simulado mudou depois',
+  categoria_de_simulado_mudou: 'Esta categoria mudou depois',
   prazo_ja_feito: 'Este lembrete já foi feito nessa data. Escolha outro prazo.',
   prazo_invalido: 'Confira as datas: o prazo vai de hoje a 31/12/2150, e o "Repetir até" não pode ser antes dele.',
   categoria_inexistente: 'Essa categoria não existe mais.',

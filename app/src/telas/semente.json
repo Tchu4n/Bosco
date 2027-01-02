@@ -267,5 +267,7 @@
   "lembretes": {},
   "lembretes_feitos": [],
   "revisoes": [],
-  "intervalos": null
+  "intervalos": null,
+  "categorias_de_simulado": {},
+  "simulados": {}
 }

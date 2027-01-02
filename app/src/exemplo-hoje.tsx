@@ -16,6 +16,8 @@
 // `__iaMoveTarefa(assunto)`: a tarefa da Manhã passa para a Tarde; `__iaTiraTarefa(assunto)`: ela sai do dia.
 // `?falha-lembretes`: a leitura dos lembretes falha; `__lembretesFalham = true`, dali em diante.
 // `__iaConcluiTarefa(assunto)`: a IA a conclui sem a versão mudar ainda: marcá-la é recusado.
+// `?simulados=cheio|vazio|largo|sem-meta`: a página Simulados (simulados-exemplo); sem o parâmetro, não há categoria.
+// `?falha-simulados`: a leitura deles falha; `__simuladosFalham = true`, dali em diante. `__iaApagaSimulado(id)`: a IA apaga um registro sem a versão mudar ainda.
 // `?soSegunda`: só 11/01 tem Revisão. `?arrasto`: o toast de uma tarefa arrastada, sem o "Ficou de ontem".
 // `__iaApagaLembrete(id)`: a IA apaga um lembrete sem a versão mudar ainda, como se a pessoa clicasse antes da releitura;
 // `__iaCriaLembrete(dia)`: a IA cria um para o dia (AAAA-MM-DD), e a versão muda.
@@ -25,6 +27,7 @@ import { mockIPC } from '@tauri-apps/api/mocks';
 import type { Arrasto, BlocoDoDia, FicouDeOntem_Serialize, Hoje, MudancaNaFila_Serialize, Situacao, TarefaDeHoje } from './bindings';
 import { criarFalso, PAGINAS } from './telas/pendencias-exemplo';
 import { semanaExemplo } from './telas/semana-exemplo';
+import { criarFalsoDeSimulados, PAGINAS_DE_SIMULADOS } from './telas/simulados-exemplo';
 
 type Chamada = { cmd: string; args: Record<string, unknown> };
 const janela = window as unknown as { __chamadas: Chamada[] };
@@ -73,7 +76,7 @@ const t = (assunto: number, nome: string, materia: string, cor: string): TarefaD
 });
 const dia = (): Hoje => {
   if (situacao === 'Revisao') {
-    const bloco = (nome: string, inicio: string, fim: string): BlocoDoDia => ({ nome, inicio, fim, agora: nome === 'Noite', revisao: true, tarefas: [], atividade: null, sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0 });
+    const bloco = (nome: string, inicio: string, fim: string): BlocoDoDia => ({ nome, inicio, fim, agora: nome === 'Noite', revisao: true, simulado: false, tarefas: [], atividade: null, sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0 });
     return { situacao, blocos: [bloco('Manhã', '06:00:00', '10:50:00'), bloco('Tarde', '14:00:00', '18:00:00'), bloco('Noite', '19:00:00', '21:00:00')], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' };
   }
   if (situacao !== 'DiaDeEstudo') return { situacao, blocos: [], inicio_do_plano: situacao === 'AntesDoInicio' ? '2026-12-21' : null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' };
@@ -84,7 +87,7 @@ const dia = (): Hoje => {
   const atual = manha.find((x) => !x.feita);
   if (atual && agoraEm === 'Manhã') atual.estado = 'Atual';
   const revisao = pagina?.no_hoje != null && temRevisao(new Date().getDate());
-  const bloco = (nome: string, inicio: string, fim: string, extra: Partial<BlocoDoDia> = {}): BlocoDoDia => ({ nome, inicio, fim, agora: nome === agoraEm, revisao: revisao && (nome === 'Noite' || nome === 'Madrugada'), tarefas: [], atividade: null, sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0, ...extra });
+  const bloco = (nome: string, inicio: string, fim: string, extra: Partial<BlocoDoDia> = {}): BlocoDoDia => ({ nome, inicio, fim, agora: nome === agoraEm, revisao: revisao && (nome === 'Noite' || nome === 'Madrugada'), simulado: false, tarefas: [], atividade: null, sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0, ...extra });
   return {
     situacao,
     inicio_do_plano: null, arrastadas: ficouAberto || consulta.has('arrasto') ? [arrasto] : [], dia_completo: false, nome: '', saudacao: '', mensagem: '',
@@ -140,6 +143,9 @@ const mexer = (onde: 'Tarde' | 'fora') => (assunto: number) => {
   versao++;
 };
 
+const simulados = criarFalsoDeSimulados({ base: PAGINAS_DE_SIMULADOS[consulta.get('simulados') ?? ''], gravou: (voltar, refazer) => anotar(refazer, voltar) });
+(window as unknown as { __iaApagaSimulado: (id: number) => void }).__iaApagaSimulado = simulados.apagarFora;
+
 mockIPC(async (cmd, args) => {
   const a = (args ?? {}) as Record<string, unknown>;
   janela.__chamadas.push({ cmd, args: a });
@@ -182,6 +188,14 @@ mockIPC(async (cmd, args) => {
       const semRevisao = !temRevisao(Number(String(a.agora).slice(8, 10)));
       return { ...lido, ...(semRevisao && { no_hoje: null }), tem_plano: situacao !== 'SemPlano' };
     }
+    case 'simulados':
+      if (consulta.has('falha-simulados') || (window as unknown as { __simuladosFalham?: boolean }).__simuladosFalham) throw 'os simulados não puderam ser lidos';
+      return simulados.ler();
+    case 'apagar_simulado':
+      return simulados.apagar(Number(a.id));
+    case 'usar_categorias_do_enem':
+      if (lento) await new Promise((r) => setTimeout(r, 500));
+      return simulados.usarDoEnem();
     case 'salvar_lembrete':
       if (pagina) return lembretes.salvar(a as Parameters<typeof lembretes.salvar>[0]);
       anotar(nada, nada);

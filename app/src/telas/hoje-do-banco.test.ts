@@ -20,7 +20,7 @@ const tarefa: TarefaDeHoje = {
   origem: null,
   minutos: 0,
 };
-const bloco = (nome: string, inicio: string, fim: string, extra: Partial<BlocoDoDia> = {}): BlocoDoDia => ({ nome, inicio, fim, agora: false, revisao: false, tarefas: [], atividade: null, sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0, ...extra });
+const bloco = (nome: string, inicio: string, fim: string, extra: Partial<BlocoDoDia> = {}): BlocoDoDia => ({ nome, inicio, fim, agora: false, revisao: false, simulado: false, tarefas: [], atividade: null, sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0, ...extra });
 
 describe('dadosDoDia', () => {
   it('monta os blocos do núcleo na ordem, com o nome, o horário e o período vindos dele', () => {

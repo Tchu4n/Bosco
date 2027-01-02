@@ -13,7 +13,8 @@ use bosco_nucleo::horarios::{self, EfeitoNosHorarios, Horarios, PedidoDeHorarios
 use bosco_nucleo::lembretes::{self, DadosDoLembrete, Mostrado, Pendencias, VoltaNaRevisao};
 use bosco_nucleo::mes::Mes;
 use bosco_nucleo::modelo::{
-    AssuntoId, Bloco, Categoria, CategoriaId, LembreteId, MateriaId, RespostaDaRevisao, Tarefa,
+    AssuntoId, Bloco, Categoria, CategoriaDeSimulado, CategoriaDeSimuladoId, CategoriaId,
+    LembreteId, MateriaId, RespostaDaRevisao, SimuladoId, Tarefa,
 };
 use bosco_nucleo::modelos::{self, Modelo, SugestaoDeMateria};
 use bosco_nucleo::motor::Hoje;
@@ -23,6 +24,7 @@ use bosco_nucleo::rascunho::{self, Conferencia, Leitura, Previa, Rascunho};
 use bosco_nucleo::revisao;
 use bosco_nucleo::rotina::{self, EfeitoNaRotina, MudancaNaRotina, Rotina};
 use bosco_nucleo::semana::{self, MudancaNaSemana, OpcaoDeAlcance, Semana, Troca};
+use bosco_nucleo::simulados::{self, DadosDoSimulado, RegistroLido, Simulados};
 use jiff::civil::{Date, DateTime};
 use tauri::{Manager, Runtime, State};
 
@@ -72,7 +74,7 @@ fn registrar(comando: &str, o_que: &str, e: &Erro) -> String {
 
 /// Como `registrar`, mas devolve o código fixo (`Erro::tipo`) que a tela do assistente traduz em
 /// frase (`mensagemDoErro`), e não o texto do `Display`. As recusas do dia a dia (`LoteVazio`,
-/// "nada mudaria", e as da fila, da rotina, dos blocos, das datas, da revisão e do Histórico) não são falha: ficam no nível debug.
+/// "nada mudaria", e as da fila, da rotina, dos blocos, das datas, da revisão, dos simulados e do Histórico) não são falha: ficam no nível debug.
 fn registrar_codigo(comando: &str, o_que: &str, e: &Erro) -> String {
     if matches!(
         e,
@@ -113,6 +115,18 @@ fn registrar_codigo(comando: &str, o_que: &str, e: &Erro) -> String {
             | Erro::PrazoJaFeito
             | Erro::RevisaoMudou
             | Erro::IntervalosInvalidos
+            | Erro::CategoriaDeSimuladoMudou
+            | Erro::NomeDeCategoriaDeSimuladoInvalido
+            | Erro::NomeDeCategoriaDeSimuladoRepetido
+            | Erro::AreasInvalidas
+            | Erro::AreaEmUso
+            | Erro::QuestoesInvalidas
+            | Erro::MetaInvalida
+            | Erro::SimuladoMudou
+            | Erro::ProvaInvalida
+            | Erro::DataDoSimuladoInvalida
+            | Erro::AcertosInvalidos
+            | Erro::TempoInvalido
     ) {
         tracing::debug!(comando, tipo = e.tipo(), "{o_que}");
     } else {
@@ -973,6 +987,145 @@ fn definir_intervalos(intervalos: Vec<u16>, dados: State<'_, Dados>) -> Result<(
         .map_err(|e| registrar_codigo("definir_intervalos", "mudar os intervalos", &e))
 }
 
+/// Tudo o que a página Simulados mostra; não grava.
+///
+/// # Errors
+/// O banco não pôde ser lido.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn simulados(dados: State<'_, Dados>) -> Result<Simulados, String> {
+    let mut banco = travar("simulados", &dados)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("simulados", "ler o plano", &e))?;
+    Ok(simulados::ler(plano))
+}
+
+/// A vez em que o registro cairia se fosse salvo assim; com `id`, na edição dele. Não grava.
+///
+/// # Errors
+/// O banco não pôde ser lido.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega os argumentos por valor
+fn lugar_do_simulado(
+    id: Option<SimuladoId>,
+    dados: DadosDoSimulado,
+    app: State<'_, Dados>,
+) -> Result<u32, String> {
+    let mut banco = travar("lugar_do_simulado", &app)?;
+    let plano = banco
+        .recarregar()
+        .map_err(|e| registrar("lugar_do_simulado", "ler o plano", &e))?;
+    Ok(simulados::lugar(plano, id, &dados))
+}
+
+/// Registra (sem `mostrado`) ou edita um simulado, num lote da pessoa.
+///
+/// # Errors
+/// O código (`Erro::tipo`) que a janela traduz: `simulado_mudou`, `categoria_de_simulado_mudou`,
+/// `lote_vazio` quando nada mudaria e os demais de `simulados::salvar`; ou a falha do banco; nada
+/// muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn salvar_simulado(
+    mostrado: Option<RegistroLido>,
+    dados: DadosDoSimulado,
+    agora: DateTime,
+    app: State<'_, Dados>,
+) -> Result<(), String> {
+    travar("salvar_simulado", &app)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            simulados::salvar(p, mostrado, dados, agora.date())
+        })
+        .map(|_| ())
+        .map_err(|e| registrar_codigo("salvar_simulado", "salvar o simulado", &e))
+}
+
+/// Apaga o simulado, num lote da pessoa.
+///
+/// # Errors
+/// O código `simulado_mudou` se ele já não existe, `categoria_de_simulado_mudou` se a categoria dele
+/// foi apagada, ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn apagar_simulado(id: SimuladoId, agora: DateTime, dados: State<'_, Dados>) -> Result<(), String> {
+    travar("apagar_simulado", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| simulados::apagar(p, id, agora.date()))
+        .map(|_| ())
+        .map_err(|e| registrar_codigo("apagar_simulado", "apagar o simulado", &e))
+}
+
+/// Cria (sem `mostrada`) ou muda uma categoria de simulado, num lote da pessoa, e devolve o número
+/// dela. A área nova vem com o número 0.
+///
+/// # Errors
+/// O código (`Erro::tipo`) que a janela traduz: `categoria_de_simulado_mudou`, `lote_vazio` quando
+/// nada mudaria, `area_em_uso` e os demais de `simulados::salvar_categoria`; ou a falha do banco;
+/// nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn salvar_categoria_de_simulado(
+    mostrada: Option<(CategoriaDeSimuladoId, CategoriaDeSimulado)>,
+    categoria: CategoriaDeSimulado,
+    dados: State<'_, Dados>,
+) -> Result<CategoriaDeSimuladoId, String> {
+    let mut gravada = mostrada.as_ref().map(|(id, _)| *id);
+    travar("salvar_categoria_de_simulado", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            let ops = simulados::salvar_categoria(p, mostrada, categoria)?;
+            if let Some(Operacao::CriarCategoriaDeSimulado(nova, _)) = ops.first() {
+                gravada = Some(*nova);
+            }
+            Ok(ops)
+        })
+        .map_err(|e| {
+            registrar_codigo(
+                "salvar_categoria_de_simulado",
+                "salvar a categoria de simulado",
+                &e,
+            )
+        })?;
+    gravada.ok_or_else(|| TRAVADO.to_owned())
+}
+
+/// Apaga a categoria de simulado, num lote da pessoa: os registros dela somem junto, sem mudar.
+///
+/// # Errors
+/// O código `categoria_de_simulado_mudou` se ela já não existe, ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn apagar_categoria_de_simulado(
+    id: CategoriaDeSimuladoId,
+    agora: DateTime,
+    dados: State<'_, Dados>,
+) -> Result<(), String> {
+    travar("apagar_categoria_de_simulado", &dados)?
+        .aplicar_montando(Autor::Pessoa, |p| {
+            simulados::apagar_categoria(p, id, agora.date())
+        })
+        .map(|_| ())
+        .map_err(|e| {
+            registrar_codigo(
+                "apagar_categoria_de_simulado",
+                "apagar a categoria de simulado",
+                &e,
+            )
+        })
+}
+
+/// Cria as categorias de simulado do ENEM, num lote da pessoa.
+///
+/// # Errors
+/// O código `categoria_de_simulado_mudou` se já há alguma, ou a falha do banco; nada muda.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // o Tauri só entrega o `State` por valor
+fn usar_categorias_do_enem(dados: State<'_, Dados>) -> Result<(), String> {
+    travar("usar_categorias_do_enem", &dados)?
+        .aplicar_montando(Autor::Pessoa, simulados::usar_do_enem)
+        .map(|_| ())
+        .map_err(|e| registrar_codigo("usar_categorias_do_enem", "criar as categorias do ENEM", &e))
+}
+
 /// As `quantas` linhas mais novas do Histórico.
 ///
 /// # Errors
@@ -1078,6 +1231,13 @@ pub fn construtor<R: Runtime>() -> tauri_specta::Builder<R> {
         responder_revisao,
         desmarcar_revisao,
         definir_intervalos,
+        simulados,
+        lugar_do_simulado,
+        salvar_simulado,
+        apagar_simulado,
+        salvar_categoria_de_simulado,
+        apagar_categoria_de_simulado,
+        usar_categorias_do_enem,
         historico,
         desfazer_lote,
         desfazer,

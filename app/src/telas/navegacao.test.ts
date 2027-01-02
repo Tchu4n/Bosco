@@ -16,6 +16,7 @@ function montar() {
     focarHoje: vi.fn(() => void ordem.push('focarHoje')),
     abrirConfiguracao: vi.fn(() => void ordem.push('abrirConfiguracao')),
     fecharAviso: vi.fn(),
+    pedirRegistro: vi.fn((registrar: boolean) => void ordem.push(`registrar ${registrar}`)),
     perguntarDeNovo: vi.fn(() => void ordem.push('perguntarDeNovo')),
   };
   return { nav: criarNavegacao(deps), ordem, ...deps };
@@ -38,6 +39,18 @@ describe('criarNavegacao', () => {
     const { nav, ordem, fecharAviso } = montar();
     nav.navegar('Configuração');
     expect(ordem).toEqual(['aberta Configuração', 'abrirConfiguracao', 'focarHoje']);
+    expect(fecharAviso).toHaveBeenCalledTimes(1);
+  });
+
+  it('o item Simulados abre a página, com o foco no título e sem a janela; com o pedido de registrar, fecha o aviso', () => {
+    const { nav, ordem, fecharAviso } = montar();
+    nav.navegar('Simulados');
+    expect(ordem).toEqual(['registrar false', 'aberta Simulados', 'focarHoje']);
+    expect(fecharAviso).not.toHaveBeenCalled();
+    ordem.length = 0;
+    nav.navegar('Simulados', { registrar: true });
+    expect(ordem).toEqual(['registrar true', 'aberta Simulados', 'focarHoje']);
+    // o Desfazer dele agiria por baixo da janela
     expect(fecharAviso).toHaveBeenCalledTimes(1);
   });
 

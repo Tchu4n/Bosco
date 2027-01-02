@@ -17,6 +17,7 @@ pub mod rascunho;
 pub mod revisao;
 pub mod rotina;
 pub mod semana;
+pub mod simulados;
 pub mod tabelas;
 
 /// Versão do núcleo, a do `Cargo.toml`.

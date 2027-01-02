@@ -54,10 +54,10 @@ describe('Casca: o menu', () => {
     expect(item(arvore, 'Hoje').props['aria-current']).toBeUndefined();
   });
 
-  it('clicar em Calendário, Pendências, Configuração ou Hoje chama aoNavegar com o item, sem seguir o link', () => {
+  it('clicar em Calendário, Pendências, Simulados, Configuração ou Hoje chama aoNavegar com o item, sem seguir o link', () => {
     const aoNavegar = vi.fn();
     const arvore = casca({ aoNavegar });
-    for (const rotulo of ['Calendário', 'Pendências', 'Configuração', 'Hoje']) {
+    for (const rotulo of ['Calendário', 'Pendências', 'Simulados', 'Configuração', 'Hoje']) {
       const evento = { preventDefault: vi.fn() };
       (item(arvore, rotulo).props.onClick as (e: typeof evento) => void)(evento);
       expect(aoNavegar).toHaveBeenLastCalledWith(rotulo);
@@ -67,7 +67,7 @@ describe('Casca: o menu', () => {
 
   it('os outros itens do menu continuam sem fazer nada', () => {
     const arvore = casca({ aoNavegar: vi.fn() });
-    for (const rotulo of ['Planejamento', 'Simulados', 'Desempenho']) expect(item(arvore, rotulo).props.onClick).toBeUndefined();
+    for (const rotulo of ['Planejamento', 'Desempenho']) expect(item(arvore, rotulo).props.onClick).toBeUndefined();
   });
 });
 

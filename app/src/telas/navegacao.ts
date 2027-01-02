@@ -17,11 +17,13 @@ type Dependencias = {
   abrirConfiguracao: (pedido?: Pedido) => unknown;
   /** Fecha o aviso da marcação no Hoje ou num lembrete. */
   fecharAviso: () => void;
+  /** Diz à página Simulados se ela abre já com a janela de registrar. */
+  pedirRegistro: (registrar: boolean) => void;
   /** Faz a próxima releitura consultar o "Ficou de ontem" de novo. */
   perguntarDeNovo: () => void;
 };
 
-export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, focarHoje, abrirConfiguracao, fecharAviso, perguntarDeNovo }: Dependencias) {
+export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, focarHoje, abrirConfiguracao, fecharAviso, pedirRegistro, perguntarDeNovo }: Dependencias) {
   // o aviso do Hoje fica para trás: na volta, o Desfazer dele desfaria o que foi gravado na Semana
   const mostrarSemana = () => {
     fecharAviso();
@@ -34,14 +36,20 @@ export function criarNavegacao({ loja, reler, desfazer, refazer, setAberta, foca
   return {
     /** O menu. A gravação desta conexão não muda `versao_dados`: a tela que abre relê na hora.
      *  O Calendário abre na semana de hoje (D9); o foco vai para o título da tela nova. */
-    navegar(item: ItemDoMenu, pedido?: Pedido) {
+    navegar(item: ItemDoMenu, pedido?: Pedido | { registrar: true }) {
       if (item === 'Calendário') {
         mostrarSemana();
         void loja.estaSemana(true);
       } else if (item === 'Configuração') {
         fecharAviso();
         setAberta(item);
-        void abrirConfiguracao(pedido);
+        void abrirConfiguracao(pedido && !('registrar' in pedido) ? pedido : undefined);
+        focarHoje();
+      } else if (item === 'Simulados') {
+        const registrar = pedido !== undefined && 'registrar' in pedido;
+        if (registrar) fecharAviso(); // o Desfazer dele agiria por baixo da janela
+        pedirRegistro(registrar);
+        setAberta(item);
         focarHoje();
       } else if (item === 'Pendências') {
         setAberta(item);

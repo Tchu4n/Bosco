@@ -617,7 +617,7 @@ fn comecar_cria_as_categorias_de_simulado() -> R {
         }
         banco.criar_plano(&r)?;
         let criadas = &banco.estado().categorias_de_simulado;
-        let esperadas = (1..).map(CategoriaDeSimuladoId).zip(depois.into_iter());
+        let esperadas = (1..).map(CategoriaDeSimuladoId).zip(depois);
         assert!(
             criadas.iter().map(|(id, c)| (*id, c)).eq(esperadas),
             "{nome}: {criadas:?}"

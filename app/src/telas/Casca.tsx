@@ -32,8 +32,8 @@ const calendarioCor = new URL('../assets/icones/calendario-cor.svg', import.meta
 const metasCor = new URL('../assets/icones/metas-cor.svg', import.meta.url).href;
 
 /** Os itens do menu que já abrem uma tela; os outros chegam com as próximas fatias. */
-export type ItemDoMenu = 'Hoje' | 'Calendário' | 'Pendências' | 'Configuração';
-const navegavel = (rotulo: string): rotulo is ItemDoMenu => rotulo === 'Hoje' || rotulo === 'Calendário' || rotulo === 'Pendências' || rotulo === 'Configuração';
+export type ItemDoMenu = 'Hoje' | 'Calendário' | 'Pendências' | 'Simulados' | 'Configuração';
+const navegavel = (rotulo: string): rotulo is ItemDoMenu => rotulo === 'Hoje' || rotulo === 'Calendário' || rotulo === 'Pendências' || rotulo === 'Simulados' || rotulo === 'Configuração';
 
 const menu: [string, Icon][] = [
   ['Hoje', HouseIcon],
@@ -62,7 +62,7 @@ type Props = {
   acoes?: ReactNode;
   /** O item do menu da tela aberta (padrão: Hoje). */
   ativo?: ItemDoMenu;
-  /** Clicar em Hoje, Calendário, Pendências ou Configuração no menu; os outros itens não fazem nada. */
+  /** Clicar em Hoje, Calendário, Pendências, Simulados ou Configuração no menu; os outros itens não fazem nada. */
   aoNavegar?: (item: ItemDoMenu) => void;
   /** Clicar num dia do Mês do Hoje: abre a Semana desse dia. */
   aoEscolherDia?: (dia: string) => void;

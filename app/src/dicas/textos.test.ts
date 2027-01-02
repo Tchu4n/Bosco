@@ -87,3 +87,9 @@ it('toda palavra é alcançável: por um painel, pelas telas ou por outra palavr
   for (const id of achadas) for (const outra of marcadas([PALAVRAS[id as keyof typeof PALAVRAS]])) achadas.add(outra);
   expect([...achadas].sort()).toEqual(Object.keys(PALAVRAS).sort());
 });
+
+it('o "?" de Simulados explica o que a spec pede, e a palavra simulado diz onde vão os acertos (plano 14)', () => {
+  const dito = PAINEIS.simulados.itens.flat().join(' ');
+  for (const assunto of ['Registrar simulado', 'mesmo nome', '2ª vez', 'gráfico', 'Dentro do tempo', 'passou do tempo', 'Rápida']) expect(dito).toContain(assunto);
+  expect(PALAVRAS.simulado).toMatch(/^Um dia reservado para uma prova de treino\. .*Simulados\.$/);
+});

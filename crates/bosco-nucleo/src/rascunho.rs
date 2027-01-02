@@ -475,7 +475,7 @@ impl Rascunho {
 
 /// As categorias de simulado prontas que faltam em `estado`; o nome de uma apagada está livre, mas o
 /// número dela, não.
-fn criar_categorias_de_simulado(estado: &Estado) -> impl Iterator<Item = Operacao> {
+pub(crate) fn criar_categorias_de_simulado(estado: &Estado) -> impl Iterator<Item = Operacao> {
     let existe = |nome: &str| {
         let mut categorias = estado.categorias_de_simulado.values();
         categorias.any(|c| c.apagada.is_none() && c.nome.to_lowercase() == nome.to_lowercase())

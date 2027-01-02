@@ -6699,21 +6699,9 @@ fn com_enem() -> Result<Teste, Box<dyn Error>> {
     Ok(t)
 }
 
-/// Como `um_de_cada_da_revisao`, com as sete ações. Cada lote mexe num número só dele, para todas as
-/// linhas poderem ser desfeitas.
-#[test]
-fn um_de_cada_dos_simulados() -> R {
-    let mut t = com_enem()?;
-    let [a, b] = ["ENEM 2011", "ENEM 2012"].map(|prova| simulado(prova, &[(1, 30, 45)]));
-    let hoje = segunda().date();
-    t.gravar(registrar(2, a.clone()))?;
-    t.gravar(registrar(3, a.clone()))?;
-    for (id, nome) in [(2, "Lista"), (3, "UERJ")] {
-        t.gravar(criar_categoria(
-            CategoriaDeSimuladoId(id),
-            inteira(nome, None),
-        ))?;
-    }
+/// Cada lote, o que a linha dele grava ao ser desfeita e a ação. Os registros 2 e 3 são o `a`, e as
+/// categorias 2 e 3, "Lista" e "UERJ".
+fn passos_dos_simulados(a: Simulado, b: Simulado) -> Vec<(Vec<Operacao>, Vec<Operacao>, Acao)> {
     let (lista, uerj) = (TREINO, CategoriaDeSimuladoId(3));
     let prontas = (5..)
         .map(CategoriaDeSimuladoId)
@@ -6722,7 +6710,7 @@ fn um_de_cada_dos_simulados() -> R {
         .map(|(id, c)| Operacao::CriarCategoriaDeSimulado(id, c))
         .collect();
     let nome = String::from;
-    let passos = [
+    vec![
         (
             registrar(1, a.clone()),
             editar_simulado(1, sem(a.clone())),
@@ -6772,9 +6760,39 @@ fn um_de_cada_dos_simulados() -> R {
             .concat(),
             Acao::CriouCategoriasDoEnem,
         ),
-    ];
+    ]
+}
+
+/// O plano com o dia de tudo o que foi apagado trocado por `dia`, e sem os dias especiais.
+fn sem_datas(p: &Plano, dia: Date) -> Plano {
+    let mut p = p.clone();
+    p.dias_especiais.clear();
+    for s in p.simulados.values_mut() {
+        s.apagado = s.apagado.map(|_| dia);
+    }
+    for c in p.categorias_de_simulado.values_mut() {
+        c.apagada = c.apagada.map(|_| dia);
+    }
+    p
+}
+
+/// Como `um_de_cada_da_revisao`, com as sete ações. Cada lote mexe num número só dele, para todas as
+/// linhas poderem ser desfeitas.
+#[test]
+fn um_de_cada_dos_simulados() -> R {
+    let mut t = com_enem()?;
+    let [a, b] = ["ENEM 2011", "ENEM 2012"].map(|prova| simulado(prova, &[(1, 30, 45)]));
+    let hoje = segunda().date();
+    t.gravar(registrar(2, a.clone()))?;
+    t.gravar(registrar(3, a.clone()))?;
+    for (id, nome) in [(2, "Lista"), (3, "UERJ")] {
+        t.gravar(criar_categoria(
+            CategoriaDeSimuladoId(id),
+            inteira(nome, None),
+        ))?;
+    }
     let mut lotes = Vec::new();
-    for (ops, volta, acao) in passos {
+    for (ops, volta, acao) in passos_dos_simulados(a, b) {
         let antes = t.banco.estado().clone();
         let lote = t.gravar(ops)?;
         let depois = t.banco.estado().clone();
@@ -6785,7 +6803,7 @@ fn um_de_cada_dos_simulados() -> R {
         t.banco = Banco::abrir(&t.pasta.join("bosco.db"))?;
         t.banco.refazer()?;
         assert_eq!(t.banco.estado(), &depois);
-        assert_eq!(t.acoes(1)?, [acao.clone()]);
+        assert_eq!(t.acoes(1)?, std::slice::from_ref(&acao));
         lotes.push((lote, volta, acao));
     }
     t.outra()?;
@@ -6808,18 +6826,7 @@ fn um_de_cada_dos_simulados() -> R {
             t.recusa(*lote, agora, Impedimento::JaDesfeita)?;
             t.desfazer(novo, agora)?;
             let p = t.banco.estado();
-            let datas = |p: &Plano| {
-                let mut p = p.clone();
-                p.dias_especiais.clear();
-                for s in p.simulados.values_mut() {
-                    s.apagado = s.apagado.map(|_| hoje);
-                }
-                for c in p.categorias_de_simulado.values_mut() {
-                    c.apagada = c.apagada.map(|_| hoje);
-                }
-                p
-            };
-            assert_eq!(datas(p), datas(&antes));
+            assert_eq!(sem_datas(p, hoje), sem_datas(&antes, hoje));
             for _ in 0..3 {
                 t.banco.desfazer()?;
             }
@@ -6909,14 +6916,28 @@ fn simulado_de_outro_plano() -> R {
         t.recusa(criou, segunda(), Impedimento::CategoriaDeSimuladoMudou)?;
         t.recusa(escondeu, segunda(), Impedimento::CategoriaDeSimuladoMudou)?;
     }
-    t.banco.importar(Autor::Pessoa, vazio)?;
-    let outra = t.gravar(criar_categoria(ENEM, c()))?;
+
+    // um plano sem nada, e a pessoa cria de novo os mesmos: só a saída do plano separa as linhas
+    let mut t = novo()?;
+    t.gravar(criar_categoria(ENEM, c()))?;
+    t.gravar(registrar(1, s()))?;
+    let apagou = t.gravar(editar_simulado(1, sem(s())))?;
+    t.banco.importar(Autor::Pessoa, vazio.clone())?;
+    let nova = t.gravar(criar_categoria(ENEM, c()))?;
     let outro = t.gravar(registrar(1, s()))?;
     t.outra()?;
     t.desfazer(outro, segunda())?;
     t.recusa(apagou, segunda(), Impedimento::SimuladoMudou)?;
     // a categoria ainda tem o registro, apagado
-    t.recusa(outra, segunda(), Impedimento::CategoriaDeSimuladoEmUso)?;
+    t.recusa(nova, segunda(), Impedimento::CategoriaDeSimuladoEmUso)?;
+
+    let mut t = novo()?;
+    t.gravar(criar_categoria(ENEM, c()))?;
+    let escondeu = t.gravar(definir_categoria(ENEM, escondida(c())))?;
+    t.banco.importar(Autor::Pessoa, vazio)?;
+    let nova = t.gravar(criar_categoria(ENEM, c()))?;
+    t.outra()?;
+    t.desfazer(nova, segunda())?;
     t.recusa(escondeu, segunda(), Impedimento::CategoriaDeSimuladoMudou)
 }
 
@@ -7034,8 +7055,8 @@ fn simulado_de_categoria_apagada() -> R {
     t.desfazer(escondeu, segunda())?;
     t.desfazer(apagou, segunda())?;
     t.desfazer(editou, segunda())?;
-    let registros: Vec<_> = t.banco.estado().simulados.values().cloned().collect();
-    assert_eq!(registros, [sem(s.clone()), s.clone(), s]);
+    let ficaram: Vec<_> = t.banco.estado().simulados.values().cloned().collect();
+    assert_eq!(ficaram, [sem(s.clone()), s.clone(), s]);
     Ok(())
 }
 
@@ -7077,6 +7098,126 @@ fn area_tirada_por_um_desfazer() -> R {
     t.recusa(editou, segunda(), Impedimento::AreaSaiu)
 }
 
+/// Desfeita e refeita várias vezes por linhas antigas da mesma cadeia, a saída continua valendo, e a
+/// área nova não herda.
+#[test]
+fn area_nova_nao_herda_pela_cadeia() -> R {
+    let mut t = novo()?;
+    t.gravar(criar_categoria(ENEM, com_areas("ENEM", &[1, 2])))?;
+    t.gravar(registrar(1, simulado("ENEM 2011", &[(2, 30, 45)])))?;
+    let editou = t.gravar(editar_simulado(1, simulado("ENEM 2011", &[])))?;
+    let l4 = t.gravar(definir_categoria(ENEM, com_areas("ENEM", &[1])))?;
+    t.outra()?;
+    let l6 = t.desfazer(l4, segunda())?;
+    t.outra()?;
+    let l8 = t.desfazer(l6, segunda())?;
+    t.outra()?;
+    let l10 = t.desfazer(l8, segunda())?;
+    for linha in [l6, l4, l10] {
+        t.desfazer(linha, segunda())?;
+    }
+    let mut com_outra = com_areas("ENEM", &[1, 2]);
+    if let Formato::Areas(areas) = &mut com_outra.formato {
+        (areas[1].nome, areas[1].questoes) = ("Matemática".into(), 30);
+    }
+    t.gravar(definir_categoria(ENEM, com_outra))?;
+    t.outra()?;
+    t.recusa(editou, segunda(), Impedimento::AreaSaiu)
+}
+
+/// A área que voltou por um Desfazer é a mesma, também depois de sair e voltar pela cadeia.
+#[test]
+fn area_que_voltou_pela_cadeia_e_a_mesma() -> R {
+    let mut t = novo()?;
+    t.gravar(criar_categoria(ENEM, com_areas("ENEM", &[1, 2])))?;
+    let tirou = t.gravar(definir_categoria(ENEM, com_areas("ENEM", &[1])))?;
+    t.outra()?;
+    let voltou = t.desfazer(tirou, segunda())?;
+    let s = simulado("ENEM 2011", &[(2, 30, 45)]);
+    t.gravar(registrar(1, s.clone()))?;
+    let editou = t.gravar(editar_simulado(1, simulado("ENEM 2011", &[])))?;
+    t.desfazer(voltou, segunda())?;
+    t.desfazer(tirou, segunda())?;
+    let desfez = t.desfazer(editou, segunda())?;
+    assert_eq!(t.banco.estado().simulados[&S1], s);
+    // e a que ficou, com a categoria mudada em volta dela
+    t.outra()?;
+    t.desfazer(desfez, segunda())?;
+    t.gravar(definir_categoria(ENEM, com_areas("Prova", &[3, 2])))?;
+    t.desfazer(editou, segunda())?;
+    assert_eq!(t.banco.estado().simulados[&S1], s);
+    Ok(())
+}
+
+/// A importação tira as categorias e põe as do plano novo: as áreas dele seguem a mesma regra.
+#[test]
+fn area_de_plano_importado() -> R {
+    let mut t = com_enem()?;
+    let s = simulado("ENEM 2011", &[(3, 24, 45)]);
+    t.gravar(registrar(1, s.clone()))?;
+    let plano = t.banco.estado().clone();
+    t.banco.importar(Autor::Pessoa, plano)?;
+    let editou = t.gravar(editar_simulado(1, simulado("ENEM 2011", &[])))?;
+    let tirou = t.gravar(definir_categoria(ENEM, com_areas("ENEM", &[1, 2])))?;
+    t.outra()?;
+    t.recusa(editou, segunda(), Impedimento::AreaSaiu)?;
+    t.desfazer(tirou, segunda())?;
+    // importar por cima e desfazer não deixa rastro
+    let plano = t.banco.estado().clone();
+    t.banco.importar(Autor::Pessoa, plano)?;
+    t.recusa(editou, segunda(), Impedimento::SimuladoMudou)?;
+    t.banco.desfazer()?;
+    t.desfazer(editou, segunda())?;
+    assert_eq!(t.banco.estado().simulados[&S1], s);
+    Ok(())
+}
+
+/// Um lote que mexe na categoria e no registro volta inteiro: o registro olha a categoria como o
+/// próprio desfazer a deixou.
+#[test]
+fn categoria_e_simulado_num_lote_so() -> R {
+    let mut t = com_enem()?;
+    let s = simulado("ENEM 2011", &[(3, 24, 45)]);
+    t.gravar(registrar(1, s.clone()))?;
+    let antes = t.banco.estado().clone();
+    let apagou = t.gravar(
+        [
+            editar_simulado(1, sem(s)),
+            definir_categoria(ENEM, escondida(com_areas("ENEM", &[1, 2, 3]))),
+        ]
+        .concat(),
+    )?;
+    t.outra()?;
+    t.desfazer(apagou, segunda())?;
+    assert_eq!(t.banco.estado().simulados, antes.simulados);
+    let tirou = t.gravar(
+        [
+            editar_simulado(1, simulado("ENEM 2011", &[])),
+            definir_categoria(ENEM, com_areas("ENEM", &[1, 2])),
+        ]
+        .concat(),
+    )?;
+    t.outra()?;
+    t.desfazer(tirou, segunda())?;
+    let p = t.banco.estado();
+    assert_eq!(p.simulados, antes.simulados);
+    assert_eq!(p.categorias_de_simulado, antes.categorias_de_simulado);
+    // criados juntos, o registro fica, apagado, e por isso a categoria não sai
+    let lista = Simulado {
+        categoria: TREINO,
+        ..simulado("Lista 1", &[(0, 11, 15)])
+    };
+    let criou = t.gravar(
+        [
+            criar_categoria(TREINO, inteira("Treino", None)),
+            registrar(2, lista),
+        ]
+        .concat(),
+    )?;
+    t.outra()?;
+    t.recusa(criou, segunda(), Impedimento::CategoriaDeSimuladoEmUso)
+}
+
 /// Um passo do sorteio das áreas: o que fazer, e em quê.
 fn passo_das_areas(t: &mut Teste, [o_que, qual, sorte]: [u8; 3], nova: &mut u16) -> R {
     let p = t.banco.estado().clone();
@@ -7087,7 +7228,7 @@ fn passo_das_areas(t: &mut Teste, [o_que, qual, sorte]: [u8; 3], nova: &mut u16)
         return Err("sem áreas".into());
     };
     let feito = match o_que % 8 {
-        0 | 1 => {
+        0 | 1 if areas.len() < 3 => {
             // como D2: o maior número mais um, que pode ter sido de outra
             let id = areas.iter().map(|a| a.id).max().unwrap_or(0) + 1;
             *nova += 1;
@@ -7099,7 +7240,7 @@ fn passo_das_areas(t: &mut Teste, [o_que, qual, sorte]: [u8; 3], nova: &mut u16)
             });
             t.gravar(definir_categoria(ENEM, c))
         }
-        2 | 3 => {
+        0..=3 => {
             areas.pop();
             t.gravar(definir_categoria(ENEM, c))
         }
@@ -7109,7 +7250,7 @@ fn passo_das_areas(t: &mut Teste, [o_que, qual, sorte]: [u8; 3], nova: &mut u16)
                 .iter()
                 .rev()
                 .zip(0..)
-                .filter(|(_, n)| sorte >> n & 1 == 1)
+                .filter(|(_, n)| sorte.rotate_right(*n) & 1 == 1)
                 .map(|(a, _)| Acerto {
                     area: a.id,
                     certas: 0,
@@ -7129,9 +7270,10 @@ fn passo_das_areas(t: &mut Teste, [o_que, qual, sorte]: [u8; 3], nova: &mut u16)
         }
         _ => {
             let lotes = t.banco.historico()?;
-            // as do começo criam o plano, a categoria e a primeira área
-            let linhas = lotes.get(2..).unwrap_or_default();
-            match escolher(linhas, qual) {
+            // entre as mais novas, para desfazer o que acabou de ser feito e o que o segurava; as duas do
+            // começo criam o plano, a categoria e a primeira área
+            let linhas = lotes.get(2.max(lotes.len().saturating_sub(6))..);
+            match escolher(linhas.unwrap_or_default(), qual) {
                 Some(lote) => t.banco.desfazer_lote(lote, segunda()),
                 None => return Ok(()),
             }
@@ -7171,6 +7313,97 @@ proptest! {
             for a in p.simulados.values().flat_map(|s| &s.acertos) {
                 let dela = areas.iter().find(|x| x.id == a.area);
                 prop_assert_eq!(dela.map(|x| x.questoes), Some(a.questoes), "{:?}", p.simulados);
+            }
+        }
+    }
+}
+
+/// As questões da área `id` de agora: cada área nova tem um número só dela.
+fn questoes_da_area(t: &Teste, id: u8) -> Option<u16> {
+    let Formato::Areas(areas) = &t.banco.estado().categorias_de_simulado[&ENEM].formato else {
+        return None;
+    };
+    areas.iter().find(|a| a.id == id).map(|a| a.questoes)
+}
+
+/// A linha é de uma edição de categoria, ou de um desfazer dela.
+fn da_categoria(acao: &Acao) -> bool {
+    match acao {
+        Acao::Desfez(a) => da_categoria(a),
+        Acao::EditouCategoriaDeSimulado { .. } => true,
+        _ => false,
+    }
+}
+
+/// Um passo com a área 2, que entra, sai, tem resultado e deixa de ter; e, no mais das vezes, o
+/// desfazer de qualquer linha da categoria que dê, também as antigas. `esvaziou` guarda cada edição
+/// que tirou o resultado, com as questões da área.
+fn passo_da_cadeia(
+    t: &mut Teste,
+    [o_que, qual]: [u8; 2],
+    nova: &mut u16,
+    esvaziou: &mut Vec<(u64, u16)>,
+) -> R {
+    let usada = (t.banco.estado().simulados.get(&S1)).is_some_and(|s| !s.acertos.is_empty());
+    match (o_que % 8, questoes_da_area(t, 2)) {
+        (0, None) => {
+            *nova += 1;
+            let mut c = com_areas("ENEM", &[1, 2]);
+            if let Formato::Areas(areas) = &mut c.formato {
+                areas[1].questoes = *nova;
+            }
+            t.gravar(definir_categoria(ENEM, c))?;
+        }
+        (0, Some(_)) if !usada => {
+            t.gravar(definir_categoria(ENEM, com_areas("ENEM", &[1])))?;
+        }
+        (1, Some(questoes)) => {
+            let com = simulado("ENEM 2011", &[(2, 1, questoes)]);
+            let vazio = simulado("ENEM 2011", &[]);
+            if !usada {
+                t.gravar(editar_simulado(1, com))?;
+            }
+            esvaziou.push((t.gravar(editar_simulado(1, vazio))?, questoes));
+        }
+        (2.., _) => {
+            let linhas = t.banco.linhas_do_historico(5_000, segunda())?.linhas;
+            let podem: Vec<u32> = linhas
+                .iter()
+                .filter(|l| l.impedimento.is_none() && da_categoria(&l.acao))
+                .map(|l| l.lote)
+                .collect();
+            if let Some(lote) = escolher(&podem, qual) {
+                t.banco.desfazer_lote(u64::from(lote), segunda())?;
+            }
+        }
+        _ => {}
+    }
+    // a última linha não é da categoria: nenhum desfazer é o comum, que apaga a linha
+    t.outra()?;
+    Ok(())
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(96))]
+
+    /// Desfeitas em qualquer ordem as linhas da categoria, a edição que tirou o resultado se desfaz se,
+    /// e só se, a área de agora é a mesma.
+    #[test]
+    fn area_na_cadeia_de_desfazer(passos in prop::collection::vec(any::<[u8; 2]>(), 8..28)) {
+        let erro = |e: Box<dyn Error>| TestCaseError::fail(e.to_string());
+        let mut t = novo().map_err(erro)?;
+        let mut nova = 45;
+        t.gravar(criar_categoria(ENEM, com_areas("ENEM", &[1, 2])))?;
+        t.gravar(registrar(1, simulado("ENEM 2011", &[])))?;
+        let mut esvaziou = Vec::new();
+        for passo in [[1, 0], [0, 0]].into_iter().chain(passos) {
+            passo_da_cadeia(&mut t, passo, &mut nova, &mut esvaziou).map_err(erro)?;
+            // as de antes mudaram depois, e a recusa é outra
+            if let Some((lote, questoes)) = esvaziou.last() {
+                let agora = questoes_da_area(&t, 2);
+                let esperado = (agora != Some(*questoes)).then_some(Impedimento::AreaSaiu);
+                let veio = t.linha(*lote, segunda()).map_err(erro)?.impedimento;
+                prop_assert_eq!(veio, esperado, "área {:?}, era {}", agora, questoes);
             }
         }
     }

@@ -45,6 +45,7 @@ pub fn aplicar(p: &Plano, ops: &[Operacao]) -> Result<Plano, Erro> {
     Ok(q)
 }
 
+#[allow(dead_code)] // `simulados.rs` não usa
 pub fn materia_de(p: &Plano, id: AssuntoId) -> Option<MateriaId> {
     p.filas
         .values()

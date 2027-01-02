@@ -68,6 +68,13 @@ const ICONE: Record<Variante, Icon> = {
   RespondeuRevisao: CheckIcon,
   DesmarcouRevisao: XIcon,
   MudouIntervalos: CalendarBlankIcon,
+  RegistrouSimulado: PlusIcon,
+  EditouSimulado: PencilSimpleIcon,
+  ApagouSimulado: TrashIcon,
+  CriouCategoriaDeSimulado: PlusIcon,
+  EditouCategoriaDeSimulado: PencilSimpleIcon,
+  ApagouCategoriaDeSimulado: TrashIcon,
+  CriouCategoriasDoEnem: PlusIcon,
   Desfez: ArrowUUpLeftIcon,
   Outra: ClockCounterClockwiseIcon,
 };

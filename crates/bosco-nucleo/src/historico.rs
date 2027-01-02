@@ -12,8 +12,8 @@ use crate::fila;
 use crate::horarios;
 use crate::modelo::{
     Agendada, Assunto, AssuntoId, Ate, AtividadeFeita, CategoriaDeSimulado, CategoriaDeSimuladoId,
-    CategoriaId, Conteudo, Fase, Feita, INTERVALOS_PADRAO, Lembrete, LembreteId, Linha, Materia,
-    MateriaId, MudancaNaGrade, Plano, RespostaDaRevisao, Simulado, SimuladoId, Tarefa,
+    CategoriaId, Conteudo, Fase, Feita, Formato, INTERVALOS_PADRAO, Lembrete, LembreteId, Linha,
+    Materia, MateriaId, MudancaNaGrade, Plano, RespostaDaRevisao, Simulado, SimuladoId, Tarefa,
     TipoDeLembrete, TipoDia,
 };
 use crate::motor;
@@ -440,6 +440,46 @@ fn epocas(plano: &Plano, lotes: &[Gravado], desfeitos: &BTreeSet<u64>) -> Vec<Ep
     epocas
 }
 
+/// De que lote (posição no Histórico) veio cada área de cada categoria de simulado: o número, sozinho,
+/// não diz se é a mesma área.
+type Origens = BTreeMap<(CategoriaDeSimuladoId, u8), usize>;
+
+/// As origens de logo antes de cada lote que mexe nas categorias de simulado, e as de agora. A área que
+/// continua mantém a origem; a que entra num lote comum é nova; e a que um desfazer traz de volta tem a
+/// que tinha antes do lote que ele desfez.
+fn origens_das_areas(lotes: &[Gravado]) -> (BTreeMap<usize, Origens>, Origens) {
+    let mut antes: BTreeMap<usize, Origens> = BTreeMap::new();
+    let mut agora = Origens::new();
+    for (i, l) in lotes.iter().enumerate() {
+        let desfeito = l
+            .desfez()
+            .and_then(|n| lotes.iter().position(|x| x.lote == n))
+            .and_then(|j| antes.get(&j).cloned());
+        for op in l.ops() {
+            let (id, formato) = match op {
+                Operacao::CriarCategoriaDeSimulado(id, c)
+                | Operacao::DefinirCategoriaDeSimulado(id, c) => (*id, Some(&c.formato)),
+                Operacao::RemoverCategoriaDeSimulado(id) => (*id, None),
+                _ => continue,
+            };
+            antes.entry(i).or_insert_with(|| agora.clone());
+            agora.retain(|(categoria, area), _| {
+                *categoria != id || formato.is_some_and(|f| f.tem(*area))
+            });
+            let areas = match formato {
+                Some(Formato::Areas(areas)) => areas.iter().map(|a| a.id).collect(),
+                Some(Formato::Inteira { .. }) => vec![0],
+                None => vec![],
+            };
+            for area in areas {
+                let origem = desfeito.as_ref().and_then(|o| o.get(&(id, area)));
+                agora.entry((id, area)).or_insert(*origem.unwrap_or(&i));
+            }
+        }
+    }
+    (antes, agora)
+}
+
 /// O assunto que a operação põe ou edita.
 fn assunto_da(op: &Operacao) -> Option<&Assunto> {
     match op {
@@ -682,6 +722,9 @@ pub(crate) struct Registro<'a> {
     /// dele ficaram com o número.
     tomados: BTreeMap<AssuntoId, usize>,
     epocas: Vec<Epoca>,
+    /// `origens_das_areas`: por posição de lote, as de antes dele; e as de agora.
+    areas_antes: BTreeMap<usize, Origens>,
+    areas: Origens,
     /// As tarefas de hoje nos blocos que já começaram, calculadas quando a primeira linha pede.
     comecadas: OnceCell<Vec<Tarefa>>,
     /// Os blocos delas; a feita conta também no bloco para o qual foi planejada (a Atrasada é
@@ -728,6 +771,7 @@ impl<'a> Registro<'a> {
             }
         }
         let epocas = epocas(plano, lotes, &desfeitos);
+        let (areas_antes, areas) = origens_das_areas(lotes);
         Registro {
             plano,
             lotes,
@@ -737,6 +781,8 @@ impl<'a> Registro<'a> {
             criados,
             tomados,
             epocas,
+            areas_antes,
+            areas,
             comecadas: OnceCell::new(),
             comecados: OnceCell::new(),
         }
@@ -1659,7 +1705,7 @@ impl<'a> Registro<'a> {
             let cria =
                 |op: &Operacao| matches!(op, Operacao::CriarCategoriaDeSimulado(x, _) if *x == id);
             let criacao = self.lotes.get(self.raiz(i));
-            let mut simulados = self.plano.simulados.values();
+            let mut simulados = volta.depois.simulados.values();
             if criacao.is_some_and(|l| l.ops().any(cria)) && simulados.any(|s| s.categoria == id) {
                 return Err(Impedimento::CategoriaDeSimuladoEmUso);
             }
@@ -1702,32 +1748,39 @@ impl<'a> Registro<'a> {
             },
             (_, None) => return Err(Impedimento::SimuladoMudou),
         };
-        let categoria = self.plano.categorias_de_simulado.get(&novo.categoria);
+        // como o próprio lote a deixa: ele pode trazê-la de volta junto
+        let categoria = volta.depois.categorias_de_simulado.get(&novo.categoria);
         if novo.apagado.is_some() {
             novo.apagado = hoje;
         } else if categoria.is_none_or(|c| c.apagada.is_some()) {
             return Err(Impedimento::CategoriaDeSimuladoSaiu);
         }
+        // a criação desfeita fica com os acertos de agora, e a área deles não saiu
+        let volta_atras = !matches!(inversa, Operacao::RemoverSimulado(_));
         let mut areas = novo.acertos.iter().map(|a| a.area);
-        if areas.any(|a| self.area_saiu(novo.categoria, a, i)) {
+        if volta_atras && areas.any(|a| self.area_saiu(volta, novo.categoria, a, i)) {
             return Err(Impedimento::AreaSaiu);
         }
         volta.por(Operacao::DefinirSimulado(id, novo))
     }
 
-    /// Depois do lote `i`, a área saiu da categoria: a que tem o número dela agora pode ser outra. A
-    /// saída que foi desfeita não conta, nem a de quem só desfez uma entrada também posterior a `i`.
-    fn area_saiu(&self, categoria: CategoriaDeSimuladoId, area: u8, i: usize) -> bool {
-        let tem = |op: &Operacao| matches!(op, Operacao::DefinirCategoriaDeSimulado(x, c) if *x == categoria && c.formato.tem(area));
-        let desfez_depois = |l: &Gravado| {
-            let desfeito = l.desfez().and_then(|n| self.lote(n));
-            desfeito.is_some_and(|(j, _)| j > i)
-        };
-        let depois = self.lotes.iter().skip(i + 1);
-        depois
-            .filter(|l| !self.desfeitos.contains(&l.lote) && !desfez_depois(l))
-            .flat_map(|l| &l.passos)
-            .any(|(op, inversa)| tem(inversa) && !tem(op))
+    /// Depois do lote `i`, a área saiu da categoria: a que tem o número dela agora pode ser outra. A que
+    /// este desfazer já trouxe de volta é a mesma.
+    fn area_saiu(
+        &self,
+        volta: &Volta,
+        categoria: CategoriaDeSimuladoId,
+        area: u8,
+        i: usize,
+    ) -> bool {
+        let origem = |areas: &Origens| areas.get(&(categoria, area)).copied();
+        let antes = self.areas_antes.range(i..).next();
+        let antes = antes.map_or(&self.areas, |(_, areas)| areas);
+        if let Some(agora) = origem(&self.areas) {
+            return origem(antes) != Some(agora);
+        }
+        let categoria = volta.depois.categorias_de_simulado.get(&categoria);
+        !categoria.is_some_and(|c| c.formato.tem(area))
     }
 
     /// Os assuntos que o lote pôs, moveu ou editou continuam como ele os deixou, e voltar atrás

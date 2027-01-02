@@ -1,0 +1,165 @@
+/* "Simulados.png" (1440 × 900): o cartão da tabela, com o cabeçalho cinza e um traço entre as linhas. */
+.cartao {
+  margin-top: 20px;
+  overflow: hidden;
+  border: 1px solid var(--contorno);
+  border-radius: 16px;
+  background: var(--fundo-superficie);
+}
+
+/* com muitas áreas, a tabela rola aqui dentro; a largura do que se abre é a deste quadro (100cqw) */
+.rolagem {
+  overflow-x: auto;
+  container-type: inline-size;
+}
+
+/* por dentro: o cartão cortaria o contorno */
+.rolagem:focus-visible {
+  outline-offset: -4px;
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 15px;
+  white-space: nowrap;
+  color: var(--texto-primario);
+
+  & th,
+  & td {
+    padding: 6px 14px;
+    border-bottom: 1px solid var(--fundo-app);
+    text-align: left;
+    font-weight: 500;
+  }
+
+  & thead th {
+    padding-block: 10px;
+    background: var(--fundo-app);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--texto-secundario);
+  }
+
+  & tbody:last-child tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  /* a coluna Prova fica parada */
+  & .prova {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    padding-left: 8px;
+  }
+
+  & tbody .prova {
+    background: var(--fundo-superficie);
+  }
+
+  & .detalhe {
+    padding: 0;
+  }
+}
+
+.linha {
+  cursor: pointer;
+}
+
+.abrir {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 300px;
+  min-height: 30px;
+  padding: 2px 10px 2px 8px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--fundo-superficie);
+  font: inherit;
+  font-weight: 800;
+  color: var(--texto-primario);
+  cursor: pointer;
+}
+
+/* a linha inteira abre: o botão dela sobe com o mouse em qualquer célula */
+@media (hover: hover) {
+  .linha:hover .abrir:not(:active) {
+    --linha: 1.5px;
+    --sombra: 3px;
+    transform: translate(-1px, -1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .linha:hover .abrir:not(:active) {
+    transform: none;
+  }
+}
+
+.abrir > svg {
+  flex: none;
+}
+
+/* o nome encolhe com "…", e a vez fica inteira ao lado */
+.rotulo {
+  display: flex;
+  min-width: 0;
+}
+
+.nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vez {
+  flex: none;
+  white-space: pre;
+}
+
+.area,
+.resultado {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1.5px var(--contorno);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--texto-primario);
+}
+
+.dentro {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  width: 100cqw;
+  padding: 8px 16px 10px;
+  white-space: normal;
+}
+
+.inteiro {
+  margin: 0;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.registros {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.registro {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 0;
+}
+
+.acertos {
+  flex: 1;
+  min-width: 0;
+}

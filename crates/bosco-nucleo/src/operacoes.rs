@@ -139,7 +139,7 @@ pub enum Operacao {
     /// `DefinirCategoriaDeSimulado`. Recusada se há registro dela.
     RemoverCategoriaDeSimulado(CategoriaDeSimuladoId),
     CriarSimulado(SimuladoId, Simulado),
-    /// Como `DefinirCategoriaDeSimulado`, com o registro.
+    /// Como `DefinirCategoriaDeSimulado`, com o registro, na mesma categoria.
     DefinirSimulado(SimuladoId, Simulado),
     /// Só a inversa de `CriarSimulado` e a troca de plano: apagar é `DefinirSimulado`.
     RemoverSimulado(SimuladoId),
@@ -161,7 +161,7 @@ const REFERENCIA: usize = 200;
 const NOME_CATEGORIA_DE_SIMULADO: usize = 40;
 const NOME_AREA: usize = 24;
 const AREAS: usize = 10;
-const PROVA: usize = 60;
+pub(crate) const PROVA: usize = 60;
 const QUESTOES: RangeInclusive<u16> = 1..=1000;
 const MINUTOS_DO_SIMULADO: RangeInclusive<u16> = 1..=1440;
 const PRIMEIRO_SIMULADO: Date = jiff::civil::date(2000, 1, 1);
@@ -706,7 +706,8 @@ impl Operacao {
                 simulados.insert(*id, s.clone());
             }
             Operacao::DefinirSimulado(id, s) => {
-                let atual = simulados.get_mut(id);
+                // os acertos apontam para as áreas da categoria: o registro não troca de uma para outra
+                let atual = simulados.get_mut(id).filter(|x| x.categoria == s.categoria);
                 atual.ok_or(Erro::SimuladoMudou)?.clone_from(s);
             }
             Operacao::RemoverSimulado(id) => {
@@ -1051,7 +1052,7 @@ fn conferir_intervalos(dias: &[u16]) -> Result<(), Erro> {
 }
 
 /// Sem quebra de linha, nem espaço nas pontas ou repetido.
-fn sem_espacos_a_mais(texto: &str) -> String {
+pub(crate) fn sem_espacos_a_mais(texto: &str) -> String {
     texto.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
