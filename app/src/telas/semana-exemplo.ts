@@ -40,6 +40,7 @@ export function diaDeEstudo(dia: string, itens: Item[], marcas: Partial<DiaDaSem
     hoje: false,
     trocavel: !passado && !marcas.hoje,
     muda_tipo: !passado,
+    pode_revisar: false,
     estudar: 'Nao',
     fase: FASE,
     blocos: [
@@ -69,7 +70,7 @@ export const semanaExemplo: Semana_Serialize = {
     diaDeEstudo('2027-01-14', [['Mat', 'Geometria plana'], ['Bio', 'Fermentação'], ['Qui', 'Substâncias']]),
     diaDeEstudo('2027-01-15', [['Mat', 'Isolada ENCCEJA'], ['Hum', 'Isolada de humanas'], null]),
     { ...diaDeEstudo('2027-01-16', [null, null, null]), tipo: 'Simulado' },
-    diaDeEstudo('2027-01-17', [null, null, null], { de_estudo: false, estudar: 'Sim' }),
+    diaDeEstudo('2027-01-17', [null, null, null], { de_estudo: false, estudar: 'Sim', pode_revisar: true }),
   ],
 };
 

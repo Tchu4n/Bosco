@@ -17,7 +17,7 @@ use rmcp::{ServerHandler, ServiceExt, schemars, tool, tool_handler, tool_router}
 use serde::Deserialize;
 
 struct Bosco {
-    // shortcut: o SQLite roda síncrono dentro do handler (até 5 s de busy_timeout) e trava o
+    // shortcut: o SQLite roda síncrono dentro do handler (até 5 s à espera do banco) e trava o
     // runtime; basta com um pedido por vez. Trocar por spawn_blocking se atender em paralelo.
     banco: Mutex<Banco>,
 }

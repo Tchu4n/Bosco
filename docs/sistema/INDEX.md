@@ -18,7 +18,7 @@ flowchart LR
     MOTOR --> CAL[Calendário<br/>semana e mês]
     MOTOR --> METAS[Metas<br/>viabilidade]
     DIA -->|feita, não feita,<br/>arrastada| MOTOR
-    CAL -->|simulado, folga, troca,<br/>edição em níveis| MOTOR
+    CAL -->|simulado, folga, revisão, troca,<br/>edição em níveis| MOTOR
     SIM[Simulados<br/>acertos por assunto] --> REV[Revisão sugerida]
     PEND[Pendências] -.assunto adiado.- REV
     PEND -->|questão errada| DIA
@@ -44,7 +44,7 @@ Situação em 2026-12-28. Cada nota começa dizendo o que falta nela.
 | [Assistente inicial](assistente-inicial.md) | em parte: faltam o "Mais detalhes", ligar a IA e importar arquivo |
 | [Plano, fases e eventos](plano-fases-eventos.md) | em parte: faltam os eventos e mudar as fases do meio |
 | [Diagnóstico](diagnostico.md) | em parte: falta a tela |
-| [Revisão](revisao.md) | em parte: a questão errada está pronta; as sugestões (fatia Revisão, aprovada) e o resto estão planejados |
+| [Revisão](revisao.md) | em parte: a questão errada, as sugestões, os intervalos e o dia de revisão estão prontos; os erros dos simulados e o assunto adiado são planejados |
 | [Metas](metas.md) | planejado |
 | [Pendências e notificações](pendencias-notificacoes.md) | pronto |
 | [Simulados](simulados-e-provas.md) | planejado |

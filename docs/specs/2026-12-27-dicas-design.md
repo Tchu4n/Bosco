@@ -37,7 +37,7 @@ Um botão redondo **?**, logo à direita do título da tela, no espaço que já 
 > **O que dá para fazer aqui**
 > - **Trocar dois dias:** arraste um dia sobre o outro, de amanhã em diante.
 > - **Trocar a matéria de um bloco:** clique no bloco, escolha outra e diga até quando vale.
-> - **Marcar *folga* ou *simulado*:** clique no nome do dia.
+> - **Marcar *folga*, *simulado* ou dia de *revisão*:** clique no nome do dia. O de revisão só aparece num dia vazio.
 > - **Estudar num *dia livre*:** clique no nome dele e escolha "Estudar neste dia…".
 > - **Dia dourado, no Mês:** você concluiu tudo naquele dia.
 >
@@ -90,7 +90,7 @@ Condição do dono em 2026-12-27: didáticos e diretos ao ponto.
 - **Concluir uma tarefa:** clique no círculo dela.
 - **Não deu tempo?** Quando o *bloco* acaba, a tarefa vai para o próximo bloco de hoje, mesmo que ele seja de outra matéria.
 - **O dia acabou?** Na próxima vez que você abrir, o Bosco pergunta para onde vai o que sobrou.
-- **Ver outra semana:** clique em Mês, no topo, e escolha um dia.
+- **Para revisar:** o círculo é revisei, Rever de novo traz na semana seguinte e ✕ dispensa desta vez. Entrou em 2027-01-01, no lugar de "Ver outra semana": cabem cinco itens.
 - **Errou uma questão?** Clique no marcador da tarefa. Ela volta na *Revisão* da semana seguinte.
 
 **Calendário:** o do exemplo acima.
@@ -122,6 +122,13 @@ Condição do dono em 2026-12-27: didáticos e diretos ao ponto.
 - **Acrescentar vários assuntos:** clique em Importar cronograma e cole a lista. A numeração sai sozinha.
 - **Acrescentar um só:** clique em Assunto.
 - **Cancelar uma mudança antiga:** no Histórico, clique em Desfazer na linha dela.
+
+**Configuração > Revisão** ([desenho](2027-01-01-revisao-design.md))
+
+- **Cada número:** quantos dias depois de terminar o assunto o Bosco sugere revê-lo. Vale para toda matéria.
+- **7 dias?** É a semana seguinte: o que você terminou numa segunda aparece na outra segunda.
+- **Mudar:** ajuste os campos e clique em Salvar. Vale na hora, também para o que você já viu.
+- **Sem nenhum campo,** o Bosco só traz de volta o que você marcar com Rever de novo.
 
 **Assistente, passo 2 (datas)**
 
@@ -171,7 +178,7 @@ Na Configuração, o painel segue a seção aberta. Ficam sem "?" o passo 1 e o 
 | Reta final | painel do "?" | As últimas semanas antes da **data limite**, só para simulados. Não entra **assunto** novo: tudo precisa terminar antes. Você escolhe se quer ter uma. |
 | Histórico | título do cartão | A lista de tudo o que mudou no plano. Desfazer numa linha cancela só aquela mudança. Botão apagado? Pare o mouse nele para ver o motivo. |
 | Ficou de ontem | título da janela | Tarefas que você não concluiu nos dias anteriores. Escolha para onde cada uma vai: um horário livre, um dia à sua escolha ou de volta para a **fila**. |
-| Revisão | painel do "?" | Um **bloco** da semana sem assunto novo, para refazer o que você errou. O Bosco mostra as questões que você anotou. |
+| Revisão | painel do "?" | Voltar ao que já foi visto. O Bosco sugere assuntos no **bloco** da matéria. No de Revisão, vêm antes as questões que você errou. |
 
 **Teste de clareza (27/12):** um leitor que nunca viu o Bosco, um modelo de IA, leu só os textos e disse o que entendeu. Acertou as 16 palavras e todos os itens; quatro textos em que ele hesitou foram reescritos. Não substitui uma pessoa.
 

@@ -204,6 +204,11 @@ describe('o cartão do tipo do dia e o toast da troca (D4, D8)', () => {
     expect(cartaoDoTipo('2027-01-12', 'Normal', semana, []).toast).toBe('Terça voltou a ser dia normal');
   });
 
+  it('o dia de revisão diz a data no aviso, e "virou" no cartão', () => {
+    expect(cartaoDoTipo('2027-01-16', 'Revisao', semana, [])).toEqual({ cartao: 'Sábado virou dia de revisão na semana 2: Nenhuma matéria mudou de data.', toast: 'Sábado 16 é dia de revisão' });
+    expect(cartaoDoTipo('2027-05-01', 'Revisao', semana, []).toast).toBe('Sábado 1º é dia de revisão');
+  });
+
   it('na semana em que a reta final começa, o evento do efeito (o de hoje) ainda é a reta final', () => {
     // passa do evento mas não da data limite: o evento só pode ser a reta final
     const passa = efeito('Química', { dias: 7, termina: '2027-11-03', passa_do_evento: true });

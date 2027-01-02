@@ -145,6 +145,11 @@ describe('Semana: os dias', () => {
     expect(tracejados('Domingo, 17 de janeiro')).toEqual(['Reta final · só simulados']);
   });
 
+  it('o dia de revisão mostra "Revisão" tracejado', () => {
+    const s = { ...semanaExemplo, dias: semanaExemplo.dias.map((d, i) => (i === 6 ? { ...d, tipo: 'Revisao' as const } : d)) };
+    expect(achar(regiao(tela(s), 'Domingo, 17 de janeiro'), (e) => e.props['data-tracejado'] === true).map(texto)).toEqual(['Revisão']);
+  });
+
   it('cada tarefa é um cartão com a matéria, o assunto e o ícone do bloco', () => {
     const terca = regiao(tela(), 'Terça, 12 de janeiro');
     const cartoes = achar(terca, (e) => e.props['data-cartao'] === true);

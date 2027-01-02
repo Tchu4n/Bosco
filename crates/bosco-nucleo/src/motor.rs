@@ -661,7 +661,9 @@ pub(crate) fn planejados(
 /// uma troca, em que o dia trocado vai na vez do dia de onde veio (D4). O tempo livre da semana
 /// perde os minutos dos blocos de matéria que uma mudança de célula trocou para Livre, nos dias
 /// normais, e os dos blocos de matéria sem feita de cada dia de folga, os trocados para Livre
-/// inclusive (D3, D6). Vale o tempo livre da rotina da segunda-feira, para a semana toda.
+/// inclusive (D3, D6). O dia de revisão entra na conta como dia normal, e só depois perde as
+/// células dele: assim marcá-lo num dia vazio não muda os outros (D14 do plano 13). Vale o tempo
+/// livre da rotina da segunda-feira, para a semana toda.
 #[allow(clippy::type_complexity)] // par usado só aqui e em `livres_da_semana`; um tipo nomeado não clareia
 fn celulas_da_semana(
     plano: &Plano,
@@ -693,8 +695,8 @@ fn celulas_da_semana(
                     .map(|b| minutos(dia, b))
                     .sum::<u32>();
             }
-            Some(_) => {}
-            None => {
+            Some(TipoDia::Simulado) => {}
+            None | Some(TipoDia::Normal | TipoDia::Revisao) => {
                 gasto += montado.livres.iter().map(|b| minutos(dia, *b)).sum::<u32>();
                 celulas.extend(materias.map(|(b, m)| (semana.ordem[i], dia, b, m)));
             }
@@ -707,7 +709,10 @@ fn celulas_da_semana(
         r.tempo_livre_minutos_semana
     });
     let livre = u32::from(livre).saturating_sub(gasto);
-    let livres = deixar_livre(&mut celulas, minutos, livre);
+    let mut livres = deixar_livre(&mut celulas, minutos, livre);
+    for lista in [&mut celulas, &mut livres] {
+        lista.retain(|(dia, ..)| dia_especial(plano, *dia) != Some(TipoDia::Revisao));
+    }
     (celulas, livres)
 }
 
@@ -744,21 +749,30 @@ pub(crate) fn livres_escolhidos(plano: &Plano, segunda: Date) -> Vec<(Date, u8)>
     livres
 }
 
-/// Os blocos (dia, bloco) de Revisão da semana que começa em `segunda`, em ordem, nos dias que o
-/// Hoje trata como de estudo. O dia livre com tarefa presa não conta: a grade dele não vale.
+/// Os blocos (dia, bloco) de Revisão da semana que começa em `segunda`, em ordem: os da grade, nos
+/// dias que o Hoje trata como de estudo, e todos os do dia de revisão. O dia livre com tarefa presa
+/// não conta: a grade dele não vale.
 pub(crate) fn revisoes_da_semana(plano: &Plano, segunda: Date) -> Vec<(Date, u8)> {
     let semana = montar_semana(plano, &Grades::new(plano), segunda);
     let mut revisoes = Vec::new();
     for (i, (&dia, montado)) in semana.datas.iter().zip(&semana.dias).enumerate() {
-        if semana.de_estudo(plano, i) {
+        if dia_especial(plano, dia) == Some(TipoDia::Revisao) {
+            let blocos = blocos_em(plano, dia);
+            revisoes.extend((0u8..).zip(blocos.iter()).map(|(bloco, _)| (dia, bloco)));
+        } else if semana.de_estudo(plano, i) {
             let celulas = montado.celulas();
             let dele = celulas.filter(|c| c.conteudo == Conteudo::Revisao);
             revisoes.extend(dele.map(|c| (dia, c.bloco)));
         }
     }
-    revisoes.retain(|(dia, _)| situacao_do_dia(plano, *dia) == Situacao::DiaDeEstudo);
+    revisoes.retain(|(dia, _)| tem_revisao(situacao_do_dia(plano, *dia)));
     revisoes.sort_unstable();
     revisoes
+}
+
+/// Os dias em que há o que revisar: o de estudo, nos blocos da grade, e o de revisão.
+pub(crate) fn tem_revisao(situacao: Situacao) -> bool {
+    matches!(situacao, Situacao::DiaDeEstudo | Situacao::Revisao)
 }
 
 /// Tira de `celulas` (na ordem do encaixe) as últimas, do fim para o começo, até somarem
@@ -832,6 +846,8 @@ pub enum Situacao {
     Folga,
     /// Dia especial de simulado: sem assunto novo; só os blocos com feitas ou presas.
     Simulado,
+    /// Dia especial de revisão: sem assunto novo; todos os blocos, e todos são de Revisão.
+    Revisao,
 }
 
 /// O próximo evento relevante do plano.
@@ -998,10 +1014,10 @@ pub(crate) fn situacao_do_dia(plano: &Plano, data: Date) -> Situacao {
         Situacao::DepoisDoLimite
     } else if let Some(tipo) = dia_especial(plano, data) {
         // o dia especial vale só naquela data, por cima de tudo (D1)
-        if tipo == TipoDia::Folga {
-            Situacao::Folga
-        } else {
-            Situacao::Simulado
+        match tipo {
+            TipoDia::Folga => Situacao::Folga,
+            TipoDia::Revisao => Situacao::Revisao,
+            TipoDia::Simulado | TipoDia::Normal => Situacao::Simulado,
         }
     } else {
         let fase = plano
@@ -1023,7 +1039,7 @@ pub(crate) fn situacao_do_dia(plano: &Plano, data: Date) -> Situacao {
 /// gravados no plano, valem os padrão. Um dia livre com agendada (o
 /// "Estudar neste dia" ou o "Ficou de ontem" pôs ali) ou com atividade marcada aparece como dia de estudo, só com os blocos que têm uma delas. Um dia
 /// de folga ou de simulado fica com a sua situação e só os blocos com feitas, presas (D3) ou
-/// atividade marcada.
+/// atividade marcada. O de revisão fica com a dele e com todos os blocos, que são de Revisão.
 #[must_use]
 pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
     let data = agora.date();
@@ -1039,7 +1055,10 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
         saudacao: saudacao(agora.time(), &plano.perfil.nome),
         mensagem: String::new(),
     };
-    let especial = matches!(situacao, Situacao::Folga | Situacao::Simulado);
+    let especial = matches!(
+        situacao,
+        Situacao::Folga | Situacao::Simulado | Situacao::Revisao
+    );
     let livre_com_algo = situacao == Situacao::DiaLivre
         && (plano.agendadas.iter().any(|a| a.dia == data)
             || plano.atividades_feitas.iter().any(|a| a.dia == data));
@@ -1101,7 +1120,9 @@ pub fn hoje(plano: &Plano, agora: DateTime) -> Hoje {
         })
         .collect();
     if so_com_tarefa {
-        blocos.retain(|b| !b.tarefas.is_empty() || b.atividade.is_some());
+        if situacao != Situacao::Revisao {
+            blocos.retain(|b| !b.tarefas.is_empty() || b.atividade.is_some());
+        }
         for b in &mut blocos {
             b.sem_assuntos.clear();
         }

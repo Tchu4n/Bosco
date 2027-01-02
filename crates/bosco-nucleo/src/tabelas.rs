@@ -440,6 +440,7 @@ fn gravar_grade(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
             TipoDia::Normal => "Normal",
             TipoDia::Simulado => "Simulado",
             TipoDia::Folga => "Folga",
+            TipoDia::Revisao => "Revisao",
         };
         especial.execute(params![e.dia.to_string(), tipo])?;
     }
@@ -490,6 +491,7 @@ fn ler_grade(tx: &Transaction<'_>) -> Result<(Vec<MudancaNaGrade>, Vec<DiaEspeci
                 "Normal" => TipoDia::Normal,
                 "Simulado" => TipoDia::Simulado,
                 "Folga" => TipoDia::Folga,
+                "Revisao" => TipoDia::Revisao,
                 _ => return Err(invalido(1)),
             };
             Ok(DiaEspecial {

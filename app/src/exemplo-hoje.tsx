@@ -1,6 +1,7 @@
 // Página de exemplo (exemplo-hoje.html): o app inteiro (main.tsx) com os comandos trocados por um falso
 // (mockIPC), para o teste de interação do Playwright: o Hoje e, pelo menu, o Calendário. Fica fora do app.
-// `?situacao=DiaLivre` (ou AntesDoInicio, DepoisDoLimite, SoSimulados) mostra o dia sem blocos.
+// `?situacao=DiaLivre` (ou AntesDoInicio, DepoisDoLimite, SoSimulados) mostra o dia sem blocos;
+// `?situacao=Revisao`, os blocos todos de Revisão e sem tarefa.
 // `?ficou`: abre com o "Ficou de ontem" e uma tarefa arrastada da Manhã; responder a janela tira o arrasto.
 // `?ficoufalha`: o comando do "Ficou de ontem" falha.
 // `__iaDesfaz()`: a IA desfaz a resposta com a página aberta; a pergunta volta a valer e o núcleo recusa a fila.
@@ -9,8 +10,11 @@
 // `?pendencias=revisao|revisaoCurta|revisaoLonga`: a Noite e a Madrugada são de Revisão, com as questões na Noite.
 // `?agora=Noite` muda o bloco em andamento; `?longo` põe 120 letras e matéria de 24 na tarefa atual.
 // `__iaMoveQuestoes(bloco)`: a lista passa para outro bloco de Revisão, e a versão muda.
+// `?pendencias=assuntos|assuntosCurto`: revisões no bloco da Manhã; `misto|mistoCheio|assuntosLongo`: no de Revisão.
+// `__iaMoveRevisoes(bloco)`: as revisões passam para outro bloco, e a versão muda.
+// `__iaApagaRevisao(assunto)`: a IA tira uma revisão sem a versão mudar ainda.
 // `__iaMoveTarefa(assunto)`: a tarefa da Manhã passa para a Tarde; `__iaTiraTarefa(assunto)`: ela sai do dia.
-// `?falha-lembretes`: a leitura dos lembretes falha.
+// `?falha-lembretes`: a leitura dos lembretes falha; `__lembretesFalham = true`, dali em diante.
 // `__iaConcluiTarefa(assunto)`: a IA a conclui sem a versão mudar ainda: marcá-la é recusado.
 // `?soSegunda`: só 11/01 tem Revisão. `?arrasto`: o toast de uma tarefa arrastada, sem o "Ficou de ontem".
 // `__iaApagaLembrete(id)`: a IA apaga um lembrete sem a versão mudar ainda, como se a pessoa clicasse antes da releitura;
@@ -68,6 +72,10 @@ const t = (assunto: number, nome: string, materia: string, cor: string): TarefaD
   feita: feitas.has(assunto), estado: feitas.has(assunto) ? 'Feita' : 'Pendente', origem: null, minutos: 0,
 });
 const dia = (): Hoje => {
+  if (situacao === 'Revisao') {
+    const bloco = (nome: string, inicio: string, fim: string): BlocoDoDia => ({ nome, inicio, fim, agora: nome === 'Noite', revisao: true, tarefas: [], atividade: null, sem_assuntos: [], cronometro_desde: null, minutos_planejados: 0, minutos_feitos: 0 });
+    return { situacao, blocos: [bloco('Manhã', '06:00:00', '10:50:00'), bloco('Tarde', '14:00:00', '18:00:00'), bloco('Noite', '19:00:00', '21:00:00')], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' };
+  }
   if (situacao !== 'DiaDeEstudo') return { situacao, blocos: [], inicio_do_plano: situacao === 'AntesDoInicio' ? '2026-12-21' : null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' };
   const manha = [t(1, 'Razão e proporção', 'Matemática', 'materia/mat'), t(2, 'Porcentagem', 'Matemática', 'materia/mat'), t(3, 'Leitura livre', 'Antiga', '')];
   const longo = consulta.has('longo');
@@ -111,6 +119,11 @@ const lembretes = criarFalso({ quantas: Number(consulta.get('lembretes') ?? 0), 
   lembretes.moverQuestoes(bloco);
   versao++;
 };
+(window as unknown as { __iaMoveRevisoes: (bloco: number) => void }).__iaMoveRevisoes = (bloco) => {
+  lembretes.moverRevisoes(bloco);
+  versao++;
+};
+(window as unknown as { __iaApagaRevisao: (assunto: number) => void }).__iaApagaRevisao = lembretes.apagarRevisaoFora;
 const mexer = (onde: 'Tarde' | 'fora') => (assunto: number) => {
   mexidas.set(assunto, onde);
   versao++;
@@ -164,7 +177,7 @@ mockIPC(async (cmd, args) => {
       return true;
     }
     case 'pendencias': {
-      if (consulta.has('falha-lembretes')) throw 'os lembretes não puderam ser lidos';
+      if (consulta.has('falha-lembretes') || (window as unknown as { __lembretesFalham?: boolean }).__lembretesFalham) throw 'os lembretes não puderam ser lidos';
       const lido = lembretes.ler(String(a.agora));
       const semRevisao = !temRevisao(Number(String(a.agora).slice(8, 10)));
       return { ...lido, ...(semRevisao && { no_hoje: null }), tem_plano: situacao !== 'SemPlano' };
@@ -180,6 +193,10 @@ mockIPC(async (cmd, args) => {
       return lembretes.marcar(a as { id: number; vez: string }, true);
     case 'desmarcar_lembrete':
       return lembretes.marcar(a as { id: number; vez: string }, false);
+    case 'responder_revisao':
+      return lembretes.responderRevisao(a as Parameters<typeof lembretes.responderRevisao>[0]);
+    case 'desmarcar_revisao':
+      return lembretes.desmarcarRevisao(a as Parameters<typeof lembretes.desmarcarRevisao>[0]);
     case 'configuracao':
       // só a janela "Novo lembrete" aberta pelo Hoje precisa das matérias
       return pagina?.no_hoje ? { materias: [{ id: 1, nome: 'Matemática', cor: 'materia/mat', icone: 'sigma' }, { id: 7, nome: 'Física', cor: 'materia/fis', icone: 'atom' }] } : null;

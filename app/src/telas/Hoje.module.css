@@ -335,6 +335,11 @@
   color: var(--texto-secundario);
 }
 
+/* folga, simulado e revisão: embaixo dos blocos, sem encostar no último */
+.blocos:not(:empty) + .frase {
+  margin-top: 18px;
+}
+
 /* A coluna das telas que esticam (Semana): margem de 32 dos dois lados. */
 .larga {
   width: auto;

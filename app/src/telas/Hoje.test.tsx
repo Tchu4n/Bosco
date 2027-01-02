@@ -11,7 +11,7 @@ const blocos = (no: ReactNode): ReactElement[] =>
 
 describe('Hoje', () => {
   it('dois blocos depois das 18h têm chaves diferentes, para o React não confundir um com o outro', () => {
-    const bloco = (nome: string) => ({ periodo: 'noite' as const, nome, agora: false, tarefas: [], revisoes: [] });
+    const bloco = (nome: string) => ({ periodo: 'noite' as const, nome, agora: false, tarefas: [] });
     const dados: DadosHoje = { data: 'Sexta, 25 de dezembro', blocos: [bloco('Noite'), bloco('Madrugada')] };
     const chaves = blocos(Hoje({ dados })).map((b) => b.key);
     expect(chaves).toHaveLength(2);

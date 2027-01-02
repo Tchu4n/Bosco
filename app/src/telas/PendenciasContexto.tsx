@@ -3,12 +3,14 @@
 import { CaretRightIcon } from '@phosphor-icons/react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { commands, type LinhaDePendencia_Serialize as Linha, type Pendencias_Serialize } from '../bindings';
+import { commands, type LinhaDePendencia_Serialize as Linha, type LinhaDeRevisao_Serialize as LinhaDeRevisao, type Pendencias_Serialize, type RespostaDaRevisao } from '../bindings';
 import { Aviso, type DadosAviso } from '../componentes/Aviso';
 import { agoraLocal, type usarHoje } from './hoje-do-banco';
 import { Categorias, type SalvarCategoria } from './modais/Categorias';
 import { NovoLembrete, type Inicial, type SalvarLembrete } from './modais/NovoLembrete';
 import { fraseDoSino } from './pendencias-do-banco';
+
+const RESPONDIDA: Record<RespostaDaRevisao, string> = { Revisou: 'Revisada', VaiRever: 'Volta na semana seguinte', Dispensou: 'Revisão dispensada' };
 
 export type Pendente = {
   /** `undefined` até a primeira leitura dar certo. */
@@ -23,6 +25,9 @@ export type Pendente = {
   marcar: (linha: Linha, errou: boolean) => Promise<boolean>;
   desmarcar: (linha: Linha) => Promise<boolean>;
   apagar: (linha: Linha) => Promise<boolean>;
+  /** Responde à revisão que a tela mostra. Devolve se gravou. */
+  responder: (linha: LinhaDeRevisao, resposta: RespostaDaRevisao) => Promise<boolean>;
+  desmarcarRevisao: (linha: LinhaDeRevisao) => Promise<boolean>;
   /** Abre a janela Novo lembrete; com `materia`, em "Refazer questão"; com `linha`, a edição dela. Sem a
    *  função, os botões que a abrem não aparecem. */
   abrirLembrete?: (inicial?: Inicial) => void;
@@ -53,7 +58,7 @@ type Props = {
 };
 
 export function ProvedorDePendencias({ estado, desfazer, aoGravar, abrirPagina, children }: Props) {
-  const { pendencias, dia, aviso, fecharAviso, doDia, fecharDoDia, gravarLembrete } = estado;
+  const { pendencias, diaDasPendencias, dia, aviso, fecharAviso, doDia, fecharDoDia, gravarLembrete } = estado;
   const [aberto, setAberto] = useState(false);
 
   const abrir = useCallback(() => {
@@ -79,8 +84,11 @@ export function ProvedorDePendencias({ estado, desfazer, aoGravar, abrirPagina, 
       marcar: (l: Linha, errou: boolean) => gravar(`marcar ${l.id}`, () => commands.marcarLembrete(l.id, l.vez, errou, agoraLocal()), `${errou ? 'Volta na semana seguinte' : 'Feita'}: ${l.lembrete.texto}`),
       desmarcar: (l: Linha) => gravar(`desmarcar ${l.id}`, () => commands.desmarcarLembrete(l.id, l.vez, agoraLocal()), `Desmarcada: ${l.lembrete.texto}`),
       apagar: (l: Linha) => gravar(`apagar ${l.id}`, () => commands.apagarLembrete(l.id, agoraLocal()), `Apagada: ${l.lembrete.texto}`),
+      // o `visto` do núcleo é o dia em que a lista foi lida: a meia-noite pode passar antes do clique, e a leitura nova, falhar
+      responder: (l: LinhaDeRevisao, resposta: RespostaDaRevisao) => gravar(`responder ${l.assunto}`, () => commands.responderRevisao(l.assunto, resposta, diaDasPendencias, agoraLocal()), `${RESPONDIDA[resposta]}: ${l.nome}`),
+      desmarcarRevisao: (l: LinhaDeRevisao) => gravar(`desmarcar revisao ${l.assunto}`, () => commands.desmarcarRevisao(l.assunto, l.resposta?.dia ?? diaDasPendencias, agoraLocal()), `Desmarcada: ${l.nome}`),
     };
-  }, [aberto, gravarLembrete, aoGravar]);
+  }, [aberto, diaDasPendencias, gravarLembrete, aoGravar]);
 
   // as janelas moram aqui, por cima de qualquer tela; `vez` recomeça o formulário a cada abertura
   const [janela, setJanela] = useState<{ qual?: 'lembrete' | 'categorias'; vez: number; inicial?: Inicial }>({ vez: 0 });

@@ -6,7 +6,7 @@
 import { AtomIcon, DnaIcon, SigmaIcon } from '@phosphor-icons/react';
 
 import semente from './semente.json';
-import type { DadosHoje, Materia } from './tipos';
+import type { DadosHoje, DadosRevisoes, Materia } from './tipos';
 
 const plano: { materias: Record<string, { nome: string }>; filas: Record<string, { nome: string }[]> } = semente;
 const nome = (materia: number) => plano.materias[materia].nome;
@@ -15,6 +15,19 @@ const assunto = (materia: number, i: number) => plano.filas[materia][i].nome;
 const matematica: Materia = { nome: nome(1), cor: 'var(--materia-mat)', corTexto: 'var(--materia-mat-texto)', Icone: SigmaIcon };
 const fisica: Materia = { nome: nome(2), cor: 'var(--materia-fis)', corTexto: 'var(--materia-fis-texto)', Icone: AtomIcon };
 const biologia: Materia = { nome: nome(3), cor: 'var(--materia-bio)', corTexto: 'var(--materia-bio-texto)', Icone: DnaIcon };
+
+const nada = () => undefined;
+const paraRevisar = (assunto: number, texto: string, vista_ha: number) => ({ assunto, nome: texto, materia: { id: 2, nome: fisica.nome, cor: 'materia/fis', icone: 'atom' }, vista_ha, de_novo: false, resposta: null });
+/** As da Tarde, de Física. */
+const daTarde: DadosRevisoes = {
+  chave: '2',
+  noBloco: { bloco: 1, abertas: [paraRevisar(201, 'Dilatação linear', 7), paraRevisar(202, 'Escalas termométricas', 8)], respondidas: [] },
+  aberto: false,
+  aoAbrir: nada,
+  aoFocar: nada,
+  aoResponder: nada,
+  aoDesmarcar: nada,
+};
 
 /** Como no app: cada tarefa tem o botão de anotar a questão errada. */
 const comBotaoDeAnotar = (dados: DadosHoje): DadosHoje => ({
@@ -39,7 +52,6 @@ export const hojeExemplo: DadosHoje = comBotaoDeAnotar({
         { titulo: assunto(1, 1), detalhe: 'Exercícios · PDF p. 1–4', materia: matematica, duracao: '1h10', estado: 'atual', cronometro: '0:32 de 1h10' },
         { titulo: assunto(1, 2), detalhe: 'Treino · 20 min', materia: matematica, duracao: '0h20', estado: 'pendente' },
       ],
-      revisoes: [],
       rodape: { horario: '06:00–10:50 · 4h50', planejado: '3h10 de 4h50 planejadas' },
     },
     {
@@ -49,11 +61,7 @@ export const hojeExemplo: DadosHoje = comBotaoDeAnotar({
       tarefas: [
         { titulo: 'Fundamentos da termologia', detalhe: 'Aula + 10 questões · Ferretto', materia: fisica, duracao: '2h30', estado: 'pendente' },
       ],
-      revisoes: [
-        'Estequiometria · 4 erros no último simulado',
-        'Questão 12, razão e proporção · pendente há 3 dias',
-        'Dilatação linear · vista semana passada',
-      ],
+      revisoes: daTarde,
       rodape: { horario: '14:00–18:00 · 4h00', planejado: '4h30 de 4h00 — 30 min a mais', excesso: true },
     },
     {
@@ -64,7 +72,6 @@ export const hojeExemplo: DadosHoje = comBotaoDeAnotar({
         { titulo: assunto(1, 3), detalhe: '15 questões · meta 40 min', materia: matematica, duracao: '0h40', estado: 'pendente' },
         { titulo: assunto(3, 0), detalhe: 'Aula · Ferretto', materia: biologia, duracao: '1h00', estado: 'pendente' },
       ],
-      revisoes: [],
       rodape: { horario: '19:00–21:00 · 2h00', planejado: '1h40 de 2h00 planejadas' },
     },
   ],
@@ -87,7 +94,6 @@ export const hojeAtrasadaExemplo: DadosHoje = comBotaoDeAnotar({
         { titulo: 'Razão e proporção — aulas 1 a 4', detalhe: 'Aula · Mente Matemática', materia: matematica, duracao: '1h40', estado: 'feita' },
         { titulo: 'Razão e proporção — 15 questões', detalhe: 'Exercícios · PDF p. 1–4', materia: matematica, duracao: '1h10', estado: 'feita' },
       ],
-      revisoes: [],
       rodape: { horario: '06:00–10:50 · 4h50', planejado: '2h50 de 4h50 planejadas' },
     },
     {
@@ -98,11 +104,7 @@ export const hojeAtrasadaExemplo: DadosHoje = comBotaoDeAnotar({
         { titulo: 'Cálculo mental', detalhe: 'Arrastada da manhã · 20 min', materia: matematica, duracao: '0h20', estado: 'atrasada' },
         { titulo: 'Fundamentos da termologia', detalhe: 'Aula + 10 questões · Ferretto', materia: fisica, duracao: '2h30', estado: 'atual', cronometro: '0:05 de 2h30' },
       ],
-      revisoes: [
-        'Estequiometria · 4 erros no último simulado',
-        'Questão 12, razão e proporção · pendente há 3 dias',
-        'Dilatação linear · vista semana passada',
-      ],
+      revisoes: daTarde,
       rodape: { horario: '14:00–18:00 · 4h00', planejado: '4h50 de 4h00 — 50 min a mais', excesso: true },
     },
     {
@@ -113,7 +115,6 @@ export const hojeAtrasadaExemplo: DadosHoje = comBotaoDeAnotar({
         { titulo: 'Treinamento ENEM — lista 3', detalhe: '15 questões · meta 40 min', materia: matematica, duracao: '0h40', estado: 'pendente' },
         { titulo: 'Membrana celular — função', detalhe: 'Aula · Ferretto', materia: biologia, duracao: '1h00', estado: 'pendente' },
       ],
-      revisoes: [],
       rodape: { horario: '19:00–21:00 · 2h00', planejado: '1h40 de 2h00 planejadas' },
     },
   ],

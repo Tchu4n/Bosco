@@ -130,6 +130,61 @@ test('o tipo do dia: Esc fecha e devolve o foco; escolher grava sem janela, com 
   expect(await mudancas(page)).toEqual([{ TipoDoDia: { dia: '2027-01-15', tipo: 'Folga' } }]);
 });
 
+test('o dia de revisão pelo teclado: só no dia vazio; grava, avisa, e o Desfazer o devolve', async ({ page }) => {
+  await page.goto('/exemplo-semana.html');
+  const opcao = page.getByRole('button', { name: 'Dia de revisão', exact: true });
+  await page.getByRole('button', { name: /^Sex 15/ }).click();
+  await expect(page.getByRole('button', { name: 'Folga', exact: true })).toBeVisible();
+  await expect(opcao).toHaveCount(0);
+  await expect(page.getByRole('dialog').locator(':focus')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  const domingo = page.getByRole('button', { name: /^Dom 17/ });
+  const coluna = dia(page, 'Domingo, 17 de janeiro');
+  const menu = page.getByRole('dialog', { name: 'Domingo, 17 de janeiro' });
+  const irPara = async (nome: string) => {
+    await domingo.focus();
+    await page.keyboard.press('Enter');
+    await expect(menu.locator(':focus')).toBeVisible();
+    const alvo = menu.getByRole('button', { name: nome });
+    for (let i = 0; i < 6 && !(await alvo.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press('Tab');
+    await expect(alvo).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(menu).toBeHidden();
+  };
+  await irPara('Dia de revisão');
+  await expect(toast(page)).toContainText('Domingo 17 é dia de revisão');
+  await expect(page.getByText('Domingo virou dia de revisão na semana 2: Nenhuma matéria mudou de data.')).toBeVisible();
+  await expect(coluna.getByText('Revisão', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dom 17: domingo, 17 de janeiro, dia de revisão' })).toBeFocused();
+  expect(await mudancas(page)).toEqual([{ TipoDoDia: { dia: '2027-01-17', tipo: 'Revisao' } }]);
+
+  // já de revisão: a opção vem marcada, e "Estudar neste dia…" some
+  await page.keyboard.press('Enter');
+  await expect(menu.getByRole('button', { name: 'Dia de revisão', pressed: true })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Estudar neste dia…' })).toHaveCount(0);
+  await expect(menu.locator(':focus')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(domingo).toBeFocused();
+
+  await toast(page).getByRole('button', { name: 'Desfazer' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(toast(page)).toHaveCount(0);
+  await expect(coluna.getByText('Livre', { exact: true })).toBeVisible();
+
+  await irPara('Dia de revisão');
+  await irPara('Dia livre');
+  await expect(toast(page)).toContainText('Domingo voltou a ser dia livre');
+  await expect(coluna.getByText('Livre', { exact: true })).toBeVisible();
+});
+
+test('em 1280 × 720, o menu do dia com "Dia de revisão" cabe na janela', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/exemplo-semana.html');
+  await page.getByRole('button', { name: /^Dom 17/ }).click();
+  for (const nome of ['Dia de revisão', 'Estudar neste dia…']) await expect(page.getByRole('dialog').getByRole('button', { name: nome })).toBeInViewport({ ratio: 1 });
+});
+
 test('a recusa do tipo do dia aparece, e nada muda', async ({ page }) => {
   await page.goto('/exemplo-semana.html?recusa=dia_passado');
   await page.getByRole('button', { name: /^Sex 15/ }).click();

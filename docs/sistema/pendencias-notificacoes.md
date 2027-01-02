@@ -80,7 +80,7 @@ Há sempre **uma linha só** por lembrete. A vez dele não é gravada, é calcul
 
 - Conta o dia em que ela foi anotada ou, se já houve **Errei de novo**, o dia do último clique. Ela volta da segunda-feira seguinte a esse dia em diante, em todo bloco de Revisão, até ser refeita.
 - A ordem da lista é esse dia, e não a segunda-feira; no empate, a ordem de criação.
-- **Bloco de Revisão** é célula de Revisão num dia que o Hoje trata como dia de estudo, já com trocas, folgas e mudanças do Calendário. Tarefa presa ali não muda isso.
+- **Bloco de Revisão** é célula de Revisão num dia que o Hoje trata como dia de estudo, já com trocas, folgas e mudanças do Calendário, e todo bloco de um [dia de revisão](dia-e-tarefas.md#dia-de-revisão). Tarefa presa ali não muda isso.
 - O que aparece dentro do bloco está em [Revisão](revisao.md#a-questão-errada).
 
 ## O sino

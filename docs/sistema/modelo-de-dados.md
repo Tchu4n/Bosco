@@ -7,7 +7,7 @@ tags: [sistema, dados]
 # Modelo de dados
 
 > [!NOTE]
-> **Situação em 2026-12-28:** **pronto**, com o banco na versão 9. O que está em "Planejado" ainda não existe.
+> **Situação em 2027-01-01:** **pronto**, com o banco na versão 10. O que está em "Planejado" ainda não existe.
 
 ## O que existe hoje
 
@@ -20,7 +20,7 @@ erDiagram
     PLANO ||--o{ ROTINA : "de um dia em diante"
     ROTINA ||--|{ BLOCO : "o dia passa a ter"
     ROTINA ||--|{ DIA_ATIVO : "passa a estudar em"
-    PLANO ||--o{ DIA_ESPECIAL : "simulado ou folga"
+    PLANO ||--o{ DIA_ESPECIAL : "simulado, folga ou revisão"
     PLANO ||--o{ MUDANCA_NA_GRADE : "em ordem"
     MUDANCA_NA_GRADE }o--o| FASE : "até o fim da fase acompanha"
     FASE ||--o{ CELULA : "grade própria, ou herda"
@@ -58,6 +58,21 @@ erDiagram
 
 A **vez de agora** e os cartões não são guardados: o núcleo calcula a cada leitura.
 
+## Revisões
+
+Desde a versão 10 do banco ([Revisão](revisao.md#sugestões-de-revisão)).
+
+| O que | Como |
+|---|---|
+| **Resposta** (tabela `revisao`) | assunto, dia e qual foi: revisou, vai rever ou dispensou. No máximo uma por assunto e dia |
+| **Intervalos** (coluna `plano.intervalos`) | os dias depois de visto em que o assunto volta. Nulo é o padrão, 7 e 30; lista vazia é "nenhum". Assim o banco antigo, o plano novo e o JSON importado ganham o padrão sem código próprio |
+
+- A **sugestão não é gravada**: o núcleo a calcula a cada leitura.
+- Só contam as respostas de **depois** do dia em que o assunto foi visto: desmarcar e marcar de novo recomeça a conta sem apagar nada.
+- Apagar um assunto **não apaga** as respostas dele. Elas ficam sem dono, e o número do próximo assunto passa a contá-las: o número nunca vai para outro assunto, e desfazer a exclusão traz tudo de volta.
+- Importar um plano troca as respostas e os intervalos; resposta sem dono que vier no arquivo não entra.
+- O `bosco-mcp` antigo recusa o banco; o app e o conector são trocados juntos.
+
 ## Planejado
 
 Ainda não existe no código nem no banco.
@@ -73,21 +88,6 @@ erDiagram
     CATEGORIA_SIMULADO ||--o{ SIMULADO : registra
     SIMULADO ||--o{ RESULTADO_PARTE : "por parte"
 ```
-
-### Revisões
-
-Versão 10 do banco (fatia [Revisão](revisao.md#sugestões-de-revisão), aprovada em 2027-01-01).
-
-| O que | Como |
-|---|---|
-| **Resposta** (tabela `revisao`) | assunto, dia e qual foi: revisou, vai rever ou dispensou. No máximo uma por assunto e dia |
-| **Intervalos** (coluna `plano.intervalos`) | os dias depois de visto em que o assunto volta. Nulo é o padrão, 7 e 30; lista vazia é "nenhum". Assim o banco antigo, o plano novo e o JSON importado ganham o padrão sem código próprio |
-
-- A **sugestão não é gravada**: o núcleo a calcula a cada leitura.
-- Só contam as respostas de **depois** do dia em que o assunto foi visto: desmarcar e marcar de novo recomeça a conta sem apagar nada.
-- Apagar um assunto **não apaga** as respostas dele. Elas ficam sem dono, e o número do próximo assunto passa a contá-las: o número nunca vai para outro assunto, e desfazer a exclusão traz tudo de volta.
-- Importar um plano troca as respostas e os intervalos; resposta sem dono que vier no arquivo não entra.
-- O `bosco-mcp` antigo recusará o banco; o app e o conector são trocados juntos.
 
 ## Peças
 
@@ -106,7 +106,7 @@ Versão 10 do banco (fatia [Revisão](revisao.md#sugestões-de-revisão), aprova
 | **Feita** | uma parte concluída, com o dia, o bloco e os minutos: a duração que o Hoje mostrava nela, ou seja, a do bloco para o qual foi planejada, também quando foi feita atrasada em outro. 0 (as já gravadas) quer dizer a duração do bloco dela naquele dia |
 | **Atividade feita** | uma atividade fixa marcada no Hoje: dia, bloco, nome e duração em minutos; uma por dia e bloco ([Dia e tarefas](dia-e-tarefas.md#atividade-fixa-no-hoje)) |
 | **Dia ativo** | os dias da semana em que a pessoa estuda; pelo menos um. Cada rotina tem os seus |
-| **Dia especial** | data e tipo (simulado ou folga), só daquela data, por cima de tudo. O dia normal não é gravado |
+| **Dia especial** | data e tipo (simulado, folga ou revisão), só daquela data, por cima de tudo. O dia normal não é gravado |
 | **Mudança na grade** | uma lista, em ordem de gravação, com dois tipos: **mudança de célula** (início, fim, bloco, conteúdo: "neste bloco, nos dias da semana iguais ao do início, vale este conteúdo") e **dias trocados** (início, fim, dois dias da semana: guardada como regra, não como cópia das células). Os três alcances da [edição em níveis](edicao-em-niveis.md) são o mesmo registro com fins diferentes: "só esta semana" termina num dia; "até o fim da fase" termina no fim da fase e guarda qual fase segue (pela data de início dela, já que as fases não se sobrepõem) e a data de fim que ela tinha; se nenhuma fase começar mais naquela data, vale a data guardada (mudar o início do plano move junto a data que identifica a fase, e a fase que sai deixa a data de fim que tinha); "daqui pra frente" não tem fim |
 | **Tarefa** | um assunto encaixado num bloco de um dia, com estado (ver [Dia e tarefas](dia-e-tarefas.md)) |
 | **Tarefa presa** | uma parte de assunto presa a um dia e bloco, fora do fluxo da fila: vem do Desfazer do arrasto, do "Ficou de ontem", de um dia escolhido (D2 do Plano 3), de [Estudar num dia livre](dia-e-tarefas.md#estudar-num-dia-livre), do bloco cortado com "Hoje" ou da proteção dos blocos de hoje já começados, na Semana e na fila (ali a tarefa presa pode já estar feita); guarda a duração do bloco para o qual foi planejada (`minutos`; 0 nas gravadas antes, vale o bloco em que está) |
@@ -123,9 +123,9 @@ Planejadas:
 
 ## No banco
 
-A linha do bloco na grade nunca muda; a posição é traduzida dia a dia ([Motor](motor.md#rotina-blocos-dias-e-tempo-livre)). Um banco de versão anterior abre e migra sem perder nada. O código de hoje está na **versão 9**.
+A linha do bloco na grade nunca muda; a posição é traduzida dia a dia ([Motor](motor.md#rotina-blocos-dias-e-tempo-livre)). Um banco de versão anterior abre e migra sem perder nada. O código de hoje está na **versão 10**.
 
-- **Tabelas do plano:** `plano`, `perfil`, `bloco_inicial`, `dia_ativo`, `rotina`, `bloco_da_rotina`, `dia_da_rotina`, `fase`, `celula`, `materia`, `fila`, `assunto`, `feita`, `agendada` (a tarefa presa), `dia_completo`, `atividade_feita`, `mudanca_na_grade`, `dia_especial`, `categoria_de_lembrete`, `lembrete` e `lembrete_feito`. São regravadas por inteiro na transação de cada lote.
+- **Tabelas do plano:** `plano`, `perfil`, `bloco_inicial`, `dia_ativo`, `rotina`, `bloco_da_rotina`, `dia_da_rotina`, `fase`, `celula`, `materia`, `fila`, `assunto`, `feita`, `agendada` (a tarefa presa), `dia_completo`, `atividade_feita`, `mudanca_na_grade`, `dia_especial`, `categoria_de_lembrete`, `lembrete`, `lembrete_feito` e `revisao`. São regravadas por inteiro na transação de cada lote.
 - **Histórico:** `operacao`, com a operação e a inversa de cada uma.
 - **Por que a versão 6** (2026-12-24), se ela não cria tabela nem coluna: para um `bosco-mcp` antigo recusar o banco em vez de desfazer errado as operações com posição. Por isso o app e o conector são trocados juntos. O histórico gravado antes continua sendo lido, desfeito e refeito igual.
 - **Versão 7** (2026-12-24): a coluna `materia.apagada` e a tabela `atividade_feita` (chave: dia e bloco). O `bosco-mcp` antigo recusa o banco; o app e o conector são trocados juntos.

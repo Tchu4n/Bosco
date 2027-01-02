@@ -592,7 +592,7 @@ test('no Calendário, no menu do dia, no do bloco e em Aplicar a troca, nenhuma 
 test('na Configuração, nenhuma frase solta explica a seção', async ({ page }) => {
   await page.goto('/exemplo-configuracao.html');
   await page.getByRole('link', { name: 'Configuração' }).click();
-  for (const secao of ['Perfil', 'Plano', 'Blocos e dias', 'Grade semanal', 'Matérias e cores', 'Cursos e filas', 'Histórico']) {
+  for (const secao of ['Perfil', 'Plano', 'Blocos e dias', 'Grade semanal', 'Matérias e cores', 'Cursos e filas', 'Revisão', 'Histórico']) {
     const botao = page.getByRole('navigation', { name: 'Seções' }).getByRole('button', { name: secao, exact: true });
     await botao.click();
     await expect(botao).toHaveAttribute('aria-current', 'true');

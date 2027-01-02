@@ -18,7 +18,7 @@ A IA da pessoa (Antigravity ou Claude, em app ou terminal) liga ao Bosco por con
 - **Híbrido:** fala com o app quando ele está aberto e abre o banco direto quando está fechado.
 
 ## Decisão (revisada em 2026-12-14)
-**Abertura direta do banco**, sem canal com o app aberto. O `bosco-mcp` abre o mesmo SQLite (WAL, escritas `IMMEDIATE`, `busy_timeout` de 5 s; desde 2026-12-27, `synchronous = NORMAL`), e a interface percebe a escrita de fora pelo `PRAGMA data_version` a cada 500 ms. Motivo da revisão: o caminho "falar com o app aberto" exigia um canal a mais que nenhuma regra pede, e o Plano 1 já testava só a abertura direta. A primeira versão desta decisão era **híbrida**.
+**Abertura direta do banco**, sem canal com o app aberto. O `bosco-mcp` abre o mesmo SQLite (WAL, escritas `IMMEDIATE`, espera de até 5 s, olhando a cada 5 ms [desde 2027-01-01](../../decisoes/2027-01-01-espera-do-banco.md); desde 2026-12-27, `synchronous = NORMAL`), e a interface percebe a escrita de fora pelo `PRAGMA data_version` a cada 500 ms. Motivo da revisão: o caminho "falar com o app aberto" exigia um canal a mais que nenhuma regra pede, e o Plano 1 já testava só a abertura direta. A primeira versão desta decisão era **híbrida**.
 
 Um binário `bosco-mcp` em Rust usando o rmcp, o SDK Rust oficial (stdio). As ferramentas MCP são uma camada fina sobre as operações da crate do núcleo (ADR-002), e cada pedido da IA vira um lote. Para o Claude no app, o conector é empacotado como extensão `.mcpb` (o suporte a binário nativo no `.mcpb` precisa ser confirmado [Hipótese]). Revisado em 2026-12-14 junto com o ADR-002; a primeira proposta usava o SDK TypeScript.
 

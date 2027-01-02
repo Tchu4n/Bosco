@@ -7,7 +7,7 @@ import { coresDaMateria, iconeDaMateria } from '../componentes/materia';
 import { fraseDoDia } from './frases';
 import { fraseDaFalha } from './frases-da-fila';
 import { tiposDeAssunto } from './modais/formulario';
-import type { DadosHoje, DadosQuestoes, DadosTarefa, Periodo } from './tipos';
+import type { DadosHoje, DadosQuestoes, DadosRevisoes, DadosTarefa, Periodo } from './tipos';
 
 const dois = (n: number) => String(n).padStart(2, '0');
 
@@ -36,6 +36,7 @@ const FRASES: Partial<Record<Situacao, string>> = {
   SoSimulados: 'Reta final: hoje é dia de simulados.',
   Folga: 'Hoje é folga: nada planejado. Aproveite para descansar.',
   Simulado: 'Hoje é dia de simulado.',
+  Revisao: 'Hoje é dia de revisão.',
 };
 
 // shortcut: o selo (sol, pôr do sol, lua) usa cortes fixos 12h e 18h; trocar quando o plano tiver blocos de horário incomum.
@@ -71,9 +72,11 @@ const linhaDaAtividade = (a: AtividadeDeHoje, acoes?: Acoes): DadosTarefa => ({
   aoAlternar: acoes && (() => acoes.alternarAtividade(a)),
 });
 
-/** O dia do núcleo no formato da tela; `data` é o dia (AAAA-MM-DD) em que ele foi lido. */
-export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: string, questoes?: DadosQuestoes): DadosHoje {
+/** O dia do núcleo no formato da tela; `data` é o dia (AAAA-MM-DD) em que ele foi lido. Sem `revisoes`, as listas
+ *  ainda não foram lidas, e o dia de revisão não diz que está vazio. */
+export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: string, questoes?: DadosQuestoes, revisoes?: Map<number, DadosRevisoes>): DadosHoje {
   const frase = fraseDoDia(data);
+  const nadaParaRevisar = hoje.situacao === 'Revisao' && !questoes && revisoes?.size === 0;
   return {
     data: titulo(data),
     nome: hoje.nome,
@@ -83,7 +86,9 @@ export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: stri
     frase:
       hoje.situacao === 'AntesDoInicio' && hoje.inicio_do_plano
         ? `Seu plano começa ${titulo(hoje.inicio_do_plano).replace(/^./, (c) => c.toLowerCase())}.`
-        : FRASES[hoje.situacao],
+        : nadaParaRevisar
+          ? `${FRASES.Revisao} Nada para revisar hoje.`
+          : FRASES[hoje.situacao],
     blocos: hoje.blocos.map((bloco, numero) => {
       const anotar = acoes?.anotar;
       const tempo = minutosDoDia(bloco.fim) - minutosDoDia(bloco.inicio);
@@ -95,7 +100,7 @@ export function dadosDoDia(hoje: Hoje, data: string, acoes?: Acoes, agora?: stri
         agora: bloco.agora,
         revisao: bloco.revisao,
         questoes: bloco.revisao && questoes?.noHoje.bloco === numero ? questoes : undefined,
-        revisoes: [],
+        revisoes: revisoes?.get(numero),
         rodape:
           excesso > 0
             ? { horario, planejado: `${duracao(bloco.minutos_planejados)} de ${duracao(tempo)} — ${duracao(excesso)} a mais`, excesso: true }
@@ -198,7 +203,7 @@ const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** O dia de agora, sempre atual: consulta `versao_dados` a cada 500 ms (o único efeito). */
 export function usarHoje() {
   // o dia (`dia`) é o da mesma leitura que trouxe os blocos: título e blocos nunca discordam.
-  const [lido, setLido] = useState<{ hoje: Hoje; pendencias?: Pendencias_Serialize; dia: string; agora: string }>({ hoje: { situacao: 'SemPlano', blocos: [], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' }, dia: dataLocal(), agora: agoraLocal() });
+  const [lido, setLido] = useState<{ hoje: Hoje; pendencias?: Pendencias_Serialize; diaDasPendencias?: string; dia: string; agora: string }>({ hoje: { situacao: 'SemPlano', blocos: [], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' }, dia: dataLocal(), agora: agoraLocal() });
   const vistos = useRef(new Set<string>());
   const [fila, setFila] = useState<AvisoDeArrasto[]>([]);
   const [completo, setCompleto] = useState<string>(); // o dia (AAAA-MM-DD) da janela "Dia completo!" aberta
@@ -225,7 +230,7 @@ export function usarHoje() {
       if (doHoje.status === 'rejected') throw doHoje.reason;
       const hoje = doHoje.value;
       const pendencias = lembretes.status === 'fulfilled' ? lembretes.value : undefined;
-      setLido((antes) => ({ hoje, pendencias: pendencias ?? antes.pendencias, dia: dataLocal(agora), agora: agoraLocal(agora) }));
+      setLido((antes) => ({ hoje, ...(pendencias ? { pendencias, diaDasPendencias: dataLocal(agora) } : { pendencias: antes.pendencias, diaDasPendencias: antes.diaDasPendencias }), dia: dataLocal(agora), agora: agoraLocal(agora) }));
       // a falha do "Ficou de ontem" fica na tela; a consulta se repete na próxima leitura
       let falhaDoFicou: string | undefined;
       try {
@@ -421,5 +426,5 @@ export function usarHoje() {
   const fecharCompleto = useCallback(() => setCompleto(undefined), []);
   const fecharFicou = useCallback(() => setFicou(undefined), []);
 
-  return { hoje: lido.hoje, pendencias: lido.pendencias, dia: lido.dia, agora: lido.agora, carregado, erro, aviso, fecharAviso, doDia, fecharDoDia, gravarLembrete, arrasto: fila[0], prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, alternarAtividade, desfazer, refazer, reler, perguntarDeNovo };
+  return { hoje: lido.hoje, pendencias: lido.pendencias, diaDasPendencias: lido.diaDasPendencias ?? lido.dia, dia: lido.dia, agora: lido.agora, carregado, erro, aviso, fecharAviso, doDia, fecharDoDia, gravarLembrete, arrasto: fila[0], prender, fecharArrasto, completo, fecharCompleto, ficou, fecharFicou, alternarTarefa, alternarAtividade, desfazer, refazer, reler, perguntarDeNovo };
 }

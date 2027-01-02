@@ -17,8 +17,8 @@ test('Hoje — menu recolhido fica fiel ao FigCraft', async ({ page }) => {
   await expect(page).toHaveScreenshot('hoje-recolhido.png', { maxDiffPixelRatio: 0.02 });
 });
 
-// Plano 3, tarefa 7: às 14:05 a manhã não terminou. A faixa de Revisão sugerida e o sino vêm de
-// outras fatias, mas o exemplo os desenha como a imagem; sem `mask`, porque o Playwright só
+// Plano 3, tarefa 7: às 14:05 a manhã não terminou. Os assuntos para revisar e o sino vêm do
+// exemplo, desenhados como a imagem; sem `mask`, porque o Playwright só
 // mascara a captura e a referência (cópia do design) não tem como ser mascarada igual.
 test('Hoje — 14:05, manhã não terminou fica fiel ao FigCraft', async ({ page }) => {
   await page.goto('/exemplo.html?cena=1405');

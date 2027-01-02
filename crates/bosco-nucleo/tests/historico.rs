@@ -1661,6 +1661,55 @@ fn dia_volta_a_ser_folga_e_solta_a_presa() -> R {
     Ok(())
 }
 
+/// O dia de revisão grava, reabre, desfaz, refaz e volta pela linha, com a tarefa feita depois.
+#[test]
+fn dia_de_revisao_no_historico() -> R {
+    let domingo = d(2027, 1, 10);
+    let mut t = novo()?;
+    let antes = t.banco.estado().clone();
+    let revisao = t.tipo_do_dia(domingo, TipoDia::Revisao, segunda())?;
+    let marcado = t.banco.estado().clone();
+    assert_eq!(tipo_do_dia(&marcado, domingo), Some(TipoDia::Revisao));
+    let reaberto = Banco::abrir(&t.pasta.join("bosco.db"))?;
+    assert_eq!(reaberto.estado(), &marcado);
+    t.banco.desfazer()?;
+    assert_eq!(t.banco.estado(), &antes);
+    t.banco.refazer()?;
+    assert_eq!(t.banco.estado(), &marcado);
+    assert_eq!(
+        t.linha(revisao, segunda())?.acao,
+        Acao::MudouDia {
+            dia: domingo,
+            tipo: TipoDia::Revisao,
+            livre: true,
+        }
+    );
+
+    // pela linha, sem levar o que veio depois
+    t.concluir(segunda())?;
+    t.desfazer(revisao, segunda())?;
+    assert_eq!(t.banco.estado().dias_especiais, []);
+    assert_eq!(t.banco.estado().feitas.len(), 1);
+    Ok(())
+}
+
+/// O dia que volta a ser de revisão solta a tarefa presa nele, como a folga.
+#[test]
+fn dia_volta_a_ser_de_revisao_e_solta_a_presa() -> R {
+    let domingo = d(2027, 1, 10);
+    let mut t = novo()?;
+    t.tipo_do_dia(domingo, TipoDia::Revisao, segunda())?;
+    let normal = t.tipo_do_dia(domingo, TipoDia::Normal, segunda())?;
+    t.gravar(vec![Operacao::Agendar(presa(3002, domingo, 1))])?;
+    t.desfazer(normal, segunda())?;
+    assert_eq!(t.banco.estado().agendadas, []);
+    assert_eq!(
+        tipo_do_dia(t.banco.estado(), domingo),
+        Some(TipoDia::Revisao)
+    );
+    Ok(())
+}
+
 /// D4: com ontem por responder, a fila não volta; respondido, volta e não abre nada em ontem.
 #[test]
 fn fila_com_ontem_sem_resposta() -> R {

@@ -19,10 +19,10 @@ export const PALAVRAS: Record<IdDaPalavra, string> = {
   'reta-final': 'As últimas semanas antes da {data-limite:data limite}, só para simulados. Não entra {assunto:assunto} novo: tudo precisa terminar antes. Você escolhe se quer ter uma.',
   historico: 'A lista de tudo o que mudou no plano. Desfazer numa linha cancela só aquela mudança. Botão apagado? Pare o mouse nele para ver o motivo.',
   ontem: 'Tarefas que você não concluiu nos dias anteriores. Escolha para onde cada uma vai: um horário livre, um dia à sua escolha ou de volta para a {fila:fila}.',
-  revisao: 'Um {bloco:bloco} da semana sem assunto novo, para refazer o que você errou. O Bosco mostra as questões que você anotou.',
+  revisao: 'Voltar ao que já foi visto. O Bosco sugere assuntos no {bloco:bloco} da matéria. No de Revisão, vêm antes as questões que você errou.',
 };
 
-export type IdDoPainel = 'hoje' | 'calendario' | 'pendencias' | 'perfil-e-plano' | 'rotina' | 'filas' | 'passo-2' | 'passo-3' | 'passo-4' | 'passo-5';
+export type IdDoPainel = 'hoje' | 'calendario' | 'pendencias' | 'perfil-e-plano' | 'rotina' | 'filas' | 'revisao' | 'passo-2' | 'passo-3' | 'passo-4' | 'passo-5';
 
 /** O "?" de cada tela: o que a pessoa quer fazer e o gesto. Sem menu (o assistente), não há Desfazer a citar. */
 export const PAINEIS: Record<IdDoPainel, { itens: [titulo: string, texto: string][]; comMenu: boolean }> = {
@@ -32,7 +32,7 @@ export const PAINEIS: Record<IdDoPainel, { itens: [titulo: string, texto: string
       ['Concluir uma tarefa:', 'clique no círculo dela.'],
       ['Não deu tempo?', 'Quando o {bloco:bloco} acaba, a tarefa vai para o próximo bloco de hoje, mesmo que ele seja de outra matéria.'],
       ['O dia acabou?', 'Na próxima vez que você abrir, o Bosco pergunta para onde vai o que sobrou.'],
-      ['Ver outra semana:', 'clique em Mês, no topo, e escolha um dia.'],
+      ['Para revisar:', 'o círculo é revisei, Rever de novo traz na semana seguinte e ✕ dispensa desta vez.'],
       ['Errou uma questão?', 'Clique no marcador da tarefa. Ela volta na {revisao:Revisão} da semana seguinte.'],
     ],
   },
@@ -41,7 +41,7 @@ export const PAINEIS: Record<IdDoPainel, { itens: [titulo: string, texto: string
     itens: [
       ['Trocar dois dias:', 'arraste um dia sobre o outro, de amanhã em diante.'],
       ['Trocar a matéria de um bloco:', 'clique no bloco, escolha outra e diga até quando vale.'],
-      ['Marcar {folga:folga} ou {simulado:simulado}:', 'clique no nome do dia.'],
+      ['Marcar {folga:folga}, {simulado:simulado} ou dia de {revisao:revisão}:', 'clique no nome do dia. O de revisão só aparece num dia vazio.'],
       ['Estudar num {dia-livre:dia livre}:', 'clique no nome dele e escolha "Estudar neste dia…".'],
       ['Dia dourado, no Mês:', 'você concluiu tudo naquele dia.'],
     ],
@@ -80,6 +80,15 @@ export const PAINEIS: Record<IdDoPainel, { itens: [titulo: string, texto: string
       ['Acrescentar vários assuntos:', 'clique em Importar cronograma e cole a lista. A numeração sai sozinha.'],
       ['Acrescentar um só:', 'clique em Assunto.'],
       ['Cancelar uma mudança antiga:', 'no Histórico, clique em Desfazer na linha dela.'],
+    ],
+  },
+  revisao: {
+    comMenu: true,
+    itens: [
+      ['Cada número:', 'quantos dias depois de terminar o assunto o Bosco sugere revê-lo. Vale para toda matéria.'],
+      ['7 dias?', 'É a semana seguinte: o que você terminou numa segunda aparece na outra segunda.'],
+      ['Mudar:', 'ajuste os campos e clique em Salvar. Vale na hora, também para o que você já viu.'],
+      ['Sem nenhum campo,', 'o Bosco só traz de volta o que você marcar com Rever de novo.'],
     ],
   },
   'passo-2': {

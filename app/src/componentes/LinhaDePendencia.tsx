@@ -30,14 +30,19 @@ export function CirculoDeConcluir({ feito, rotulo, aoAlternar, aoFocar }: { feit
   );
 }
 
-/** "Errei de novo", na página e no Hoje. */
-export function ErreiDeNovo({ texto, aoErrar }: { texto: string; aoErrar: () => void }) {
+/** O botão escrito de uma linha: "Errei de novo" e "Rever de novo". */
+export function BotaoDaLinha({ acao, texto, aoClicar }: { acao: string; texto: string; aoClicar: () => void }) {
   return (
     // o segundo clique de um clique duplo cairia na linha que entrou no lugar
-    <BotaoAdesivo type="button" className={c.errei} aria-label={`Errei de novo: ${texto}`} onClick={(e) => e.detail < 2 && aoErrar()}>
-      Errei de novo
+    <BotaoAdesivo type="button" className={c.errei} aria-label={`${acao}: ${texto}`} onClick={(e) => e.detail < 2 && aoClicar()}>
+      {acao}
     </BotaoAdesivo>
   );
+}
+
+/** "Errei de novo", na página e no Hoje. */
+export function ErreiDeNovo({ texto, aoErrar }: { texto: string; aoErrar: () => void }) {
+  return <BotaoDaLinha acao="Errei de novo" texto={texto} aoClicar={aoErrar} />;
 }
 
 type Props = {

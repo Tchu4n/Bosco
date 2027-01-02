@@ -376,6 +376,7 @@ pub enum TipoDia {
     Normal,
     Simulado,
     Folga,
+    Revisao,
 }
 
 /// Um dia que não segue a grade: só vale naquela data.

@@ -3,6 +3,7 @@ import { CalendarPlusIcon, CheckIcon } from '@phosphor-icons/react';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { TipoDia } from '../bindings';
 import { AlcaDoDia, MenuDoDia } from './MenuDoDia';
 
 // Sem jsdom: os menus são funções puras; o teste desce pela árvore.
@@ -129,5 +130,38 @@ describe('AlcaDoDia: trocar dois dias (D4, D5)', () => {
 
   it('com a janela aberta, o Menu não puxa o foco de volta', () => {
     expect(achar(AlcaDoDia({ ...props(), editando: true }), (e) => e.type === Menu)[0].props.returnFocus).toBe(false);
+  });
+});
+
+describe('MenuDoDia: o dia de revisão (Plano 13)', () => {
+  const props = () => ({ dia: '2027-01-17', tipo: 'Normal' as TipoDia, aberto: true, className: 'etiqueta', rotulo: 'Dom 17', livre: true, podeRevisar: true, estudar: 'Sim' as const, aoAbrir: vi.fn(), aoFechar: vi.fn(), aoEscolher: vi.fn(), aoEstudar: vi.fn(), children: 'Dom 17' });
+  const botoes = (arvore: ReactNode) => achar(achar(arvore, (e) => e.type === Popover.Dropdown)[0], (e) => e.type === 'button');
+  const nome = (arvore: ReactNode) => achar(achar(arvore, (e) => e.type === Popover.Target)[0], (e) => e.type === 'button')[0];
+
+  it('com `podeRevisar`, a opção vem depois de Folga, com a mesma peça das outras', () => {
+    const p = props();
+    const opcoes = botoes(MenuDoDia(p));
+    expect(opcoes.map(texto)).toEqual(['Dia livre', 'Simulado', 'Folga', 'Dia de revisão', 'Estudar neste dia…']);
+    expect(opcoes[3].props.className).toBe(opcoes[2].props.className);
+    clicar(opcoes[3]);
+    expect(p.aoEscolher.mock.calls).toEqual([['Revisao']]);
+  });
+
+  it('sem ele, a opção não aparece', () => {
+    for (const tipo of ['Normal', 'Simulado', 'Folga'] as const) expect(botoes(MenuDoDia({ ...props(), tipo, podeRevisar: false })).map(texto)).not.toContain('Dia de revisão');
+  });
+
+  it('no dia que já é de revisão, ela fica, marcada, e dá para voltar', () => {
+    const p = { ...props(), tipo: 'Revisao' as const, podeRevisar: false, estudar: 'Nao' as const };
+    const arvore = MenuDoDia(p);
+    expect(botoes(arvore).map((o) => [texto(o), o.props['aria-pressed']])).toEqual([
+      ['Dia livre', false],
+      ['Simulado', false],
+      ['Folga', false],
+      ['Dia de revisão', true],
+    ]);
+    expect(nome(arvore).props['aria-label']).toBe('Dom 17: domingo, 17 de janeiro, dia de revisão');
+    clicar(botoes(arvore)[0]);
+    expect(p.aoEscolher.mock.calls).toEqual([['Normal']]);
   });
 });

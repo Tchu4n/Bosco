@@ -26,7 +26,7 @@ flowchart TD
     A[Plano<br/>ex.: ENEM 2027<br/>fechado pela data limite] --> F[Fases<br/>conteúdo · só simulados · folga]
     A --> MC[Eventos<br/>provas, entregas]
     F --> W[Semana<br/>grade semanal da fase]
-    W --> D[Dia<br/>normal · simulado · folga]
+    W --> D[Dia<br/>normal · simulado · folga · revisão]
     D --> B[Blocos do dia<br/>configuráveis, ex.: manhã/tarde/noite]
     B --> T[Tarefas<br/>assunto da fila da matéria]
 ```

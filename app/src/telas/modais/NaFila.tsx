@@ -121,6 +121,9 @@ export const gravarNaRotina = (mudanca: MudancaNaRotina_Deserialize, aoGravado?:
 /** O cartão Blocos e dias. */
 export const gravarNosHorarios = (pedido: PedidoDeHorarios_Deserialize, aoGravado?: () => void | Promise<void>) => gravar(() => commands.mudarHorarios(pedido, agoraLocal()), aoGravado);
 
+/** O cartão Intervalos das revisões. */
+export const gravarIntervalos = (dias: number[], aoGravado?: () => void | Promise<void>) => gravar(() => commands.definirIntervalos(dias), aoGravado);
+
 export function Recusa({ codigo, falha, aoIrParaOHoje }: { codigo: string; falha?: string; aoIrParaOHoje?: () => void }) {
   return (
     <>

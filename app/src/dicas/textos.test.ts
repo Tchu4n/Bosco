@@ -60,7 +60,7 @@ it('o "?" de Pendências e a palavra Revisão são os da spec, palavra por palav
       ['Passou da validade?', 'Fica em Encerrados, no fim da página.'],
     ],
   });
-  expect(PALAVRAS.revisao).toBe('Um {bloco:bloco} da semana sem assunto novo, para refazer o que você errou. O Bosco mostra as questões que você anotou.');
+  expect(PALAVRAS.revisao).toBe('Voltar ao que já foi visto. O Bosco sugere assuntos no {bloco:bloco} da matéria. No de Revisão, vêm antes as questões que você errou.');
 });
 
 it('o "?" do Hoje troca o "Dia dourado" pela questão errada, e o do Calendário o ganha (spec de Pendências)', () => {
@@ -70,6 +70,10 @@ it('o "?" do Hoje troca o "Dia dourado" pela questão errada, e o do Calendário
   expect(PAINEIS.hoje.itens).not.toContainEqual(dourado);
   expect(PAINEIS.calendario.itens).toHaveLength(5);
   expect(PAINEIS.calendario.itens[4]).toEqual(dourado);
+});
+
+it('o "?" do Hoje explica os três botões da revisão (plano 13)', () => {
+  expect(PAINEIS.hoje.itens).toContainEqual(['Para revisar:', 'o círculo é revisei, Rever de novo traz na semana seguinte e ✕ dispensa desta vez.']);
 });
 
 /** Marcadas nas telas e janelas, fora do painel (tarefa 4). */

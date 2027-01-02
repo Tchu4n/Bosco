@@ -1723,9 +1723,9 @@ fn operacao() -> impl Strategy<Value = Operacao> {
                 b: Weekday::Thursday,
             })
         }),
-        1 => (1..3i8, 0..3u8).prop_map(|(dia, tipo)| Operacao::DefinirTipoDia {
+        1 => (1..3i8, 0..4u8).prop_map(|(dia, tipo)| Operacao::DefinirTipoDia {
             dia: d(2027, 1, dia),
-            tipo: [TipoDia::Normal, TipoDia::Simulado, TipoDia::Folga][usize::from(tipo)],
+            tipo: [TipoDia::Normal, TipoDia::Simulado, TipoDia::Folga, TipoDia::Revisao][usize::from(tipo)],
         }),
         // com e sem aniversário; o nome de 42 caracteres é recusado e o lote inteiro sai
         1 => (0..3usize, prop::option::of((1..29i8, 1..13i8))).prop_map(|(n, aniversario)| {

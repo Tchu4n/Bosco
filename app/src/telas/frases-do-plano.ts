@@ -40,7 +40,7 @@ export function frasesDasDatas(
   if (fases.length > 0) linhas.push({ texto: fases.length === 1 ? `A fase ${fases[0]} sai do plano.` : `As fases ${lista(fases)} saem do plano.` });
   if (e.soltas > 0) linhas.push({ texto: e.soltas === 1 ? '1 tarefa com dia marcado volta para a fila.' : `${e.soltas} tarefas com dia marcado voltam para a fila.` });
   const dias = e.dias_que_saem;
-  if (dias > 0) linhas.push({ texto: dias === 1 ? '1 dia de folga ou simulado deixa de estar marcado.' : `${dias} dias de folga ou simulado deixam de estar marcados.` });
+  if (dias > 0) linhas.push({ texto: dias === 1 ? '1 dia de folga, simulado ou revisão deixa de estar marcado.' : `${dias} dias de folga, simulado ou revisão deixam de estar marcados.` });
   for (const [a, b] of e.trocas_que_param) {
     const motivo = e.reta && e.reta <= b ? 'a reta final entra nessa semana' : 'o plano muda nessa semana';
     linhas.push({ texto: `A troca de ${diaMarcado(a, hoje)} com ${diaMarcado(b, hoje)} deixa de valer: ${motivo}.` });

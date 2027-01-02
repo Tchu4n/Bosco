@@ -29,3 +29,9 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.titulo {
+  padding-left: 12px;
+  font-size: 13px;
+  font-weight: 900;
+}

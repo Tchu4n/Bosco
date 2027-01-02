@@ -126,7 +126,7 @@ export function DiaDaSemana({ dia, materias = [], atividades = [], trocaveis = [
   // o dia livre com tarefa é uma coluna comum: cada uma no seu bloco, sem o "Livre"
   const livre = !dia.de_estudo && dia.celulas.every((x) => x.tarefas.length === 0);
   const especial: [string, Icon | undefined] | undefined =
-    dia.tipo === 'Folga' ? ['Folga', CalendarXIcon] : dia.tipo === 'Simulado' ? ['Simulado', ExamIcon] : dia.reta_final ? ['Reta final · só simulados', ExamIcon] : livre ? ['Livre', undefined] : undefined;
+    dia.tipo === 'Folga' ? ['Folga', CalendarXIcon] : dia.tipo === 'Simulado' ? ['Simulado', ExamIcon] : dia.tipo === 'Revisao' ? [REVISAO.nome, REVISAO.Icone] : dia.reta_final ? ['Reta final · só simulados', ExamIcon] : livre ? ['Livre', undefined] : undefined;
   // no dia especial ficam só os blocos com feitas ou presas (D3)
   const celulas = especial ? dia.celulas.filter((x) => x.tarefas.length > 0) : dia.celulas;
   const Icone = especial?.[1];
@@ -193,6 +193,7 @@ export function DiaDaSemana({ dia, materias = [], atividades = [], trocaveis = [
           aoFechar={edicao.aoFechar}
           aoEscolher={edicao.aoEscolherTipo}
           livre={!dia.de_estudo}
+          podeRevisar={dia.pode_revisar}
           estudar={dia.estudar}
           editando={edicao.estudando === dia.dia}
           aoEstudar={() => edicao.aoEstudar(dia.dia)}

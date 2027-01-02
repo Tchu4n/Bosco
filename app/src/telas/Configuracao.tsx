@@ -30,6 +30,7 @@ import { CartaoGrade } from '../componentes/CartaoGrade';
 import { CartaoMaterias } from '../componentes/CartaoMaterias';
 import { CartaoPerfil } from '../componentes/CartaoPerfil';
 import { CartaoPlano } from '../componentes/CartaoPlano';
+import { CartaoRevisao } from '../componentes/CartaoRevisao';
 import { FilaDaMateria } from '../componentes/FilaDaMateria';
 import { HistoricoDeAlteracoes } from '../componentes/HistoricoDeAlteracoes';
 import { MarcaDoItem } from '../componentes/MarcaDoItem';
@@ -50,10 +51,10 @@ import { AvisoDaTela } from './PendenciasContexto';
 import { AtividadeFixa, type OndeDaAtividade } from './modais/AtividadeFixa';
 import { ColarLista } from './modais/ColarLista';
 import { JanelaDaMateria, type DadosDaMateria } from './modais/JanelaDaMateria';
-import { gravarNaRotina, gravarNoPlano, gravarNosHorarios } from './modais/NaFila';
+import { gravarIntervalos, gravarNaRotina, gravarNoPlano, gravarNosHorarios } from './modais/NaFila';
 import { NovoAssunto } from './modais/NovoAssunto';
 
-type Secao = 'Perfil' | 'Plano' | 'Blocos e dias' | 'Grade semanal' | 'Matérias e cores' | 'Cursos e filas' | 'Histórico';
+type Secao = 'Perfil' | 'Plano' | 'Blocos e dias' | 'Grade semanal' | 'Matérias e cores' | 'Cursos e filas' | 'Revisão' | 'Histórico';
 
 /** O "?" segue a seção aberta. */
 const PAINEL_DA_SECAO: Record<Secao, IdDoPainel> = {
@@ -63,6 +64,7 @@ const PAINEL_DA_SECAO: Record<Secao, IdDoPainel> = {
   'Grade semanal': 'rotina',
   'Matérias e cores': 'rotina',
   'Cursos e filas': 'filas',
+  Revisão: 'revisao',
   Histórico: 'filas',
 };
 
@@ -74,7 +76,7 @@ const SECOES: [string, Icon, Secao?][] = [
   ['Grade semanal', CalendarBlankIcon, 'Grade semanal'],
   ['Matérias e cores', PaletteIcon, 'Matérias e cores'],
   ['Cursos e filas', ListIcon, 'Cursos e filas'],
-  ['Revisão', ArrowsClockwiseIcon],
+  ['Revisão', ArrowsClockwiseIcon, 'Revisão'],
   ['Histórico', ClockCounterClockwiseIcon, 'Histórico'],
   ['IA', SparkleIcon],
   ['Temas', SlidersHorizontalIcon],
@@ -151,10 +153,12 @@ type Props = {
   horarios?: Horarios_Serialize | null;
   /** Grava os blocos, os dias e o tempo livre e devolve o código da recusa. */
   aoSalvarHorarios?: (pedido: PedidoDeHorarios_Deserialize, aviso: string) => Promise<string | undefined>;
+  /** Grava os intervalos das revisões e devolve o código da recusa. */
+  aoSalvarIntervalos?: (dias: number[]) => Promise<string | undefined>;
 };
 
 /** Tela Configuração (docs/design/telas/Configuração — filas e histórico.png). Só mostra o que recebe. */
-export function Configuracao({ config, hoje, erro, aoNavegar, aoDesfazer, aoRefazer, aoEscolherMateria, aoImportar, aoNovoAssunto, aoEditar, aoMover, historico, aoDesfazerLote, aoMostrarMais, fraseComo, tipoComo, refDoTitulo, refDaFila, rotina, aoSalvarPerfil, aoNovaMateria, aoEditarMateria, refDasMaterias, recusaDoPerfil, aoAvisarPerfil, aoMudarDeSecao, aoTrocarNaGrade, aoNovaNaGrade, aoRelerRotina, aoFalharNaGrade, versaoDosDados, aoNovaAtividade, naGrade, horarios, aoSalvarHorarios, plano, aoGravarPlano, aoAvisarPlano }: Props) {
+export function Configuracao({ config, hoje, erro, aoNavegar, aoDesfazer, aoRefazer, aoEscolherMateria, aoImportar, aoNovoAssunto, aoEditar, aoMover, historico, aoDesfazerLote, aoMostrarMais, fraseComo, tipoComo, refDoTitulo, refDaFila, rotina, aoSalvarPerfil, aoNovaMateria, aoEditarMateria, refDasMaterias, recusaDoPerfil, aoAvisarPerfil, aoMudarDeSecao, aoTrocarNaGrade, aoNovaNaGrade, aoRelerRotina, aoFalharNaGrade, versaoDosDados, aoNovaAtividade, naGrade, horarios, aoSalvarHorarios, plano, aoGravarPlano, aoAvisarPlano, aoSalvarIntervalos }: Props) {
   const [secao, setSecao] = useState<Secao>(naGrade ? 'Grade semanal' : 'Cursos e filas');
   const ondeEstaAMarca = useRef<number | undefined>(undefined);
   const daFila = useRef<HTMLElement>(null);
@@ -171,6 +175,7 @@ export function Configuracao({ config, hoje, erro, aoNavegar, aoDesfazer, aoRefa
     'Grade semanal': daGrade,
     'Matérias e cores': refDasMaterias ?? dasMaterias,
     'Cursos e filas': refDaFila ?? daFila,
+    Revisão: useRef<HTMLElement>(null),
     Histórico: doHistorico,
   };
   const abrir = (s: Secao) => {
@@ -265,6 +270,10 @@ export function Configuracao({ config, hoje, erro, aoNavegar, aoDesfazer, aoRefa
             {rotina && horarios && salvarHorarios && aoFalharNaGrade && <CartaoBlocos key={descartes} horarios={horarios} hoje={hoje} versao={versaoDosDados} rotina={rotina} aoSalvar={salvarHorarios} aoFalharFora={aoFalharNaGrade} aoIrParaOHoje={() => aoNavegar('Hoje')} ref={dosBlocos} />}
             {rotina && aoTrocarNaGrade && aoNovaNaGrade && aoNovaAtividade && aoRelerRotina && aoFalharNaGrade && <CartaoGrade rotina={rotina} hoje={hoje} versao={versaoDosDados} aoTrocar={aoTrocarNaGrade} aoNovaMateria={aoNovaNaGrade} aoNovaAtividade={aoNovaAtividade} aoReler={aoRelerRotina} aoFalharFora={aoFalharNaGrade} aoIrParaOHoje={() => aoNavegar('Hoje')} ref={cartoes['Grade semanal']} />}
             {rotina && aoNovaMateria && aoEditarMateria && <CartaoMaterias materias={rotina.materias} aoNova={aoNovaMateria} aoEditar={aoEditarMateria} ref={cartoes['Matérias e cores']} />}
+          </div>
+        ) : secao === 'Revisão' ? (
+          <div className={c.grupo}>
+            {config && aoSalvarIntervalos && aoFalharNaGrade && <CartaoRevisao intervalos={config.intervalos} aoSalvar={aoSalvarIntervalos} aoFalharFora={aoFalharNaGrade} ref={cartoes.Revisão} />}
           </div>
         ) : (
           <>
@@ -367,6 +376,7 @@ export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo, recusaDoPerf
     );
   };
   const salvarHorarios = (p: PedidoDeHorarios_Deserialize, texto: string) => avisar(texto, () => gravarNosHorarios(p, loja.reler));
+  const salvarIntervalos = (dias: number[]) => avisar('Intervalos das revisões salvos', () => gravarIntervalos(dias, loja.reler));
   const salvarPerfil = (perfil: Perfil_Serialize) => avisar('Perfil salvo', () => gravarNaRotina({ Perfil: perfil }, loja.reler));
   const gravarPlano = (m: MudancaNoPlano) => avisar(m.Nome !== undefined ? 'Nome do plano salvo' : 'Datas do plano mudadas', () => gravarNoPlano(m, loja.reler));
   // fora dos cartões há uma frase só: a do que o Perfil ou o Plano não gravaram
@@ -485,6 +495,7 @@ export function ConfiguracaoDoBanco({ loja, aoNavegar, refDoTitulo, recusaDoPerf
         versaoDosDados={leitura}
         horarios={horarios}
         aoSalvarHorarios={salvarHorarios}
+        aoSalvarIntervalos={salvarIntervalos}
       />
       <AvisoDaTela aviso={aviso} aoFechar={fecharAviso} />
       {/* montada antes de abrir: é na abertura que o Mantine guarda o foco a devolver */}

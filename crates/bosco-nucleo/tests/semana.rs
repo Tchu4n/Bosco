@@ -4,8 +4,8 @@ use std::error::Error;
 
 use bosco_nucleo::banco::Erro;
 use bosco_nucleo::modelo::{
-    Agendada, AssuntoId, Ate, Conteudo, DiaEspecial, Feita, Linha, Materia, MateriaId,
-    MudancaNaGrade, Plano, Tarefa, TipoDia,
+    Agendada, AssuntoId, Ate, AtividadeFeita, Conteudo, DiaEspecial, Feita, Linha, Materia,
+    MateriaId, MudancaNaGrade, Plano, Tarefa, TipoDia,
 };
 use bosco_nucleo::motor::{self, EstadoTarefa, EventoRelevante};
 use bosco_nucleo::ontem;
@@ -364,6 +364,7 @@ const QUI: Date = date(2027, 1, 14);
 const SEX: Date = date(2027, 1, 15);
 const SAB: Date = date(2027, 1, 16);
 const FIS: Conteudo = Conteudo::Materia(MateriaId(2));
+const QUI_MATERIA: Conteudo = Conteudo::Materia(MateriaId(3));
 
 fn celula(dia: Date, bloco: u8, conteudo: Conteudo, alcance: Alcance) -> MudancaNaSemana {
     MudancaNaSemana::Troca {
@@ -1652,6 +1653,234 @@ fn dia_que_recebe_estudo() -> R {
         p.dias_especiais = vec![DiaEspecial { dia: dom, tipo }];
         assert_eq!(estudar(&p, dom, dom.at(20, 59, 0, 0))?, Estudar::Nao);
         assert_eq!(estudar(&p, dom, dom.at(21, 0, 0, 0))?, Estudar::Nao);
+    }
+    Ok(())
+}
+
+// ---- o dia de revisão (Plano 13, D14 e D15)
+
+/// O plano com o sábado fora dos dias de estudo.
+fn sabado_livre() -> Result<Plano, Box<dyn Error>> {
+    let mut p = plano()?;
+    p.dias_ativos.retain(|d| *d != Weekday::Saturday);
+    Ok(p)
+}
+
+fn pode_revisar(p: &Plano, d: Date, agora: DateTime) -> Result<bool, Box<dyn Error>> {
+    let marca = dia(&semana(p, d, agora), d)?.pode_revisar;
+    // a gravação usa a mesma regra
+    let grava = operacoes(p, &tipo(d, TipoDia::Revisao), agora);
+    assert_eq!(grava.is_ok(), marca, "{d}: {grava:?}");
+    Ok(marca)
+}
+
+fn com_tipo(p: &Plano, dia: Date, tipo: TipoDia) -> Plano {
+    let mut p = p.clone();
+    p.dias_especiais = vec![DiaEspecial { dia, tipo }];
+    p
+}
+
+/// Os três blocos do dia com este conteúdo, só nele.
+fn com_os_blocos(p: &Plano, dia: Date, conteudos: [Conteudo; 3]) -> Plano {
+    let mut p = p.clone();
+    p.mudancas = (0..)
+        .zip(conteudos)
+        .map(|(bloco, conteudo)| MudancaNaGrade::Celula {
+            desde: dia,
+            ate: Ate::Dia(dia),
+            bloco: Linha(bloco),
+            conteudo,
+        })
+        .collect();
+    p
+}
+
+#[test]
+fn dia_livre_pode_virar_revisao() -> R {
+    let p = sabado_livre()?;
+    assert!(pode_revisar(&p, SAB, agora())?);
+    assert!(pode_revisar(&p, SAB, SAB.at(23, 0, 0, 0))?, "hoje");
+    assert!(!pode_revisar(&p, SAB, DOM.at(0, 1, 0, 0))?, "passado");
+    assert!(matches!(
+        operacoes(&p, &tipo(SAB, TipoDia::Revisao), DOM.at(0, 1, 0, 0)),
+        Err(Erro::DiaPassado(SAB))
+    ));
+    // a reta final começa em 1º de setembro, e a data limite é 7 de novembro
+    assert!(pode_revisar(&p, date(2027, 8, 28), agora())?);
+    for d in [date(2027, 9, 4), date(2027, 11, 6)] {
+        assert!(!pode_revisar(&p, d, agora())?, "{d}");
+    }
+    assert!(operacoes(&p, &tipo(date(2027, 11, 13), TipoDia::Revisao), agora()).is_err());
+
+    let mut com_presa = p.clone();
+    com_presa.agendadas = vec![preso(2001, SAB, 1, 150)];
+    assert!(!pode_revisar(&com_presa, SAB, agora())?, "tarefa presa");
+    com_presa.feitas = vec![Feita::from(Tarefa {
+        dia: SAB,
+        bloco: 1,
+        assunto: AssuntoId(2001),
+        parte: 1,
+    })];
+    assert!(!pode_revisar(&com_presa, SAB, agora())?, "tarefa feita");
+
+    let mut com_atividade = p.clone();
+    com_atividade.atividades_feitas.insert(AtividadeFeita {
+        dia: SAB,
+        bloco: 0,
+        nome: "Treino".into(),
+        minutos: 60,
+    });
+    assert!(
+        !pode_revisar(&com_atividade, SAB, agora())?,
+        "atividade feita"
+    );
+    Ok(())
+}
+
+#[test]
+fn dia_de_estudo_vazio_pode_virar_revisao() -> R {
+    const LIVRES: [Conteudo; 3] = [Conteudo::Livre, Conteudo::Livre, Conteudo::Livre];
+    let p = plano()?;
+    for d in [SEG, TER, QUA, SEX, SAB] {
+        assert!(!pode_revisar(&p, d, agora())?, "{d} tem matéria");
+    }
+    assert!(pode_revisar(&com_os_blocos(&p, TER, LIVRES), TER, agora())?);
+    for conteudo in [
+        FIS,
+        Conteudo::AtividadeFixa("Treino".into()),
+        Conteudo::Revisao,
+        Conteudo::Simulado,
+    ] {
+        let mut blocos = LIVRES;
+        blocos[2] = conteudo.clone();
+        let p = com_os_blocos(&p, TER, blocos);
+        assert!(!pode_revisar(&p, TER, agora())?, "{conteudo:?}");
+    }
+
+    // o tempo livre deixa vazia a tarde do sábado (150 min) e, com mais, a manhã (290)
+    for (minutos, pode) in [(150, false), (151, true), (600, true)] {
+        let mut p = p.clone();
+        p.tempo_livre_minutos_semana = minutos;
+        assert_eq!(pode_revisar(&p, SAB, agora())?, pode, "{minutos} min");
+    }
+
+    // a matéria cuja fila acabou não põe nada no dia
+    let mut acabou = com_os_blocos(&p, TER, [Conteudo::Livre, QUI_MATERIA, Conteudo::Livre]);
+    assert!(!pode_revisar(&acabou, TER, agora())?);
+    acabou.filas.insert(QUIMICA, Vec::new());
+    assert!(pode_revisar(&acabou, TER, agora())?);
+    Ok(())
+}
+
+/// Num dia já marcado, vale o que ele teria sem a marca; o simulado é alguma coisa.
+#[test]
+fn folga_num_dia_vazio_pode_virar_revisao() -> R {
+    let (livre, de_estudo) = (sabado_livre()?, plano()?);
+    for (p, tipo, pode) in [
+        (&livre, TipoDia::Folga, true),
+        (&livre, TipoDia::Simulado, false),
+        (&de_estudo, TipoDia::Folga, false),
+        (&de_estudo, TipoDia::Simulado, false),
+    ] {
+        assert_eq!(
+            pode_revisar(&com_tipo(p, SAB, tipo), SAB, agora())?,
+            pode,
+            "{tipo:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn dia_de_revisao_sempre_volta() -> R {
+    let mut p = com_tipo(&sabado_livre()?, SAB, TipoDia::Revisao);
+    let marcado = semana(&p, SAB, agora());
+    let sabado = dia(&marcado, SAB)?;
+    assert_eq!(sabado.tipo, TipoDia::Revisao);
+    assert!(sabado.pode_revisar && sabado.muda_tipo);
+    assert_eq!(sabado.estudar, Estudar::Nao);
+    assert!(sabado.celulas.iter().all(|c| !c.editavel));
+
+    // o sábado volta a ser de estudo, com matéria
+    p.dias_ativos.push(Weekday::Saturday);
+    let depois = semana(&p, SAB, agora());
+    let sabado = dia(&depois, SAB)?;
+    assert!(!sabado.pode_revisar && sabado.muda_tipo);
+    assert!(sabado.celulas.iter().all(|c| c.tarefas.is_empty()));
+    for t in [TipoDia::Normal, TipoDia::Folga] {
+        assert_eq!(
+            operacoes(&p, &tipo(SAB, t), agora())?[0],
+            Operacao::DefinirTipoDia { dia: SAB, tipo: t }
+        );
+    }
+    // escolher o que ele já é só fecha o menu
+    assert!(matches!(
+        operacoes(&p, &tipo(SAB, TipoDia::Revisao), agora()),
+        Err(Erro::LoteVazio)
+    ));
+    Ok(())
+}
+
+#[test]
+fn troca_leva_o_dia_de_revisao() -> R {
+    let mut p = com_tipo(&sabado_livre()?, SAB, TipoDia::Revisao);
+    let ops = operacoes(&p, &dias(QUA, SAB, Alcance::SoEstaSemana), agora())?;
+    aplicar(&mut p, &ops)?;
+    let s = semana(&p, SAB, agora());
+    assert_eq!(dia(&s, QUA)?.tipo, TipoDia::Revisao);
+    assert_eq!(dia(&s, SAB)?.tipo, TipoDia::Normal);
+    Ok(())
+}
+
+/// A fila, as previsões e o tempo livre dos outros dias ficam como estavam.
+#[test]
+fn dia_de_revisao_nao_muda_a_fila() -> R {
+    let com_livre = |p: Plano, minutos| Plano {
+        tempo_livre_minutos_semana: minutos,
+        ..p
+    };
+    // o domingo só com a Noite (120 min), menor que a manhã do sábado: se o sábado gastasse os
+    // minutos dele inteiros, o domingo receberia assunto
+    let mut com_domingo = com_livre(plano()?, 300);
+    com_domingo.dias_ativos.push(Weekday::Sunday);
+    com_domingo.mudancas = vec![MudancaNaGrade::Celula {
+        desde: DOM,
+        ate: Ate::Sempre,
+        bloco: Linha(2),
+        conteudo: FIS,
+    }];
+    // a terça só com a matéria cuja fila acabou: ela não está no tempo livre
+    let mut sem_fila = com_os_blocos(
+        &com_livre(plano()?, 600),
+        TER,
+        [Conteudo::Livre, QUI_MATERIA, Conteudo::Livre],
+    );
+    sem_fila.filas.insert(QUIMICA, Vec::new());
+    for (nome, p, d) in [
+        ("sábado livre", sabado_livre()?, SAB),
+        ("com tempo livre", com_livre(sabado_livre()?, 300), SAB),
+        ("esvaziado", com_livre(plano()?, 440), SAB),
+        ("esvaziado, e a sexta", com_livre(plano()?, 600), SAB),
+        ("blocos de tamanhos diferentes", com_domingo, SAB),
+        ("fila que acabou", sem_fila, TER),
+    ] {
+        assert!(pode_revisar(&p, d, agora())?, "{nome}");
+        let (ops, efeitos) = mudar(&p, &tipo(d, TipoDia::Revisao), agora())?;
+        assert_eq!(efeitos, [], "{nome}");
+        let mut depois = p.clone();
+        let inversas = aplicar(&mut depois, &ops)?;
+        for hoje in [SEG, d, SEG.saturating_add(jiff::Span::new().weeks(1))] {
+            assert_eq!(
+                motor::encaixar(&p, hoje),
+                motor::encaixar(&depois, hoje),
+                "{nome}, em {hoje}"
+            );
+        }
+        let mut livres = motor::livres_da_semana(&p, SEG);
+        livres.retain(|(dia, _)| *dia != d);
+        assert_eq!(motor::livres_da_semana(&depois, SEG), livres, "{nome}");
+        desfazer(&mut depois, &inversas)?;
+        assert_eq!(depois, p, "{nome}");
     }
     Ok(())
 }

@@ -4,7 +4,7 @@
 //! variável `BOSCO_FILHO`; sem ela, `filho` não faz nada.
 //!
 //! Calibração (dono, 2026-12-15): as cargas imitam o uso real (a pessoa em ritmo humano, a IA em rajadas curtas), porque o busy handler do SQLite não faz fila e quem espera espera a rajada inteira do outro.
-//! Limite conhecido: um único processo que segure o banco por mais de 5 s seguidos (o `busy_timeout`) ainda faz o outro receber `SQLITE_BUSY`.
+//! Limite conhecido: um único processo que segure o banco por mais de 5 s seguidos (o limite da espera em `Banco::abrir`) ainda faz o outro receber `SQLITE_BUSY`.
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -255,6 +255,61 @@ fn leitura_antes_da_escrita() -> R {
     let feitos = banco.historico()?.len();
     assert!(feitos > 0);
     assert_eq!(banco.estado().filas.values().flatten().count(), feitos);
+    Ok(())
+}
+
+/// Segura o banco por `tempo` noutra conexão, já preso quando volta; devolve quando soltou.
+fn segurar(
+    banco: PathBuf,
+    tempo: Duration,
+) -> Result<std::thread::JoinHandle<Result<Instant, rusqlite::Error>>, Box<dyn Error>> {
+    let (preso, esperar) = std::sync::mpsc::channel();
+    let outro = std::thread::spawn(move || {
+        let outra = rusqlite::Connection::open(banco)?;
+        outra.execute_batch("BEGIN IMMEDIATE")?;
+        let _ = preso.send(());
+        sleep(tempo);
+        outra.execute_batch("COMMIT")?;
+        Ok(Instant::now())
+    });
+    esperar.recv()?;
+    Ok(outro)
+}
+
+/// Com folgas de 1 ou 2 ms entre as gravações do outro, quem olha de longe em longe nunca entra.
+#[test]
+fn percebe_logo_que_o_banco_soltou() -> R {
+    let pasta = Pasta::nova("folga")?;
+    let mut banco = Banco::abrir(&pasta.banco())?;
+    let mut atrasos = Vec::new();
+    for (id, ms) in (1..).zip([240, 250, 340, 350, 440]) {
+        let outro = segurar(pasta.banco(), Duration::from_millis(ms))?;
+        banco.aplicar(criar(id))?;
+        let entrou = Instant::now();
+        let soltou = outro.join().map_err(|_| "o outro parou no meio")??;
+        atrasos.push(entrou.saturating_duration_since(soltou));
+    }
+    atrasos.sort();
+    // a espera do próprio SQLite olha a cada 100 ms e daria de 78 a 88 ms nestes tempos
+    assert!(atrasos[2] < Duration::from_millis(40), "{atrasos:?}");
+    Ok(())
+}
+
+#[test]
+fn desiste_depois_de_cinco_segundos() -> R {
+    let pasta = Pasta::nova("limite")?;
+    let mut banco = Banco::abrir(&pasta.banco())?;
+    // a segunda espera conta do zero
+    for id in 1..=2 {
+        let outro = segurar(pasta.banco(), Duration::from_millis(6_500))?;
+        let inicio = Instant::now();
+        assert!(matches!(banco.aplicar(criar(id)), Err(Erro::Sqlite(_))));
+        let esperou = inicio.elapsed();
+        assert!(esperou >= Duration::from_millis(4_900), "{esperou:?}");
+        assert!(esperou < Duration::from_millis(6_400), "{esperou:?}");
+        outro.join().map_err(|_| "o outro parou no meio")??;
+    }
+    banco.aplicar(criar(3))?;
     Ok(())
 }
 

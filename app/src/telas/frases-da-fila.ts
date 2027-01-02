@@ -58,6 +58,7 @@ const RECUSAS: Record<string, string> = {
   dia_nao_trocavel: 'Esse dia não é mais de estudo.',
   bloco_inexistente: 'Esse bloco não existe mais.',
   lembrete_mudou: 'Este lembrete mudou. Confira de novo.',
+  revisao_mudou: 'Esta revisão mudou depois',
   prazo_ja_feito: 'Este lembrete já foi feito nessa data. Escolha outro prazo.',
   prazo_invalido: 'Confira as datas: o prazo vai de hoje a 31/12/2150, e o "Repetir até" não pode ser antes dele.',
   categoria_inexistente: 'Essa categoria não existe mais.',
@@ -67,6 +68,7 @@ const RECUSAS: Record<string, string> = {
   hoje_nao_da: 'Não dá mais para valer a partir de hoje. Confira de novo.',
   plano_terminou: 'O plano já terminou.',
   rotinas_invalidas: 'Os blocos mudaram. Confira de novo.',
+  intervalos_invalidos: 'Confira os intervalos: de 1 a 365 dias, cada um depois do anterior, até 6.',
 };
 
 /** A frase de uma gravação recusada; `undefined` quando não havia nada a fazer. */

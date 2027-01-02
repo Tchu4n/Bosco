@@ -3,7 +3,7 @@
 
 use std::fmt;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 
@@ -681,7 +681,16 @@ impl Banco {
     /// Falha do SQLite, estado gravado ilegível ou banco de versão mais nova.
     pub fn abrir(caminho: &Path) -> Result<Banco, Erro> {
         let mut conexao = Connection::open(caminho)?;
-        conexao.busy_timeout(Duration::from_secs(5))?;
+        // espera até 5 s pelo outro programa. O `busy_timeout` olha só a cada 100 ms, e quem grava
+        // sem parar solta o banco por 1 ou 2 ms: ele podia nunca entrar (ADR-004)
+        let mut desde = Instant::now();
+        conexao.busy_handler(Some(move |vezes| {
+            if vezes == 0 {
+                desde = Instant::now();
+            }
+            std::thread::sleep(Duration::from_millis(5));
+            desde.elapsed() < Duration::from_secs(5)
+        }))?;
         conexao.pragma_update_and_check(None, "journal_mode", "WAL", |l| l.get::<_, String>(0))?;
         // não espera o disco a cada gravação: num disco lento, a espera do outro programa passava
         // dos 5 s. Uma queda de energia pode levar as últimas mudanças, sem corromper (ADR-003)

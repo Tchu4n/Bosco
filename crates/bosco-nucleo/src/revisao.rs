@@ -10,7 +10,7 @@ use serde::Serialize;
 use crate::banco::Erro;
 use crate::lembretes::{self, LINHAS_NA_REVISAO, segunda_da_volta};
 use crate::modelo::{AssuntoId, Conteudo, MateriaId, Plano, RespostaDaRevisao, RevisaoRespondida};
-use crate::motor::{self, Situacao};
+use crate::motor;
 use crate::operacoes::Operacao;
 use crate::semana::MateriaDaSemana;
 
@@ -112,11 +112,12 @@ enum Vez {
     Ate(Date),
 }
 
-/// A conta de D2 do plano 13 para o assunto visto em `vista`.
+/// A conta de D2 do plano 13 para o assunto visto em `vista`. Conta a resposta de depois de
+/// `dia`, que existe se o relógio voltou: a linha apareceria, e `responder` recusaria o clique.
 fn vez(plano: &Plano, assunto: AssuntoId, vista: Date, dia: Date) -> Option<Vez> {
     let ultima = respostas(plano, assunto)
         .rev()
-        .find(|r| r.dia < dia && r.dia > vista);
+        .find(|r| r.dia != dia && r.dia > vista);
     if let Some(r) = ultima.filter(|r| r.resposta == RespostaDaRevisao::VaiRever) {
         return (segunda_da_volta(r.dia) <= dia).then_some(Vez::DeNovo(r.dia));
     }
@@ -148,11 +149,12 @@ pub fn situacao(plano: &Plano, assunto: AssuntoId, dia: Date) -> SituacaoDaRevis
 }
 
 /// O que revisar em cada bloco em `agora`, com `questoes_a_vista` abertas no de Revisão; vazio fora de
-/// um dia de estudo. O bloco que o tempo livre esvaziou não conta (D7 do plano 13).
+/// um dia de estudo ou de revisão. No de revisão a grade não vale, e todas as matérias vão para o
+/// bloco de Revisão. O bloco que o tempo livre esvaziou não conta (D7 do plano 13).
 #[must_use]
 pub fn no_hoje(plano: &Plano, agora: DateTime, questoes_a_vista: usize) -> Vec<RevisoesDoBloco> {
     let hoje = agora.date();
-    if motor::situacao_do_dia(plano, hoje) != Situacao::DiaDeEstudo {
+    if !motor::tem_revisao(motor::situacao_do_dia(plano, hoje)) {
         return Vec::new();
     }
     let segunda = motor::segunda_de(hoje);

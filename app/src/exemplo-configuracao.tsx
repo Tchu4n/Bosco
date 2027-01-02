@@ -60,11 +60,12 @@ const materias = consulta.has('materias') ? [...doExemplo, ...Array.from({ lengt
 
 const apagadas = new Set<MateriaId>(); // pela IA
 // sem matéria pedida, a da tarefa atual (Química); as outras não têm assuntos
+let intervalos = configuracaoExemplo.intervalos;
 const configuracao = (materia: MateriaId | null): Configuracao_Serialize => {
   // como o núcleo: apagada pela IA, a fila mostrada passa a ser a de outra
   const vivas = materias.filter((m) => !apagadas.has(m.id));
   const id = [materia, QUIMICA].find((x) => vivas.some((m) => m.id === x)) ?? vivas[0].id;
-  return { ...configuracaoExemplo, materias: vivas, materia: id, linhas: id === QUIMICA ? daQuimica : id === FISICA ? doFisica : [] };
+  return { ...configuracaoExemplo, intervalos, materias: vivas, materia: id, linhas: id === QUIMICA ? daQuimica : id === FISICA ? doFisica : [] };
 };
 
 // o Histórico (da mais nova para a mais velha) e o Desfazer do falso: cada lote gravado guarda a fila de antes
@@ -367,6 +368,15 @@ function mudarHorarios(p: PedidoDeHorarios_Serialize) {
   horarios = { ...antes, blocos: emOrdem(p).map((b) => ({ ...b, linha: b.linha ?? livre++ })), dias_ativos: p.dias_ativos, tempo_livre_minutos_semana: p.tempo_livre_minutos_semana };
   gravarLote('Outra', 'Pessoa', daQuimica, undefined, () => (horarios = antes));
 }
+// como `revisao::definir_intervalos`
+function definirIntervalos(dias: number[]) {
+  if (dias.length > 6 || dias.some((d, i) => !Number.isInteger(d) || d < 1 || d > 365 || d <= (dias[i - 1] ?? 0))) throw 'intervalos_invalidos';
+  if (JSON.stringify(dias) === JSON.stringify(intervalos)) throw 'lote_vazio';
+  const antes = intervalos;
+  intervalos = dias;
+  gravarLote({ MudouIntervalos: { intervalos: dias } }, 'Pessoa', daQuimica, undefined, () => (intervalos = antes));
+  return null;
+}
 janela.__hojeNaoDa = () => {
   hojeNaoDa = { ComFeito: 'Noite' };
   versao++;
@@ -515,6 +525,12 @@ mockIPC(async (cmd, args) => {
       if (recusa) throw recusa;
       const pedido = a.pedido as PedidoDeHorarios_Serialize;
       return cmd === 'mudar_horarios' ? mudarHorarios(pedido) : efeitoNosHorarios(pedido, a.agora as string);
+    }
+    case 'definir_intervalos': {
+      if (consulta.has('lento-gravar')) await new Promise((r) => setTimeout(r, 1500));
+      const recusa = consulta.get('falha-gravar');
+      if (recusa) throw recusa;
+      return definirIntervalos(a.intervalos as number[]);
     }
     case 'dados_do_plano':
       return dadosDoPlano((a.agora as string).slice(0, 10));

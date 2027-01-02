@@ -53,18 +53,18 @@ test('a matéria muda pelo teclado; a que não tem assuntos diz isso, com os mes
 
 test('seção apagada não abre; a de Histórico e a de Cursos e filas levam o foco ao cartão', async ({ page }) => {
   await abrir(page);
-  const revisao = secoes(page).getByRole('button', { name: 'Revisão' });
-  await expect(revisao).toHaveAttribute('aria-disabled', 'true');
+  const apagada = secoes(page).getByRole('button', { name: 'IA', exact: true });
+  await expect(apagada).toHaveAttribute('aria-disabled', 'true');
   // o motivo vale também com a dica fechada
-  await expect(revisao).toHaveAccessibleDescription('Em breve');
+  await expect(apagada).toHaveAccessibleDescription('Em breve');
   await expect(secoes(page).getByRole('button', { name: 'Histórico' })).toHaveAccessibleDescription('');
-  await secoes(page).getByRole('button', { name: 'Cursos e filas' }).focus();
+  await secoes(page).getByRole('button', { name: 'Histórico' }).focus();
   await page.keyboard.press('Tab'); // a dica abre no foco do teclado
-  await expect(revisao).toBeFocused();
+  await expect(apagada).toBeFocused();
   await expect(page.getByRole('tooltip')).toHaveText('Em breve');
-  await expect(revisao).toHaveAccessibleDescription('Em breve');
+  await expect(apagada).toHaveAccessibleDescription('Em breve');
   await page.keyboard.press('Enter');
-  await expect(revisao).toBeFocused();
+  await expect(apagada).toBeFocused();
   await expect(secoes(page).getByRole('button', { name: 'Cursos e filas' })).toHaveAttribute('aria-current', 'true');
 
   await secoes(page).getByRole('button', { name: 'Histórico' }).press('Enter');
@@ -2518,7 +2518,7 @@ test('o efeito diz o que sai, o que volta para a fila e quem passa, em vermelho'
     'As semanas novas são de reta final. Para voltar a receber assuntos, mude a data dela.',
     'A fase 2º semestre sai do plano.',
     '2 tarefas com dia marcado voltam para a fila.',
-    '1 dia de folga ou simulado deixa de estar marcado.',
+    '1 dia de folga, simulado ou revisão deixa de estar marcado.',
     'A troca de qua 13 com sex 15 deixa de valer: o plano muda nessa semana.',
     'são 3 semanas',
   ])
@@ -2962,6 +2962,7 @@ test('o "?" mostra o painel da seção aberta, e trocar de seção fecha o que e
     ['Plano', 'Mudar um nome:'],
     ['Grade semanal', 'Mudar seus horários:'],
     ['Matérias e cores', 'Mudar seus horários:'],
+    ['Revisão', 'Cada número:'],
   ]) {
     const botao = secoes(page).getByRole('button', { name: secao, exact: true });
     // esta sem mousedown: o clique do mouse já fecharia o painel por ser fora dele, com ou sem a `key`
@@ -2992,4 +2993,203 @@ test('na Grade semanal, o título, "No ritmo atual" e "Tempo livre planejado" ab
   await expect(page.getByRole('button', { name: 'No ritmo atual' })).toHaveCount(1);
   await expect(grade(page).getByRole('heading', { level: 2, name: 'Grade semanal', exact: true })).toBeVisible();
   await expect(tabela(page)).toBeVisible(); // a tabela tem o nome do título
+});
+
+// Plano 13, tarefa 4: o cartão Intervalos das revisões
+const intervalos = (page: Page) => cartao(page, 'Intervalos das revisões');
+const abrirRevisao = (page: Page, consulta = '') => abrirEm(page, 'Revisão', consulta);
+const rev = (page: Page, i: number) => intervalos(page).getByRole('textbox', { name: `Rev ${i}` });
+const campos = (page: Page) => intervalos(page).getByRole('textbox');
+const tirarRev = (page: Page, i: number) => intervalos(page).getByRole('button', { name: `Tirar Rev ${i}` });
+const maisRev = (page: Page) => intervalos(page).getByRole('button', { name: 'Acrescentar revisão' });
+const salvarRev = (page: Page) => intervalos(page).getByRole('button', { name: 'Salvar' });
+const gravados = async (page: Page) => (await chamadas(page, 'definir_intervalos')).map((a) => a.intervalos);
+const valores = (page: Page) => campos(page).evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+const FORA = 'De 1 a 365 dias.';
+const ORDEM = 'Cada revisão vem depois da anterior.';
+
+test('a seção Revisão abre com o cartão dos intervalos, em dias, sem nada a salvar', async ({ page }) => {
+  await abrirRevisao(page);
+  const secao = secoes(page).getByRole('button', { name: 'Revisão' });
+  await expect(secao).toHaveAttribute('aria-current', 'true');
+  await expect(secao).toHaveAccessibleDescription('');
+  await expect(intervalos(page)).toBeFocused();
+  await expect(campos(page)).toHaveCount(2);
+  await expect(rev(page, 1)).toHaveValue('7');
+  await expect(rev(page, 2)).toHaveValue('30');
+  await expect(intervalos(page)).toContainText('dias');
+  await expect(salvarRev(page)).toHaveCount(0);
+  await expect(intervalos(page)).not.toContainText(NAO_SALVO);
+});
+
+test('"+" cria o campo seguinte, vazio e com o foco, e some com seis; sem nenhum, fica só ele', async ({ page }) => {
+  await abrirRevisao(page);
+  await maisRev(page).click();
+  await expect(rev(page, 3)).toBeFocused();
+  await expect(rev(page, 3)).toHaveValue('');
+  // recém-criado, ainda não acusa o vazio; ao sair, acusa
+  await expect(intervalos(page)).not.toContainText(FORA);
+  await page.keyboard.press('Tab');
+  await expect(rev(page, 3)).toHaveAccessibleDescription(FORA);
+  for (let i = 4; i <= 6; i++) await maisRev(page).click();
+  await expect(campos(page)).toHaveCount(6);
+  await expect(maisRev(page)).toHaveCount(0);
+  // o foco vai ao campo que tomou o lugar; no último, ao de antes; sem nenhum, ao "+"
+  await tirarRev(page, 1).click();
+  await expect(rev(page, 1)).toBeFocused();
+  await expect(rev(page, 1)).toHaveValue('30');
+  await tirarRev(page, 5).click();
+  await expect(rev(page, 4)).toBeFocused();
+  for (let i = 0; i < 4; i++) await tirarRev(page, 1).click();
+  await expect(campos(page)).toHaveCount(0);
+  await expect(maisRev(page)).toBeFocused();
+  await salvarRev(page).click();
+  await expect(avisoCom(page, 'Intervalos das revisões salvos')).toBeVisible();
+  expect(await gravados(page)).toEqual([[]]);
+  await expect(campos(page)).toHaveCount(0);
+});
+
+test('vazio, fora de 1 a 365 ou que não é número inteiro: o campo diz e Salvar não grava', async ({ page }) => {
+  await abrirRevisao(page);
+  for (const texto of ['', '0', '366', '7,5', '7.5', '-7', '+7', '7a', '1e2']) {
+    await rev(page, 2).fill(texto);
+    await expect(rev(page, 2)).toHaveValue(texto);
+    await expect(rev(page, 2)).toHaveAccessibleDescription(FORA);
+    await expect(rev(page, 2)).toHaveAttribute('aria-invalid', 'true');
+    await expect(salvarRev(page)).toBeDisabled();
+  }
+  await salvarRev(page).click({ force: true });
+  expect(await gravados(page)).toEqual([]);
+  await rev(page, 2).fill('365');
+  await expect(intervalos(page)).not.toContainText(FORA);
+  await expect(salvarRev(page)).toBeEnabled();
+});
+
+test('fora de ordem ou repetido: o campo diz e Salvar não grava', async ({ page }) => {
+  await abrirRevisao(page);
+  for (const texto of ['7', '3']) {
+    await rev(page, 2).fill(texto);
+    await expect(rev(page, 2)).toHaveAccessibleDescription(ORDEM);
+    await expect(rev(page, 1)).toHaveAccessibleDescription('');
+    await expect(salvarRev(page)).toBeDisabled();
+  }
+  await salvarRev(page).click({ force: true });
+  expect(await gravados(page)).toEqual([]);
+});
+
+test('o mesmo número escrito de outro jeito não é mudança; Cancelar e sair da seção descartam', async ({ page }) => {
+  await abrirRevisao(page);
+  await rev(page, 1).fill('07');
+  await expect(salvarRev(page)).toHaveCount(0);
+  await rev(page, 1).fill('10');
+  await expect(intervalos(page).getByText(NAO_SALVO)).toBeVisible();
+  await intervalos(page).getByRole('button', { name: 'Cancelar' }).click();
+  await expect(rev(page, 1)).toHaveValue('7');
+  await expect(intervalos(page)).toBeFocused();
+  await expect(salvarRev(page)).toHaveCount(0);
+  for (const secao of ['Histórico', 'Blocos e dias']) {
+    await rev(page, 1).fill('10');
+    await irPara(page, secao);
+    await irPara(page, 'Revisão');
+    await expect(rev(page, 1)).toHaveValue('7');
+    await expect(salvarRev(page)).toHaveCount(0);
+  }
+  await rev(page, 1).fill('10');
+  await page.getByRole('link', { name: 'Hoje' }).click();
+  await page.getByRole('link', { name: 'Configuração' }).click();
+  await irPara(page, 'Revisão');
+  await expect(rev(page, 1)).toHaveValue('7');
+  expect(await gravados(page)).toEqual([]);
+});
+
+test('salvar grava, vai ao Histórico, e o Desfazer volta os campos', async ({ page }) => {
+  await abrirRevisao(page);
+  await rev(page, 1).fill('1');
+  await expect(intervalos(page)).toContainText('dia');
+  await maisRev(page).click();
+  await rev(page, 3).fill('60');
+  await salvarRev(page).click();
+  await expect(avisoCom(page, 'Intervalos das revisões salvos').getByRole('button', { name: 'Desfazer' })).toBeVisible();
+  expect(await gravados(page)).toEqual([[1, 30, 60]]);
+  await expect(intervalos(page)).toBeFocused();
+  await expect(salvarRev(page)).toHaveCount(0);
+  await expect(intervalos(page)).not.toContainText(NAO_SALVO);
+  await expect(intervalos(page)).not.toContainText('Os intervalos mudaram'); // foi daqui que mudaram
+  await irPara(page, 'Histórico');
+  await expect(historico(page)).toContainText('Mudou os intervalos das revisões para 1, 30 e 60 dias');
+  await irPara(page, 'Revisão');
+  await expect.poll(() => valores(page)).toEqual(['1', '30', '60']);
+  await irPara(page, 'Histórico');
+  await historico(page).getByRole('button', { name: 'Desfazer: Mudou os intervalos das revisões para 1, 30 e 60 dias' }).click();
+  await irPara(page, 'Revisão');
+  await expect.poll(() => valores(page)).toEqual(['7', '30']);
+});
+
+test('o Desfazer do aviso troca os campos à vista, e o cartão diz que mudaram', async ({ page }) => {
+  await abrirRevisao(page);
+  await rev(page, 1).fill('10');
+  await salvarRev(page).click();
+  await avisoCom(page, 'Intervalos das revisões salvos').getByRole('button', { name: 'Desfazer' }).click();
+  await expect(rev(page, 1)).toHaveValue('7');
+  await expect(intervalos(page)).toContainText('Os intervalos mudaram. Confira de novo.');
+});
+
+for (const [codigo, frase] of [
+  ['intervalos_invalidos', 'Confira os intervalos: de 1 a 365 dias, cada um depois do anterior, até 6.'],
+  ['io', 'Não deu para gravar. Tente de novo.'],
+]) {
+  test(`a recusa do núcleo (${codigo}) aparece no cartão, e o digitado fica`, async ({ page }) => {
+    await abrirRevisao(page, `?falha-gravar=${codigo}`);
+    await rev(page, 1).fill('10');
+    await salvarRev(page).click();
+    await expect(intervalos(page).getByRole('alert')).toHaveText(frase);
+    await expect(rev(page, 1)).toHaveValue('10');
+    await expect(intervalos(page)).toContainText(NAO_SALVO);
+    await rev(page, 1).fill('11');
+    await expect(intervalos(page).getByRole('alert')).toHaveCount(0);
+  });
+}
+
+test('sair da seção durante a gravação que falha: a frase vai para o alto da página', async ({ page }) => {
+  await abrirRevisao(page, '?falha-gravar=io&lento-gravar');
+  await rev(page, 1).fill('10');
+  await salvarRev(page).click();
+  await irPara(page, 'Cursos e filas');
+  await expect(page.getByRole('alert').filter({ hasText: 'Não deu para gravar.' })).toBeVisible();
+});
+
+test('só com o teclado', async ({ page }) => {
+  await abrirRevisao(page);
+  await page.keyboard.press('Tab');
+  await expect(rev(page, 1)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(tirarRev(page, 1)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(maisRev(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(rev(page, 3)).toBeFocused();
+  await page.keyboard.type('60');
+  await page.keyboard.press('Tab'); // Tirar Rev 3
+  await page.keyboard.press('Tab'); // "+"
+  await page.keyboard.press('Tab'); // Cancelar
+  await page.keyboard.press('Tab');
+  await expect(salvarRev(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(avisoCom(page, 'Intervalos das revisões salvos')).toBeVisible();
+  expect(await gravados(page)).toEqual([[7, 30, 60]]);
+});
+
+test('em 1280×720, os seis campos e os botões cabem sem cortar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await abrirRevisao(page);
+  for (let i = 3; i <= 6; i++) await maisRev(page).click();
+  await page.keyboard.press('Tab');
+  for (let i = 1; i <= 6; i++) {
+    await expect(rev(page, i)).toBeInViewport({ ratio: 1 });
+    await expect(tirarRev(page, i)).toBeInViewport({ ratio: 1 });
+  }
+  await expect(salvarRev(page)).toBeInViewport({ ratio: 1 });
+  expect(await intervalos(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });

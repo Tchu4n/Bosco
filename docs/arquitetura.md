@@ -104,7 +104,7 @@ sequenceDiagram
 ```
 
 - `versao_dados` é o `PRAGMA data_version` do SQLite: só muda quando **outra** conexão grava. Por isso a tela relê por conta própria depois das gravações dela.
-- Os dois processos gravam no mesmo arquivo; quem chega depois espera até 5 s ([ADR-004](stack/adr/ADR-004-mcp-local.md)).
+- Os dois processos gravam no mesmo arquivo; quem chega depois olha a cada 5 ms, por até 5 s ([ADR-004](stack/adr/ADR-004-mcp-local.md)).
 - As ferramentas de hoje são quatro: `listar_materias`, `listar_assuntos`, `criar_assuntos` e `desfazer_ultimo`.
 
 ## Mapa do núcleo
@@ -118,9 +118,10 @@ sequenceDiagram
 | `operacoes.rs` | cada operação, a inversa dela e os lotes prontos | [Operações](sistema/operacoes-desfazer-ia.md) |
 | `banco.rs` | abrir, migrar, gravar lote, desfazer e refazer | [ADR-003](stack/adr/ADR-003-dados-sqlite-oplog.md) |
 | `tabelas.rs` | plano em memória ⇄ tabelas do SQLite | [Modelo de dados](sistema/modelo-de-dados.md) |
-| `semana.rs` | a tela Semana, a troca de célula e de dias, simulado e folga | [Edição em níveis](sistema/edicao-em-niveis.md) |
+| `semana.rs` | a tela Semana, a troca de célula e de dias, simulado, folga e dia de revisão | [Edição em níveis](sistema/edicao-em-niveis.md) |
 | `ontem.rs` | a janela "Ficou de ontem" | [Dia e tarefas](sistema/dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta) |
 | `lembretes.rs` | Pendências: a vez, os cartões, o sino, as questões do Hoje e os lotes de salvar, marcar e apagar. O motor não lê lembretes | [Pendências e notificações](sistema/pendencias-notificacoes.md) |
+| `revisao.rs` | o que revisar em cada bloco, as respostas, os intervalos e a conta de quando um assunto volta. O motor não lê revisões | [Revisão](sistema/revisao.md) |
 | `mes.rs` | o calendário do botão "Mês" | [Dia e tarefas](sistema/dia-e-tarefas.md#dia-completo) |
 | `configuracao.rs` | as pílulas do topo e o cartão "Cursos e filas" | [Mapa das telas](design/mapa-telas.md) |
 | `dia_livre.rs` | o que cabe num dia livre, o lote de tarefas presas e o efeito | [Estudar num dia livre](sistema/dia-e-tarefas.md#estudar-num-dia-livre) |
@@ -149,7 +150,7 @@ sequenceDiagram
 | `telas/Hoje.tsx`, `Semana.tsx`, `Pendencias.tsx`, `Configuracao.tsx`, `HojeVazio.tsx` | as telas |
 | `telas/assistente/`, `telas/modais/` | o assistente inicial e as janelas |
 | `telas/frases-*.ts` | os textos montados a partir do que o núcleo calculou (`frases.ts`, sem hífen, é a lista de citações do dia) |
-| `componentes/` | peças reaproveitadas (bloco, tarefa, menus, botões, calendário). As questões do bloco de Revisão, no Hoje, estão em `QuestoesDoBloco.tsx` |
+| `componentes/` | peças reaproveitadas (bloco, tarefa, menus, botões, calendário). No Hoje, as questões do bloco de Revisão estão em `QuestoesDoBloco.tsx`, e os assuntos para revisar, em `RevisoesDoBloco.tsx`. `CartaoRevisao.tsx` é o cartão dos intervalos, na Configuração |
 | `dicas/` | as explicações: `textos.ts` (todos os textos), `Palavra.tsx` (a palavra marcada e a pilha de caixas do Esc) e `AjudaDaTela.tsx` (o "?" da tela). [Desenho](specs/2026-12-27-dicas-design.md) |
 | `tema/` | o tema, **gerado**: as cores vêm de `docs/design/tokens.dtcg.json`; raios e fontes, de `app/scripts/gerar-tema.ts` |
 | `exemplo*.tsx` | páginas com dados falsos, só para os testes no navegador |

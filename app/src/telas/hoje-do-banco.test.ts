@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Arrasto, BlocoDoDia, Hoje, TarefaDeHoje } from '../bindings';
-import type { DadosQuestoes, Materia } from './tipos';
+import type { DadosQuestoes, DadosRevisoes, Materia } from './tipos';
 import { agoraLocal, alternar, alternarFixa, arrastosVigentes, chaveDeLeitura, dadosDoDia, fechouODia, ficouAoMudarODia, novosArrastos, prenderArrasto, marcarDesfeito } from './hoje-do-banco';
 
 const tarefa: TarefaDeHoje = {
@@ -81,6 +81,14 @@ describe('dadosDoDia', () => {
     expect(dadosDoDia(hoje, '2027-01-11', undefined, undefined, fora).blocos.map((b) => b.questoes)).toEqual([undefined, undefined, undefined]);
   });
 
+  it('as revisões vão ao bloco de cada uma, de matéria ou de Revisão', () => {
+    const hoje: Hoje = { situacao: 'DiaDeEstudo', inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '', blocos: [bloco('Manhã', '06:00:00', '10:50:00'), bloco('Tarde', '14:00:00', '18:00:00'), bloco('Noite', '19:00:00', '21:00:00', { revisao: true })] };
+    const daManha = { chave: '1' } as DadosRevisoes;
+    const daNoite = { chave: 'revisao' } as DadosRevisoes;
+    const { blocos } = dadosDoDia(hoje, '2027-01-11', undefined, undefined, undefined, new Map([[0, daManha], [2, daNoite]]));
+    expect(blocos.map((b) => b.revisoes)).toEqual([daManha, undefined, daNoite]);
+  });
+
   it('anotar leva a matéria da tarefa e o nome do assunto, sem a parte; a atividade fixa não tem', () => {
     const anotar = vi.fn();
     const hoje: Hoje = { situacao: 'DiaDeEstudo', inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '', blocos: [bloco('Manhã', '06:00:00', '10:50:00', { tarefas: [{ ...tarefa, materia_id: 7 }], atividade: { bloco: 0, nome: 'Treino', minutos: 120, feita: false } })] };
@@ -122,6 +130,23 @@ describe('dadosDoDia', () => {
     const dados = dadosDoDia({ situacao, blocos: [bloco('Manhã', '06:00:00', '10:50:00', { tarefas: [tarefa] })], inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' }, '2027-01-12');
     expect(dados.frase).toBe(frase);
     expect(dados.blocos.map((b) => b.nome)).toEqual(['Manhã']);
+  });
+
+  describe('dia de revisão', () => {
+    const hoje: Hoje = { situacao: 'Revisao', blocos: ['Manhã', 'Tarde'].map((n) => bloco(n, '06:00:00', '10:50:00', { revisao: true })), inicio_do_plano: null, arrastadas: [], dia_completo: false, nome: '', saudacao: '', mensagem: '' };
+    const ler = (questoes?: DadosQuestoes, revisoes?: Map<number, DadosRevisoes>) => dadosDoDia(hoje, '2027-01-16', undefined, undefined, questoes, revisoes);
+
+    it('diz que é dia de revisão, com todos os blocos', () => {
+      const dados = ler({ noHoje: { bloco: 0 } } as DadosQuestoes, new Map());
+      expect(dados.frase).toBe('Hoje é dia de revisão.');
+      expect(dados.blocos.map((b) => [b.nome, b.revisao])).toEqual([['Manhã', true], ['Tarde', true]]);
+      expect(ler(undefined, new Map([[0, {} as DadosRevisoes]])).frase).toBe('Hoje é dia de revisão.');
+    });
+
+    it('sem questão nem assunto, diz que não há nada; sem a leitura das listas, não afirma', () => {
+      expect(ler(undefined, new Map()).frase).toBe('Hoje é dia de revisão. Nada para revisar hoje.');
+      expect(ler().frase).toBe('Hoje é dia de revisão.');
+    });
   });
 
   it('antes do início diz quando o plano começa', () => {

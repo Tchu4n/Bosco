@@ -248,7 +248,7 @@ function ComPendencias({ children }: { children: ReactNode }) {
   const anotar = (oQue: string) => () => void ((window as unknown as { __sino?: string }).__sino = oQue);
   const gravou = async () => true;
   return (
-    <PendenciasContexto value={{ pendencias: doSino, hoje: '2027-01-11', aberto, abrir: () => setAberto(true), fechar: () => setAberto(false), marcar: gravou, desmarcar: gravou, apagar: gravou, abrirLembrete: anotar('lembrete'), abrirPagina: anotar('pagina'), fecharAviso: nada, fecharDoDia: nada }}>
+    <PendenciasContexto value={{ pendencias: doSino, hoje: '2027-01-11', aberto, abrir: () => setAberto(true), fechar: () => setAberto(false), marcar: gravou, desmarcar: gravou, apagar: gravou, responder: gravou, desmarcarRevisao: gravou, abrirLembrete: anotar('lembrete'), abrirPagina: anotar('pagina'), fecharAviso: nada, fecharDoDia: nada }}>
       {children}
     </PendenciasContexto>
   );

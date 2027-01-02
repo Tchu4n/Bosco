@@ -7,7 +7,7 @@ tags: [sistema, revisao]
 # Revisão
 
 > [!NOTE]
-> **Situação em 2027-01-01:** [a questão errada](#a-questão-errada) está **pronta**. As [sugestões](#sugestões-de-revisão) são **planejadas** (fatia Revisão: [spec](../specs/2027-01-01-revisao-design.md) aprovada, [Plano 13](../planos/2027-01-01-revisao.md)): o código ainda não as mostra. Os [erros dos simulados](#erros-dos-simulados) e o [assunto adiado](#assunto-adiado) também são planejados, em fatias próprias.
+> **Situação em 2027-01-01:** [a questão errada](#a-questão-errada) e as [sugestões](#sugestões-de-revisão) estão **prontas** ([decisões da construção](../decisoes/2027-01-01-revisao-e-dia-de-revisao.md)). Os [erros dos simulados](#erros-dos-simulados) e o [assunto adiado](#assunto-adiado) são **planejados**, em fatias próprias.
 
 A grade semanal reserva **blocos de revisão**. O motor não põe assunto novo neles: o app mostra as questões erradas e **sugere** o que revisar, e a pessoa responde com um clique. Os blocos de revisão contam como tempo gasto, mas não andam com as filas.
 
@@ -26,11 +26,11 @@ Quando cada questão volta, e o que é um bloco de Revisão, está em [Pendênci
 - O que não couber aparece como "mais 7 em Pendências", e o clique leva à página. Só contam as que já podem voltar.
 - As respondidas hoje, também as marcadas na página Pendências, se juntam numa linha fechada, "3 respondidas hoje". Aberta, mostra cada uma riscada, com "refeita" ou "errei de novo", e desmarcar devolve.
 - **Dois blocos de Revisão no mesmo dia:** a lista é uma só e aparece no bloco em andamento; antes ou entre eles, no próximo; depois do último, nele.
-- Só há questões no Hoje em dia de estudo com bloco de Revisão. Em folga, simulado, dia livre, reta final, antes de o plano começar ou depois do fim, elas ficam em Pendências, com os mesmos dois botões.
+- Só há questões no Hoje em dia de estudo com bloco de Revisão, ou em [dia de revisão](dia-e-tarefas.md#dia-de-revisão). Em folga, simulado, dia livre, reta final, antes de o plano começar ou depois do fim, elas ficam em Pendências, com os mesmos dois botões.
 
 ## Sugestões de revisão
 
-**Planejado** (fatia Revisão). O Hoje lembra o que foi visto na semana passada, quando a pessoa já está naquela matéria. O Bosco sugere pouco e **não cobra dívida**: sugestão que passa sem resposta some.
+O Hoje lembra o que foi visto na semana passada, quando a pessoa já está naquela matéria. O Bosco sugere pouco e **não cobra dívida**: sugestão que passa sem resposta some.
 
 A sugestão **não é gravada**: o núcleo a calcula do que foi feito e das [respostas](modelo-de-dados.md#revisões). O motor não lê revisões.
 
@@ -63,7 +63,7 @@ Depois de responder, a linha sai, a próxima sugestão entra e a resposta vai pa
 5. **Rever de novo** volta na segunda-feira seguinte, como a questão errada, e não vence: fica até ser revisto ou dispensado. Enquanto espera, o assunto não ganha outra sugestão.
 6. **Ordem:** primeiro o "Rever de novo", pelo clique mais antigo; depois a que vence antes; no empate, a ordem das matérias na Configuração e a da fila.
 7. **Mais de um bloco no dia,** da mesma matéria ou de Revisão: a lista é uma só e aparece no bloco em andamento; antes ou entre eles, no próximo; depois do último, nele. É a regra das questões. Um assunto aparece num lugar só por dia.
-8. **Só em dia de estudo.** O dia livre trocado com um de estudo conta. O de [Estudar neste dia](dia-e-tarefas.md#estudar-num-dia-livre), folga, simulado, reta final e fora do plano não mostram sugestão. O [dia de revisão](../specs/2027-01-01-revisao-design.md#dia-de-revisão) mostra. O bloco que o tempo livre deixou sem assunto não recebe sugestão (a pessoa reservou aquela hora), e a matéria dele conta como sem aquele bloco. O "Rever de novo" espera.
+8. **Só em dia de estudo.** O dia livre trocado com um de estudo conta. O de [Estudar neste dia](dia-e-tarefas.md#estudar-num-dia-livre), folga, simulado, reta final e fora do plano não mostram sugestão. O [dia de revisão](dia-e-tarefas.md#dia-de-revisão) mostra. O bloco que o tempo livre deixou sem assunto não recebe sugestão (a pessoa reservou aquela hora), e a matéria dele conta como sem aquele bloco. O "Rever de novo" espera.
 9. **Não muda** fila, grade, previsão, dia dourado, "Ficou de ontem" nem o sino, e não é recusada por haver "Ficou de ontem" sem resposta. O tempo dela não entra na conta do bloco. No Histórico, o lote que só mexe em revisão é tratado como o de lembrete: não protege a fila nem marca dia respondido.
 10. **Matéria apagada** esconde as sugestões; trazê-la de volta pelo Histórico as devolve. O assunto só pode ser apagado depois de desmarcado, e leva as respostas junto: um assunto novo nunca herda as de outro. Trocar o plano inteiro troca também as respostas e os intervalos.
 
@@ -94,7 +94,7 @@ Em Configuração → Revisão: um campo por revisão, em dias, de 1 a 365, em o
 
 ## Erros dos simulados
 
-**Planejado** (fatia Simulados). Os assuntos com mais erros nos simulados e listas entram como outra fonte de sugestão, na frente das outras. A ordem entre as fontes chega com ela.
+**Planejado** (fatia Simulados). Os assuntos com mais erros nos simulados e listas entram como outra fonte de sugestão, na frente das outras. A ordem entre as fontes chega com ela. O desenho de Desempenho, no cartão "Acerto por assunto", diz que "os 2 piores entram nas sugestões dos blocos de revisão": a fatia decide se são mesmo 2, e como medir o pior.
 
 ## Assunto adiado
 

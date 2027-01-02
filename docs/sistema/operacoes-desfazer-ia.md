@@ -143,7 +143,7 @@ Aqui, "mudou depois" vale também para o lembrete, ou a categoria, que mudou e v
 
 ### Revisões
 
-Chegam com a fatia [Revisão](revisao.md#sugestões-de-revisão) (em construção).
+Regras em [Revisão](revisao.md#sugestões-de-revisão).
 
 | Mudança | Linha no Histórico |
 |---|---|

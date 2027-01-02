@@ -7,7 +7,7 @@ tags: [sistema, edicao, grade]
 # Edição em níveis
 
 > [!NOTE]
-> **Situação em 2026-12-26:** **pronto**, na Semana e na Configuração.
+> **Situação em 2027-01-01:** **pronto**, na Semana e na Configuração.
 
 Mudar a grade tem quatro portas, cada uma com um alcance. Blocos, dias de estudo e tempo livre mudam pela [rotina](motor.md#rotina-blocos-dias-e-tempo-livre); nome, datas e reta final, pelo [Plano](plano-fases-eventos.md#mudar-o-nome-as-datas-e-a-reta-final).
 
@@ -16,7 +16,7 @@ Mudar a grade tem quatro portas, cada uma com um alcance. Blocos, dias de estudo
 | Configuração → Grade semanal | o que uma célula recebe (matéria, atividade fixa, revisão, simulado, livre) | toda semana (sem fim), respeitando as mudanças que têm fim |
 | Calendário → Semana, trocar uma célula | a matéria de um bloco (uma **mudança de célula**) | a pessoa escolhe (abaixo) |
 | Calendário → Semana, arrastar um dia sobre outro | os dois dias trocam de lugar, com as matérias e os assuntos (**dias trocados**) | a pessoa escolhe (abaixo) |
-| Calendário → Semana, clique num dia | dia normal (ou dia livre), simulado ou folga | só aquele dia |
+| Calendário → Semana, clique num dia | dia normal (ou dia livre), simulado, folga ou [dia de revisão](#o-dia-de-revisão) | só aquele dia |
 
 ## Configuração → Grade semanal
 
@@ -33,9 +33,19 @@ Mudar a grade tem quatro portas, cada uma com um alcance. Blocos, dias de estudo
 
 ## O menu do dia livre
 
-Num dia livre (fora dos dias de estudo), o menu do nome do dia mostra **Dia livre** no lugar de "Dia normal" e ganha **Estudar neste dia…** no fim da lista. Tirar a folga ou o simulado de um dia livre diz que ele "voltou a ser dia livre".
+Num dia livre (fora dos dias de estudo), o menu do nome do dia mostra **Dia livre** no lugar de "Dia normal" e ganha **Estudar neste dia…** no fim da lista. Tirar a folga, o simulado ou a revisão de um dia livre diz que ele "voltou a ser dia livre".
 
-Estudar neste dia não muda a grade nem os dias de estudo: só prende tarefas naquele dia. O item só aparece de hoje até a data limite, em fase de Conteúdo, num dia sem folga nem simulado. Ele só fica apagado quando o dia é hoje e todos os blocos já acabaram. O que vale na janela está em [Estudar num dia livre](dia-e-tarefas.md#estudar-num-dia-livre).
+Estudar neste dia não muda a grade nem os dias de estudo: só prende tarefas naquele dia. O item só aparece de hoje até a data limite, em fase de Conteúdo, num dia sem folga, simulado nem revisão. Ele só fica apagado quando o dia é hoje e todos os blocos já acabaram. O que vale na janela está em [Estudar num dia livre](dia-e-tarefas.md#estudar-num-dia-livre).
+
+## O dia de revisão
+
+O menu do nome do dia tem também **Dia de revisão**, só num dia **sem nada**, de hoje até a data limite, em fase de Conteúdo. Nele o Hoje traz só o que há para revisar ([Dia e tarefas](dia-e-tarefas.md#dia-de-revisão)).
+
+- **Sem nada** é o dia livre sem tarefa, ou o dia de estudo em que nenhum bloco tem assunto, atividade fixa, Revisão ou Simulado: são todos Livre, ou de matéria que o tempo livre ou o fim da fila deixou sem assunto. Num dia de folga, vale o que ele teria sem ela. No de simulado a opção não aparece: antes, a pessoa o volta a normal.
+- Quem decide é o núcleo (`pode_revisar`, em `semana.rs`), e a gravação recusa com a mesma regra.
+- Grava na hora, com aviso ("Sábado 16 é dia de revisão"), Desfazer e linha no Histórico, e **não muda fila, grade nem previsão**. Exceção: saindo de uma folga, ou desfeito pelo Histórico num dia que voltou a ter matéria, a previsão pode mudar, como ao mexer na folga.
+- O dia já marcado sempre pode voltar a dia livre ou normal, mesmo que a grade tenha mudado. Desfazer pelo Histórico a linha que o tirou o marca de novo e, como na folga, solta a tarefa presa nele depois.
+- Para trocar só um bloco, o menu do bloco já tem Revisão.
 
 ## Os três alcances
 
@@ -89,14 +99,14 @@ flowchart TD
     N --> P
     IG --> P
     P --> F2[Fase Só simulados ou Folga:<br/>a fase manda sobre as mudanças na grade]
-    F2 --> E[Dia especial por cima de tudo:<br/>simulado ou folga, só naquela data]
+    F2 --> E[Dia especial por cima de tudo:<br/>simulado, folga ou revisão, só naquela data]
 ```
 
 - A mudança de célula troca a matéria do bloco inteiro (uma matéria por bloco). Se a grade da fase não tem a célula, ela passa a ter. A mudança aponta a [linha](modelo-de-dados.md) do bloco, não a posição: num dia em que a linha não tem bloco, ela é ignorada.
 - A troca de dois dias é guardada como **regra** ("a terça recebe o que a quinta teria"), não como cópia das células. Numa fase seguinte com grade própria, a terça recebe a quinta **da fase nova**.
 - A troca vale numa semana em que os dois dias estão dentro do período dela **e** em fase de Conteúdo (ou na projeção, depois do plano). Na semana em que a reta final começa numa quarta, por exemplo, uma troca entre terça e quinta não vale: os dois dias ficam como estavam.
 - Exemplo da ordem: "toda terça à tarde vira Física" e, depois, "terça e quinta trocam só esta semana". Nesta semana, a Física vai para a quinta.
-- Dia de simulado e de folga valem só naquela data e ficam por cima de tudo, inclusive da fase. Na fase Só simulados ou Folga, a fase manda sobre as mudanças na grade, e o app não deixa marcar simulado nem folga.
+- Dia de simulado, de folga e de revisão valem só naquela data e ficam por cima de tudo, inclusive da fase. Na fase Só simulados ou Folga, a fase manda sobre as mudanças na grade, e o app não deixa marcar nenhum dos três.
 
 ## Trocar dois dias
 
@@ -104,7 +114,7 @@ flowchart TD
 - Troca de **amanhã em diante**.
 - **Na semana dos dois dias arrastados, em qualquer alcance:** os dias trocam de lugar inteiros, com as matérias e os assuntos. A terça recebe exatamente o que a quinta teria, e a quinta o que a terça teria. O tempo livre daquela semana segue a mesma ordem.
 - **Nas semanas seguintes** de "Até o fim da fase" ou "Daqui pra frente": as matérias trocam, mas os assuntos seguem a ordem da fila (senão ela embaralharia por meses).
-- Vão junto, só nas duas datas mostradas: as tarefas presas (para a outra data, no mesmo bloco, com a mesma duração) e o tipo do dia (simulado ou folga).
+- Vão junto, só nas duas datas mostradas: as tarefas presas (para a outra data, no mesmo bloco, com a mesma duração) e o tipo do dia (simulado, folga ou revisão).
 - Com um dia livre, troca também o fato de ser **dia de estudo**: o dia livre ganha os blocos e as matérias, e o outro fica livre. Dia de estudo é o dia de onde ele veio, depois das trocas que valem na semana dele.
 
 ```mermaid
@@ -119,8 +129,8 @@ flowchart LR
 O passado não muda; muda uma regra.
 
 - Os dias que já passaram aparecem só com o que foi feito, sem nada clicável.
-- **Hoje:** só os blocos que ainda não começaram podem trocar de matéria. O bloco em andamento fica com a Atual e o cronômetro. Se a mudança (menos a do tipo do próprio dia de hoje) tiraria uma tarefa aberta de um bloco de hoje que já começou, ela fica presa ali na mesma gravação, e o Desfazer a solta; a Atrasada fica presa no bloco de onde veio, como no Desfazer do arrasto; a semana pode ficar com menos tempo livre do que o configurado. Decisão do dono em 2026-12-23. O bloco de hoje que já acabou [não recebe tarefa nova](motor.md#mexer-na-fila-com-o-dia-em-andamento) (2026-12-26). Célula de dia livre, de folga ou de simulado não troca de matéria. A exceção é mudar os **blocos** com "Hoje": a tarefa de um bloco tirado, ou levado para um horário que já passou, [pula para o próximo](dia-e-tarefas.md#mudar-os-blocos-de-hoje).
-- **Simulado ou folga:** de hoje em diante. "Hoje vai ser folga" é aceito: o que já foi feito hoje continua feito.
+- **Hoje:** só os blocos que ainda não começaram podem trocar de matéria. O bloco em andamento fica com a Atual e o cronômetro. Se a mudança (menos a do tipo do próprio dia de hoje) tiraria uma tarefa aberta de um bloco de hoje que já começou, ela fica presa ali na mesma gravação, e o Desfazer a solta; a Atrasada fica presa no bloco de onde veio, como no Desfazer do arrasto; a semana pode ficar com menos tempo livre do que o configurado. Decisão do dono em 2026-12-23. O bloco de hoje que já acabou [não recebe tarefa nova](motor.md#mexer-na-fila-com-o-dia-em-andamento) (2026-12-26). Célula de dia livre, de folga, de simulado ou de revisão não troca de matéria. A exceção é mudar os **blocos** com "Hoje": a tarefa de um bloco tirado, ou levado para um horário que já passou, [pula para o próximo](dia-e-tarefas.md#mudar-os-blocos-de-hoje).
+- **Simulado, folga ou dia de revisão:** de hoje em diante. "Hoje vai ser folga" é aceito: o que já foi feito hoje continua feito.
 - **Trocar dois dias:** de amanhã em diante.
 - **Desfazer depois da meia-noite** é aceito. O Desfazer (rodapé, toast, Ctrl+Z) é sempre do último lote: o que foi feito depois da mudança é desfeito antes dela. Para tirar só uma mudança do meio, há a [linha do Histórico](operacoes-desfazer-ia.md#desfazer-uma-linha-do-histórico). O "Ficou de ontem" já respondido não reabre.
 

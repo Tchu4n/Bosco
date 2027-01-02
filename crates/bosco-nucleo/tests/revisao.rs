@@ -13,13 +13,14 @@ use bosco_nucleo::banco::Erro;
 use bosco_nucleo::configuracao::configuracao;
 use bosco_nucleo::lembretes;
 use bosco_nucleo::modelo::{
-    Agendada, AssuntoId, Ate, Celula, Conteudo, DiaEspecial, Lembrete, LembreteId, MateriaId,
-    MudancaNaGrade, Plano, RespostaDaRevisao, RevisaoRespondida, Tarefa, TipoDeLembrete, TipoDia,
-    TipoFase,
+    Agendada, AssuntoId, Ate, Celula, Conteudo, DiaEspecial, Lembrete, LembreteFeito, LembreteId,
+    MateriaId, MudancaNaGrade, Plano, RespostaDaRevisao, RevisaoRespondida, Tarefa, TipoDeLembrete,
+    TipoDia, TipoFase,
 };
 use bosco_nucleo::operacoes::{self, Operacao};
 use bosco_nucleo::revisao::{self, LinhaDeRevisao, SituacaoDaRevisao};
-use bosco_nucleo::{motor, ontem};
+use bosco_nucleo::semana::{self, MudancaNaSemana};
+use bosco_nucleo::{dia_livre, motor, ontem};
 use jiff::ToSpan;
 use jiff::civil::{Date, DateTime, Weekday, date};
 use proptest::prelude::*;
@@ -152,7 +153,6 @@ fn volta_7_e_30_dias_depois_por_7_dias() -> R {
 fn rever_de_novo_volta_na_segunda_e_nao_vence() -> R {
     let mut p = com(&[(F1, jan(4))])?;
     responder(&mut p, F1, VaiRever, jan(13))?;
-    confere(&p, F1, jan(11), jan(12), Aberta { ate: jan(17) });
     assert_eq!(situacao(&p, F1, jan(13)), Respondida);
     confere(&p, F1, jan(14), jan(17), Nenhuma);
     // também quando a de 30 dias abriria
@@ -160,6 +160,19 @@ fn rever_de_novo_volta_na_segunda_e_nao_vence() -> R {
     responder(&mut p, F1, Revisou, fev(4))?;
     assert_eq!(situacao(&p, F1, fev(4)), Respondida);
     confere(&p, F1, fev(5), date(2027, 12, 31), Nenhuma);
+    Ok(())
+}
+
+/// O relógio do computador voltou: a linha apareceria, e todo clique nela seria recusado.
+#[test]
+fn resposta_de_um_dia_que_ainda_nao_chegou() -> R {
+    for resposta in [Revisou, VaiRever, Dispensou] {
+        let mut p = com(&[(F1, jan(4))])?;
+        responder(&mut p, F1, resposta, jan(13))?;
+        confere(&p, F1, jan(11), jan(12), Nenhuma);
+        assert_eq!(no_hoje(&p, meio_dia(jan(11))), []);
+        assert!(recusa(&p, F1, Revisou, jan(11), jan(11)));
+    }
     Ok(())
 }
 
@@ -462,6 +475,15 @@ fn questoes(p: &mut Plano, quantas: u32) {
         .collect();
 }
 
+fn feita_na(dia: Date) -> impl Fn(u32) -> LembreteFeito {
+    move |id| LembreteFeito {
+        lembrete: LembreteId(id),
+        vez: dia,
+        dia,
+        errou: false,
+    }
+}
+
 #[test]
 fn no_bloco_da_materia_ou_no_de_revisao() -> R {
     let mut p = com(&[(F1, jan(4))])?;
@@ -597,6 +619,13 @@ fn no_bloco_de_revisao_as_questoes_vem_antes() -> R {
         assert_eq!(no_hoje(&p, de_manha), espera, "{quantas} questões");
     }
 
+    // a questão respondida hoje deixa a vaga para um assunto
+    questoes(&mut p, 5);
+    let mut respondida = p.clone();
+    respondida.lembretes_feitos = [1, 2].map(feita_na(sexta)).into();
+    let espera = [(0, vec![1001], vec![]), (2, vec![F1, F2], vec![])];
+    assert_eq!(no_hoje(&respondida, de_manha), espera);
+
     // dois blocos de Revisão: uma lista só, no bloco das questões
     questoes(&mut p, 3);
     let mut dois = p.clone();
@@ -717,6 +746,11 @@ fn materia_apagada_esconde() -> R {
         assert_eq!(no_hoje(&sem, meio_dia(jan(dia))), []);
     }
     assert!(recusa(&sem, F1, Revisou, jan(13), jan(13)));
+    let mut respondida = p.clone();
+    responder(&mut respondida, F1, Revisou, jan(13))?;
+    let respondida = aplicar(&respondida, &ops)?;
+    let desmarcar = revisao::desmarcar(&respondida, AssuntoId(F1), jan(13), jan(13));
+    assert!(matches!(desmarcar, Err(Erro::RevisaoMudou)));
     let volta = aplicar(&sem, &[ops[0].inversa(&p)])?;
     assert_eq!(no_hoje(&volta, meio_dia(jan(13))), [(1, vec![F1], vec![])]);
     Ok(())
@@ -786,6 +820,126 @@ fn modelo_inteiro() -> R {
     let semana = depois.series(1.day()).take(7);
     let linhas: Vec<_> = semana.flat_map(|dia| abertas(&p, meio_dia(dia))).collect();
     assert!(linhas.len() > 7 && linhas.iter().all(|l| l.de_novo));
+    Ok(())
+}
+
+// ---- o dia de revisão
+
+/// O sábado 16 fora dos dias de estudo e marcado como dia de revisão.
+fn com_dia_de_revisao(feitos: &[(u32, Date)]) -> Result<Plano, Box<dyn Error>> {
+    let mut p = com(feitos)?;
+    p.dias_ativos.retain(|d| *d != Weekday::Saturday);
+    let mudanca = MudancaNaSemana::TipoDoDia {
+        dia: jan(16),
+        tipo: TipoDia::Revisao,
+    };
+    let ops = semana::operacoes(&p, &mudanca, meio_dia(jan(11)))?;
+    Ok(aplicar(&p, &ops)?)
+}
+
+#[test]
+fn no_dia_de_revisao_todos_os_blocos_sao_de_revisao() -> R {
+    let p = com_dia_de_revisao(&[])?;
+    let hoje = motor::hoje(&p, meio_dia(jan(16)));
+    assert_eq!(hoje.situacao, motor::Situacao::Revisao);
+    let blocos: Vec<_> = hoje
+        .blocos
+        .iter()
+        .map(|b| (b.nome.as_str(), b.revisao))
+        .collect();
+    assert_eq!(blocos, [("Manhã", true), ("Tarde", true), ("Noite", true)]);
+    for b in &hoje.blocos {
+        assert!(b.tarefas.is_empty() && b.sem_assuntos.is_empty() && b.atividade.is_none());
+    }
+    // sem nada a revisar, nenhuma linha
+    let lido = lembretes::ler(&p, meio_dia(jan(16)));
+    assert!(lido.no_hoje.is_none() && lido.revisoes.is_empty());
+
+    // a tarefa que o "Ficou de ontem" mandou para o dia aparece no bloco dela
+    let mut com_presa = p.clone();
+    com_presa.agendadas = vec![Agendada {
+        assunto: AssuntoId(F1),
+        parte: 1,
+        dia: jan(16),
+        bloco: 1,
+        minutos: 60,
+    }];
+    let blocos = motor::hoje(&com_presa, meio_dia(jan(16))).blocos;
+    let tarefas: Vec<_> = blocos.iter().map(|b| b.tarefas.len()).collect();
+    assert_eq!(tarefas, [0, 1, 0]);
+    assert!(blocos.iter().all(|b| b.revisao));
+    Ok(())
+}
+
+#[test]
+fn no_dia_de_revisao_entram_todas_as_materias() -> R {
+    let sabado = jan(16);
+    let mut p = com_dia_de_revisao(&[(1001, jan(9)), (F1, jan(8)), (Q1, jan(7)), (B1, jan(7))])?;
+    questoes(&mut p, 2);
+    // a lista é uma só, no bloco em andamento, no próximo ou no último
+    for (hora, bloco) in [(5, 0), (8, 0), (12, 1), (15, 1), (18, 2), (23, 2)] {
+        let agora = sabado.at(hora, 0, 0, 0);
+        let lido = lembretes::ler(&p, agora);
+        let questoes = lido.no_hoje.ok_or("sem questões")?;
+        assert_eq!((questoes.bloco, questoes.abertas.len()), (bloco, 2));
+        // 5 linhas: duas questões e três assuntos, os que vencem antes
+        let espera = [(bloco, vec![Q1, B1, F1], vec![])];
+        assert_eq!(no_hoje(&p, agora), espera, "{hora}h");
+    }
+    // respondida, a próxima entra; e desmarcar devolve
+    responder(&mut p, Q1, Revisou, sabado)?;
+    let depois = [(1, vec![B1, F1, 1001], vec![Q1])];
+    assert_eq!(no_hoje(&p, meio_dia(sabado)), depois);
+    responder(&mut p, B1, VaiRever, sabado)?;
+    responder(&mut p, F1, Dispensou, sabado)?;
+    assert_eq!(no_hoje(&p, meio_dia(sabado))[0].1, [1001]);
+    let ops = revisao::desmarcar(&p, AssuntoId(Q1), sabado, sabado)?;
+    p = aplicar(&p, &ops)?;
+    assert_eq!(no_hoje(&p, meio_dia(sabado))[0].1, [Q1, 1001]);
+    Ok(())
+}
+
+#[test]
+fn a_questao_volta_no_dia_de_revisao() -> R {
+    let mut p = com_dia_de_revisao(&[])?;
+    celula(&mut p, Weekday::Friday, 2, None);
+    let volta = lembretes::volta(&p, jan(5)).ok_or("não volta")?;
+    assert_eq!((volta.dia, volta.bloco.as_str()), (jan(16), "Manhã"));
+    assert_eq!(lembretes::volta(&p, jan(11)), None, "só naquela data");
+
+    // o sino espera o dia de revisão
+    questoes(&mut p, 2);
+    let sino = |p: &Plano, dia| lembretes::ler(p, meio_dia(dia)).sino.questoes;
+    assert_eq!((sino(&p, jan(13)), sino(&p, jan(16))), (0, 2));
+    p.dias_especiais.clear();
+    assert_eq!(sino(&p, jan(13)), 2);
+    Ok(())
+}
+
+/// O dia de revisão não recebe o que ficou aberto.
+#[test]
+fn o_dia_de_revisao_nao_e_tempo_livre() -> R {
+    let mut p = com_dia_de_revisao(&[])?;
+    p.dia_resolvido = Some(jan(12));
+    let agora = meio_dia(jan(14));
+    let tempo_livre = |p: &Plano| ontem::ficou_de_ontem(p, agora).and_then(|f| f.tempo_livre);
+    assert_eq!(tempo_livre(&p), Some((jan(17), 0)));
+    let erro = dia_livre::ler(&p, jan(16), &[], agora).err();
+    assert_eq!(
+        format!("{erro:?}"),
+        format!("{:?}", Some(Erro::DiaNaoTrocavel(jan(16))))
+    );
+    let marcado = p.clone();
+    p.dias_especiais.clear();
+    assert_eq!(tempo_livre(&p), Some((jan(16), 0)));
+
+    // nem quando era o tempo livre que o deixava vazio
+    let mut esvaziado = marcado;
+    esvaziado.dias_ativos.push(Weekday::Saturday);
+    esvaziado.tempo_livre_minutos_semana = 290;
+    assert_eq!(tempo_livre(&esvaziado), Some((jan(17), 0)));
+    esvaziado.dias_especiais.clear();
+    assert_eq!(tempo_livre(&esvaziado), Some((jan(16), 0)));
     Ok(())
 }
 
@@ -883,12 +1037,19 @@ proptest! {
         s in comum::sorteio(),
         quantas in 0..8u32,
         revisao_na_sexta in any::<bool>(),
+        dia_de_revisao in prop::option::of(0..12i32),
         passos in prop::collection::vec((0..10u8, 0..30usize, 0..5i32), 1..24),
     ) {
         let (mut antes, comeco) = s.montar().map_err(|e| falha(e.to_string()))?;
         questoes(&mut antes, quantas);
         if revisao_na_sexta {
             celula(&mut antes, Weekday::Friday, 2, Some(&Conteudo::Revisao));
+        }
+        if let Some(dias) = dia_de_revisao {
+            let dia = comeco.date().saturating_add(dias.days());
+            antes.dias_especiais.retain(|e| e.dia != dia);
+            antes.dias_especiais.push(DiaEspecial { dia, tipo: TipoDia::Revisao });
+            antes.dias_especiais.sort_by_key(|e| e.dia);
         }
         let mut p = antes.clone();
         let mut agora = comeco;
@@ -933,5 +1094,28 @@ proptest! {
         }
         // com os dias dourados e o dia respondido
         prop_assert_eq!(p, antes);
+    }
+
+    /// Onde o núcleo deixa, marcar o dia de revisão não muda fila, grade nem previsão.
+    #[test]
+    fn dia_de_revisao_nao_mexe_na_fila(s in comum::sorteio(), livre in 0..900u16, domingo in any::<bool>()) {
+        let (mut p, agora) = s.montar().map_err(|e| falha(e.to_string()))?;
+        p.tempo_livre_minutos_semana = livre;
+        if domingo {
+            p.dias_ativos.push(Weekday::Sunday);
+            celula(&mut p, Weekday::Sunday, 2, Some(&Conteudo::Materia(FIS)));
+        }
+        let hoje = agora.date();
+        for d in semana::semana(&p, hoje, agora).dias {
+            let mudanca = MudancaNaSemana::TipoDoDia { dia: d.dia, tipo: TipoDia::Revisao };
+            let ops = semana::operacoes(&p, &mudanca, agora);
+            prop_assert_eq!(ops.is_ok(), d.pode_revisar, "{} {:?}", d.dia, ops);
+            let Ok(ops) = ops else { continue };
+            // a folga que vira revisão muda como ao voltar a normal: compara com ele normal
+            let mut normal = p.clone();
+            normal.dias_especiais.retain(|e| e.dia != d.dia);
+            let marcado = aplicar(&p, &ops).map_err(falha)?;
+            prop_assert_eq!(motor::encaixar(&normal, hoje), motor::encaixar(&marcado, hoje));
+        }
     }
 }

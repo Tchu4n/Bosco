@@ -55,7 +55,7 @@ describe('frasesDasDatas', () => {
     expect(t).toContain('As semanas novas são de reta final. Para voltar a receber assuntos, mude a data dela.');
     expect(t).toContain('A fase 2º semestre sai do plano.');
     expect(t).toContain('2 tarefas com dia marcado voltam para a fila.');
-    expect(t).toContain('1 dia de folga ou simulado deixa de estar marcado.');
+    expect(t).toContain('1 dia de folga, simulado ou revisão deixa de estar marcado.');
     expect(t).toContain('A troca de qua 13 com sex 15 deixa de valer: a reta final entra nessa semana.');
     expect(t).toContain('De 4 jan a 21 nov são 3 semanas. Dá para seguir; o Bosco avisa quando uma matéria não couber.');
   });
@@ -64,7 +64,7 @@ describe('frasesDasDatas', () => {
     const t = textos({ fases_que_saem: ['A', 'B'], soltas: 1, dias_que_saem: 2, semanas: 1 });
     expect(t).toContain('As fases A e B saem do plano.');
     expect(t).toContain('1 tarefa com dia marcado volta para a fila.');
-    expect(t).toContain('2 dias de folga ou simulado deixam de estar marcados.');
+    expect(t).toContain('2 dias de folga, simulado ou revisão deixam de estar marcados.');
     expect(t.at(-1)).toContain('é 1 semana.');
   });
 

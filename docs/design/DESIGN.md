@@ -136,7 +136,7 @@ Hoje são 84 telas (imagens em [telas/](telas)). Em 2026-12-13 eram 53: as 19 qu
 
 ## Ideias em aberto
 - Estado "Preenchido" no Campo, com o valor em tinta escura em vez de cinza.
-- Confirmar com o dono: a revisão sugerida virou pílulas lilás. ("Fim de noite" saiu, confirmado em 2026-12-11; "Treino" na grade fica para a revisão da Configuração.)
+- "Fim de noite" saiu, confirmado em 2026-12-11; "Treino" na grade fica para a revisão da Configuração.
 
 ## Como rodar
 ```bash

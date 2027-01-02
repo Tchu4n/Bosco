@@ -7,7 +7,7 @@ tags: [sistema, motor]
 # Motor de reorganização
 
 > [!NOTE]
-> **Situação em 2027-01-01:** **pronto.** Faltam só as ligações com partes que ainda não existem: metas, eventos de matéria, notificações e a contagem de adiamentos. As [sugestões de revisão](revisao.md#sugestões-de-revisão) (planejadas, fatia Revisão) não pedem nada ao motor: ele não lê revisões.
+> **Situação em 2027-01-01:** **pronto.** Faltam só as ligações com partes que ainda não existem: metas, eventos de matéria, notificações e a contagem de adiamentos. As [sugestões de revisão](revisao.md#sugestões-de-revisão) não pedem nada ao motor: ele não lê revisões.
 
 ## Ideia
 
@@ -52,11 +52,11 @@ Cada dia usa a última **rotina** que já valia nele: os blocos, os dias de estu
 |---|---|
 | Matéria | sim, o próximo assunto daquela matéria |
 | Atividade fixa (ex.: Treino) | não; volta toda semana no mesmo bloco |
-| Revisão | não; mostra as questões erradas e, no que sobrar de vaga, as sugestões, estas planejadas (ver [Revisão](revisao.md)) |
+| Revisão | não; mostra as questões erradas e, no que sobrar de vaga, as sugestões (ver [Revisão](revisao.md)) |
 | Simulado | não |
 | Livre | não |
 
-Dias de **simulado** e de **folga**, fases do tipo **Só simulados** e **Folga** também não recebem assuntos. Esses dias nunca viram "próximo tempo livre": a pessoa acabou de dizer o que vai fazer neles. A grade de cada dia é lida nesta ordem (ver [Edição em níveis](edicao-em-niveis.md)): grade da fase, mudanças gravadas (célula e dias trocados), e por cima o dia especial; dentro de fase Só simulados ou Folga a fase manda sobre as mudanças na grade, e o dia especial fica por cima dela.
+Dias de **simulado**, de **folga** e de **revisão**, fases do tipo **Só simulados** e **Folga** também não recebem assuntos. Esses dias nunca viram "próximo tempo livre": a pessoa acabou de dizer o que vai fazer neles. A grade de cada dia é lida nesta ordem (ver [Edição em níveis](edicao-em-niveis.md)): grade da fase, mudanças gravadas (célula e dias trocados), e por cima o dia especial; dentro de fase Só simulados ou Folga a fase manda sobre as mudanças na grade, e o dia especial fica por cima dela.
 
 ## Tempo livre planejado
 
@@ -65,6 +65,7 @@ Folga que a pessoa reserva por período (ex.: 4 h por semana), configurada no pa
 - Guardado em minutos por semana (decisão D2 do Plano 2, 2026-12-18). O motor deixa sem assunto novo os últimos blocos de matéria da semana, do fim para o começo, até somar pelo menos esses minutos, em blocos inteiros. "Por mês" e "por fase" ainda não existem.
 - Dias fora dos dias de estudo não recebem assunto, **depois das trocas**: um dia livre que recebeu a troca com outro dia vira dia de estudo, e o outro fica livre. Uma função só diz isso para todo o núcleo: o dia de onde ele veio, depois das trocas que valem na semana dele, está nos dias de estudo. A pessoa pode pôr tarefas num desses dias com [Estudar neste dia](dia-e-tarefas.md#estudar-num-dia-livre).
 - **A folga gasta o tempo livre da semana; o simulado não.** Contam os minutos dos blocos de matéria do dia de folga que não têm feita, pela duração de cada bloco. O motor deixa livres nos outros dias só os minutos que faltarem. Se a folga passa do tempo livre da semana, nenhum outro bloco fica livre, e o que sobra não passa para a semana seguinte. Escolher **Livre** num bloco de matéria faz a mesma conta (decisão do dono em 2026-12-22).
+- **O dia de revisão também gasta o tempo livre**, e marcá-lo não muda os outros dias: os blocos de matéria dele entram na conta como os de um dia normal, e só depois saem dela. Assim o descanso não passa para outro dia, e a fila e as previsões ficam iguais. Se a grade mudar depois e puser matéria nele, ele continua sem receber assunto (D14 do [Plano 13](../planos/2027-01-01-revisao.md)).
 
 - O motor **não encaixa assunto novo** nesse tempo: a previsão das matérias é calculada com a capacidade menos o tempo livre.
 - Quando uma tarefa fica aberta no fim do dia, o Bosco **pergunta** se ela vai para o próximo tempo livre, para um dia escolhido ou se a fila anda (ver [Dia e tarefas](dia-e-tarefas.md#fim-do-dia-com-tarefa-aberta)). O tempo livre que sobra continua livre.

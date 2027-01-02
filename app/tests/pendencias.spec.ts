@@ -25,6 +25,23 @@ const semAviso = async (page: Page) => {
   await expect(aviso(page)).toBeEmpty();
 };
 
+/** Abre o painel e espera o foco inicial, que o Mantine dá duas vezes: numa máquina lenta, a segunda chega
+ *  depois e tira o foco da caixa a que o teste já foi. */
+async function abrirPainel(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __focos: number };
+    const { focus } = HTMLElement.prototype;
+    w.__focos = 0;
+    HTMLElement.prototype.focus = function (opcoes) {
+      if (this.matches('[data-autofocus]')) w.__focos++;
+      focus.call(this, opcoes);
+    };
+  });
+  await sino(page).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __focos: number }).__focos)).toBeGreaterThanOrEqual(2);
+  await expect(painel(page).getByRole('heading', { name: 'Notificações' })).toBeFocused();
+}
+
 /** Conclui na página Pendências, o lugar em que se marca fora do painel. */
 const concluirNaPagina = async (page: Page, nome = VENCIDO) => {
   await menu(page, 'Pendências');
@@ -131,8 +148,7 @@ test.describe('o painel do sino', () => {
 
   test('pelo teclado, o foco fica na linha concluída', async ({ page }) => {
     await abrir(page);
-    await sino(page).click();
-    await expect(painel(page).getByRole('heading', { name: 'Notificações' })).toBeFocused();
+    await abrirPainel(page);
     await page.keyboard.press('Tab');
     await expect(vencido(page)).toBeFocused();
     await page.keyboard.press('Space');
@@ -157,8 +173,7 @@ test.describe('o painel do sino', () => {
   ] as const)
     test(`${como} de novo, antes de a gravação acabar, não conta: a linha fica riscada, com o foco`, async ({ page }) => {
       await abrir(page, 'lembretes=2&lento');
-      await sino(page).click();
-      await expect(painel(page).getByRole('heading', { name: 'Notificações' })).toBeFocused();
+      await abrirPainel(page);
       await vencido(page).focus();
       await page.clock.pauseAt(new Date(2027, 0, 11, 9, 0, 30)); // a gravação só acaba quando o teste andar o relógio
       await agir(page);
@@ -178,9 +193,7 @@ test.describe('o painel do sino', () => {
   test('o que mudou noutro lugar é recusado com um aviso sem botão, e o foco vai para a linha seguinte', async ({ page }) => {
     await abrir(page);
     await semAviso(page);
-    await sino(page).click();
-    // o foco inicial do painel chega depois do clique; antes dele, a caixa focada o perde
-    await expect(painel(page).getByRole('heading', { name: 'Notificações' })).toBeFocused();
+    await abrirPainel(page);
     await vencido(page).focus();
     await page.evaluate(() => (window as unknown as { __iaApagaLembrete: (id: number) => void }).__iaApagaLembrete(1));
     await page.keyboard.press('Space');
@@ -192,9 +205,7 @@ test.describe('o painel do sino', () => {
 
   test('sem linha seguinte, o foco vai para a anterior; sem nenhuma, para o título', async ({ page }) => {
     await abrir(page);
-    await sino(page).click();
-    // o foco inicial do painel chega depois do clique; antes dele, a caixa focada o perde
-    await expect(painel(page).getByRole('heading', { name: 'Notificações' })).toBeFocused();
+    await abrirPainel(page);
     const apagarForaETentar = async (caixa: Locator, id: number) => {
       await caixa.focus();
       await page.evaluate((n) => (window as unknown as { __iaApagaLembrete: (id: number) => void }).__iaApagaLembrete(n), id);

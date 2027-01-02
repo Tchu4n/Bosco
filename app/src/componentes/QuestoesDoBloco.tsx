@@ -1,11 +1,11 @@
 import { Paper, Text } from '@mantine/core';
 import { BellIcon, CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react';
-import { useState, type FocusEvent } from 'react';
+import { useState, type ComponentPropsWithoutRef, type FocusEvent, type ReactNode } from 'react';
 
 import type { LinhaDePendencia_Serialize as Linha } from '../bindings';
 import type { Pendente } from '../telas/PendenciasContexto';
 import { usarLinhaFocada } from '../telas/linha-focada';
-import type { DadosQuestoes } from '../telas/tipos';
+import type { DadosListas, DadosQuestoes, DadosRevisoes } from '../telas/tipos';
 import a from './adesivo.module.css';
 import { BotaoAdesivo } from './BotaoAdesivo';
 import { CirculoDeConcluir, ErreiDeNovo } from './LinhaDePendencia';
@@ -13,13 +13,13 @@ import { PilulaMateria } from './PilulaMateria';
 import c from './QuestoesDoBloco.module.css';
 import t from './Tarefa.module.css';
 
-/** O que tinha o foco: uma linha de uma das duas listas, ou um dos botões do pé. */
-type Alvo = { id?: string; indice: number; lista?: string };
+/** O que tinha o foco: em qual lista da tela, e nela uma linha das abertas ou das respondidas, ou um botão do pé. */
+type Alvo = { chave: string; id?: string; indice: number; lista?: string };
 
-/** D22 do plano 12 no Hoje: a questão que sai da lista passa o foco à próxima ou, sem ela, a "respondidas hoje";
+/** D22 do plano 12 no Hoje: a linha que sai passa o foco à próxima da mesma lista ou, sem ela, a "respondidas hoje";
  *  a que só muda de lugar leva o foco junto. */
-function focar({ id, indice, lista }: Alvo, semNada: () => void) {
-  const raiz = document.querySelector('[data-questoes]');
+function focar({ chave, id, indice, lista }: Alvo, semNada: () => void) {
+  const raiz = document.querySelector(`[data-lista-do-hoje="${chave}"]`);
   const linhas = (nome: string) => Array.from(raiz?.querySelectorAll<HTMLElement>(`[data-lista="${nome}"] > li`) ?? []);
   const [abertas, respondidas] = [linhas('abertas'), linhas('respondidas')];
   const dela = (ls: HTMLElement[]) => ls.find((li) => li.dataset.linha === id);
@@ -30,82 +30,163 @@ function focar({ id, indice, lista }: Alvo, semNada: () => void) {
   else semNada();
 }
 
-/** As questões do Hoje e o que se faz com elas. Mora na tela, e não no bloco: a lista muda de bloco ao longo do
- *  dia, aberta como estava e com o foco. `semNada` recebe o foco quando não sobra onde pô-lo. */
-export function usarQuestoesDoHoje(p: Pendente | undefined, semNada: () => void): DadosQuestoes | undefined {
+/** As listas do Hoje que se respondem (questões e revisões) e o que se faz com elas. Mora na tela, e não no bloco:
+ *  a lista muda de bloco ao longo do dia, aberta como estava e com o foco. O foco é um só para todas, para não
+ *  pular de uma para outra. `semNada` recebe o foco quando não sobra onde pô-lo. */
+export function usarListasDoHoje(p: Pendente | undefined, blocos: { revisao: boolean }[], semNada: () => void): { questoes?: DadosQuestoes; revisoes: Map<number, DadosRevisoes> } {
   const noHoje = p?.pendencias?.no_hoje ?? undefined;
-  const [aberto, setAberto] = useState(false);
+  // a lista é de uma matéria ou a do bloco de Revisão: é o que não muda quando ela troca de bloco
+  const revisoes = (p?.pendencias?.revisoes ?? []).map((noBloco) => ({
+    noBloco,
+    chave: blocos[noBloco.bloco]?.revisao ? 'revisao' : String((noBloco.abertas[0] ?? noBloco.respondidas[0]).materia.id),
+  }));
+  const [abertas, setAbertas] = useState<string[]>([]);
   // sem respondidas o botão some: a próxima volta fechada
-  if (aberto && !noHoje?.respondidas.length) setAberto(false);
-  const mostradas = noHoje ? JSON.stringify([noHoje.bloco, noHoje.mais, noHoje.abertas.map((l) => l.id), noHoje.respondidas.map((l) => [l.id, l.estado])]) : '';
-  const focada = usarLinhaFocada<Alvo>('[data-questoes]', mostradas, (alvo) => focar(alvo, semNada));
-  if (!p || !noHoje) return undefined;
-  return {
-    noHoje,
-    aberto,
-    aoAbrir: () => setAberto((x) => !x),
+  const comRespondidas = [...(noHoje?.respondidas.length ? ['questoes'] : []), ...revisoes.filter((r) => r.noBloco.respondidas.length > 0).map((r) => r.chave)];
+  if (abertas.some((x) => !comRespondidas.includes(x))) setAbertas(abertas.filter((x) => comRespondidas.includes(x)));
+  const mostradas = JSON.stringify([
+    noHoje && [noHoje.bloco, noHoje.mais, noHoje.abertas.map((l) => l.id), noHoje.respondidas.map((l) => [l.id, l.estado])],
+    revisoes.map(({ noBloco: r }) => [r.bloco, r.abertas.map((l) => l.assunto), r.respondidas.map((l) => [l.assunto, l.resposta?.resposta])]),
+  ]);
+  const focada = usarLinhaFocada<Alvo>('[data-lista-do-hoje]', mostradas, (alvo) => focar(alvo, semNada));
+  if (!p) return { revisoes: new Map() };
+  const lista = (chave: string): DadosListas => ({
+    aberto: abertas.includes(chave),
+    aoAbrir: () => setAbertas((x) => (x.includes(chave) ? x.filter((y) => y !== chave) : [...x, chave])),
     aoFocar: (e: FocusEvent) => {
       const li = e.target.closest('li');
-      const lista = li?.parentElement;
-      focada.current = li && lista ? { id: li.dataset.linha, indice: Array.from(lista.children).indexOf(li), lista: lista.dataset.lista } : { indice: 0 };
+      const ul = li?.parentElement;
+      focada.current = li && ul ? { chave, id: li.dataset.linha, indice: Array.from(ul.children).indexOf(li), lista: ul.dataset.lista } : { chave, indice: 0 };
     },
-    aoMarcar: (linha, errou) => void p.marcar(linha, errou),
-    aoDesmarcar: (linha) => void p.desmarcar(linha),
-    aoAbrirPagina: p.abrirPagina,
+  });
+  return {
+    questoes: noHoje && {
+      ...lista('questoes'),
+      noHoje,
+      aoMarcar: (linha, errou) => void p.marcar(linha, errou),
+      aoDesmarcar: (linha) => void p.desmarcar(linha),
+      aoAbrirPagina: p.abrirPagina,
+    },
+    revisoes: new Map(
+      revisoes.map(({ noBloco, chave }) => [
+        noBloco.bloco,
+        { ...lista(chave), chave, noBloco, aoResponder: (linha, resposta) => void p.responder(linha, resposta), aoDesmarcar: (linha) => void p.desmarcarRevisao(linha) },
+      ]),
+    ),
   };
 }
 
-/** As questões dentro do bloco de Revisão: até cinco, o que não coube e as respondidas hoje. Só desenha. */
-export function QuestoesDoBloco({ noHoje: { abertas, mais, respondidas }, aberto, aoAbrir, aoFocar, aoMarcar, aoDesmarcar, aoAbrirPagina }: DadosQuestoes) {
-  const linha = (l: Linha, respondida: boolean) => {
-    const { texto, referencia } = l.lembrete;
-    const resultado = respondida ? (l.estado === 'ErrouDeNovo' ? 'errei de novo' : 'refeita') : '';
-    // o resultado vem antes: é a referência, comprida, que se corta
-    const detalhe = [resultado, referencia].filter(Boolean).join(' · ');
-    return (
-      <Paper component="li" key={l.id} className={[t.tarefa, c.questao, respondida ? undefined : a.adesivo].filter(Boolean).join(' ')} data-estado={respondida ? 'feita' : 'pendente'} data-linha={l.id}>
-        <CirculoDeConcluir feito={respondida} rotulo={[texto, resultado, l.materia?.nome ?? 'questão'].filter(Boolean).join(', ')} aoAlternar={() => (respondida ? aoDesmarcar(l) : aoMarcar(l, false))} />
-        <div className={t.textos}>
-          <Text className={t.titulo} truncate="end" title={texto} data-texto>
-            {texto}
-          </Text>
-          {detalhe && (
-            <Text className={t.detalhe} truncate="end" title={detalhe} data-detalhe>
-              {detalhe}
-            </Text>
-          )}
-        </div>
-        {l.materia && <PilulaMateria nome={l.materia.nome} icone={l.materia.icone} cor={l.materia.cor} />}
-        {!respondida && <ErreiDeNovo texto={texto} aoErrar={() => aoMarcar(l, true)} />}
-      </Paper>
-    );
-  };
+type PropsDaLinha = {
+  id: number;
+  respondida: boolean;
+  texto: string;
+  detalhe: string;
+  /** O nome do círculo para o leitor de tela. */
+  rotulo: string;
+  materia?: { nome: string; icone: string; cor: string } | null;
+  aoAlternar: () => void;
+  /** Os botões da linha aberta. */
+  children?: ReactNode;
+};
+
+/** Uma linha que se responde no bloco: o círculo, o texto com o detalhe embaixo, a matéria e os botões. */
+export function LinhaDoHoje({ id, respondida, texto, detalhe, rotulo, materia, aoAlternar, children }: PropsDaLinha) {
   return (
-    <div className={c.questoes} data-questoes onFocus={aoFocar}>
+    <Paper component="li" className={[t.tarefa, c.questao, respondida ? undefined : a.adesivo].filter(Boolean).join(' ')} data-estado={respondida ? 'feita' : 'pendente'} data-linha={id}>
+      <CirculoDeConcluir feito={respondida} rotulo={rotulo} aoAlternar={aoAlternar} />
+      <div className={t.textos}>
+        <Text className={t.titulo} truncate="end" title={texto} data-texto>
+          {texto}
+        </Text>
+        {detalhe && (
+          <Text className={t.detalhe} truncate="end" title={detalhe} data-detalhe>
+            {detalhe}
+          </Text>
+        )}
+      </div>
+      {materia && <PilulaMateria nome={materia.nome} icone={materia.icone} cor={materia.cor} />}
+      {children}
+    </Paper>
+  );
+}
+
+type PropsDaLista = Omit<ComponentPropsWithoutRef<'div'>, 'onFocus'> &
+  DadosListas & {
+    abertas: ReactNode[];
+    respondidas: ReactNode[];
+    /** De quais são as respondidas, para o leitor de tela; só quando o bloco tem as duas listas. */
+    deQuais?: string;
+    /** O que vai no pé antes das respondidas. */
+    noPe?: ReactNode;
+  };
+
+/** As abertas, o pé com "N respondidas hoje" e, abertas por ele, as respondidas. `children` é o título. */
+export function ListaDoHoje({ abertas, respondidas, aberto, aoAbrir, aoFocar, deQuais, noPe, children, ...raiz }: PropsDaLista) {
+  const quantas = respondidas.length === 1 ? '1 respondida hoje' : `${respondidas.length} respondidas hoje`;
+  return (
+    <div {...raiz} className={c.questoes} role="group" onFocus={aoFocar}>
+      {children}
       {abertas.length > 0 && (
         <ul className={c.lista} data-lista="abertas">
-          {abertas.map((l) => linha(l, false))}
+          {abertas}
         </ul>
       )}
-      {((mais > 0 && aoAbrirPagina) || respondidas.length > 0) && (
+      {(noPe || respondidas.length > 0) && (
         <div className={c.pe}>
-          {mais > 0 && aoAbrirPagina && (
-            <BotaoAdesivo type="button" Icone={BellIcon} tamanhoSelo={22} onClick={aoAbrirPagina}>
-              {`mais ${mais} em Pendências`}
-            </BotaoAdesivo>
-          )}
+          {noPe}
           {respondidas.length > 0 && (
-            <BotaoAdesivo type="button" Icone={aberto ? CaretDownIcon : CaretRightIcon} tamanhoSelo={22} aria-expanded={aberto} data-respondidas onClick={aoAbrir}>
-              {respondidas.length === 1 ? '1 respondida hoje' : `${respondidas.length} respondidas hoje`}
+            <BotaoAdesivo type="button" Icone={aberto ? CaretDownIcon : CaretRightIcon} tamanhoSelo={22} aria-expanded={aberto} aria-label={deQuais && `${quantas}, ${deQuais}`} data-respondidas onClick={aoAbrir}>
+              {quantas}
             </BotaoAdesivo>
           )}
         </div>
       )}
       {aberto && (
         <ul className={c.lista} data-lista="respondidas">
-          {respondidas.map((l) => linha(l, true))}
+          {respondidas}
         </ul>
       )}
     </div>
+  );
+}
+
+/** As questões dentro do bloco de Revisão: até cinco, o que não coube e as respondidas hoje. Só desenha. */
+export function QuestoesDoBloco({ noHoje: { abertas, mais, respondidas }, aoMarcar, aoDesmarcar, aoAbrirPagina, ...lista }: DadosQuestoes & { deQuais?: string }) {
+  const linha = (l: Linha, respondida: boolean) => {
+    const { texto, referencia } = l.lembrete;
+    const resultado = respondida ? (l.estado === 'ErrouDeNovo' ? 'errei de novo' : 'refeita') : '';
+    return (
+      <LinhaDoHoje
+        key={l.id}
+        id={l.id}
+        respondida={respondida}
+        texto={texto}
+        // o resultado vem antes: é a referência, comprida, que se corta
+        detalhe={[resultado, referencia].filter(Boolean).join(' · ')}
+        rotulo={[texto, resultado, l.materia?.nome ?? 'questão'].filter(Boolean).join(', ')}
+        materia={l.materia}
+        aoAlternar={() => (respondida ? aoDesmarcar(l) : aoMarcar(l, false))}
+      >
+        {!respondida && <ErreiDeNovo texto={texto} aoErrar={() => aoMarcar(l, true)} />}
+      </LinhaDoHoje>
+    );
+  };
+  return (
+    <ListaDoHoje
+      {...lista}
+      data-lista-do-hoje="questoes"
+      data-questoes
+      aria-label="Questões para refazer"
+      abertas={abertas.map((l) => linha(l, false))}
+      respondidas={respondidas.map((l) => linha(l, true))}
+      noPe={
+        mais > 0 &&
+        aoAbrirPagina && (
+          <BotaoAdesivo type="button" Icone={BellIcon} tamanhoSelo={22} onClick={aoAbrirPagina}>
+            {`mais ${mais} em Pendências`}
+          </BotaoAdesivo>
+        )
+      }
+    />
   );
 }

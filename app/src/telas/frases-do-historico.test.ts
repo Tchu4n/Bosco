@@ -35,6 +35,7 @@ describe('fraseDaAcao', () => {
     [{ MudouDia: { dia: '2028-01-08', tipo: 'Normal', livre: false } }, 'Sábado 8 jan 2028 voltou a ser dia normal'],
     [{ MudouDia: { dia: '2027-01-10', tipo: 'Normal', livre: true } }, 'Domingo 10 voltou a ser dia livre'],
     [{ MudouDia: { dia: '2027-01-10', tipo: 'Folga', livre: true } }, 'Domingo 10 virou folga'],
+    [{ MudouDia: { dia: '2027-01-10', tipo: 'Revisao', livre: true } }, 'Domingo 10 virou dia de revisão'],
     ['RespondeuOntem', 'Respondeu o que ficou de ontem'],
     [{ PlanejouDia: { dia: '2027-01-30' } }, 'Planejou sábado 30'],
     [{ PlanejouDia: { dia: '2026-12-26' } }, 'Planejou sábado 26 dez 2026'],

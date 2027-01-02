@@ -33,7 +33,7 @@ Inclui os nomes das partes que ainda não existem no código; a [tabela do Siste
 | **Atrasada** | Tarefa arrastada de um bloco anterior do mesmo dia. |
 | **Tarefa presa** | No código, `Agendada`. Parte de um assunto presa a um dia e bloco, fora do fluxo da fila. Não é arrastada. |
 | **Assunto adiado** | Assunto que a pessoa deixou para depois 3 vezes seguidas (planejado: nada conta isso ainda); ganha um card com saídas. Chamado de "assunto emperrado" até 2026-12-14. |
-| **Revisão sugerida** | Assunto já visto que o Hoje lembra de rever, no bloco da matéria ou no de Revisão. Vence sem cobrar ([Revisão](revisao.md#sugestões-de-revisão); planejada). |
+| **Revisão sugerida** | Assunto já visto que o Hoje lembra de rever, no bloco da matéria ou no de Revisão. Vence sem cobrar ([Revisão](revisao.md#sugestões-de-revisão)). |
 | **Rever de novo** | Resposta a uma revisão que não ficou boa: o assunto volta na semana seguinte e não vence. Na questão errada, o botão é **Errei de novo**. |
 | **Dia completo** | Dia em que todas as tarefas propostas foram feitas no mesmo dia; fica dourado. |
 | **Meta** | Prazo de matéria, quantidade por período, nota-alvo ou hábito; cabe, apertada ou estoura. |
@@ -47,9 +47,10 @@ Inclui os nomes das partes que ainda não existem no código; a [tabela do Siste
 | **Mudança de célula** | Trocar o conteúdo de um bloco na Semana, com um dos três alcances. |
 | **Dias trocados** | Dois dias da mesma semana que trocam de lugar inteiros, com as matérias e os assuntos, com um dos três alcances. |
 | **Dia de folga** | Um dia marcado na Semana como folga: sem assunto, e gasta o tempo livre da semana. |
+| **Dia de revisão** | Um dia sem nada que a pessoa trocou por revisão na Semana: todos os blocos são de Revisão, sem assunto novo. Não muda a fila nem as previsões ([Edição em níveis](edicao-em-niveis.md#o-dia-de-revisão)). |
 | **Fase Folga** | Um trecho inteiro do plano sem estudo. Diferente do dia de folga. |
 | **Dia livre** | Dia fora dos dias de estudo: sem bloco de matéria. Pode receber matérias numa troca de dias, ou tarefas por [Estudar neste dia](dia-e-tarefas.md#estudar-num-dia-livre). |
-| **Tempo livre** | Os minutos por semana sem assunto novo (o tempo livre planejado). Folga e "Livre" num bloco gastam esse tempo. |
+| **Tempo livre** | Os minutos por semana sem assunto novo (o tempo livre planejado). Folga, dia de revisão e "Livre" num bloco gastam esse tempo. O dia inteiro sem nada também é tempo livre, e pode virar dia de revisão. |
 | **Operação** | Cada mudança registrada no histórico; tudo pode ser desfeito. |
 | **Lote** | As operações de uma ação só: gravam todas ou nenhuma, e se desfazem num passo. |
 

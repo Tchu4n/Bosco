@@ -18,7 +18,7 @@ const texto = (no: ReactNode): string =>
 describe('Bloco', () => {
   it('matéria sem assuntos mostra "<Matéria> · sem assuntos ainda" e Adicionar assuntos', () => {
     const adicionar = vi.fn();
-    const arvore = Bloco({ periodo: 'tarde', nome: 'Tarde', agora: false, tarefas: [], revisoes: [], semAssuntos: [{ id: 7, nome: 'Física' }], aoAdicionarAssuntos: adicionar });
+    const arvore = Bloco({ periodo: 'tarde', nome: 'Tarde', agora: false, tarefas: [], semAssuntos: [{ id: 7, nome: 'Física' }], aoAdicionarAssuntos: adicionar });
     const todo = achar(arvore, () => true).map((e) => texto(e));
     expect(todo.some((t) => t.includes('Física · sem assuntos ainda'))).toBe(true);
     const botao = achar(arvore, (e) => typeof e.props.onClick === 'function' && texto(e) === 'Adicionar assuntos')[0];
@@ -27,12 +27,12 @@ describe('Bloco', () => {
   });
 
   it('sem matéria sem assuntos, não mostra nada disso', () => {
-    const arvore = Bloco({ periodo: 'manha', nome: 'Manhã', agora: false, tarefas: [], revisoes: [] });
+    const arvore = Bloco({ periodo: 'manha', nome: 'Manhã', agora: false, tarefas: [] });
     expect(achar(arvore, () => true).map((e) => texto(e)).join('|')).not.toContain('sem assuntos ainda');
   });
 
   it('o de Revisão diz "Noite · Revisão", com "· agora" no fim quando é o bloco em andamento', () => {
-    const bloco = (extra: { agora: boolean; revisao?: boolean }) => Bloco({ periodo: 'noite', nome: 'Noite', tarefas: [], revisoes: [], ...extra });
+    const bloco = (extra: { agora: boolean; revisao?: boolean }) => Bloco({ periodo: 'noite', nome: 'Noite', tarefas: [], ...extra });
     for (const [extra, etiqueta, rotulo] of [
       [{ agora: false, revisao: true }, 'Noite · Revisão', 'Noite, Revisão'],
       [{ agora: true, revisao: true }, 'Noite · Revisão · agora', 'Noite, Revisão, agora'],
@@ -46,7 +46,7 @@ describe('Bloco', () => {
   });
 
   it('bloco estourado: o rodapé traz o aviso e o texto "4h50 de 4h00 — 50 min a mais"', () => {
-    const arvore = Bloco({ periodo: 'tarde', nome: 'Tarde', agora: true, tarefas: [], revisoes: [], rodape: { horario: '14:00–18:00', planejado: '4h50 de 4h00 — 50 min a mais', excesso: true } });
+    const arvore = Bloco({ periodo: 'tarde', nome: 'Tarde', agora: true, tarefas: [], rodape: { horario: '14:00–18:00', planejado: '4h50 de 4h00 — 50 min a mais', excesso: true } });
     expect(achar(arvore, (e) => e.props['aria-label'] === 'Passou do planejado')).toHaveLength(1);
     expect(achar(arvore, () => true).map((e) => texto(e)).join('|')).toContain('4h50 de 4h00 — 50 min a mais');
   });

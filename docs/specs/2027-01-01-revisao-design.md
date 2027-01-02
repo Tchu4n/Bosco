@@ -2,7 +2,7 @@
 title: "Spec: Revisão"
 date: 2027-01-01
 tags: [spec, revisao, hoje]
-status: aprovada em 2027-01-01, com o dia de revisão
+status: aprovada em 2027-01-01, com o dia de revisão; construída
 ---
 
 # Revisão

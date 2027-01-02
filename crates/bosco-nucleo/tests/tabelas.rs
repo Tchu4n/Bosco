@@ -1225,3 +1225,14 @@ fn revisao_ilegivel() -> R {
     let _ = std::fs::remove_dir_all(&p);
     Ok(())
 }
+
+#[test]
+fn dia_de_revisao_vai_e_volta() -> R {
+    let mut plano = exemplo_aplicado()?;
+    plano.dias_especiais = vec![DiaEspecial {
+        dia: date(2026, 12, 20),
+        tipo: TipoDia::Revisao,
+    }];
+    assert_eq!(ida_e_volta("dia-de-revisao", &plano)?, plano);
+    Ok(())
+}

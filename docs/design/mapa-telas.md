@@ -88,7 +88,7 @@ Tela: "Semana — editar, aplicar mudança".
 ## Estudar num dia livre
 Regras em [Dia e tarefas](../sistema/dia-e-tarefas.md#estudar-num-dia-livre). (≠) O desenho não tem imagem do item nem da janela.
 
-- **Onde abre:** em Calendário, visão Semana, no menu do nome do dia ("Sáb 26"). Num dia livre, o menu mostra **Dia livre** no lugar de "Dia normal" e ganha **Estudar neste dia…** no fim. O item só aparece de hoje até a data limite, em fase de Conteúdo, num dia sem folga nem simulado. Ele só fica apagado com os blocos de hoje todos acabados, com "Os blocos de hoje já acabaram.". Com um bloco ainda em andamento ele abre, mesmo que nenhum possa mudar, e a janela diz "Nenhum bloco deste dia pode mudar agora.".
+- **Onde abre:** em Calendário, visão Semana, no menu do nome do dia ("Sáb 26"). Num dia livre, o menu mostra **Dia livre** no lugar de "Dia normal" e ganha **Estudar neste dia…** no fim. O item só aparece de hoje até a data limite, em fase de Conteúdo, num dia sem folga, simulado nem revisão. Ele só fica apagado com os blocos de hoje todos acabados, com "Os blocos de hoje já acabaram.". Com um bloco ainda em andamento ele abre, mesmo que nenhum possa mudar, e a janela diz "Nenhum bloco deste dia pode mudar agora.".
 - **A janela:** "Estudar no sábado, 26 de dezembro" ("Estudar na segunda-feira, 28 de dezembro"). Uma linha por bloco, com o nome, o horário e "Escolher assunto". O bloco de hoje que já acabou fica apagado, com "já acabou". O travado mostra as tarefas, sem seletor. O **X** do campo ("Esvaziar Manhã") tira a tarefa do bloco. Embaixo, o efeito e **Cancelar | Aplicar**.
 - **A lista:** busca pelo nome e grupos por matéria. A que não termina a tempo vem em vermelho, com a data no texto ("Física · termina 18 nov, depois da reta final", ou "Física · não termina: faltam blocos na grade"). Cada opção leva a data, se houver, e, se o assunto tem mais de uma parte, "parte 2 de 2".
   - Sem busca, aparecem os 10 primeiros de cada matéria, com o aviso "A lista mostra os 10 próximos de cada matéria. Para os outros, busque pelo nome.". O assunto do próprio bloco aparece sempre e não entra nessa conta. A busca procura em todos, pela matéria e pelo nome, sem ligar para acento. Sem resultado: "Nenhum assunto com esse nome".
@@ -105,7 +105,7 @@ Telas: "Pendências", "… vazio", "… novo lembrete", "… nova categoria" e "
 - Abre pelo menu lateral.
 - **Topo:** pílulas "Semana 2 de 34" (só dentro do plano), "9 pendências" (tudo o que está aberto) e "2 para hoje" (as abertas do primeiro cartão), o botão **+ Lembrete** e o sino.
 - **Filtros:** Todas, Questão e as categorias com algo aberto, com a contagem; a escolhida, ou com algo feito hoje, fica com "0" até o dia virar. Passam para a linha de baixo se não couberem. O filtro vale para todos os cartões, também Encerrados. À direita, **Categorias** (≠, no desenho é "Nova categoria"). Filtro sem nada diz "Nada pendente em <filtro>".
-- **Cartões** (o vazio não aparece): (≠) **Para hoje**, com o vencido em vermelho (o desenho diz "Vencem hoje"); (≠) **Questões para refazer**, cartão próprio; **Esta semana**; **Com prazo longo**. **Encerrados** é uma linha fechada no fim, com a contagem. (≠) Sem o cartão "Assunto adiado" (fatia Revisão) e sem a frase no rodapé (vai para o "?").
+- **Cartões** (o vazio não aparece): (≠) **Para hoje**, com o vencido em vermelho (o desenho diz "Vencem hoje"); (≠) **Questões para refazer**, cartão próprio; **Esta semana**; **Com prazo longo**. **Encerrados** é uma linha fechada no fim, com a contagem. (≠) Sem o cartão "Assunto adiado" ([planejado](../sistema/revisao.md#assunto-adiado)) e sem a frase no rodapé (vai para o "?").
 - **Linha:** (≠) círculo de concluir à esquerda, texto, detalhes embaixo, pílula da matéria à direita e menu com Editar e Apagar. A questão tem também **Errei de novo**.
 - **Detalhes,** nesta ordem: a categoria ou "Questão"; o link ou referência; o prazo ("vence hoje", "até sex 8", "venceu sáb 9", com o ano quando for outro); a repetição ou, sem ela, "aberta há 3 dias", contados da criação. O ícone da categoria abre a linha; no que venceu, entra o triângulo de aviso, para não depender só da cor. Exemplos: "Questão · PDF, página 4 · aberta há 3 dias", "Isolada · até sex 8 · toda sexta", "Aula · venceu sáb 9 · aberta há 9 dias".
 - **Avisos,** também no [bloco do Hoje](../sistema/revisao.md#a-questão-errada): concluir diz "Feita: Questão 12"; Errei de novo, "Volta na semana seguinte: Questão 12". Os dois com Desfazer.
@@ -128,9 +128,9 @@ Telas: "Pendências", "… vazio", "… novo lembrete", "… nova categoria" e "
 - Esc fecha e devolve o foco ao sino, também ao fechar a janela aberta pelo painel.
 
 ## Revisão no Hoje
-**Planejado** (fatia Revisão). Regras em [Revisão](../sistema/revisao.md#sugestões-de-revisão).
+Regras em [Revisão](../sistema/revisao.md#sugestões-de-revisão).
 
-- (≠) O desenho mostra pílulas com ✕ sob "Revisão sugerida" e a janela "Marcar esta revisão?" (telas "Hoje — confirmar revisão" e "Hoje — revisão marcada"). No lugar vai uma **linha igual à da questão**, sem janela.
+- Cada sugestão é uma **linha igual à da questão**, sem janela de confirmar. As imagens do Hoje mostram isso desde 2027-01-01. **Não valem mais** as telas "Hoje — confirmar revisão" e "Hoje — revisão marcada": são de quando a sugestão era uma pílula com a janela "Marcar esta revisão?".
 - **Título "Para revisar",** embaixo das tarefas do bloco. Cada linha: círculo (revisei), nome, detalhe, **Rever de novo** e **✕** (Não precisa). No bloco de Revisão a linha leva também a pílula da matéria, depois das questões.
 - **Detalhe:** "vista há 7 dias", "vista ontem"; no que voltou, "rever de novo · vista há 14 dias".
 - Nome que não cabe é cortado com "…", e o inteiro aparece ao parar o mouse; os botões ficam dentro do bloco.
@@ -158,12 +158,12 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 - **Grade:**
   - a célula Treino é uma **atividade fixa**: não vem da fila e volta toda semana no mesmo bloco;
   - o botão "+ Atividade fixa" fica no card. Ver [Perfil, grade e matérias](#perfil-grade-e-matérias).
-- **Revisão** (planejado, fatia Revisão; [regras](../sistema/revisao.md#intervalos)):
-  - cartão **Intervalos das revisões**: um campo por revisão (Rev 1, Rev 2…), em dias, de 1 a 365, em ordem crescente, até 6. (≠) De fábrica, 7 e 30; o desenho mostra 1, 7, 15 e 30;
+- **Revisão** ([regras](../sistema/revisao.md#intervalos)):
+  - cartão **Intervalos das revisões**: um campo por revisão (Rev 1, Rev 2…), em dias, de 1 a 365, em ordem crescente, até 6. De fábrica, 7 e 30. (≠) As telas do assistente ("Mais detalhes, revisão") ainda mostram 1, 7, 15 e 30;
   - **+** acrescenta um campo e cada um tem o botão de tirar; com seis o + some, e sem nenhum fica só ele;
   - **Salvar** e "Mudanças não salvas", como em Blocos e dias;
   - erros no campo: "De 1 a 365 dias." e "Cada revisão vem depois da anterior.". No Desfazer recusado: "Os intervalos mudaram depois";
-  - (≠) sem o cartão "Ordem das sugestões" (chega com a fatia Simulados) e sem a frase solta embaixo do título, que vai para o "?".
+  - o cartão "Ordem das sugestões" saiu do desenho até a fatia Simulados, que traz a outra fonte; a explicação fica no "?".
 - **Nova matéria** (pedido do dono, 2026-12-12):
   - nome livre, com até 24 caracteres e contador, cortado com "…" nas telas estreitas;
   - **ícone**: 48 ícones genéricos em 8 campos do conhecimento (Exatas, Natureza, Humanas, Linguagens, Tecnologia, Artes, Saúde, Negócios e direito), com busca. O app não é só para o ENEM: serve também a um curso online ou a um semestre de faculdade;
@@ -174,7 +174,7 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
 ### Perfil, grade e matérias
 Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "… grade, escolher célula", "… nova matéria" e "… nova atividade fixa". Textos e regras na [spec](../specs/2026-12-24-configuracao-rotina-design.md). Diferenças do desenho estão marcadas com (≠).
 
-- Nas **Seções** abrem **Perfil**, **Plano**, **Blocos e dias**, **Grade semanal** e **Matérias e cores**, além de Cursos e filas e Histórico; Revisão, IA e Temas continuam com "Em breve".
+- Nas **Seções** abrem **Perfil**, **Plano**, **Blocos e dias**, **Grade semanal** e **Matérias e cores**, além de Cursos e filas, Revisão e Histórico; IA e Temas continuam com "Em breve".
 - (≠) Ao lado das Seções, **um grupo de cartões por vez**: Perfil em cima e Plano embaixo; Blocos e dias em cima, depois Grade semanal e Matérias e cores; ou Cursos e filas ao lado do Histórico (o grupo que abre). Clicar numa seção mostra o grupo e leva o foco ao cartão.
 - **Perfil:** grava ao sair do campo, com Enter ou ao fechar a janela, sem botão Salvar, com o aviso "Perfil salvo" e Desfazer. Valor inválido não grava, e o erro aparece embaixo do campo.
 - **Matérias e cores:** uma pílula por matéria (clicar edita) e "+ Matéria". A que não está em nenhuma célula diz "sem bloco na grade". O assistente inicial usa a mesma janela. **Apagar matéria** fica na janela de editar e confirma ali mesmo, dizendo o que sai e o que fica.

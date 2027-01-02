@@ -1077,8 +1077,10 @@ export type DiaDaSemana_Deserialize = {
 	hoje: boolean,
 	/**  De amanhã em diante, em fase de Conteúdo. */
 	trocavel: boolean,
-	/**  Pode virar simulado ou folga: de hoje em diante, dentro do plano e fora da reta final. */
+	/**  Pode virar simulado ou folga, ou voltar a normal: de hoje em diante, dentro do plano e fora da reta final. */
 	muda_tipo: boolean,
+	/**  Pode virar dia de revisão: o que `muda_tipo` pede, e o dia não tem nada. */
+	pode_revisar: boolean,
 	/**  Se o dia abre em "Estudar neste dia". */
 	estudar: Estudar,
 	fase?: FaseDoDia | null,
@@ -1102,8 +1104,10 @@ export type DiaDaSemana_Serialize = {
 	hoje: boolean,
 	/**  De amanhã em diante, em fase de Conteúdo. */
 	trocavel: boolean,
-	/**  Pode virar simulado ou folga: de hoje em diante, dentro do plano e fora da reta final. */
+	/**  Pode virar simulado ou folga, ou voltar a normal: de hoje em diante, dentro do plano e fora da reta final. */
 	muda_tipo: boolean,
+	/**  Pode virar dia de revisão: o que `muda_tipo` pede, e o dia não tem nada. */
+	pode_revisar: boolean,
 	/**  Se o dia abre em "Estudar neste dia". */
 	estudar: Estudar,
 	fase: FaseDoDia | null,
@@ -2667,7 +2671,9 @@ export type Situacao =
 /**  Dia especial de folga: sem assunto novo; só os blocos com feitas ou presas. */
 "Folga" | 
 /**  Dia especial de simulado: sem assunto novo; só os blocos com feitas ou presas. */
-"Simulado";
+"Simulado" | 
+/**  Dia especial de revisão: sem assunto novo; todos os blocos, e todos são de Revisão. */
+"Revisao";
 
 export type SituacaoNaFila = 
 /**  O dia da última parte feita. */
@@ -2799,7 +2805,7 @@ export type TipoDeLembrete_Serialize =
 } };
 
 /**  O que um dia é por cima da grade: o dia normal não é gravado. */
-export type TipoDia = "Normal" | "Simulado" | "Folga";
+export type TipoDia = "Normal" | "Simulado" | "Folga" | "Revisao";
 
 export type TipoFase = "Conteudo" | "SoSimulados" | "Folga";
 

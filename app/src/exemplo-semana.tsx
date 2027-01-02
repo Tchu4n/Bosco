@@ -1,5 +1,5 @@
 // Página de exemplo (exemplo-semana.html): a Semana do banco com os comandos trocados por um falso
-// (mockIPC), para o teste de interação do Playwright. Fica fora do app.
+// (mockIPC), para o teste de interação do Playwright. Fica fora do app. No domingo 17 cabe um dia de revisão.
 // `?recusa=<código>`: `mudar_semana` recusa com esse código. `?semanas`: as setas andam (as vizinhas repetem a de 11/01).
 // "Estudar neste dia" (domingo 17): `?acabou` põe a manhã como já acabada; `?ontem` faz o dia pedir o "Ficou de ontem";
 // `?fim` diz que os blocos do domingo já acabaram; `?travado` trava a manhã com duas tarefas; `?falha` faz a
@@ -40,8 +40,8 @@ function mudar(m: MudancaNaSemana): Efeito_Serialize[] {
   if (recusa) throw recusa;
   const t = m.TipoDoDia;
   if (t && agora().dias.some((d) => d.dia === t.dia && d.tipo === t.tipo)) throw 'lote_vazio';
-  historico.push(t ? { ...agora(), dias: agora().dias.map((d) => (d.dia === t.dia ? { ...d, tipo: t.tipo } : d)) } : semanaTrocadaExemplo);
-  return efeitos;
+  historico.push(t ? { ...agora(), dias: agora().dias.map((d) => (d.dia === t.dia ? { ...d, tipo: t.tipo, estudar: t.tipo === 'Normal' && !d.de_estudo ? 'Sim' : 'Nao' } : d)) } : semanaTrocadaExemplo);
+  return t?.tipo === 'Revisao' ? [] : efeitos; // num dia vazio, nada muda de data
 }
 
 // O falso de "Estudar neste dia": o que foi escolhido sai da lista, e gravar põe as tarefas no dia.

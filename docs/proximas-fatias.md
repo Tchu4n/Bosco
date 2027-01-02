@@ -11,9 +11,8 @@ O que já foi entregue, o que falta e em que ordem. Cada fatia vai de ponta a po
 ```mermaid
 flowchart LR
     subgraph PRONTO[Pronto]
-        F1[Assistente inicial<br/>e o Hoje] --> F2[O dia se<br/>reorganiza] --> F3[Semana] --> F4A[Configuração A<br/>filas e Histórico] --> F4B1[Configuração B1<br/>perfil, matérias e grade] --> F4B2[Configuração B2<br/>datas, blocos e dias] --> F5[Pendências, sino e<br/>questão errada]
+        F1[Assistente inicial<br/>e o Hoje] --> F2[O dia se<br/>reorganiza] --> F3[Semana] --> F4A[Configuração A<br/>filas e Histórico] --> F4B1[Configuração B1<br/>perfil, matérias e grade] --> F4B2[Configuração B2<br/>datas, blocos e dias] --> F5[Pendências, sino e<br/>questão errada] --> F6[Revisão e dia<br/>de revisão]
     end
-    F5 --> F6[Revisão]
     F6 --> F8[Simulados e<br/>cronômetro] --> F4C[Configuração C<br/>extras]
     F4C --> F7[Metas<br/>e fases] --> F9[Desempenho] --> F10[IA completa]
 ```
@@ -22,7 +21,6 @@ flowchart LR
 
 | Fatia | O que a pessoa passa a fazer | Regras |
 |---|---|---|
-| **Revisão** ([desenho](specs/2027-01-01-revisao-design.md) e [plano](planos/2027-01-01-revisao.md) aprovados) | ver no Hoje o que revisar da semana passada; o assunto adiado 3 vezes fica para depois | [Revisão](sistema/revisao.md) |
 | **Simulados** | registrar provas e listas, com cronômetro | [Simulados](sistema/simulados-e-provas.md) |
 | **Configuração C: extras** | [montar as filas com a IA](specs/2027-01-01-ia-monta-as-filas-design.md) (proposta, a primeira), criar eventos, importar planilha e PDF, duplicar e arquivar planos, ajuda; material, link, anexo e prazo do assunto | [Plano e eventos](sistema/plano-fases-eventos.md), [Diagnóstico](sistema/diagnostico.md) |
 | **Metas e fases** (tela Planejamento) | ver se o que quer cabe no plano; dividir e mudar as fases. Hoje só a primeira fase pode ter grade própria; quando outra puder, conferir o trecho de Conteúdo que nasce depois de uma Folga: ele herda a grade da fase anterior | [Metas](sistema/metas.md), [Plano e fases](sistema/plano-fases-eventos.md) |
@@ -38,12 +36,13 @@ Feito em 2026-12-27, por cima da versão anterior: [o que passou e o que não](a
 - [ ] O aviso "Mudanças não salvas" em Configuração > Blocos e dias, agora em amarelo: a pessoa vê?
 - [ ] O assistente inicial, do começo ao fim.
 - [ ] Um assunto criado pela IA aparece com o app aberto, sem fechar.
-- [ ] Pendências, o sino e a questão errada ([Plano 12](planos/2026-12-27-pendencias.md)), ainda sem teste no Windows. O banco passa à versão 9.
+- [ ] Pendências, o sino e a questão errada ([Plano 12](planos/2026-12-27-pendencias.md)), e a [Revisão](planos/2027-01-01-revisao.md), ainda sem teste no Windows. O banco passa à versão 10.
 
 Em toda entrega, trocar o app e o `bosco-mcp.exe` juntos: os dois precisam conhecer a mesma versão do banco.
 
 ## Previsto, mas ainda sem fatia
 
+- O [assunto adiado](sistema/revisao.md#assunto-adiado) 3 vezes, que ficou fora da fatia Revisão.
 - Corrigir três casos raros, achados nos sorteios e na revisão do [Plano 8](planos/2026-12-26-estudar-num-dia-livre.md) e que já existiam antes dele:
   - em Configuração > Plano, mudar as datas pode fazer uma troca de dias voltar e deixar hoje livre; a tarefa já feita hoje some da tela Hoje, mas continua gravada (`datas.rs`, `motor::hoje`);
   - ao mudar as datas antes de o plano começar, ou ao encurtá-lo, a contagem de trocas que param (`trocas_que_param`) difere da que o teste calcula, e falta ver qual das duas está certa;

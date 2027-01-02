@@ -1,5 +1,5 @@
 import { Menu, Popover, Text } from '@mantine/core';
-import { CalendarPlusIcon, CalendarXIcon, CheckIcon, DotsSixVerticalIcon, ExamIcon, SunIcon, type Icon } from '@phosphor-icons/react';
+import { ArrowsClockwiseIcon, CalendarPlusIcon, CalendarXIcon, CheckIcon, DotsSixVerticalIcon, ExamIcon, SunIcon, type Icon } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
 import type { Estudar, TipoDia } from '../bindings';
@@ -11,6 +11,7 @@ const TIPOS: [TipoDia, string, Icon][] = [
   ['Normal', 'Dia normal', SunIcon],
   ['Simulado', 'Simulado', ExamIcon],
   ['Folga', 'Folga', CalendarXIcon],
+  ['Revisao', 'Dia de revisão', ArrowsClockwiseIcon],
 ];
 
 type PropsDoTipo = {
@@ -27,6 +28,8 @@ type PropsDoTipo = {
   livre?: boolean;
   /** Se o dia abre em "Estudar neste dia" (o núcleo diz). */
   estudar?: Estudar;
+  /** O dia não tem nada e pode virar dia de revisão, como o núcleo diz; o que já é mostra a opção sempre. */
+  podeRevisar?: boolean;
   /** A janela "Estudar neste dia" está aberta: ela leva o foco, e a tela o devolve ao nome. */
   editando?: boolean;
   aoEstudar?: () => void;
@@ -35,9 +38,9 @@ type PropsDoTipo = {
   children: ReactNode;
 };
 
-/** O nome do dia, que abre o menu do tipo (D3): dia normal (ou livre), simulado ou folga. Escolher grava na
+/** O nome do dia, que abre o menu do tipo (D3): dia normal (ou livre), simulado, folga ou revisão. Escolher grava na
  *  hora. No dia livre que recebe estudo, o menu também abre "Estudar neste dia…". */
-export function MenuDoDia({ dia, tipo, aberto, className, aoAbrir, aoFechar, aoEscolher, livre, estudar = 'Nao', editando, aoEstudar, rotulo, children }: PropsDoTipo) {
+export function MenuDoDia({ dia, tipo, aberto, className, aoAbrir, aoFechar, aoEscolher, livre, podeRevisar, estudar = 'Nao', editando, aoEstudar, rotulo, children }: PropsDoTipo) {
   const nome = titulo(dia);
   const textoDe = (t: TipoDia, texto: string) => (livre && t === 'Normal' ? 'Dia livre' : texto);
   const atual = TIPOS.filter(([t]) => t === tipo).map(([t, texto]) => textoDe(t, texto))[0] ?? '';
@@ -52,7 +55,7 @@ export function MenuDoDia({ dia, tipo, aberto, className, aoAbrir, aoFechar, aoE
       </Popover.Target>
       <Popover.Dropdown>
         <Text className={c.menuCabeca}>{nome}</Text>
-        {TIPOS.map(([t, texto, Icone]) => (
+        {TIPOS.filter(([t]) => t !== 'Revisao' || podeRevisar || tipo === 'Revisao').map(([t, texto, Icone]) => (
           <button key={t} type="button" className={`${c.tipoDoDia} ${a.adesivo} ${a.liso} foco`} aria-pressed={t === tipo} onClick={() => aoEscolher(t)}>
             <Icone size={16} />
             <span>{textoDe(t, texto)}</span>

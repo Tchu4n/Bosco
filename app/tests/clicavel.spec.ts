@@ -73,7 +73,7 @@ const configuracao = async (p: Page, secao?: string) => {
   await expect(p.getByRole('button', { name: /^Cursos e filas ·/ })).toBeVisible();
   if (secao) await p.getByRole('navigation', { name: 'Seções' }).getByRole('button', { name: secao }).click();
 };
-for (const secao of ['Cursos e filas', 'Matérias e cores', 'Grade semanal', 'Blocos e dias', 'Plano', 'Perfil']) {
+for (const secao of ['Cursos e filas', 'Matérias e cores', 'Grade semanal', 'Blocos e dias', 'Plano', 'Perfil', 'Revisão']) {
   test(`tudo que se clica se move: Configuração, ${secao}`, async ({ page }) => {
     await page.goto('/exemplo-configuracao.html');
     await configuracao(page, secao);
@@ -142,6 +142,15 @@ test('tudo que se clica se move: Hoje, as questões do bloco de Revisão', async
   await page.goto('/exemplo-hoje.html?pendencias=revisao');
   await page.getByRole('button', { name: '3 respondidas hoje' }).click();
   await expect(page.locator('[data-lista="respondidas"] > li')).toHaveCount(3);
+  expect(await parados(page)).toEqual([]);
+});
+test('tudo que se clica se move: Hoje, as revisões de assuntos, abertas e respondidas', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?pendencias=mistoCheio');
+  await page.getByRole('button', { name: '2 respondidas hoje, revisões' }).click();
+  await expect(page.locator('[data-revisoes] li')).toHaveCount(2);
+  expect(await parados(page)).toEqual([]);
+  await page.goto('/exemplo-hoje.html?pendencias=assuntos');
+  await expect(page.locator('[data-revisoes] li')).toHaveCount(2);
   expect(await parados(page)).toEqual([]);
 });
 test('o item do menu do dia sobe com sombra, afunda ao pressionar e, parado, fica sem contorno', async ({ page }) => {

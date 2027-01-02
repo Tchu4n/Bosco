@@ -15,7 +15,7 @@ use crate::modelo::{
     Agendada, Assunto, AssuntoId, Ate, Bloco, Celula, Conteudo, Fase, Linha, MateriaId,
     MudancaNaGrade, Plano, Tarefa, TipoDia, TipoFase,
 };
-use crate::motor::{self, EventoRelevante, TarefaDeHoje};
+use crate::motor::{self, Encaixe, EventoRelevante, TarefaDeHoje};
 use crate::ontem::{self, Efeito};
 use crate::operacoes::Operacao;
 use crate::rotina;
@@ -66,8 +66,10 @@ pub struct DiaDaSemana {
     pub hoje: bool,
     /// De amanhã em diante, em fase de Conteúdo.
     pub trocavel: bool,
-    /// Pode virar simulado ou folga: de hoje em diante, dentro do plano e fora da reta final.
+    /// Pode virar simulado ou folga, ou voltar a normal: de hoje em diante, dentro do plano e fora da reta final.
     pub muda_tipo: bool,
+    /// Pode virar dia de revisão: o que `muda_tipo` pede, e o dia não tem nada.
+    pub pode_revisar: bool,
     /// Se o dia abre em "Estudar neste dia".
     pub estudar: Estudar,
     pub fase: Option<FaseDoDia>,
@@ -286,6 +288,7 @@ pub fn semana(plano: &Plano, dia: Date, agora: DateTime) -> Semana {
             hoje: d == hoje,
             trocavel: conferir_troca(plano, d, hoje).is_ok(),
             muda_tipo: conferir_tipo(plano, d, hoje).is_ok(),
+            pode_revisar: conferir_revisao(plano, d, hoje, &encaixe).is_ok(),
             estudar: estudar(plano, d, &blocos, agora),
             fase: fase.map(|f| FaseDoDia {
                 nome: f.nome.clone(),
@@ -395,7 +398,7 @@ fn conferir_troca(plano: &Plano, d: Date, hoje: Date) -> Result<(), Erro> {
     }
 }
 
-/// `d` pode virar simulado ou folga (D2): de hoje em diante, numa fase de Conteúdo (na fase Só
+/// `d` pode virar simulado ou folga, ou voltar a normal (D2): de hoje em diante, numa fase de Conteúdo (na fase Só
 /// simulados ou Folga, a fase manda). É a marca `muda_tipo`.
 fn conferir_tipo(plano: &Plano, d: Date, hoje: Date) -> Result<(), Erro> {
     if d < hoje {
@@ -405,6 +408,40 @@ fn conferir_tipo(plano: &Plano, d: Date, hoje: Date) -> Result<(), Erro> {
         Some(f) if f.tipo == TipoFase::Conteudo => Ok(()),
         _ => Err(Erro::DiaNaoTrocavel(d)),
     }
+}
+
+/// `d` pode virar dia de revisão (D15 do plano 13): pode mudar de tipo e não tem nada. Com a marca
+/// de folga ou de revisão, vale o que ele teria sem ela; o simulado já é alguma coisa. É a marca
+/// `pode_revisar`; `encaixe` é o de `hoje`.
+fn conferir_revisao(plano: &Plano, d: Date, hoje: Date, encaixe: &Encaixe) -> Result<(), Erro> {
+    conferir_tipo(plano, d, hoje)?;
+    let vazio = match motor::dia_especial(plano, d) {
+        None | Some(TipoDia::Normal) => sem_nada(plano, d, encaixe),
+        Some(TipoDia::Simulado) => false,
+        Some(TipoDia::Folga | TipoDia::Revisao) => {
+            let mut normal = plano.clone();
+            normal.dias_especiais.retain(|e| e.dia != d);
+            sem_nada(&normal, d, &motor::encaixar(&normal, hoje))
+        }
+    };
+    vazio.then_some(()).ok_or(Erro::DiaNaoTrocavel(d))
+}
+
+/// O dia não tem tarefa nem atividade marcada, e cada bloco dele está livre: por escolha, pelo
+/// tempo livre ou porque a fila da matéria acabou.
+fn sem_nada(plano: &Plano, d: Date, encaixe: &Encaixe) -> bool {
+    let grade = motor::grade_do_dia(plano, d);
+    encaixe.tarefas.iter().all(|t| t.dia != d)
+        && plano.atividades_feitas.iter().all(|a| a.dia != d)
+        && (!motor::dia_de_estudo(plano, d)
+            || (0u8..)
+                .zip(motor::blocos_em(plano, d).iter())
+                .all(|(bloco, _)| {
+                    matches!(
+                        conteudo_em(&grade, d, bloco),
+                        Conteudo::Livre | Conteudo::Materia(_)
+                    )
+                }))
 }
 
 /// O `Ate` do alcance para uma mudança de `cedo` a `tarde` (o mesmo dia, na célula). "Até o fim
@@ -821,6 +858,9 @@ fn montar(
         MudancaNaSemana::TipoDoDia { dia, tipo } => {
             conferir_tipo(plano, *dia, hoje)?;
             let antes = motor::dia_especial(plano, *dia).unwrap_or(TipoDia::Normal);
+            if *tipo == TipoDia::Revisao && antes != TipoDia::Revisao {
+                conferir_revisao(plano, *dia, hoje, &motor::encaixar(plano, hoje))?;
+            }
             // o mesmo tipo não grava: o Desfazer não pode desfazer um passo invisível
             let mut ops: Vec<Operacao> = (*tipo != antes)
                 .then_some(Operacao::DefinirTipoDia {

@@ -1,7 +1,7 @@
 import type { Icon } from '@phosphor-icons/react';
 import type { FocusEvent } from 'react';
 
-import type { LinhaDePendencia_Serialize as Linha, QuestoesDoHoje_Serialize } from '../bindings';
+import type { LinhaDePendencia_Serialize as Linha, LinhaDeRevisao_Serialize as LinhaDeRevisao, QuestoesDoHoje_Serialize, RespostaDaRevisao, RevisoesDoBloco_Serialize } from '../bindings';
 
 /** A matéria é dado da pessoa: nome, ícone e cor chegam como propriedade (auditoria A-06). */
 export type Materia = { nome: string; cor: string; corTexto: string; Icone: Icon };
@@ -27,17 +27,30 @@ export type DadosTarefa = {
 
 export type Periodo = 'manha' | 'tarde' | 'noite';
 
-/** As questões do bloco de Revisão de hoje, como o núcleo as manda, e o que se faz com elas. */
-export type DadosQuestoes = {
-  noHoje: QuestoesDoHoje_Serialize;
+/** O que as listas que se respondem no bloco têm em comum. */
+export type DadosListas = {
   /** A linha "N respondidas hoje" está aberta. */
   aberto: boolean;
   aoAbrir: () => void;
   aoFocar: (e: FocusEvent) => void;
+};
+
+/** As questões do bloco de Revisão de hoje, como o núcleo as manda, e o que se faz com elas. */
+export type DadosQuestoes = DadosListas & {
+  noHoje: QuestoesDoHoje_Serialize;
   aoMarcar: (linha: Linha, errou: boolean) => void;
   aoDesmarcar: (linha: Linha) => void;
   /** "mais N em Pendências"; sem ela, o botão não aparece. */
   aoAbrirPagina?: () => void;
+};
+
+/** Os assuntos para revisar num bloco de hoje. */
+export type DadosRevisoes = DadosListas & {
+  /** A matéria da lista, ou 'revisao' na do bloco de Revisão: não muda quando ela troca de bloco. */
+  chave: string;
+  noBloco: RevisoesDoBloco_Serialize;
+  aoResponder: (linha: LinhaDeRevisao, resposta: RespostaDaRevisao) => void;
+  aoDesmarcar: (linha: LinhaDeRevisao) => void;
 };
 
 export type DadosBloco = {
@@ -48,7 +61,7 @@ export type DadosBloco = {
   revisao?: boolean;
   tarefas: DadosTarefa[];
   questoes?: DadosQuestoes;
-  revisoes: string[];
+  revisoes?: DadosRevisoes;
   rodape?: { horario: string; planejado?: string; excesso?: boolean };
   /** Matérias que a grade põe neste bloco e que não têm assunto na fila. */
   semAssuntos?: { id: number; nome: string }[];
@@ -68,6 +81,6 @@ export type DadosHoje = {
   /** O nome da pessoa (`perfil.nome`), para a janela do dia completo; vazio se ela não disse. */
   nome?: string;
   blocos: DadosBloco[];
-  /** Dia sem blocos (livre, antes do início, depois do limite): a frase no lugar deles. */
+  /** Dia sem blocos (livre, antes do início, depois do limite): a frase no lugar deles; no especial (folga, simulado, revisão), embaixo. */
   frase?: string;
 };

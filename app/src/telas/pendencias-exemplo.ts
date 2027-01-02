@@ -1,6 +1,6 @@
 // Pendências das páginas de exemplo e dos testes: a leitura parada e um falso do núcleo, só o bastante
 // para o sino e o aviso. O app lê o banco.
-import type { DadosDoLembrete_Serialize, LinhaDePendencia_Serialize as Linha, Mostrado_Serialize, Pendencias_Serialize, Repeticao } from '../bindings';
+import type { DadosDoLembrete_Serialize, LinhaDePendencia_Serialize as Linha, LinhaDeRevisao_Serialize as Revisao, Mostrado_Serialize, Pendencias_Serialize, RespostaDaRevisao, Repeticao } from '../bindings';
 import { somarDias } from './semana-do-banco';
 
 export const semPendencias: Pendencias_Serialize = {
@@ -127,6 +127,21 @@ const revisao: Pendencias_Serialize = {
 
 const NO_LIMITE = { id: 1, nome: 'Matemática e Raciocínios', cor: 'materia/mat', icone: 'sigma' };
 
+const assunto = (id: number, nome: string, materia: Revisao['materia'], vista_ha: number, extra: Partial<Revisao> = {}): Revisao => ({ assunto: id, nome, materia, vista_ha, de_novo: false, resposta: null, ...extra });
+const jaRespondida = (l: Revisao, resposta: RespostaDaRevisao): Revisao => ({ ...l, resposta: { assunto: l.assunto, dia: '2027-01-11', resposta } });
+// um bloco só; as linhas vão todas em `abertas`, as já respondidas com `resposta`: o falso separa e corta
+const noBloco = (bloco: number, abertas: Revisao[]) => [{ bloco, abertas, respondidas: [] }];
+
+/** As de um bloco de Física, na ordem do núcleo: a que voltou, e as outras pela que vence antes. */
+const DE_FISICA = [
+  assunto(201, 'Capacidade térmica', FIS, 14, { de_novo: true }),
+  assunto(202, 'Calorimetria', FIS, 1),
+  assunto(203, 'Dilatação linear', FIS, 7),
+  assunto(204, 'Escalas termométricas', FIS, 8),
+];
+const DE_VARIAS = [assunto(203, 'Dilatação linear', FIS, 7), assunto(205, 'Soluções', QUI, 8), assunto(206, 'Logaritmos', MAT, 30)];
+const semQuestoes = { ...semPendencias, semana: { numero: 2, total: 34 } };
+
 /** As páginas de `?pendencias=`: a cheia, a com muitas categorias, a sem nada, a só com Encerrados e as do bloco de Revisão. */
 export const PAGINAS: Record<string, Pendencias_Serialize> = {
   revisao,
@@ -136,6 +151,19 @@ export const PAGINAS: Record<string, Pendencias_Serialize> = {
   revisaoLonga: {
     ...revisao,
     questoes: revisao.questoes.map((l) => (l.id === 31 ? { ...l, lembrete: { ...l.lembrete, texto: 'Questão 12 do caderno amarelo: razão e proporção entre as áreas de dois terrenos, com a escala do mapa e a conversão fim', referencia: 'PDF da apostila de matemática básica, capítulo de razão e proporção, página 4, a segunda coluna' }, materia: NO_LIMITE } : l)),
+  },
+  // só revisões: no bloco da Manhã, de uma matéria
+  assuntos: { ...semQuestoes, revisoes: noBloco(0, DE_FISICA) },
+  assuntosCurto: { ...semQuestoes, revisoes: noBloco(0, DE_FISICA.slice(2)) },
+  // no bloco de Revisão: duas questões e três assuntos
+  misto: { ...revisao, questoes: revisao.questoes.slice(0, 2), revisoes: noBloco(2, DE_VARIAS) },
+  // cinco questões à vista, 3 respondidas, e 2 assuntos respondidos: as listas não gastam vaga uma da outra
+  mistoCheio: { ...revisao, revisoes: noBloco(2, [jaRespondida(DE_VARIAS[0], 'Revisou'), jaRespondida(DE_VARIAS[1], 'VaiRever'), DE_VARIAS[2]]) },
+  // o nome de 120 letras e a matéria de 24, no bloco de Revisão, que tem a pílula
+  assuntosLongo: {
+    ...semQuestoes,
+    no_hoje: { bloco: 2, abertas: [], mais: 0, respondidas: [] },
+    revisoes: noBloco(2, [assunto(207, 'Dilatação linear, superficial e volumétrica dos sólidos e dos líquidos, com os coeficientes e os exercícios resolvidos', NO_LIMITE, 14, { de_novo: true })]),
   },
   cheio: paginaExemplo,
   muitas: {
@@ -209,8 +237,14 @@ export function criarFalso({ quantas = 0, questoes = 0, base, gravou }: { quanta
     const noSino = base ? prontas.length : questoes;
     const respondidas = p.questoes.filter((l) => !aberta(l));
     const no_hoje = p.no_hoje && prontas.length + respondidas.length > 0 ? { ...p.no_hoje, abertas: prontas.slice(0, 5), mais: Math.max(prontas.length - 5, 0), respondidas } : null;
+    // como o núcleo: 2 por bloco de matéria; no de Revisão, o que sobra das 5 linhas. As respondidas não gastam vaga
+    const vagas = (bloco: number) => (bloco === p.no_hoje?.bloco ? Math.max(5 - (no_hoje?.abertas.length ?? 0), 0) : 2);
+    const revisoes = p.revisoes
+      .map((b) => ({ bloco: b.bloco, abertas: b.abertas.filter((l) => !l.resposta).slice(0, vagas(b.bloco)), respondidas: b.abertas.filter((l) => l.resposta) }))
+      .filter((b) => b.abertas.length + b.respondidas.length > 0);
     return {
       ...p,
+      revisoes,
       no_hoje,
       abertas: tarefas.filter(aberta).length + q,
       questoes_abertas: q,
@@ -222,8 +256,29 @@ export function criarFalso({ quantas = 0, questoes = 0, base, gravou }: { quanta
       sino: { numero: lembretes + (noSino > 0 ? 1 : 0), lembretes, questoes: noSino },
     };
   };
+  const linhaDaRevisao = (id: number) => dados?.revisoes.flatMap((b) => b.abertas).find((l) => l.assunto === id);
+  /** A linha do assunto `id` vira `nova`, no mesmo lugar; sem `nova`, sai. */
+  const trocarRevisao = (id: number, nova?: Revisao) => {
+    if (dados) dados = { ...dados, revisoes: dados.revisoes.map((b) => ({ ...b, abertas: b.abertas.flatMap((l) => (l.assunto !== id ? [l] : nova ? [nova] : [])) })) };
+  };
+  const responder = (id: number, resposta: Revisao['resposta'], vale: (l: Revisao) => boolean) => {
+    const l = linhaDaRevisao(id);
+    if (!l || !vale(l)) throw 'revisao_mudou'; // como o núcleo
+    const nova = { ...l, resposta };
+    trocarRevisao(id, nova);
+    gravou(l.nome, () => trocarRevisao(id, l), () => trocarRevisao(id, nova));
+    return null;
+  };
   return {
     ler,
+    responderRevisao: ({ assunto: id, resposta, visto }: { assunto: number; resposta: RespostaDaRevisao; visto: string }) => responder(id, { assunto: id, dia: visto, resposta }, (l) => !l.resposta),
+    desmarcarRevisao: ({ assunto: id, dia }: { assunto: number; dia: string }) => responder(id, null, (l) => l.resposta?.dia === dia),
+    /** A lista de revisões passa para outro bloco. */
+    moverRevisoes(bloco: number) {
+      if (dados) dados = { ...dados, revisoes: dados.revisoes.map((b) => ({ ...b, bloco })) };
+    },
+    /** A IA tira a revisão de outra conexão. */
+    apagarRevisaoFora: (id: number) => trocarRevisao(id),
     /** Como o núcleo: a vez que já não vale é recusada. */
     marcar({ id, vez, errou }: { id: number; vez: string; errou?: boolean }, feita: boolean) {
       const l = linhas().find((x) => x.id === id && x.vez === vez);

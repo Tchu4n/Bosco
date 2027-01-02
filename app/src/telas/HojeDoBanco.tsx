@@ -2,7 +2,7 @@ import { useMergedRef } from '@mantine/hooks';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Ref } from 'react';
 
 import { usarAtalhosDeHistorico } from '../atalhos';
-import { usarQuestoesDoHoje } from '../componentes/QuestoesDoBloco';
+import { usarListasDoHoje } from '../componentes/QuestoesDoBloco';
 import { Hoje } from './Hoje';
 import { fraseDoDia } from './frases';
 import { dadosDoDia, titulo, type usarHoje } from './hoje-do-banco';
@@ -33,7 +33,7 @@ export function HojeDoBanco({ estado, aoNavegar, aoEscolherDia, refDoTitulo }: P
   const pendente = useContext(PendenciasContexto);
   const tituloDaTela = useRef<HTMLHeadingElement>(null);
   const refsDoTitulo = useMergedRef(tituloDaTela, refDoTitulo);
-  const questoes = usarQuestoesDoHoje(pendente, () => tituloDaTela.current?.focus());
+  const { questoes, revisoes } = usarListasDoHoje(pendente, hoje.blocos, () => tituloDaTela.current?.focus());
   const abrirLembrete = pendente?.abrirLembrete;
   // a janela do marcador fechou: se o botão saiu dali (a tarefa mudou de bloco ou o dia virou), o foco não fica no vazio
   const marcador = useRef<string>(undefined);
@@ -75,6 +75,8 @@ export function HojeDoBanco({ estado, aoNavegar, aoEscolherDia, refDoTitulo }: P
     },
     agora,
     questoes,
+    // vazia e lida ontem (a leitura de hoje falhou) não quer dizer que hoje não há nada
+    pendente?.pendencias && (revisoes.size > 0 || estado.diaDasPendencias === dia) ? revisoes : undefined,
   );
   return (
     <>

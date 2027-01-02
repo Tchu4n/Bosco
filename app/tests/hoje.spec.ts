@@ -156,6 +156,34 @@ for (const [situacao, frase] of [
   });
 }
 
+test('Dia de revisão: a frase, os blocos todos de Revisão e a lista no que está em andamento', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 0, 11, 20));
+  await page.goto('/exemplo-hoje.html?situacao=Revisao&pendencias=misto');
+  await expect(page.getByText('Hoje é dia de revisão.', { exact: true })).toBeVisible();
+  for (const nome of ['Manhã · Revisão', 'Tarde · Revisão', 'Noite · Revisão · agora']) await expect(page.getByText(nome, { exact: true })).toBeVisible();
+  const lista = page.getByRole('group', { name: 'Para revisar' });
+  const antes = await lista.getByRole('checkbox').count();
+  expect(antes).toBeGreaterThan(1);
+  await lista.getByRole('checkbox').first().focus();
+  await page.keyboard.press('Space');
+  await expect(lista.getByRole('button', { name: /respondida hoje/ })).toBeVisible();
+});
+
+test('Dia de revisão sem nada: diz que não há o que revisar', async ({ page }) => {
+  await page.goto('/exemplo-hoje.html?situacao=Revisao');
+  await expect(page.getByText('Hoje é dia de revisão. Nada para revisar hoje.', { exact: true })).toBeVisible();
+});
+
+test('Dia de revisão: se o dia vira e a leitura das pendências falha, a lista vazia de ontem não diz que hoje não há nada', async ({ page }) => {
+  await page.clock.install({ time: new Date(2027, 0, 11, 23, 59, 50) });
+  await page.goto('/exemplo-hoje.html?situacao=Revisao');
+  await expect(page.getByText('Hoje é dia de revisão. Nada para revisar hoje.', { exact: true })).toBeVisible();
+  await page.evaluate(() => void ((window as unknown as { __lembretesFalham: boolean }).__lembretesFalham = true));
+  await page.clock.runFor(15_000);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terça, 12 de janeiro');
+  await expect(page.getByText('Hoje é dia de revisão.', { exact: true })).toBeVisible();
+});
+
 test('depois da meia-noite o título e os blocos seguem o mesmo dia', async ({ page }) => {
   await page.clock.install({ time: new Date(2027, 0, 11, 23, 59, 50) });
   await page.goto('/exemplo-hoje.html');
@@ -835,6 +863,227 @@ test.describe('questão errada no Hoje', () => {
     await interrogacao.click();
     await expect(painel.getByRole('listitem')).toHaveCount(5);
     await expect(painel.getByRole('listitem').last()).toHaveText('Dia dourado, no Mês: você concluiu tudo naquele dia.');
+  });
+});
+
+// Plano 13, tarefa 3: os assuntos para revisar dentro do bloco. `?pendencias=assuntos`: no bloco da Manhã, quatro de
+// Física (2 à vista); `misto`: no de Revisão, com duas questões (pendencias-exemplo).
+test.describe('revisão de assuntos no Hoje', () => {
+  const grupo = (page: Page) => page.getByRole('group', { name: 'Para revisar' });
+  const abertas = (page: Page) => grupo(page).locator('[data-lista="abertas"] > li');
+  const respondidas = (page: Page) => grupo(page).locator('[data-lista="respondidas"] > li');
+  const circulo = (page: Page, nome: string) => grupo(page).getByRole('checkbox', { name: new RegExp(`^${nome},`) });
+  const rever = (page: Page, nome: string) => grupo(page).getByRole('button', { name: `Rever de novo: ${nome}`, exact: true });
+  const naoPrecisa = (page: Page, nome: string) => grupo(page).getByRole('button', { name: `Não precisa: ${nome}`, exact: true });
+  const toggle = (page: Page) => grupo(page).getByRole('button', { name: /respondidas? hoje/ });
+  const questoes = (page: Page) => page.locator('[data-questoes]');
+  const nomes = (lista: Locator) => lista.evaluateAll((ls) => ls.map((l) => l.querySelector('[data-texto]')?.textContent));
+  const aviso = (page: Page) => page.locator('[role="status"][aria-live="polite"]');
+  const ia = (page: Page, gancho: '__iaMoveRevisoes' | '__iaApagaRevisao', n: number) => page.evaluate(([g, x]) => (window as unknown as Record<string, (x: number) => void>)[g as string](x as number), [gancho, n] as const);
+
+  async function abrir(page: Page, consulta = 'pendencias=assuntos') {
+    await page.clock.install({ time: new Date(2027, 0, 11, 9) });
+    await page.goto(`/exemplo-hoje.html?${consulta}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Segunda, 11 de janeiro');
+    await expect(page.getByRole('button', { name: 'Anotar questão errada em Leitura livre' })).toBeVisible();
+    await page.clock.runFor(9000);
+    await expect(aviso(page)).toBeEmpty();
+  }
+
+  test('o título, as linhas no bloco da matéria com o detalhe de cada uma, sem a pílula', async ({ page }) => {
+    await abrir(page);
+    await expect(page.getByRole('region', { name: 'Manhã, agora' }).getByRole('group', { name: 'Para revisar' })).toHaveCount(1);
+    await expect(grupo(page)).toHaveCount(1);
+    await expect(grupo(page)).toContainText('Para revisar');
+    expect(await nomes(abertas(page))).toEqual(['Capacidade térmica', 'Calorimetria']);
+    await expect(abertas(page).nth(0).locator('[data-detalhe]')).toHaveText('rever de novo · vista há 14 dias');
+    await expect(abertas(page).nth(1).locator('[data-detalhe]')).toHaveText('vista ontem');
+    await expect(circulo(page, 'Calorimetria')).toBeVisible();
+    await expect(rever(page, 'Calorimetria')).toHaveText('Rever de novo');
+    await expect(naoPrecisa(page, 'Calorimetria')).toBeVisible();
+    await expect(grupo(page)).not.toContainText('Física');
+    await expect(toggle(page)).toHaveCount(0);
+  });
+
+  test('no bloco de Revisão cada linha tem a pílula da matéria, depois das questões', async ({ page }) => {
+    await abrir(page, 'pendencias=misto');
+    const noite = page.getByRole('region', { name: 'Noite, Revisão' });
+    await expect(noite.getByRole('group')).toHaveCount(2);
+    await expect(noite.getByRole('group').nth(0)).toHaveAccessibleName('Questões para refazer');
+    await expect(noite.getByRole('group').nth(1)).toHaveAccessibleName('Para revisar');
+    await expect(abertas(page).nth(0)).toContainText('Física');
+    await expect(abertas(page).nth(1)).toContainText('Química');
+    await expect(abertas(page).nth(2)).toContainText('vista há 30 dias');
+  });
+
+  for (const [acao, agir, resposta, texto] of [
+    ['o círculo', (p: Page) => circulo(p, 'Calorimetria').click(), 'Revisou', 'Revisada: Calorimetria'],
+    ['"Rever de novo"', (p: Page) => rever(p, 'Calorimetria').click(), 'VaiRever', 'Volta na semana seguinte: Calorimetria'],
+    ['o ✕', (p: Page) => naoPrecisa(p, 'Calorimetria').click(), 'Dispensou', 'Revisão dispensada: Calorimetria'],
+  ] as const)
+    test(`${acao} responde, avisa, a próxima entra; o Desfazer a traz de volta`, async ({ page }) => {
+      await abrir(page);
+      await agir(page);
+      await expect(aviso(page)).toContainText(texto);
+      expect(await argumentos(page, 'responder_revisao')).toMatchObject({ assunto: 202, resposta, visto: '2027-01-11', agora: expect.stringMatching(/^2027-01-11T09:00/) });
+      expect(await nomes(abertas(page))).toEqual(['Capacidade térmica', 'Dilatação linear']);
+      await expect(toggle(page)).toHaveText('1 respondida hoje');
+      await aviso(page).getByRole('button', { name: 'Desfazer' }).click();
+      await expect(toggle(page)).toHaveCount(0);
+      expect(await nomes(abertas(page))).toEqual(['Capacidade térmica', 'Calorimetria']);
+      expect(await chamadas(page)).toContain('desfazer');
+    });
+
+  test('com a meia-noite entre a leitura e o clique, a resposta leva o dia da lista na tela', async ({ page }) => {
+    await abrir(page);
+    await page.clock.pauseAt(new Date(2027, 0, 11, 23, 59, 59, 900));
+    await page.clock.setSystemTime(new Date(2027, 0, 12, 0, 0, 0, 200));
+    await circulo(page, 'Calorimetria').click();
+    await expect.poll(() => argumentos(page, 'responder_revisao')).toMatchObject({ assunto: 202, visto: '2027-01-11', agora: expect.stringMatching(/^2027-01-12T00:00/) });
+  });
+
+  test('se o dia vira e só a leitura das pendências falha, a resposta leva o dia da lista, que é o de ontem', async ({ page }) => {
+    await abrir(page);
+    await page.evaluate(() => void ((window as unknown as { __lembretesFalham: boolean }).__lembretesFalham = true));
+    await page.clock.fastForward('15:01:00');
+    await page.clock.runFor(1000);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terça, 12 de janeiro');
+    await circulo(page, 'Calorimetria').click();
+    await expect.poll(() => argumentos(page, 'responder_revisao')).toMatchObject({ assunto: 202, visto: '2027-01-11' });
+  });
+
+  test('o segundo clique de um clique duplo no ✕ não dispensa a linha que entrou no lugar', async ({ page }) => {
+    await abrir(page);
+    await naoPrecisa(page, 'Capacidade térmica').hover();
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(abertas(page).first()).toContainText('Calorimetria');
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.up({ clickCount: 2 });
+    await page.clock.runFor(1000);
+    await expect(toggle(page)).toHaveText('1 respondida hoje');
+    expect((await chamadas(page)).filter((c) => c === 'responder_revisao')).toHaveLength(1);
+  });
+
+  test('a revisão que mudou por fora é recusada com aviso, e a lista é relida', async ({ page }) => {
+    await abrir(page);
+    await ia(page, '__iaApagaRevisao', 202);
+    await circulo(page, 'Calorimetria').click();
+    await expect(aviso(page)).toContainText('Esta revisão mudou depois');
+    await expect(circulo(page, 'Calorimetria')).toHaveCount(0);
+    expect(await nomes(abertas(page))).toEqual(['Capacidade térmica', 'Dilatação linear']);
+  });
+
+  test('as respondidas vêm fechadas; abertas, riscadas e com o resultado; desmarcar devolve', async ({ page }) => {
+    await abrir(page);
+    await circulo(page, 'Capacidade térmica').click();
+    await expect(toggle(page)).toHaveText('1 respondida hoje');
+    await page.clock.runFor(1000);
+    await rever(page, 'Calorimetria').click();
+    await expect(toggle(page)).toHaveText('2 respondidas hoje');
+    await page.clock.runFor(1000);
+    await naoPrecisa(page, 'Dilatação linear').click();
+    await expect(toggle(page)).toHaveText('3 respondidas hoje');
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(respondidas(page)).toHaveCount(0);
+    await toggle(page).click();
+    await expect(respondidas(page).locator('[data-detalhe]')).toHaveText(['revisada · vista há 14 dias', 'vai rever · vista ontem', 'dispensada · vista há 7 dias']);
+    await expect(respondidas(page).locator('[data-texto]').first()).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(respondidas(page).getByRole('button')).toHaveCount(0);
+    await circulo(page, 'Calorimetria').click();
+    await expect(toggle(page)).toHaveText('2 respondidas hoje');
+    expect(await argumentos(page, 'desmarcar_revisao')).toMatchObject({ assunto: 202, dia: '2027-01-11' });
+    await expect(aviso(page)).toContainText('Desmarcada: Calorimetria');
+    expect(await nomes(abertas(page))).toContain('Calorimetria');
+    await expect(circulo(page, 'Calorimetria')).toBeFocused();
+  });
+
+  test('com questões e assuntos no bloco, cada "respondidas hoje" diz de quais é', async ({ page }) => {
+    await abrir(page, 'pendencias=mistoCheio');
+    const noite = page.getByRole('region', { name: 'Noite, Revisão' });
+    await expect(noite.getByRole('button', { name: '3 respondidas hoje, questões', exact: true })).toHaveText('3 respondidas hoje');
+    const deRevisao = noite.getByRole('button', { name: '2 respondidas hoje, revisões', exact: true });
+    await expect(deRevisao).toHaveText('2 respondidas hoje');
+    // cada um abre a sua
+    await deRevisao.click();
+    await expect(respondidas(page)).toHaveCount(2);
+    await expect(questoes(page).locator('[data-lista="respondidas"]')).toHaveCount(0);
+  });
+
+  test('sem sugestão nem resposta, nenhum título', async ({ page }) => {
+    await abrir(page, 'pendencias=revisao');
+    await expect(questoes(page)).toHaveCount(1);
+    await expect(page.getByText('Para revisar')).toHaveCount(0);
+  });
+
+  test('só com o teclado: responder leva à próxima linha e, sem ela, a "respondidas hoje"', async ({ page }) => {
+    await abrir(page, 'pendencias=assuntosCurto');
+    await circulo(page, 'Dilatação linear').focus();
+    await page.keyboard.press('Tab');
+    await expect(rever(page, 'Dilatação linear')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(naoPrecisa(page, 'Dilatação linear')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(circulo(page, 'Escalas termométricas')).toBeFocused();
+    await page.clock.runFor(1000);
+    await page.keyboard.press('Space');
+    await expect(toggle(page)).toBeFocused();
+    await expect(toggle(page)).toHaveText('2 respondidas hoje');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(circulo(page, 'Dilatação linear')).toBeFocused();
+  });
+
+  test('o foco continua quando a lista muda de bloco, aberta como estava', async ({ page }) => {
+    await abrir(page);
+    await circulo(page, 'Capacidade térmica').click();
+    await toggle(page).click();
+    await circulo(page, 'Calorimetria').focus();
+    await ia(page, '__iaMoveRevisoes', 1);
+    await expect(page.getByRole('region', { name: 'Tarde' }).getByRole('group', { name: 'Para revisar' })).toHaveCount(1);
+    await expect(grupo(page)).toHaveCount(1);
+    await expect(respondidas(page)).toHaveCount(1);
+    await expect(circulo(page, 'Calorimetria')).toBeFocused();
+  });
+
+  test('o foco não pula de uma lista para a outra', async ({ page }) => {
+    await abrir(page, 'pendencias=misto');
+    await questoes(page).getByRole('button', { name: 'Errei de novo: Questão 31, estequiometria' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(circulo(page, 'Dilatação linear')).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(circulo(page, 'Soluções')).toBeFocused();
+    await questoes(page).getByRole('checkbox', { name: /^Questão 12/ }).focus();
+    await page.clock.runFor(1000);
+    await page.keyboard.press('Space');
+    await expect(questoes(page).getByRole('checkbox', { name: /^Questão 31/ })).toBeFocused();
+    await page.clock.runFor(1000);
+    await page.keyboard.press('Space');
+    await expect(questoes(page).getByRole('button', { name: '2 respondidas hoje, questões' })).toBeFocused();
+  });
+
+  test('em 1280×720, o nome de 120 letras é cortado, e os três botões ficam dentro do bloco', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await abrir(page, 'pendencias=assuntosLongo');
+    const texto = abertas(page).locator('[data-texto]');
+    expect(await texto.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+    await expect(texto).toHaveAttribute('title', (await texto.textContent()) ?? '');
+    expect((await texto.boundingBox())?.width).toBeGreaterThan(150);
+    const bloco = await page.getByRole('region', { name: 'Noite, Revisão' }).boundingBox();
+    for (const alvo of [abertas(page).getByRole('checkbox'), abertas(page).getByRole('button', { name: /^Rever de novo/ }), abertas(page).getByRole('button', { name: /^Não precisa/ })]) {
+      const caixaDele = await alvo.boundingBox();
+      if (!bloco || !caixaDele) throw new Error('fora da tela');
+      expect(caixaDele.width).toBeGreaterThanOrEqual(24);
+      expect(caixaDele.x).toBeGreaterThanOrEqual(bloco.x);
+      expect(caixaDele.x + caixaDele.width).toBeLessThanOrEqual(bloco.x + bloco.width);
+    }
+  });
+
+  test('o "?" do Hoje explica os três botões', async ({ page }) => {
+    await abrir(page);
+    await page.getByRole('button', { name: 'O que dá para fazer aqui' }).click();
+    const itens = page.getByRole('dialog', { name: 'O que dá para fazer aqui' }).getByRole('listitem');
+    await expect(itens.filter({ hasText: 'Para revisar' })).toHaveText('Para revisar: o círculo é revisei, Rever de novo traz na semana seguinte e ✕ dispensa desta vez.');
   });
 });
 

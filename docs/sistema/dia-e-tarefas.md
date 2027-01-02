@@ -82,7 +82,7 @@ Vale quando a pessoa muda os blocos e escolhe **Hoje** ([rotina](motor.md#rotina
 - A atividade fixa aparece no bloco com o nome, a duração do bloco e o círculo de marcar. Não é uma tarefa.
 - Só dá para marcar a de hoje. A marcação guarda o dia, o bloco, o nome e a duração do bloco naquele dia (o [Desempenho](desempenho.md) precisa das horas).
 - Sem marcar, não vira Atrasada, não é a Atual, não entra no "Ficou de ontem" e não impede o dia dourado. Marcada, também não doura um dia sem tarefa.
-- Marcada, continua no Hoje mesmo que a grade mude ou o dia vire folga. Em dia de folga, de simulado ou livre, só aparece a marcada.
+- Marcada, continua no Hoje mesmo que a grade mude ou o dia vire folga. Em dia de folga, de simulado, de revisão ou livre, só aparece a marcada.
 - Marcar e desmarcar entram no Histórico ("Fez Treino", "Desmarcou Treino") e se desfazem.
 
 ## Questões no Hoje
@@ -94,7 +94,7 @@ Vale quando a pessoa muda os blocos e escolhe **Hoje** ([rotina](motor.md#rotina
 
 ## Revisão no Hoje
 
-**Planejado** (fatia Revisão). Regras em [Revisão](revisao.md#sugestões-de-revisão).
+Regras em [Revisão](revisao.md#sugestões-de-revisão).
 
 - No bloco de uma matéria, embaixo das tarefas, até 2 assuntos dela já vistos, sob "Para revisar". No bloco de Revisão, eles entram depois das questões.
 - A sugestão não é tarefa: não vira Atrasada, não entra no "Ficou de ontem", não impede o dia dourado, não doura um dia sem tarefa e o tempo dela não entra na conta do bloco.
@@ -120,6 +120,15 @@ flowchart TD
     F -->|simulado| H[Não gasta]
 ```
 
+## Dia de revisão
+
+Um dia sem nada que a pessoa trocou por revisão no Calendário ([quando a opção aparece](edicao-em-niveis.md#o-dia-de-revisão)).
+
+- O Hoje diz "Hoje é dia de revisão." e mostra todos os blocos do dia, todos de Revisão. Sem questão nem assunto, acrescenta "Nada para revisar hoje.".
+- Valem as [regras da Revisão](revisao.md#sugestões-de-revisão): questões antes, até 5 linhas por vez, no bloco em andamento. Como nenhuma matéria tem bloco, entram assuntos de todas.
+- Os horários são os do dia, como em [Estudar num dia livre](#estudar-num-dia-livre).
+- Não recebe assunto novo: "Estudar neste dia…" não abre nele, e ele não é próximo tempo livre. Se a pessoa o escolhe no "Ficou de ontem", a tarefa presa aparece no bloco dela.
+
 ## Fim do dia com tarefa aberta
 
 Decisão do dono em 2026-12-14. Tela: "Hoje — ficou de ontem".
@@ -130,8 +139,8 @@ Decisão do dono em 2026-12-14. Tela: "Hoje — ficou de ontem".
   - **A fila anda:** volta para o início da fila da matéria, e a previsão da matéria recua.
 - Conta como aberta o que o motor punha naquele dia, mais as tarefas presas a ele, menos o que foi feito, em todos os dias depois do último já respondido (sem resposta nenhuma, só ontem; no máximo os últimos 14 dias). Decisão D4 do Plano 3.
 - Marcar uma tarefa, criar assunto, mexer na fila, mudar a Semana, os blocos ou as datas, planejar um dia livre, quando nenhum dia passado ficou aberto, grava no mesmo lote que os dias até ontem estão respondidos: um assunto criado depois nunca aparece aberto num dia que já passou, e o dia que passou não ganha tarefa aberta quando o tempo livre muda de lugar.
-- O próximo tempo livre é o primeiro bloco liberado pelo tempo livre, de agora em diante e ainda não terminado, ou um bloco de matéria que a pessoa trocou por Livre (também ainda não terminado), ou o primeiro bloco de um dia fora dos dias de estudo, o que vier antes; nunca num dia de simulado ou folga, nem dentro de uma fase Só simulados ou Folga. Uma tarefa presa num dia fora dos dias de estudo aparece no Hoje desse dia.
-- O **bloco trocado por Livre** (decisão do dono em 2026-12-24) segue as regras dos outros blocos livres: não vale em dia de folga ou simulado, e conta o que já está preso ali. Só vale o bloco que era de matéria; Treino ou Revisão trocados por Livre, e o bloco que já nasceu livre na grade, não. Numa troca de dias, ele vai junto. A tarefa presa nele aparece no Hoje e na Semana.
+- O próximo tempo livre é o primeiro bloco liberado pelo tempo livre, de agora em diante e ainda não terminado, ou um bloco de matéria que a pessoa trocou por Livre (também ainda não terminado), ou o primeiro bloco de um dia fora dos dias de estudo, o que vier antes; nunca num dia de simulado, de folga ou de revisão, nem dentro de uma fase Só simulados ou Folga. Uma tarefa presa num dia fora dos dias de estudo aparece no Hoje desse dia.
+- O **bloco trocado por Livre** (decisão do dono em 2026-12-24) segue as regras dos outros blocos livres: não vale em dia de folga, de simulado ou de revisão, e conta o que já está preso ali. Só vale o bloco que era de matéria; Treino ou Revisão trocados por Livre, e o bloco que já nasceu livre na grade, não. Numa troca de dias, ele vai junto. A tarefa presa nele aparece no Hoje e na Semana.
 - "Num dia que eu escolher" vale de hoje até a data limite, sem os blocos de hoje que já acabaram (ficam desabilitados). Os blocos oferecidos são os do dia escolhido, que podem não ser os de hoje; se o bloco já tem tarefa, aparece um aviso vermelho e a escolha continua possível.
 - O aviso Info só mostra o efeito que o núcleo calculou: enquanto calcula, ou com a escolha sem data, fica vazio (guardando o espaço do anterior); se a escolha não pode ser gravada, diz por quê.
 - Cada opção mostra o efeito antes de aplicar ("Matemática termina 1 dia depois"), comparado com o plano em que a tarefa tivesse sido feita. Uma tarefa presa num bloco da própria matéria ocupa o lugar do próximo assunto, e a fila dela anda um bloco depois; o efeito mostra isso. Se a tarefa vai para depois do último assunto da matéria (no próximo tempo livre, por exemplo), a matéria passa a terminar no dia da tarefa ([Quando termina](motor.md#quando-termina)), e o efeito diz ("Matemática termina 2 dias depois").
@@ -172,7 +181,7 @@ flowchart TD
 
 A pessoa abre um dia livre (fora dos dias de estudo), escolhe o que estudar em cada bloco e vê, antes de gravar, quanto o plano adianta. As escolhas viram tarefas presas; o banco não muda. O menu e a janela estão no [Mapa das telas](../design/mapa-telas.md#estudar-num-dia-livre).
 
-**Qual dia abre:** um dia livre, de hoje até a data limite, só em fase de Conteúdo. O dia que ficou livre por uma troca de dias abre. O que tem folga ou simulado por cima não abre. Hoje livre com todos os blocos já acabados também não: "Os blocos de hoje já acabaram."
+**Qual dia abre:** um dia livre, de hoje até a data limite, só em fase de Conteúdo. O dia que ficou livre por uma troca de dias abre. O que tem folga, simulado ou revisão por cima não abre. Hoje livre com todos os blocos já acabados também não: "Os blocos de hoje já acabaram."
 
 **Os blocos:** uma linha por bloco do dia, um assunto por bloco. Tudo começa vazio e a pessoa preenche só o que quiser. O dia já planejado abre com o que está marcado.
 
@@ -228,7 +237,7 @@ Se a pessoa liga aquele dia da semana em Configuração > Blocos e dias, as tare
 - **Saudação** com o nome do Perfil e uma frase de contexto do momento do dia, mais uma citação do dia.
 - **Aniversário:** na primeira abertura do dia do aniversário, uma mensagem aparece uma vez, sobre o Hoje.
 - **Semana de evento de matéria:** aviso no topo dos blocos.
-- **Revisão sugerida** no bloco da matéria e no de Revisão: [Revisão no Hoje](#revisão-no-hoje) (planejada).
+- **Revisão sugerida** no bloco da matéria e no de Revisão: [Revisão no Hoje](#revisão-no-hoje).
 - O Hoje não tem gráficos.
 
 Related: [Sistema](INDEX.md) · [Motor](motor.md) · [Revisão](revisao.md) · [Pendências e notificações](pendencias-notificacoes.md)

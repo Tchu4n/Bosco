@@ -1,11 +1,11 @@
 import { ActionIcon } from '@mantine/core';
 import type { Icon } from '@phosphor-icons/react';
-import type { ComponentPropsWithRef } from 'react';
+import type { ComponentPropsWithRef, MouseEvent } from 'react';
 
 import c from '../telas/Hoje.module.css';
 import a from './adesivo.module.css';
 
-type PropsRedondo = Pick<ComponentPropsWithRef<'button'>, 'ref'> & { rotulo: string; Icone: Icon; cor?: string; tamanho?: number; icone?: number; aoClicar?: () => void; desabilitado?: boolean };
+type PropsRedondo = Pick<ComponentPropsWithRef<'button'>, 'ref'> & { rotulo: string; Icone: Icon; cor?: string; tamanho?: number; icone?: number; aoClicar?: (e: MouseEvent) => void; desabilitado?: boolean };
 
 export function BotaoRedondo({ rotulo, Icone, cor = 'var(--fundo-superficie)', tamanho = 34, icone = 20, aoClicar, desabilitado, ...resto }: PropsRedondo) {
   return (
