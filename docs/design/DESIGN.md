@@ -59,7 +59,7 @@ Card com 30 de espaço em cima (a etiqueta sai da borda) e 16 nas laterais e emb
 | Etiqueta | Normal, Agora |
 | Botão adesivo | Tipo: Ligado (selecionado), Normal, Aceitar (verde: criar, salvar, confirmar), Cancelar (vermelho, com X), Perigo; todos com selo de ícone. Estado: Padrão, **Hover** (sombra de 3), **Pressionado** (sem sombra, 2 px para baixo e para a direita), **Foco** (anel navy tracejado de 2,5, 3 px por fora) e **Desabilitado** (50%, sem sombra) |
 | Foco de teclado | Regra para **toda** peça clicável, não é componente: o mesmo anel navy tracejado, no raio da peça. Exemplos na folha (selo, botão de ícone, caixa, item de menu) |
-| Botão de nível | Nível (Básico, Intermediário, Avançado) × Selecionado. Cor de semáforo e sinal de 1, 2 ou 3 barras; o selecionado tem contorno de 2,5 e um check |
+| Botão de nível | Não se usa: o nível dos simulados saiu em 2027-01-01. No desenho: Nível (Básico, Intermediário, Avançado) × Selecionado. Cor de semáforo e sinal de 1, 2 ou 3 barras; o selecionado tem contorno de 2,5 e um check |
 | Item de menu | Ativo, Inativo |
 | Chip, Sugestão de revisão, Relógio, Toast desfazer | — (a sugestão virou uma linha com círculo, "Rever de novo" e ✕, sem confirmação: [Revisão no Hoje](mapa-telas.md#revisão-no-hoje)) |
 | Dia | Normal, Passado, Hoje, Ouro, Domingo, Simulado, Folga. As marcas de matéria se escondem por instância |

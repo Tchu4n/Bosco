@@ -7,7 +7,7 @@ tags: [design, v2, configuracao, metas, fases]
 # Mapa da configuração e do planejamento
 
 > [!NOTE]
-> **Situação em 2026-12-28:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês), [Pendências](#pendências) com o sino e, na Configuração, Perfil, "Plano", "Blocos e dias", "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
+> **Situação em 2027-01-02:** o desenho cobre o app inteiro, mas só existem no código o assistente inicial, o Hoje, o Calendário (Semana e o botão Mês), [Pendências](#pendências) com o sino e, na Configuração, Perfil, "Plano", "Blocos e dias", "Grade semanal", "Matérias e cores", "Cursos e filas" e "Histórico de alterações". [Simulados](#simulados) está em construção. O resto é o que vai ser construído: ver [Próximas fatias](../proximas-fatias.md).
 
 Regras que cada tela fixou. Este mapa é vivo: cada tarefa do plano acrescenta a sua parte. A origem das regras está na spec.
 
@@ -140,6 +140,38 @@ Regras em [Revisão](../sistema/revisao.md#sugestões-de-revisão).
 - **Foco:** como na questão. Depois de responder, vai para a próxima linha; sem ela, para "N respondidas hoje".
 - Sem sugestão nem resposta, não há título. Nenhuma explicação solta na tela: ela fica no "?" do Hoje e na palavra marcada **Revisão**.
 
+## Simulados
+**Em construção (Plano 14).** Regras em [Simulados](../sistema/simulados-e-provas.md). Telas: "Simulados", "… vazio", "… Treinamento ENEM", "… ENCCEJA · Fatec · UERJ", "… registrar simulado", "… Treinamento ENEM, registrar lista" e "… nova categoria". Elas são a origem; diferenças marcadas com (≠).
+
+### A página
+- Abre pelo menu lateral.
+- **Topo:** (≠) só a pílula "Semana 2 de 34", o botão **Registrar simulado** e o sino. Sem "4 simulados em 2027" nem "33 semanas até a reta final"; e (≠) nas listas o botão é o mesmo, não "Registrar lista".
+- **Categorias:** uma pílula por categoria, **+ Nova categoria** e, à direita, (≠) o **✎** de editar a aberta, no lugar de "Nível da categoria".
+- **Tabela com áreas:** Prova, Data, uma coluna por área e Total, com "—" no que não foi feito. (≠) A mais recente em cima, sem coluna Tempo e sem o texto no rodapé (vai para o "?"). Com muitas áreas, rola para o lado dentro do cartão, com a coluna Prova parada. Nome que não cabe é cortado com "…".
+- **Linha aberta** (≠): clique, Enter ou Espaço abrem a linha, com cada registro: data, áreas, tempo e o menu **Editar** e **Apagar**.
+- **Tabela sem áreas:** (≠) Prova, Data, Acertos, Acerto, Tempo e, só com meta, **Resultado** (o desenho diz "Diagnóstico"), com ícone e texto. Os limites não mudam em Configuração.
+- **Gráfico** "Acertos por área" ("Acertos" sem áreas), embaixo da tabela: (≠) em porcentagem, de 0 a 100%, e não em acertos de 0 a 45, sem frase embaixo. O nome e o último valor ficam no fim de cada linha, sem se sobrepor. Parar o mouse ou o teclado num ponto diz "ENEM 2011 Regular · Matemática: 20 de 25 (80%)".
+- (≠) Sem os cartões **Cronômetro** e **Tempo por lista**: [parte 2](../sistema/simulados-e-provas.md#parte-2-planejada).
+- **Vazios:** sem registro na categoria, "Nenhum simulado registrado" com **Registrar simulado**; (≠) sem categoria nenhuma, **Usar as do ENEM** e **Nova categoria**, sem o botão de registrar; sem plano, o quadro leva a montar o plano.
+
+### A janela Registrar simulado
+- Campos: Categoria (a da página) e Prova; Data (hoje) e Tempo (opcional); **Acertos**, um campo por área com "de 45" e o total ("82 de 115"); **Cancelar | Registrar**.
+- (≠) Sem "do cronômetro" no Tempo e sem **Erros por assunto**. A lista usa esta mesma janela, sem o diagnóstico.
+- (≠) A data é só o campo digitado, sem calendário.
+- Campo ruim diz o motivo embaixo e não grava: "Use só números inteiros.", "No máximo 45.", "Use 5h12, 5:12 ou 45 min.".
+- A sugestão de nome, "Já tem Linguagens e Humanas." e o aviso da 2ª vez estão nas [regras](../sistema/simulados-e-provas.md#as-linhas-da-tabela).
+- **Editar** abre a mesma janela preenchida, com a categoria parada. Os avisos estão no [Histórico](../sistema/operacoes-desfazer-ia.md#simulados).
+- Abrir uma janela fecha o aviso com Desfazer, e o aviso espera enquanto ela está aberta.
+
+### A janela da categoria
+- Nome, a escolha **Com áreas** ou **Prova inteira**; em cada área, nome, cor, questões e o botão de tirar (**+ Área** some com 10); na prova inteira, questões e meta de tempo.
+- (≠) Sem nível de dificuldade, "Como pontua" e "Dias de prova"; "Partes da prova" virou áreas, e a meta de tempo só existe sem áreas.
+- A área com resultado não tem o botão de tirar ("Já tem resultado, mesmo que apagado."), e com registro a escolha do formato fica desligada ("Já tem registro, mesmo que apagado.").
+- Ao editar, **Apagar** fica dentro da janela.
+
+### No Hoje
+- (≠) O desenho não mostra: o bloco de Simulado diz "Simulado", com **Registrar simulado**; no dia de simulado e na reta final, o botão fica ao lado da frase do dia ([regras](../sistema/dia-e-tarefas.md#simulado-no-hoje)).
+
 ## Configuração
 Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "… nova matéria" (modal), "… filas e histórico" e "… revisão".
 
@@ -163,7 +195,7 @@ Telas: "Configuração — perfil e plano", "… blocos, grade, matérias", "…
   - **+** acrescenta um campo e cada um tem o botão de tirar; com seis o + some, e sem nenhum fica só ele;
   - **Salvar** e "Mudanças não salvas", como em Blocos e dias;
   - erros no campo: "De 1 a 365 dias." e "Cada revisão vem depois da anterior.". No Desfazer recusado: "Os intervalos mudaram depois";
-  - o cartão "Ordem das sugestões" saiu do desenho até a fatia Simulados, que traz a outra fonte; a explicação fica no "?".
+  - o cartão "Ordem das sugestões" saiu do desenho até a parte 2 dos Simulados, que traz a outra fonte; a explicação fica no "?".
 - **Nova matéria** (pedido do dono, 2026-12-12):
   - nome livre, com até 24 caracteres e contador, cortado com "…" nas telas estreitas;
   - **ícone**: 48 ícones genéricos em 8 campos do conhecimento (Exatas, Natureza, Humanas, Linguagens, Tecnologia, Artes, Saúde, Negócios e direito), com busca. O app não é só para o ENEM: serve também a um curso online ou a um semestre de faculdade;
@@ -248,9 +280,7 @@ Spec: plano genérico. Telas: "Configuração — novo evento", "Simulados — E
   - um evento de matéria aparece no Hoje **só na semana do evento**, como aviso Info no topo dos blocos.
 - **Reta final:** continua sendo uma fase do tipo "Só simulados", e (≠) tem um campo no cartão Plano para a [data dela](#plano-blocos-e-dias-decisões-de-2026-12-25).
 - **"Salvar como modelo"** fica ao lado de "Duplicar plano". Por enquanto, o único modelo pronto é o ENEM.
-- **Simulados:**
-  - a categoria define as **partes da prova** (nome, cor, questões), como pontua (acertos, nota com **escala livre**, ou feito/não feito), quantos dias tem a prova e a meta de tempo;
-  - numa categoria com provas diferentes, cada linha da tabela mostra as partes e o resultado na escala daquela prova.
+- **Simulados:** as categorias são da pessoa; o que vale está em [Simulados](#simulados).
 - **A faixa de fases** marca "hoje" com um traço sem rótulo, explicado na legenda junto com "evento". O rótulo batia no evento da mesma semana.
 
 ## Assistente de configuração inicial (aprovado pela cliente em 2026-12-14)
@@ -281,12 +311,11 @@ Pedido do dono: fechar todas as telas do computador.
 - **Mais detalhes, uma tela por seção:** Fases, Metas, Atividades fixas, Simulados, Lembretes e Revisão, além de Eventos. Todas usam o molde do assistente: topo "Mais detalhes · <seção>", Voltar, Pular por enquanto e Salvar. A prévia destaca a parte que a seção muda: a faixa do plano em Fases e Eventos, a semana em Atividades fixas (a atividade fica escura, como a pílula Treino). Nas outras seções, nada fica em destaque.
   - Metas começa vazia, com os 4 tipos e um exemplo de cada; Criar abre a janela Nova meta já com o tipo.
   - Lembretes traz as categorias do modelo ENEM (Aula, Anki, Isolada) já ligadas; quem não usar desliga (planejado: hoje categoria não se desliga nem se apaga).
-  - Simulados traz as categorias do modelo (ENEM e Treinamento Enem), com Editar.
+  - Simulados (planejado) traz as três categorias do modelo ENEM, com Editar.
 - **Ficou de ontem:**
   - "dia escolhido": abaixo da opção aparecem o dia (campo de data) e o bloco. Se o bloco estourar, aparece um aviso vermelho, mas a escolha continua possível (avisa, não bloqueia);
   - "várias tarefas": cada tarefa tem o próprio destino (Tempo livre · Escolher dia · Fila anda), e "Para todas" aplica um destino a todas de uma vez. O aviso mostra o efeito somado.
-- **Registrar simulado:** categoria, prova, data, tempo (vem do cronômetro, se usado) e acertos por parte da categoria, com o total. "Erros por assunto" é opcional e alimenta as sugestões de revisão.
-- **Registrar lista:** lista, data, acertos, tempo e o diagnóstico calculado na hora (chip do semáforo).
+- **Registrar simulado e registrar lista:** uma janela só, descrita em [Simulados](#a-janela-registrar-simulado).
 - **Dias que passaram:** na página Calendário, a coluna fica cinza, com o texto legível e os ícones apagados. No calendário do Mês, o número perde o círculo e o negrito; o dourado continua dourado.
 - **Lembrar o último mês:** caixinha no pé do calendário do botão Mês, desligada de fábrica. Ligada, ele reabre no último mês visto; desligada, no mês de hoje. Desmarcar já volta ao mês de hoje. Fica guardada neste computador, fora do Desfazer, como o menu recolhido.
 - **Calendário do Mês (e o do "Ficou de ontem"):** o dia sob o mouse fica em `ligado`, para mostrar qual será escolhido; o dia que não se escolhe não muda.
@@ -309,7 +338,7 @@ Spec: [assistente de IA](../specs/2026-12-14-assistente-ia-design.md). Telas: "A
 - **Primeiro dia:** o sino fica quieto, sem número nem anel (nada aconteceu ainda). Parâmetro `notif` em `hoje_base`.
 
 ## Cronômetro em tela cheia (2026-12-14)
-Tela: "Simulados — cronômetro em tela cheia". Pedido da cliente.
+Tela: "Simulados — cronômetro em tela cheia". Pedido da cliente. **Planejado** (parte 2 dos Simulados).
 
 - Botão de tela cheia (`corners-out`) no card Cronômetro, ao lado de pausar e parar.
 - Tela sem menu: "Cronometrando", o nome da prova, o tempo em 160 px (o mesmo desenho do relógio do Hoje: branco, contorno navy de 6 e sombra lilás), a barra da meta, a linha da meta e os controles. "Sair da tela cheia" (`corners-in`) e "Esc" no canto.

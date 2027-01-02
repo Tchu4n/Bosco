@@ -7,7 +7,7 @@ tags: [sistema, hoje, tarefas]
 # Dia e tarefas
 
 > [!NOTE]
-> **Situação em 2027-01-01:** **pronto**, também [as questões no Hoje](#questões-no-hoje). Faltam as pílulas do topo, o relógio grande, a mensagem de aniversário, o aviso da semana de evento, a [revisão sugerida](#revisão-no-hoje) (fatia Revisão) e o "Não perguntar de novo".
+> **Situação em 2027-01-02:** **pronto**, também [as questões](#questões-no-hoje) e [a revisão](#revisão-no-hoje) no Hoje; o [simulado no Hoje](#simulado-no-hoje) está em construção. Faltam as pílulas do topo, o relógio grande, a mensagem de aniversário, o aviso da semana de evento e o "Não perguntar de novo".
 
 O Hoje mostra os blocos do dia (ex.: Manhã, Tarde, Noite), cada um com suas tarefas. O bloco em andamento fica em destaque ("agora").
 
@@ -98,6 +98,15 @@ Regras em [Revisão](revisao.md#sugestões-de-revisão).
 
 - No bloco de uma matéria, embaixo das tarefas, até 2 assuntos dela já vistos, sob "Para revisar". No bloco de Revisão, eles entram depois das questões.
 - A sugestão não é tarefa: não vira Atrasada, não entra no "Ficou de ontem", não impede o dia dourado, não doura um dia sem tarefa e o tempo dela não entra na conta do bloco.
+
+## Simulado no Hoje
+
+**Em construção (Plano 14).** Regras em [Simulados](simulados-e-provas.md).
+
+- Num dia de estudo, o bloco que a grade do dia marca como **Simulado** diz "Simulado", com o botão **Registrar simulado**. Numa troca de dias, vai junto. Se uma tarefa foi arrastada para ele, aparecem os dois.
+- No dia marcado como simulado e na reta final, o botão fica ao lado da frase do dia. Folga, dia livre e dia de revisão não têm botão.
+- O botão abre a página Simulados com a janela de registrar; sem categoria nenhuma, só a página, com o quadro que oferece as do ENEM.
+- O bloco não é tarefa: não muda o dia dourado nem o sino, e não registrar não deixa pendência.
 
 ## Dia de folga, de simulado e dia trocado
 

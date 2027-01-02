@@ -22,6 +22,6 @@ Um plano por fatia de trabalho, na ordem em que foram feitos. Cada um tem tarefa
 - [Plano 11: dicas que ensinam o app](2026-12-27-dicas.md): o "?" de cada tela e as palavras marcadas; construído e testado no Linux em 2026-12-27; testado no Windows em 2026-12-27
 - [Plano 12: Pendências, sino e questão errada](2026-12-27-pendencias.md): anotar a questão errada e os lembretes, e trazê-los de volta; concluído em 2027-01-01 (PR #6), testado no Linux; ainda sem teste no Windows
 - [Plano 13: Revisão](2027-01-01-revisao.md): o que revisar, sugerido no bloco da matéria no Hoje, e o dia de revisão no Calendário; entregue e testado no Linux em 2027-01-01
-- [Plano 14: Simulados, parte 1](2027-01-01-simulados.md): registrar provas e listas e ver a evolução por área; proposto em 2027-01-01, espera a aprovação do dono
+- [Plano 14: Simulados, parte 1](2027-01-01-simulados.md): registrar provas e listas e ver a evolução por área; aprovado em 2027-01-01, em construção
 
 Related: [Índice](../INDEX.md) · [Workflow](../workflow.md)

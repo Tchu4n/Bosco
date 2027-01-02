@@ -7,7 +7,7 @@ tags: [sistema, desfazer, ia, mcp]
 # Operações, desfazer e IA
 
 > [!NOTE]
-> **Situação em 2026-12-28:** **em parte.** Operações, Desfazer e Histórico estão prontos, também para [lembretes](#lembretes-e-categorias). A IA já lista matérias e assuntos, cria assuntos e desfaz o último passo. Ainda não existem as outras ferramentas dela, o assistente que a liga, a seção IA da Configuração e o relatório.
+> **Situação em 2027-01-02:** **em parte.** Operações, Desfazer e Histórico estão prontos, também para [lembretes](#lembretes-e-categorias); para [simulados](#simulados), estão em construção. A IA já lista matérias e assuntos, cria assuntos e desfaz o último passo. Ainda não existem as outras ferramentas dela, o assistente que a liga, a seção IA da Configuração e o relatório.
 
 Toda mudança no plano, venha da tela ou da IA, passa por uma **camada única de operações**. Cada operação vai para o **Histórico** e pode ser desfeita.
 
@@ -158,6 +158,33 @@ Regras em [Revisão](revisao.md#sugestões-de-revisão).
 
 - Como no lembrete, desfazer não passa pelas proteções da fila nem espera o "Ficou de ontem".
 - A linha da revisão de uma matéria apagada pode ser desfeita. A sugestão só reaparece se a matéria voltar.
+
+### Simulados
+
+**Em construção (Plano 14).** Regras em [Simulados](simulados-e-provas.md).
+
+| Mudança | Linha no Histórico | Aviso, com Desfazer |
+|---|---|---|
+| registrar | "Registrou ENEM 2011 Regular" | "Simulado registrado" |
+| editar | "Editou ENEM 2011 Regular" | "Simulado salvo" |
+| apagar | "Apagou ENEM 2011 Regular" | "Apagado: ENEM 2011 Regular" |
+| criar categoria | "Criou a categoria de simulado UERJ" | "Categoria salva" |
+| editar categoria | "Editou a categoria de simulado UERJ" | "Categoria salva" |
+| apagar categoria | "Apagou a categoria de simulado UERJ" | "Categoria apagada: UERJ" |
+| usar as do ENEM | "Criou as categorias de simulado do ENEM" | "Categorias do ENEM criadas" |
+
+- A linha usa o nome da época.
+- Segue as [regras dos lembretes](#lembretes-e-categorias): "mudou depois" vale também para o que voltou a ficar igual, menos quando voltou por um Desfazer; a linha antiga não alcança o registro nem a categoria de outro plano importado; e desfazer pelo Histórico um "Registrou" que já não é a linha mais nova deixa o registro apagado, sem liberar o número.
+- Desfazer uma linha que só mexe em simulado não passa pelas proteções da fila, não espera o "Ficou de ontem" nem marca dia respondido.
+
+| Caso | Frase |
+|---|---|
+| o registro mudou depois | "Este simulado mudou depois" |
+| a categoria mudou depois | "Esta categoria mudou depois" |
+| criou uma categoria que já tem registro, mesmo apagado; ou a edição criou uma área já usada | "Esta categoria está em uso" |
+| o registro voltaria numa categoria apagada | "A categoria deste simulado foi apagada" |
+| a área que o registro teria de volta saiu da categoria, mesmo que outra tenha hoje o número dela | "A área de antes saiu da categoria" |
+| o nome que a categoria teria de volta já é de outra | "Já existe outra categoria com este nome" |
 
 ## Estudar num dia livre
 

@@ -41,8 +41,9 @@ Inclui os nomes das partes que ainda não existem no código; a [tabela do Siste
 | **Lembrete** | Algo a fazer com prazo, categoria criada pela pessoa, matéria opcional e, se quiser, repetição; insiste depois do prazo, a não ser que deixe de valer. Não é Tarefa: não vem da fila. No código, `Lembrete` cobre os dois tipos: `Tarefa` (o lembrete comum) e `Questao`. |
 | **Questão para refazer** | Uma questão que a pessoa errou e anotou; volta nos blocos de Revisão até ser refeita. |
 | **Vez** | A data a que uma conclusão se refere: no lembrete, o dia em que ele cai; na questão, o dia que a tela mostrava ([Pendências](pendencias-notificacoes.md#como-o-prazo-funciona)). |
-| **Categoria de simulado** | Agrupamento de provas comparáveis, com nível, partes da prova e forma de nota. |
-| **Partes da prova** | Divisões de uma prova (nome, cor, questões), como as 4 áreas do ENEM. |
+| **Simulado** | Nos registros, uma vez que a pessoa sentou para fazer uma prova, uma área dela ou uma lista: prova, data, tempo e acertos. Também o nome do dia e do bloco reservados para isso ([Simulados](simulados-e-provas.md)). |
+| **Categoria de simulado** | Provas que se comparam (ENEM, Treinamento ENEM): tem áreas, ou nenhuma, e aí tem questões e, se quiser, meta de tempo. Separada da categoria de lembrete. |
+| **Área** | Divisão da prova de uma categoria (nome, cor, questões), como as 4 do ENEM. |
 | **Edição em níveis** | Mudar a grade com alcance escolhido: só esta semana, até o fim da fase ou daqui pra frente. |
 | **Mudança de célula** | Trocar o conteúdo de um bloco na Semana, com um dos três alcances. |
 | **Dias trocados** | Dois dias da mesma semana que trocam de lugar inteiros, com as matérias e os assuntos, com um dos três alcances. |

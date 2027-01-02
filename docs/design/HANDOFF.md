@@ -53,7 +53,7 @@ Regra do [ADR-006](../stack/adr/ADR-006-mantine.md): usar o componente do Mantin
 | Toast desfazer | próprio (`componentes/Aviso.tsx`), com o botão Desfazer ou outro (o **Ver** do sino) | |
 | Chip, Pílula de grade | `Badge` | |
 | Pílula de matéria | `Badge` com cor por propriedade | a cor é um nome de token do tema (`materia/…`); cor livre, com o texto escolhido sozinho (AA), é planejada |
-| Botão de nível | `Chip` (em `Chip.Group`) | semáforo + barras: nunca só cor |
+| Botão de nível | não se usa | o nível dos simulados saiu em 2027-01-01 |
 | Sugestão de revisão | linha com `CirculoDeConcluir`, "Rever de novo" e ✕ | como a questão errada; ✕ com alvo de 24 |
 | Amostra de cor, Círculo de cores | `ColorSwatch`, `ColorPicker` | 12 pastéis; qualquer cor é planejada (vai com os Temas) |
 | Modais | `Modal` | Esc fecha; "Ficou de ontem" com X = a fila anda |
@@ -96,7 +96,7 @@ Tudo está em [DESIGN.md → Para o código](DESIGN.md): o botão de tecla (hove
   - a Tarefa é uma caixa de marcar com o nome do assunto e a matéria;
   - o sino diz por extenso o que é para hoje ([Pendências](../sistema/pendencias-notificacoes.md#o-sino));
   - o toast é anunciado com `aria-live="polite"`.
-- **Nunca só cor:** estado de tarefa, nível e diagnóstico sempre têm ícone ou texto junto.
+- **Nunca só cor:** estado de tarefa e resultado de lista sempre têm ícone ou texto junto.
 - Contraste AA em todos os pares do sistema (`gen_tokens.py` confere); alvos de no mínimo 24 × 24.
 
 ## Casos extremos a testar

@@ -19,7 +19,7 @@ flowchart LR
     MOTOR --> METAS[Metas<br/>viabilidade]
     DIA -->|feita, não feita,<br/>arrastada| MOTOR
     CAL -->|simulado, folga, revisão, troca,<br/>edição em níveis| MOTOR
-    SIM[Simulados<br/>acertos por assunto] --> REV[Revisão sugerida]
+    SIM[Simulados<br/>erros por assunto] --> REV[Revisão sugerida]
     PEND[Pendências] -.assunto adiado.- REV
     PEND -->|questão errada| DIA
     DIA --> REV
@@ -33,7 +33,7 @@ As caixas tracejadas ainda não existem no código. Onde cada regra está progra
 
 ## O que já existe
 
-Situação em 2026-12-28. Cada nota começa dizendo o que falta nela.
+Situação em 2027-01-02. Cada nota começa dizendo o que falta nela.
 
 | Regra | Situação |
 |---|---|
@@ -47,7 +47,7 @@ Situação em 2026-12-28. Cada nota começa dizendo o que falta nela.
 | [Revisão](revisao.md) | em parte: a questão errada, as sugestões, os intervalos e o dia de revisão estão prontos; os erros dos simulados e o assunto adiado são planejados |
 | [Metas](metas.md) | planejado |
 | [Pendências e notificações](pendencias-notificacoes.md) | pronto |
-| [Simulados](simulados-e-provas.md) | planejado |
+| [Simulados](simulados-e-provas.md) | em construção (Plano 14) |
 | [Desempenho](desempenho.md) | planejado |
 
 A ordem do que falta está em [Próximas fatias](../proximas-fatias.md).
@@ -64,7 +64,7 @@ A ordem do que falta está em [Próximas fatias](../proximas-fatias.md).
 - [Revisão](revisao.md): bloco de revisão, questão errada, sugestões e respostas, intervalos, assunto adiado
 - [Metas](metas.md): tipos, estados e saídas quando estoura
 - [Pendências e notificações](pendencias-notificacoes.md): lembretes, questão errada, prazo e repetição, sino
-- [Simulados](simulados-e-provas.md): categorias, partes da prova, nota, nível, diagnóstico
+- [Simulados](simulados-e-provas.md): categorias e áreas, registros, linhas da tabela, resultado das listas, evolução
 - [Operações, desfazer e IA](operacoes-desfazer-ia.md): a camada única de mudanças
 - [Diagnóstico](diagnostico.md): registro de erros que a pessoa manda ao suporte
 - [Desempenho](desempenho.md): que dados a tela e as outras vão precisar
@@ -75,7 +75,7 @@ A ordem do que falta está em [Próximas fatias](../proximas-fatias.md).
 2. **O passado não muda.** O feito fica registrado na data em que foi feito; o motor só mexe de hoje em diante.
 3. **Tudo se desfaz.** Toda mudança, da pessoa ou da IA, é uma operação no histórico; um lote desfaz de uma vez.
 4. **Só a matéria afetada se move.** Um atraso empurra a fila daquela matéria, não o plano inteiro.
-5. **Nada fixo de um vestibular.** Matérias, fases, eventos, partes da prova e escala de nota são da pessoa; o ENEM é só o modelo pronto.
+5. **Nada fixo de um vestibular.** Matérias, fases, eventos e categorias e áreas de simulado são da pessoa; o ENEM é só o modelo pronto.
 6. **Sem punição.** Não há sequência de dias; o dia completo fica dourado e os outros ficam como estão.
 
 Related: [Índice](../INDEX.md) · [Arquitetura](../arquitetura.md) · [Mapa das telas](../design/mapa-telas.md)

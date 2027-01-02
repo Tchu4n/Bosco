@@ -94,7 +94,7 @@ Em Configuração → Revisão: um campo por revisão, em dias, de 1 a 365, em o
 
 ## Erros dos simulados
 
-**Planejado** (fatia Simulados). Os assuntos com mais erros nos simulados e listas entram como outra fonte de sugestão, na frente das outras. A ordem entre as fontes chega com ela. O desenho de Desempenho, no cartão "Acerto por assunto", diz que "os 2 piores entram nas sugestões dos blocos de revisão": a fatia decide se são mesmo 2, e como medir o pior.
+**Planejado** (parte 2 dos [Simulados](simulados-e-provas.md#parte-2-planejada)). Os assuntos com mais erros nos simulados e listas entram como outra fonte de sugestão, na frente das outras. A ordem entre as fontes chega com ela. O desenho de Desempenho, no cartão "Acerto por assunto", diz que "os 2 piores entram nas sugestões dos blocos de revisão": a fatia decide se são mesmo 2, e como medir o pior.
 
 ## Assunto adiado
 

@@ -2,7 +2,7 @@
 title: "Plano 14: Simulados, parte 1"
 date: 2027-01-01
 tags: [plano, simulados, hoje]
-status: proposto, espera a aprovação do dono
+status: aprovado pelo dono em 2027-01-01, em construção
 ---
 
 # Plano 14: Simulados, parte 1
@@ -32,7 +32,7 @@ status: proposto, espera a aprovação do dono
 - **D11. O aviso da "2ª vez" vem do núcleo,** com o nome, a data e as áreas que estão na janela, para dizer o mesmo que a tabela vai mostrar.
 - **D12. Quem grava** passa pela fila que já existe (`gravarLembrete`, em `usarHoje`): é ela que cuida do aviso com Desfazer, do clique duplo e da gravação da IA. As janelas ficam na página, porque só ela as abre. Abrir uma fecha o aviso, e ele espera enquanto ela está aberta, como em `PendenciasContexto.tsx`: senão o Desfazer agiria por baixo dela.
 - **D13. No Histórico,** o lote que só mexe em simulado entra em `fora_da_fila`. A linha segue as regras dos lembretes, e mais duas: o registro não volta se a categoria dele foi apagada, ou se a área que ele teria de volta saiu.
-- **D14. Textos novos.** Avisos: "Simulado registrado", "Simulado salvo" (ao editar), "Apagado: X", "Categoria salva", "Categoria apagada: X". Histórico: os da spec, mais "Editou a categoria de simulado X" e "Apagou a categoria de simulado X". Recusas: "Este simulado mudou depois", "Esta categoria mudou depois", "Esta categoria está em uso", "A categoria deste simulado foi apagada", "A área de antes saiu da categoria". Na janela da categoria: "Já tem resultado, mesmo que apagado." (a área) e "Já tem registro, mesmo que apagado." (o formato).
+- **D14. Textos novos.** Avisos: "Simulado registrado", "Simulado salvo" (ao editar), "Apagado: X", "Categoria salva", "Categoria apagada: X", "Categorias do ENEM criadas". Histórico: os da spec, mais "Editou a categoria de simulado X" e "Apagou a categoria de simulado X". Recusas: "Este simulado mudou depois", "Esta categoria mudou depois", "Esta categoria está em uso", "A categoria deste simulado foi apagada", "A área de antes saiu da categoria". Na janela da categoria: "Já tem resultado, mesmo que apagado." (a área) e "Já tem registro, mesmo que apagado." (o formato).
 - **D15. Com muitas áreas,** a tabela rola para o lado dentro do cartão, e a coluna Prova fica parada.
 - **D16. No alto da página,** a pílula "Semana 2 de 34", como em Pendências. As outras duas do desenho saem.
 - **D17. As telas do desenho** ficam como origem, com as diferenças marcadas (≠) em `mapa-telas.md`. Elas não viram imagem de referência: o que foi aprovado já é outra tela.

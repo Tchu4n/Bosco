@@ -17,7 +17,7 @@ Metas ficam em Planejamento → Metas. O popup Metas do Hoje mostra só as da se
 |---|---|
 | **Prazo de matéria** | terminar Matemática até 13 jul (ou até um evento) |
 | **Quantidade por período** | 30 questões por dia |
-| **Nota-alvo de simulado** | 700 no próximo simulado |
+| **Nota-alvo de simulado** | 130 acertos no próximo ENEM |
 | **Hábito** | cálculo mental todo dia |
 
 Cada meta tem tipo, nome (até 40 caracteres), alvo, período e, se for o caso, matéria.

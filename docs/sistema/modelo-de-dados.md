@@ -7,7 +7,7 @@ tags: [sistema, dados]
 # Modelo de dados
 
 > [!NOTE]
-> **Situação em 2027-01-01:** **pronto**, com o banco na versão 10. O que está em "Planejado" ainda não existe.
+> **Situação em 2027-01-02:** **pronto**, com o banco na versão 10. A versão 11, dos [simulados](#simulados), está **em construção** ([Plano 14](../planos/2027-01-01-simulados.md)). O que está em "Planejado" ainda não existe.
 
 ## O que existe hoje
 
@@ -73,6 +73,32 @@ Desde a versão 10 do banco ([Revisão](revisao.md#sugestões-de-revisão)).
 - Importar um plano troca as respostas e os intervalos; resposta sem dono que vier no arquivo não entra.
 - O `bosco-mcp` antigo recusa o banco; o app e o conector são trocados juntos.
 
+## Simulados
+
+Versão 11 do banco ([Simulados](simulados-e-provas.md)). **Em construção (Plano 14).**
+
+```mermaid
+erDiagram
+    PLANO ||--o{ CATEGORIA_DE_SIMULADO : tem
+    CATEGORIA_DE_SIMULADO ||--o{ AREA_DE_SIMULADO : "áreas, ou nenhuma"
+    CATEGORIA_DE_SIMULADO ||--o{ SIMULADO : registra
+    SIMULADO ||--o{ ACERTO_DE_SIMULADO : "um por área feita"
+```
+
+| Tabela | O que guarda |
+|---|---|
+| `categoria_de_simulado` | número, nome e a data em que foi apagada. Só a categoria sem áreas tem questões e, se quiser, meta de tempo em minutos |
+| `area_de_simulado` | categoria, número da área, ordem, nome, cor e questões. Uma linha por categoria e número |
+| `simulado` | número, categoria, prova, data, minutos (opcional) e a data em que foi apagado |
+| `acerto_de_simulado` | registro, área, certas e as questões daquela vez. A área 0 é a prova inteira, na categoria sem áreas |
+
+- No código, `Plano.categorias_de_simulado` e `Plano.simulados`: `CategoriaDeSimulado` (com o `Formato`, áreas ou prova inteira), `Area`, `Simulado` (um registro) e `Acerto`.
+- A área nova recebe o maior número da categoria mais um.
+- Apagar é marcar, como no lembrete.
+- As linhas da tabela, a "2ª vez", o resultado das listas e a evolução **não são gravados**: o núcleo os calcula a cada leitura. O motor não lê nada disto.
+- Importar um plano troca as categorias e os registros.
+- O plano que já existe migra sem categoria: o app não guarda de que modelo ele nasceu.
+
 ## Planejado
 
 Ainda não existe no código nem no banco.
@@ -84,9 +110,6 @@ erDiagram
     PLANO ||--o{ META : tem
     META }o--o| MATERIA : "pode apontar"
     META }o--o| EVENTO : "prazo pode ser"
-    CATEGORIA_SIMULADO ||--o{ PARTE : "a prova tem"
-    CATEGORIA_SIMULADO ||--o{ SIMULADO : registra
-    SIMULADO ||--o{ RESULTADO_PARTE : "por parte"
 ```
 
 ## Peças
@@ -119,11 +142,10 @@ Planejadas:
 |---|---|
 | **Evento** | nome, data, ícone, escopo (plano todo ou uma matéria). A **data limite** é o evento obrigatório que fecha o plano |
 | **Meta** | tipo, nome (até 40 caracteres), alvo, período, matéria ou evento |
-| **Categoria de simulado** | nome, nível, partes da prova, forma de nota, dias de prova, meta de tempo |
 
 ## No banco
 
-A linha do bloco na grade nunca muda; a posição é traduzida dia a dia ([Motor](motor.md#rotina-blocos-dias-e-tempo-livre)). Um banco de versão anterior abre e migra sem perder nada. O código de hoje está na **versão 10**.
+A linha do bloco na grade nunca muda; a posição é traduzida dia a dia ([Motor](motor.md#rotina-blocos-dias-e-tempo-livre)). Um banco de versão anterior abre e migra sem perder nada. O código de hoje está na **versão 10**; a 11 está em construção.
 
 - **Tabelas do plano:** `plano`, `perfil`, `bloco_inicial`, `dia_ativo`, `rotina`, `bloco_da_rotina`, `dia_da_rotina`, `fase`, `celula`, `materia`, `fila`, `assunto`, `feita`, `agendada` (a tarefa presa), `dia_completo`, `atividade_feita`, `mudanca_na_grade`, `dia_especial`, `categoria_de_lembrete`, `lembrete`, `lembrete_feito` e `revisao`. São regravadas por inteiro na transação de cada lote.
 - **Histórico:** `operacao`, com a operação e a inversa de cada uma.
@@ -132,6 +154,7 @@ A linha do bloco na grade nunca muda; a posição é traduzida dia a dia ([Motor
 - **Versão 8** (2026-12-26): as tabelas `rotina`, `bloco_da_rotina` e `dia_da_rotina`, a coluna `feita.minutos`, e `bloco` passou a se chamar `bloco_inicial`. A troca de nome é de propósito: um `bosco-mcp` da versão 7 ainda aberto falha antes de gravar, em vez de regravar o plano sem os minutos. A versão do banco é conferida dentro de cada gravação. Um banco sem dias de estudo gravados continua sem: vazio quer dizer todos os dias. O arquivo de `bosco-mcp --importar` não muda de formato, e importar um plano põe as rotinas do arquivo no lugar das que havia, no mesmo lote, para o Desfazer devolver as duas coisas.
 
 - **Versão 9** (2026-12-28): as três tabelas de [lembretes](#lembretes). Nenhuma tabela existente muda. Um banco anterior migra sem perder nada. O de qualquer versão com plano, mesmo desfeito, ganha a categoria "Aula" (nos das versões 1 e 2, depois de o estado antigo ir para as tabelas); por isso o Começar só cria as categorias cujo nome ainda não existe. O `bosco-mcp` antigo recusa o banco; o app e o conector são trocados juntos. Importar um plano troca os lembretes, as vezes feitas e as categorias no mesmo lote; o arquivo sem categorias ganha "Aula".
+- **Versão 11** (em construção, Plano 14): as quatro tabelas de [simulados](#simulados). Nenhuma tabela existente muda, e um banco anterior migra sem perder nada. O app e o `bosco-mcp` são trocados juntos.
 
 O rascunho do assistente não entra no banco: fica em `rascunho.json`, ao lado dele, e some no Começar (D4, 2026-12-18).
 
