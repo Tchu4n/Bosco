@@ -21,7 +21,7 @@ flowchart LR
 
 | Fatia | O que a pessoa passa a fazer | Regras |
 |---|---|---|
-| **Simulados** | registrar provas e listas, com cronômetro | [Simulados](sistema/simulados-e-provas.md) |
+| **Simulados** | registrar provas e listas e ver a evolução (parte 1, [desenho aprovado](specs/2027-01-01-simulados-design.md)); cronômetro e erros por assunto (parte 2) | [Simulados](sistema/simulados-e-provas.md) |
 | **Configuração C: extras** | [montar as filas com a IA](specs/2027-01-01-ia-monta-as-filas-design.md) (proposta, a primeira), criar eventos, importar planilha e PDF, duplicar e arquivar planos, ajuda; material, link, anexo e prazo do assunto | [Plano e eventos](sistema/plano-fases-eventos.md), [Diagnóstico](sistema/diagnostico.md) |
 | **Metas e fases** (tela Planejamento) | ver se o que quer cabe no plano; dividir e mudar as fases. Hoje só a primeira fase pode ter grade própria; quando outra puder, conferir o trecho de Conteúdo que nasce depois de uma Folga: ele herda a grade da fase anterior | [Metas](sistema/metas.md), [Plano e fases](sistema/plano-fases-eventos.md) |
 | **Desempenho** | ver a evolução em gráficos e gerar o relatório | [Mapa das telas](design/mapa-telas.md) |
