@@ -9,7 +9,10 @@ use jiff::civil::{Date, Weekday, time};
 use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
-use crate::modelo::{Bloco, Categoria, Celula, Conteudo, Fase, Materia, MateriaId, TipoFase};
+use crate::modelo::{
+    Area, Bloco, Categoria, CategoriaDeSimulado, Celula, Conteudo, Fase, Formato, Materia,
+    MateriaId, TipoFase,
+};
 
 /// Os blocos padrão: Manhã 06:00–10:50, Tarde 14:00–18:00, Noite 19:00–21:00.
 #[must_use]
@@ -287,6 +290,42 @@ pub fn categorias(modelo: Modelo) -> Vec<Categoria> {
             icone: (*icone).into(),
         })
         .collect()
+}
+
+/// As categorias de simulado prontas, no plano do modelo ENEM e em "Usar as do ENEM".
+#[must_use]
+pub fn categorias_de_simulado() -> Vec<CategoriaDeSimulado> {
+    let areas = |areas: &[(&str, &str)], questoes| {
+        let areas = (1..).zip(areas).map(|(id, (nome, cor))| Area {
+            id,
+            nome: (*nome).into(),
+            cor: (*cor).into(),
+            questoes,
+        });
+        Formato::Areas(areas.collect())
+    };
+    let do_enem = [
+        ("Linguagens", "materia/lin"),
+        ("Humanas", "materia/hum"),
+        ("Natureza", "materia/nat"),
+        ("Matemática", "materia/mat"),
+    ];
+    let treino = Formato::Inteira {
+        questoes: 15,
+        meta: Some(40),
+    };
+    [
+        ("ENEM", areas(&do_enem, 45)),
+        ("Treinamento ENEM", treino),
+        ("ENCCEJA · Fatec · UERJ", areas(&do_enem[3..], 30)),
+    ]
+    .into_iter()
+    .map(|(nome, formato)| CategoriaDeSimulado {
+        nome: nome.into(),
+        formato,
+        apagada: None,
+    })
+    .collect()
 }
 
 /// O período em que um bloco começa: Manhã antes das 12:00, Tarde antes das 18:00, Noite depois.

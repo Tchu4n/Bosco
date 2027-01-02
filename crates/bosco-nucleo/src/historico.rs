@@ -11,9 +11,10 @@ use crate::datas;
 use crate::fila;
 use crate::horarios;
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, AtividadeFeita, CategoriaId, Conteudo, Fase, Feita,
-    INTERVALOS_PADRAO, Lembrete, LembreteId, Linha, Materia, MateriaId, MudancaNaGrade, Plano,
-    RespostaDaRevisao, Tarefa, TipoDeLembrete, TipoDia,
+    Agendada, Assunto, AssuntoId, Ate, AtividadeFeita, CategoriaDeSimulado, CategoriaDeSimuladoId,
+    CategoriaId, Conteudo, Fase, Feita, INTERVALOS_PADRAO, Lembrete, LembreteId, Linha, Materia,
+    MateriaId, MudancaNaGrade, Plano, RespostaDaRevisao, Simulado, SimuladoId, Tarefa,
+    TipoDeLembrete, TipoDia,
 };
 use crate::motor;
 use crate::ontem;
@@ -152,6 +153,26 @@ pub enum Acao {
     MudouIntervalos {
         intervalos: Vec<u16>,
     },
+    RegistrouSimulado {
+        prova: String,
+    },
+    EditouSimulado {
+        prova: String,
+    },
+    ApagouSimulado {
+        prova: String,
+    },
+    CriouCategoriaDeSimulado {
+        nome: String,
+    },
+    EditouCategoriaDeSimulado {
+        nome: String,
+    },
+    ApagouCategoriaDeSimulado {
+        nome: String,
+    },
+    /// Mais de uma categoria de simulado de uma vez: "Usar as do ENEM".
+    CriouCategoriasDoEnem,
     /// O Desfazer, pelo Histórico, de um lote que não era o último.
     Desfez(Box<Acao>),
     Outra,
@@ -205,6 +226,16 @@ pub enum Impedimento {
     NomeDeCategoriaRepetido,
     RevisaoMudou,
     IntervalosMudaram,
+    SimuladoMudou,
+    CategoriaDeSimuladoMudou,
+    /// A categoria criada tem registro, ou a área que sairia tem resultado, mesmo apagado.
+    CategoriaDeSimuladoEmUso,
+    /// O registro voltaria a uma categoria apagada.
+    CategoriaDeSimuladoSaiu,
+    /// O nome da categoria que voltaria já é de outra.
+    NomeDeCategoriaDeSimuladoRepetido,
+    /// A área que o registro teria de volta saiu da categoria, e o número dela pode ser de outra.
+    AreaSaiu,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -275,7 +306,7 @@ impl Gravado {
         })
     }
 
-    /// Só mexe no que não muda a fila nem o dia: lembretes, categorias deles e revisões.
+    /// Só mexe no que não muda a fila nem o dia: lembretes, simulados, as categorias deles e revisões.
     fn fora_da_fila(&self) -> bool {
         self.ops().all(|op| {
             matches!(
@@ -291,6 +322,12 @@ impl Gravado {
                     | Operacao::MarcarRevisao(_)
                     | Operacao::DesmarcarRevisao(_)
                     | Operacao::DefinirIntervalos(_)
+                    | Operacao::CriarCategoriaDeSimulado(..)
+                    | Operacao::DefinirCategoriaDeSimulado(..)
+                    | Operacao::RemoverCategoriaDeSimulado(_)
+                    | Operacao::CriarSimulado(..)
+                    | Operacao::DefinirSimulado(..)
+                    | Operacao::RemoverSimulado(_)
                     | Operacao::DesfezLote(_)
             )
         })
@@ -298,7 +335,15 @@ impl Gravado {
 
     /// Por que desfazer o lote não mudaria nada: era de um dia que passou, ou a fila já está assim.
     fn sem_o_que_voltar(&self) -> Impedimento {
-        if self.so_presas() {
+        // salvar igual, só com espaços a mais, grava uma edição que não muda nada
+        let de_simulado = self.ops().find_map(|op| match op {
+            Operacao::DefinirSimulado(..) => Some(Impedimento::SimuladoMudou),
+            Operacao::DefinirCategoriaDeSimulado(..) => Some(Impedimento::CategoriaDeSimuladoMudou),
+            _ => None,
+        });
+        if let Some(impedimento) = de_simulado {
+            impedimento
+        } else if self.so_presas() {
             Impedimento::JaPassou
         } else if self.fora_da_fila() {
             Impedimento::LembreteMudou
@@ -453,6 +498,41 @@ fn em_uso(plano: &Plano, id: MateriaId) -> bool {
         || unica(plano, id)
 }
 
+/// Os nomes são os da época, os da própria operação.
+fn acao_no_simulado(l: &Gravado) -> Option<Acao> {
+    let criadas = l
+        .ops()
+        .filter(|op| matches!(op, Operacao::CriarCategoriaDeSimulado(..)));
+    if criadas.count() > 1 {
+        return Some(Acao::CriouCategoriasDoEnem);
+    }
+    l.ops().find_map(|op| match op {
+        Operacao::CriarSimulado(_, s) => Some(Acao::RegistrouSimulado {
+            prova: s.prova.clone(),
+        }),
+        Operacao::DefinirSimulado(_, s) => {
+            let prova = s.prova.clone();
+            Some(if s.apagado.is_some() {
+                Acao::ApagouSimulado { prova }
+            } else {
+                Acao::EditouSimulado { prova }
+            })
+        }
+        Operacao::CriarCategoriaDeSimulado(_, c) => Some(Acao::CriouCategoriaDeSimulado {
+            nome: c.nome.clone(),
+        }),
+        Operacao::DefinirCategoriaDeSimulado(_, c) => {
+            let nome = c.nome.clone();
+            Some(if c.apagada.is_some() {
+                Acao::ApagouCategoriaDeSimulado { nome }
+            } else {
+                Acao::EditouCategoriaDeSimulado { nome }
+            })
+        }
+        _ => None,
+    })
+}
+
 fn categoria_do(l: &Lembrete) -> Option<CategoriaId> {
     match l.tipo {
         TipoDeLembrete::Questao => None,
@@ -528,6 +608,10 @@ impl Volta {
                 _ if matches!(e, Erro::NomeDeCategoriaRepetido) => {
                     Impedimento::NomeDeCategoriaRepetido
                 }
+                _ if matches!(e, Erro::NomeDeCategoriaDeSimuladoRepetido) => {
+                    Impedimento::NomeDeCategoriaDeSimuladoRepetido
+                }
+                _ if matches!(e, Erro::AreaEmUso) => Impedimento::CategoriaDeSimuladoEmUso,
                 Operacao::DefinirRotinas(_) => Impedimento::BlocosMudaram,
                 Operacao::DefinirDatas { .. } => Impedimento::PlanoMudou,
                 Operacao::CriarMateria(..)
@@ -554,6 +638,12 @@ impl Volta {
                     Impedimento::RevisaoMudou
                 }
                 Operacao::DefinirIntervalos(_) => Impedimento::IntervalosMudaram,
+                Operacao::CriarCategoriaDeSimulado(..)
+                | Operacao::DefinirCategoriaDeSimulado(..)
+                | Operacao::RemoverCategoriaDeSimulado(_) => Impedimento::CategoriaDeSimuladoMudou,
+                Operacao::CriarSimulado(..)
+                | Operacao::DefinirSimulado(..)
+                | Operacao::RemoverSimulado(_) => Impedimento::SimuladoMudou,
                 _ => Impedimento::TarefaMudou,
             })?;
         self.ops.push(op);
@@ -897,7 +987,8 @@ impl<'a> Registro<'a> {
         self.saiu(&Operacao::RemoverMateria(id), i)
     }
 
-    /// Depois do lote `i`, `remover` tirou do plano uma matéria, uma categoria ou um lembrete.
+    /// Depois do lote `i`, `remover` tirou do plano uma matéria, uma categoria, um lembrete ou um
+    /// simulado.
     fn saiu(&self, remover: &Operacao, i: usize) -> bool {
         self.ops_depois_de(i).any(|op| op == remover)
     }
@@ -942,12 +1033,7 @@ impl<'a> Registro<'a> {
                     self.devolver(&mut volta, i, assunto, *antes_de)?;
                 }
                 Operacao::MoverAssunto { assunto, antes_de } => {
-                    let materia = no_plano(&volta.depois, *assunto).map(|a| a.materia);
-                    let antes_de = self.vizinho_no_lugar(&volta, i, materia, *antes_de)?;
-                    volta.por(Operacao::MoverAssunto {
-                        assunto: *assunto,
-                        antes_de,
-                    })?;
+                    self.voltar_lugar(&mut volta, i, *assunto, *antes_de)?;
                 }
                 Operacao::DefinirAssunto(a) => {
                     volta.soltar(a.id, |x| x.parte > a.blocos)?;
@@ -992,6 +1078,14 @@ impl<'a> Registro<'a> {
                 | Operacao::DefinirIntervalos(_) => {
                     self.voltar_nas_revisoes(&mut volta, i, op, inversa)?;
                 }
+                Operacao::CriarCategoriaDeSimulado(..)
+                | Operacao::DefinirCategoriaDeSimulado(..)
+                | Operacao::RemoverCategoriaDeSimulado(_)
+                | Operacao::CriarSimulado(..)
+                | Operacao::DefinirSimulado(..)
+                | Operacao::RemoverSimulado(_) => {
+                    self.voltar_nos_simulados(&mut volta, i, op, inversa)?;
+                }
                 // os blocos e as datas já voltaram (`voltar_plano`); a grade e as presas voltam no
                 // fim; o dia dourado, com a conclusão; o respondido, não
                 Operacao::DefinirRotinas(_)
@@ -1014,6 +1108,19 @@ impl<'a> Registro<'a> {
             return Err(l.sem_o_que_voltar());
         }
         Ok(volta)
+    }
+
+    /// Devolve o assunto ao lugar dele na fila, antes do vizinho de antes.
+    fn voltar_lugar(
+        &self,
+        volta: &mut Volta,
+        i: usize,
+        assunto: AssuntoId,
+        antes_de: Option<AssuntoId>,
+    ) -> Result<(), Impedimento> {
+        let materia = no_plano(&volta.depois, assunto).map(|a| a.materia);
+        let antes_de = self.vizinho_no_lugar(volta, i, materia, antes_de)?;
+        volta.por(Operacao::MoverAssunto { assunto, antes_de })
     }
 
     /// Recusada se não está como a linha a deixou; marcada, desmarcada e marcada de novo, a primeira
@@ -1481,6 +1588,146 @@ impl<'a> Registro<'a> {
             return Err(Impedimento::CategoriaSaiu);
         }
         volta.por(Operacao::DefinirLembrete(id, novo))
+    }
+
+    /// Desfaz uma operação de simulado ou de categoria deles.
+    fn voltar_nos_simulados(
+        &self,
+        volta: &mut Volta,
+        i: usize,
+        op: &Operacao,
+        inversa: &Operacao,
+    ) -> Result<(), Impedimento> {
+        match inversa {
+            Operacao::CriarCategoriaDeSimulado(id, _)
+            | Operacao::DefinirCategoriaDeSimulado(id, _)
+            | Operacao::RemoverCategoriaDeSimulado(id) => {
+                self.voltar_categoria_de_simulado(volta, i, *id, op, inversa)
+            }
+            Operacao::CriarSimulado(id, _)
+            | Operacao::DefinirSimulado(id, _)
+            | Operacao::RemoverSimulado(id) => self.voltar_simulado(volta, i, *id, op, inversa),
+            _ => Ok(()),
+        }
+    }
+
+    /// Desfaz a criação, a edição ou a exclusão da categoria `id`, se ela continua como `op` a deixou e
+    /// ninguém mexeu nela depois.
+    fn voltar_categoria_de_simulado(
+        &self,
+        volta: &mut Volta,
+        i: usize,
+        id: CategoriaDeSimuladoId,
+        op: &Operacao,
+        inversa: &Operacao,
+    ) -> Result<(), Impedimento> {
+        let deixou = match op {
+            Operacao::CriarCategoriaDeSimulado(_, c)
+            | Operacao::DefinirCategoriaDeSimulado(_, c) => Some(c),
+            _ => None,
+        };
+        // a data não conta, como em `voltar_materia`
+        let resumo = |c: &CategoriaDeSimulado| CategoriaDeSimulado {
+            apagada: c.apagada.map(|_| Date::MIN),
+            ..c.clone()
+        };
+        let atual = self.plano.categorias_de_simulado.get(&id);
+        let mexe = |op: &Operacao| matches!(op, Operacao::CriarCategoriaDeSimulado(x, _) | Operacao::DefinirCategoriaDeSimulado(x, _) if *x == id);
+        if atual.map(resumo) != deixou.map(resumo)
+            || self.saiu(&Operacao::RemoverCategoriaDeSimulado(id), i)
+            || self.feitas_depois(i).any(mexe)
+        {
+            return Err(Impedimento::CategoriaDeSimuladoMudou);
+        }
+        let hoje = Some(self.agora.date());
+        let mut nova = match (inversa, atual) {
+            (
+                Operacao::CriarCategoriaDeSimulado(_, c)
+                | Operacao::DefinirCategoriaDeSimulado(_, c),
+                _,
+            ) => c.clone(),
+            // a criação: fica apagada, com o número, como em `voltar_lembrete`
+            (_, Some(c)) => CategoriaDeSimulado {
+                apagada: hoje,
+                ..c.clone()
+            },
+            (_, None) => return Err(Impedimento::CategoriaDeSimuladoMudou),
+        };
+        if nova.apagada.is_some() {
+            nova.apagada = hoje;
+            // também a criação que voltou por outra linha e é desfeita de novo
+            let cria =
+                |op: &Operacao| matches!(op, Operacao::CriarCategoriaDeSimulado(x, _) if *x == id);
+            let criacao = self.lotes.get(self.raiz(i));
+            let mut simulados = self.plano.simulados.values();
+            if criacao.is_some_and(|l| l.ops().any(cria)) && simulados.any(|s| s.categoria == id) {
+                return Err(Impedimento::CategoriaDeSimuladoEmUso);
+            }
+        }
+        volta.por(Operacao::DefinirCategoriaDeSimulado(id, nova))
+    }
+
+    /// Como `voltar_lembrete`, com o registro `id`: a categoria que ele teria de volta não foi apagada,
+    /// e as áreas ainda são as mesmas.
+    fn voltar_simulado(
+        &self,
+        volta: &mut Volta,
+        i: usize,
+        id: SimuladoId,
+        op: &Operacao,
+        inversa: &Operacao,
+    ) -> Result<(), Impedimento> {
+        let deixou = match op {
+            Operacao::CriarSimulado(_, s) | Operacao::DefinirSimulado(_, s) => Some(s),
+            _ => None,
+        };
+        let resumo = |s: &Simulado| Simulado {
+            apagado: s.apagado.map(|_| Date::MIN),
+            ..s.clone()
+        };
+        let atual = self.plano.simulados.get(&id);
+        let mexe = |op: &Operacao| matches!(op, Operacao::CriarSimulado(x, _) | Operacao::DefinirSimulado(x, _) if *x == id);
+        if atual.map(resumo) != deixou.map(resumo)
+            || self.saiu(&Operacao::RemoverSimulado(id), i)
+            || self.feitas_depois(i).any(mexe)
+        {
+            return Err(Impedimento::SimuladoMudou);
+        }
+        let hoje = Some(self.agora.date());
+        let mut novo = match (inversa, atual) {
+            (Operacao::CriarSimulado(_, s) | Operacao::DefinirSimulado(_, s), _) => s.clone(),
+            (_, Some(s)) => Simulado {
+                apagado: hoje,
+                ..s.clone()
+            },
+            (_, None) => return Err(Impedimento::SimuladoMudou),
+        };
+        let categoria = self.plano.categorias_de_simulado.get(&novo.categoria);
+        if novo.apagado.is_some() {
+            novo.apagado = hoje;
+        } else if categoria.is_none_or(|c| c.apagada.is_some()) {
+            return Err(Impedimento::CategoriaDeSimuladoSaiu);
+        }
+        let mut areas = novo.acertos.iter().map(|a| a.area);
+        if areas.any(|a| self.area_saiu(novo.categoria, a, i)) {
+            return Err(Impedimento::AreaSaiu);
+        }
+        volta.por(Operacao::DefinirSimulado(id, novo))
+    }
+
+    /// Depois do lote `i`, a área saiu da categoria: a que tem o número dela agora pode ser outra. A
+    /// saída que foi desfeita não conta, nem a de quem só desfez uma entrada também posterior a `i`.
+    fn area_saiu(&self, categoria: CategoriaDeSimuladoId, area: u8, i: usize) -> bool {
+        let tem = |op: &Operacao| matches!(op, Operacao::DefinirCategoriaDeSimulado(x, c) if *x == categoria && c.formato.tem(area));
+        let desfez_depois = |l: &Gravado| {
+            let desfeito = l.desfez().and_then(|n| self.lote(n));
+            desfeito.is_some_and(|(j, _)| j > i)
+        };
+        let depois = self.lotes.iter().skip(i + 1);
+        depois
+            .filter(|l| !self.desfeitos.contains(&l.lote) && !desfez_depois(l))
+            .flat_map(|l| &l.passos)
+            .any(|(op, inversa)| tem(inversa) && !tem(op))
     }
 
     /// Os assuntos que o lote pôs, moveu ou editou continuam como ele os deixou, e voltar atrás
@@ -2202,6 +2449,7 @@ impl<'a> Registro<'a> {
             .or_else(|| self.acao_no_dia(i, l))
             .or_else(|| self.acao_no_lembrete(i, l))
             .or_else(|| self.acao_na_revisao(i, l))
+            .or_else(|| acao_no_simulado(l))
             .unwrap_or(Acao::Outra)
     }
 

@@ -2,6 +2,9 @@
 
 #[path = "comum/aula.rs"]
 mod aula;
+#[allow(dead_code)] // cada suíte usa uma parte
+#[path = "comum/simulados.rs"]
+mod simulados;
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -10,17 +13,18 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use aula::com_aula;
 use bosco_nucleo::banco::{Banco, Erro};
 use bosco_nucleo::modelo::{
-    Agendada, Aniversario, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, BlocoDaRotina,
-    Categoria, CategoriaId, Celula, Conteudo, Estado, Fase, Feita, Lembrete, LembreteFeito,
-    LembreteId, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao,
-    RespostaDaRevisao, RevisaoRespondida, RotinaDoPlano, Tarefa, TipoAssunto, TipoDeLembrete,
-    TipoDia, TipoFase,
+    Acerto, Agendada, Aniversario, Area, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco,
+    BlocoDaRotina, Categoria, CategoriaDeSimulado, CategoriaDeSimuladoId, CategoriaId, Celula,
+    Conteudo, Estado, Fase, Feita, Formato, Lembrete, LembreteFeito, LembreteId, Linha, Materia,
+    MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao, RespostaDaRevisao, RevisaoRespondida,
+    RotinaDoPlano, Simulado, SimuladoId, Tarefa, TipoAssunto, TipoDeLembrete, TipoDia, TipoFase,
 };
 use bosco_nucleo::modelos;
 use bosco_nucleo::motor::{self, encaixar};
 use bosco_nucleo::operacoes::{self, Autor, Lote, Operacao};
 use jiff::civil::{Weekday, date as d, time};
 use proptest::prelude::*;
+use simulados::{area, com_areas, inteira, simulado};
 
 type R = Result<(), Box<dyn Error>>;
 
@@ -639,7 +643,7 @@ fn migracao_v1_para_v2() -> R {
 
     let v2 = rusqlite::Connection::open(pasta.banco())?;
     let versao: i64 = v2.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 10);
+    assert_eq!(versao, 11);
     Ok(())
 }
 
@@ -773,7 +777,9 @@ fn resposta(assunto: u32, dia: i8, resposta: RespostaDaRevisao) -> RevisaoRespon
     }
 }
 
-/// Cada operação de lembrete, categoria e revisão, aplicada e desfeita, devolve o plano idêntico,
+const ENEM: CategoriaDeSimuladoId = CategoriaDeSimuladoId(1);
+
+/// Cada operação de lembrete, categoria, revisão e simulado, aplicada e desfeita, devolve o plano idêntico,
 /// também com o banco reaberto no meio.
 #[test]
 fn inversa() -> R {
@@ -782,6 +788,10 @@ fn inversa() -> R {
     let mut apagado = questao("Questão 12");
     apagado.apagado = Some(d(2027, 1, 9));
     let (cat, id) = (CategoriaId(1), LembreteId(1));
+    let mut escondida = com_areas("ENEM", &[2, 1]);
+    escondida.apagada = Some(d(2027, 1, 9));
+    let mut feito_e_apagado = simulado("ENEM 2011", &[(1, 30, 45)]);
+    feito_e_apagado.apagado = Some(d(2027, 1, 9));
     for op in [
         Operacao::CriarCategoria(cat, categoria("Anki")),
         Operacao::DefinirCategoria(cat, categoria("Cartões")),
@@ -803,6 +813,13 @@ fn inversa() -> R {
         Operacao::DefinirIntervalos(Some(vec![])),
         Operacao::DefinirIntervalos(Some(vec![1, 7])),
         Operacao::DefinirIntervalos(None),
+        Operacao::CriarCategoriaDeSimulado(ENEM, com_areas("ENEM", &[1])),
+        Operacao::DefinirCategoriaDeSimulado(ENEM, com_areas("ENEM", &[2, 1])),
+        Operacao::CriarSimulado(SimuladoId(1), simulado("ENEM 2011", &[])),
+        Operacao::DefinirSimulado(SimuladoId(1), feito_e_apagado),
+        Operacao::DefinirCategoriaDeSimulado(ENEM, escondida),
+        Operacao::RemoverSimulado(SimuladoId(1)),
+        Operacao::RemoverCategoriaDeSimulado(ENEM),
     ] {
         let antes = banco.estado().clone();
         banco.aplicar(lote(vec![op.clone()]))?;
@@ -1093,6 +1110,292 @@ fn categoria_que_nao_vale_e_recusada() -> R {
         Operacao::CriarCategoria(CategoriaId(3), categoria(&"ç".repeat(24))),
         Operacao::DefinirCategoria(CategoriaId(2), categoria("ANKI")),
     ]))?;
+    Ok(())
+}
+
+/// Um plano com a categoria 1, "ENEM", de áreas 1 a 3, a 2, "Treino", inteira, e dois registros da 1:
+/// o 1 com a área 1, e o 2, apagado, com a 2.
+fn banco_com_simulados(pasta: &Pasta) -> Result<Banco, Box<dyn Error>> {
+    let mut banco = banco_com_plano(pasta)?;
+    let mut apagado = simulado("ENEM 2010", &[(2, 0, 45)]);
+    apagado.apagado = Some(d(2027, 1, 3));
+    banco.aplicar(lote(vec![
+        Operacao::CriarCategoriaDeSimulado(ENEM, com_areas("ENEM", &[1, 2, 3])),
+        Operacao::CriarCategoriaDeSimulado(TREINO, inteira("Treino", Some(40))),
+        Operacao::CriarSimulado(SimuladoId(1), simulado("ENEM 2011", &[(1, 30, 45)])),
+        Operacao::CriarSimulado(SimuladoId(2), apagado),
+    ]))?;
+    Ok(banco)
+}
+
+const TREINO: CategoriaDeSimuladoId = CategoriaDeSimuladoId(2);
+/// Nenhuma categoria tem este número.
+const NENHUMA: CategoriaDeSimuladoId = CategoriaDeSimuladoId(9);
+
+#[test]
+fn categoria_de_simulado_que_nao_vale_e_recusada() -> R {
+    let pasta = Pasta::nova("categoria-de-simulado");
+    let mut banco = banco_com_simulados(&pasta)?;
+    let chamada = |nome: &str| inteira(nome, None);
+    let com = |areas: Vec<Area>| CategoriaDeSimulado {
+        formato: Formato::Areas(areas),
+        ..chamada("Nova")
+    };
+    let nome_da_area = |nome: &str| Area {
+        nome: nome.into(),
+        ..area(1)
+    };
+    let da_area = |questoes| {
+        com(vec![Area {
+            questoes,
+            ..area(1)
+        }])
+    };
+    let da_prova = |questoes, meta| CategoriaDeSimulado {
+        formato: Formato::Inteira { questoes, meta },
+        ..chamada("Nova")
+    };
+    let muitas: Vec<u8> = (1..=11).collect();
+    for (c, esperado) in [
+        (chamada(" \n "), "nome_de_categoria_de_simulado_invalido"),
+        (
+            chamada(&"ç".repeat(41)),
+            "nome_de_categoria_de_simulado_invalido",
+        ),
+        (
+            chamada(" treino\n"),
+            "nome_de_categoria_de_simulado_repetido",
+        ),
+        (com(vec![]), "areas_invalidas"),
+        (com_areas("Nova", &muitas), "areas_invalidas"),
+        (com_areas("Nova", &[0]), "areas_invalidas"),
+        (com(vec![nome_da_area(" ")]), "areas_invalidas"),
+        (com(vec![nome_da_area(&"ç".repeat(25))]), "areas_invalidas"),
+        // o mesmo número, e o mesmo nome com outra caixa e mais espaços
+        (
+            com(vec![nome_da_area("Uma"), nome_da_area("Outra")]),
+            "areas_invalidas",
+        ),
+        (
+            com(vec![nome_da_area("área  2 "), area(2)]),
+            "areas_invalidas",
+        ),
+        (da_area(0), "questoes_invalidas"),
+        (da_area(1001), "questoes_invalidas"),
+        (da_prova(0, None), "questoes_invalidas"),
+        (da_prova(1001, None), "questoes_invalidas"),
+        (da_prova(15, Some(0)), "meta_invalida"),
+        (da_prova(15, Some(1441)), "meta_invalida"),
+    ] {
+        let criar = Operacao::CriarCategoriaDeSimulado(NENHUMA, c.clone());
+        assert_eq!(recusa(&mut banco, &criar)?, esperado, "{c:?}");
+    }
+    // a 1 é de áreas e tem registro: só o nome chega a ser olhado
+    for (c, esperado) in [
+        (
+            com_areas("TREINO", &[1, 2, 3]),
+            "nome_de_categoria_de_simulado_repetido",
+        ),
+        (
+            com_areas("", &[1, 2, 3]),
+            "nome_de_categoria_de_simulado_invalido",
+        ),
+    ] {
+        let editar = Operacao::DefinirCategoriaDeSimulado(ENEM, c.clone());
+        assert_eq!(recusa(&mut banco, &editar)?, esperado, "{c:?}");
+    }
+    // nos limites, entram
+    let mut dez = com_areas(&"ç".repeat(40), &muitas[..10]);
+    if let Formato::Areas(areas) = &mut dez.formato {
+        areas[0].nome = "ç".repeat(24);
+        (areas[0].questoes, areas[1].questoes) = (1, 1000);
+    }
+    for c in [dez, da_prova(1, Some(1)), da_prova(1000, Some(1440))] {
+        let criar = Operacao::CriarCategoriaDeSimulado(NENHUMA, c.clone());
+        banco.aplicar(lote(vec![criar]))?;
+        assert_eq!(banco.estado().categorias_de_simulado[&NENHUMA], c);
+        banco.desfazer()?;
+    }
+    Ok(())
+}
+
+/// O nome da apagada está livre, o das categorias de lembrete é outra lista, e o próprio nome, em
+/// outra caixa, não é repetido.
+#[test]
+fn nome_livre_de_categoria_de_simulado() -> R {
+    let pasta = Pasta::nova("nome-de-categoria-de-simulado");
+    let mut banco = banco_com_simulados(&pasta)?;
+    let mut apagada = com_areas("ENEM", &[1, 2, 3]);
+    apagada.apagada = Some(d(2027, 1, 3));
+    banco.aplicar(lote(vec![
+        Operacao::DefinirCategoriaDeSimulado(TREINO, inteira("TREINO", None)),
+        Operacao::DefinirCategoriaDeSimulado(ENEM, apagada),
+        Operacao::CriarCategoriaDeSimulado(NENHUMA, inteira("enem", None)),
+        Operacao::CriarCategoria(CategoriaId(1), categoria("Enem")),
+    ]))?;
+    let volta = Operacao::DefinirCategoriaDeSimulado(ENEM, com_areas("ENEM", &[1, 2, 3]));
+    assert_eq!(
+        recusa(&mut banco, &volta)?,
+        "nome_de_categoria_de_simulado_repetido"
+    );
+    Ok(())
+}
+
+/// O resultado de um registro, também apagado, segura a área e o formato.
+#[test]
+fn area_com_resultado_nao_sai() -> R {
+    let pasta = Pasta::nova("area-em-uso");
+    let mut banco = banco_com_simulados(&pasta)?;
+    for c in [
+        com_areas("ENEM", &[2, 3]),
+        com_areas("ENEM", &[1, 3]),
+        inteira("ENEM", None),
+    ] {
+        let op = Operacao::DefinirCategoriaDeSimulado(ENEM, c);
+        assert_eq!(recusa(&mut banco, &op)?, "area_em_uso", "{op:?}");
+    }
+    // a prova só marcada como feita também segura o formato
+    let sem_acertos = Simulado {
+        categoria: TREINO,
+        ..simulado("Lista 1", &[])
+    };
+    banco.aplicar(lote(vec![Operacao::CriarSimulado(
+        SimuladoId(3),
+        sem_acertos,
+    )]))?;
+    let op = Operacao::DefinirCategoriaDeSimulado(TREINO, com_areas("Treino", &[1]));
+    assert_eq!(recusa(&mut banco, &op)?, "area_em_uso");
+
+    // sem resultado, sai; e nome, cor, questões e ordem mudam sem mexer nos registros
+    let registros = banco.estado().simulados.clone();
+    let mut outra = com_areas("Prova", &[4, 2, 1]);
+    if let Formato::Areas(areas) = &mut outra.formato {
+        for a in areas {
+            a.nome = format!("Nova {}", a.id);
+            a.cor = "materia/mat".into();
+            a.questoes = 10;
+        }
+    }
+    banco.aplicar(lote(vec![Operacao::DefinirCategoriaDeSimulado(
+        ENEM,
+        outra.clone(),
+    )]))?;
+    assert_eq!(banco.recarregar()?.categorias_de_simulado[&ENEM], outra);
+    assert_eq!(banco.estado().simulados, registros);
+    Ok(())
+}
+
+#[test]
+fn simulado_que_nao_vale_e_recusado() -> R {
+    let pasta = Pasta::nova("simulado-recusas");
+    let mut banco = banco_com_simulados(&pasta)?;
+    let com = |acertos: &[(u8, u16, u16)]| simulado("ENEM 2012", acertos);
+    let do_treino = |acertos: &[(u8, u16, u16)]| Simulado {
+        categoria: TREINO,
+        ..com(acertos)
+    };
+    let tempo = |minutos| Simulado {
+        minutos: Some(minutos),
+        ..com(&[])
+    };
+    for (s, esperado) in [
+        (simulado(" ", &[]), "prova_invalida"),
+        (simulado(&"ç".repeat(61), &[]), "prova_invalida"),
+        (
+            Simulado {
+                data: d(1999, 12, 31),
+                ..com(&[])
+            },
+            "data_do_simulado_invalida",
+        ),
+        (
+            Simulado {
+                categoria: NENHUMA,
+                ..com(&[])
+            },
+            "categoria_de_simulado_mudou",
+        ),
+        (tempo(0), "tempo_invalido"),
+        (tempo(1441), "tempo_invalido"),
+        (com(&[(1, 31, 30)]), "acertos_invalidos"),
+        (com(&[(4, 1, 45)]), "acertos_invalidos"),
+        (com(&[(1, 1, 45), (1, 2, 45)]), "acertos_invalidos"),
+        (com(&[(0, 1, 45)]), "acertos_invalidos"),
+        (do_treino(&[(1, 1, 15)]), "acertos_invalidos"),
+        (com(&[(1, 0, 0)]), "questoes_invalidas"),
+        (com(&[(1, 1, 1001)]), "questoes_invalidas"),
+    ] {
+        let criar = Operacao::CriarSimulado(SimuladoId(3), s.clone());
+        assert_eq!(recusa(&mut banco, &criar)?, esperado, "{s:?}");
+        let editar = Operacao::DefinirSimulado(SimuladoId(1), s.clone());
+        assert_eq!(recusa(&mut banco, &editar)?, esperado, "{s:?}");
+    }
+    let mut antigo = simulado(&"ç".repeat(60), &[(1, 0, 1), (2, 30, 30), (3, 1000, 1000)]);
+    antigo.data = d(2000, 1, 1);
+    let aceitos = [antigo, tempo(1), tempo(1440), do_treino(&[(0, 15, 15)])];
+    let criar = (3..).map(SimuladoId).zip(aceitos);
+    banco.aplicar(lote(
+        criar
+            .map(|(id, s)| Operacao::CriarSimulado(id, s))
+            .collect(),
+    ))?;
+    Ok(())
+}
+
+/// O que não existe, ou já existe, e a categoria que ainda tem registro.
+#[test]
+fn simulado_que_mudou_e_recusado() -> R {
+    let pasta = Pasta::nova("simulado-mudou");
+    let mut banco = banco_com_simulados(&pasta)?;
+    let s = || simulado("ENEM 2012", &[]);
+    let c = || inteira("Nova", None);
+    let (registro, da_categoria) = ("simulado_mudou", "categoria_de_simulado_mudou");
+    for (op, esperado) in [
+        (Operacao::CriarSimulado(SimuladoId(1), s()), registro),
+        (Operacao::DefinirSimulado(SimuladoId(3), s()), registro),
+        (Operacao::RemoverSimulado(SimuladoId(3)), registro),
+        (
+            Operacao::CriarCategoriaDeSimulado(TREINO, c()),
+            da_categoria,
+        ),
+        (
+            Operacao::DefinirCategoriaDeSimulado(NENHUMA, c()),
+            da_categoria,
+        ),
+        (Operacao::RemoverCategoriaDeSimulado(NENHUMA), da_categoria),
+        (Operacao::RemoverCategoriaDeSimulado(ENEM), da_categoria),
+    ] {
+        assert_eq!(recusa(&mut banco, &op)?, esperado, "{op:?}");
+    }
+    Ok(())
+}
+
+/// D5: os nomes sem espaço a mais nem quebra de linha, e os acertos em ordem de área.
+#[test]
+fn simulado_e_gravado_arrumado() -> R {
+    let pasta = Pasta::nova("simulado-arrumado");
+    let mut banco = banco_com_plano(&pasta)?;
+    let mut c = com_areas("  ENCCEJA \r\n  2026 ", &[2, 1]);
+    if let Formato::Areas(areas) = &mut c.formato {
+        areas[0].nome = " Ciências\n da  Natureza ".into();
+    }
+    banco.aplicar(lote(vec![
+        Operacao::CriarCategoriaDeSimulado(ENEM, c),
+        Operacao::CriarSimulado(
+            SimuladoId(1),
+            simulado(" ENEM  2011\nRegular ", &[(2, 20, 25), (1, 35, 45)]),
+        ),
+    ]))?;
+    let p = banco.estado();
+    let gravada = &p.categorias_de_simulado[&ENEM];
+    assert_eq!(gravada.nome, "ENCCEJA 2026");
+    let Formato::Areas(areas) = &gravada.formato else {
+        return Err("perdeu as áreas".into());
+    };
+    let areas: Vec<_> = areas.iter().map(|a| (a.id, a.nome.as_str())).collect();
+    assert_eq!(areas, [(2, "Ciências da Natureza"), (1, "Área 1")]);
+    let arrumado = simulado("ENEM 2011 Regular", &[(1, 35, 45), (2, 20, 25)]);
+    assert_eq!(p.simulados[&SimuladoId(1)], arrumado);
     Ok(())
 }
 
@@ -1678,6 +1981,7 @@ fn operacao() -> impl Strategy<Value = Operacao> {
         // `[0]` é recusado e o lote inteiro sai
         1 => prop::option::of(prop::collection::vec(0..3u16, 0..2))
             .prop_map(Operacao::DefinirIntervalos),
+        6 => operacao_de_simulado(),
         // início em 3 de janeiro passa do limite e é recusado: o lote inteiro sai
         1 => (0..3i8, 0..3u16, 0..3usize, 1..7usize).prop_map(|(dia, livre, blocos, dias)| {
             Operacao::DefinirPlano {
@@ -1862,6 +2166,95 @@ proptest! {
             prop_assert_eq!(banco.estado(), depois);
         }
         // o que as tabelas guardaram é o mesmo
+        let relido = Banco::abrir(&pasta.banco())?;
+        prop_assert_eq!(Some(relido.estado()), estados.last());
+    }
+}
+
+/// Simulados e as categorias deles, com poucos números, para um cair no outro.
+fn operacao_de_simulado() -> impl Strategy<Value = Operacao> {
+    let categoria = || {
+        let areas = prop::option::of(prop::sample::subsequence(vec![3u8, 1, 2], 1..4));
+        let nome = prop::sample::select(vec!["ENEM", "Treino", "Listas"]);
+        let apagada = prop::option::weighted(0.2, 1..4i8);
+        (nome, areas, apagada).prop_map(|(nome, areas, apagada)| CategoriaDeSimulado {
+            apagada: apagada.map(|n| d(2027, 1, n)),
+            ..areas.map_or_else(|| inteira(nome, Some(40)), |a| com_areas(nome, &a))
+        })
+    };
+    let registro = || {
+        let areas = prop::sample::subsequence(vec![0u8, 1, 2, 3], 0..3);
+        let apagado = prop::option::weighted(0.2, 1..4i8);
+        (1..4u32, areas, 0..3u16, apagado).prop_map(|(c, areas, certas, apagado)| Simulado {
+            categoria: CategoriaDeSimuladoId(c),
+            acertos: areas
+                .into_iter()
+                .map(|area| Acerto {
+                    area,
+                    certas,
+                    questoes: 45,
+                })
+                .collect(),
+            apagado: apagado.map(|n| d(2027, 1, n)),
+            ..simulado("ENEM 2011", &[])
+        })
+    };
+    prop_oneof![
+        3 => (1..4u32, categoria())
+            .prop_map(|(id, c)| Operacao::CriarCategoriaDeSimulado(CategoriaDeSimuladoId(id), c)),
+        3 => (1..4u32, categoria())
+            .prop_map(|(id, c)| Operacao::DefinirCategoriaDeSimulado(CategoriaDeSimuladoId(id), c)),
+        1 => (1..4u32)
+            .prop_map(|id| Operacao::RemoverCategoriaDeSimulado(CategoriaDeSimuladoId(id))),
+        5 => (1..4u32, registro()).prop_map(|(id, s)| Operacao::CriarSimulado(SimuladoId(id), s)),
+        4 => (1..4u32, registro()).prop_map(|(id, s)| Operacao::DefinirSimulado(SimuladoId(id), s)),
+        2 => (1..4u32).prop_map(|id| Operacao::RemoverSimulado(SimuladoId(id))),
+    ]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(256))]
+
+    /// Como `lembretes_sorteados_voltam_igual`, com os simulados.
+    #[test]
+    fn simulados_sorteados_voltam_igual(
+        lotes in prop::collection::vec(prop::collection::vec(operacao_de_simulado(), 1..3), 8..32)
+    ) {
+        let pasta = Pasta::nova("prop-simulados");
+        std::fs::create_dir_all(&pasta.0)?;
+        let mut banco = Banco::abrir(&pasta.banco())?;
+        let mut estados = vec![banco.estado().clone()];
+        let comeco = vec![
+            Operacao::CriarCategoriaDeSimulado(ENEM, com_areas("ENEM", &[1, 2])),
+            Operacao::CriarSimulado(SimuladoId(1), simulado("ENEM 2011", &[(1, 30, 45)])),
+        ];
+        for operacoes in std::iter::once(comeco).chain(lotes) {
+            if banco.aplicar(lote(operacoes)).is_ok() {
+                estados.push(banco.estado().clone());
+            } else {
+                prop_assert_eq!(Some(banco.estado()), estados.last());
+            }
+            // todo resultado é de uma categoria que existe e de uma área dela
+            let p = banco.estado();
+            for s in p.simulados.values() {
+                let formato = p.categorias_de_simulado.get(&s.categoria).map(|c| &c.formato);
+                prop_assert!(formato.is_some());
+                let dela = |a: &Acerto| match formato {
+                    Some(Formato::Areas(areas)) => areas.iter().any(|x| x.id == a.area),
+                    _ => a.area == 0,
+                };
+                prop_assert!(s.acertos.iter().all(dela));
+            }
+        }
+        for antes in estados.iter().rev().skip(1) {
+            prop_assert!(banco.desfazer()?.is_some());
+            prop_assert_eq!(banco.estado(), antes);
+        }
+        prop_assert_eq!(banco.desfazer()?, None);
+        for depois in estados.iter().skip(1) {
+            prop_assert!(banco.refazer()?.is_some());
+            prop_assert_eq!(banco.estado(), depois);
+        }
         let relido = Banco::abrir(&pasta.banco())?;
         prop_assert_eq!(Some(relido.estado()), estados.last());
     }

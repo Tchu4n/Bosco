@@ -22,7 +22,7 @@ use crate::rascunho::Rascunho;
 use crate::tabelas;
 
 /// Versão do esquema que este código usa (`PRAGMA user_version`).
-const VERSAO: u32 = 10;
+const VERSAO: u32 = 11;
 
 /// Índice, em `MIGRACOES`, da migração que leva o plano do JSON de `estado` para as tabelas:
 /// depois de todo o SQL, `tabelas::copiar_estado_antigo` converte o que o banco já tinha (só
@@ -214,6 +214,39 @@ const MIGRACOES: [&str; VERSAO as usize] = [
          PRIMARY KEY (assunto, dia)
      );
      ALTER TABLE plano ADD COLUMN intervalos TEXT;",
+    // 11: o que o plano 14 guarda de novo: as categorias de simulado, as áreas delas, os registros e
+    // os acertos. `questoes` e `meta` da categoria são da prova inteira; `questoes` é nulo na de áreas.
+    "CREATE TABLE categoria_de_simulado (
+         id INTEGER PRIMARY KEY,
+         nome TEXT NOT NULL,
+         questoes INTEGER,
+         meta INTEGER,
+         apagada TEXT
+     );
+     CREATE TABLE area_de_simulado (
+         categoria INTEGER NOT NULL,
+         area INTEGER NOT NULL,
+         ordem INTEGER NOT NULL,
+         nome TEXT NOT NULL,
+         cor TEXT NOT NULL,
+         questoes INTEGER NOT NULL,
+         PRIMARY KEY (categoria, area)
+     );
+     CREATE TABLE simulado (
+         id INTEGER PRIMARY KEY,
+         categoria INTEGER NOT NULL,
+         prova TEXT NOT NULL,
+         data TEXT NOT NULL,
+         minutos INTEGER,
+         apagado TEXT
+     );
+     CREATE TABLE acerto_de_simulado (
+         simulado INTEGER NOT NULL,
+         area INTEGER NOT NULL,
+         certas INTEGER NOT NULL,
+         questoes INTEGER NOT NULL,
+         PRIMARY KEY (simulado, area)
+     );",
 ];
 
 #[derive(Debug)]
@@ -343,6 +376,31 @@ pub enum Erro {
     RevisaoMudou,
     /// Mais de 6 intervalos, fora de ordem, repetidos, ou um fora de 1 a 365 dias.
     IntervalosInvalidos,
+    /// A categoria não está mais como a tela mostrava, ou não existe.
+    CategoriaDeSimuladoMudou,
+    /// Vazio ou com mais de 40 caracteres.
+    NomeDeCategoriaDeSimuladoInvalido,
+    /// Igual ao de outra que não foi apagada.
+    NomeDeCategoriaDeSimuladoRepetido,
+    /// Nenhuma ou mais de 10; nome vazio, com mais de 24 caracteres ou repetido; número 0 ou repetido.
+    AreasInvalidas,
+    /// Sai uma área que tem resultado, ou a categoria com registro troca de formato; conta também o
+    /// registro apagado.
+    AreaEmUso,
+    /// Fora de 1 a 1.000, na categoria ou no registro.
+    QuestoesInvalidas,
+    /// Fora de 1 a 1.440 minutos.
+    MetaInvalida,
+    /// O registro não está mais como a tela mostrava, ou não existe.
+    SimuladoMudou,
+    /// Vazio ou com mais de 60 caracteres.
+    ProvaInvalida,
+    /// Antes de 1º de janeiro de 2000, ou depois de hoje.
+    DataDoSimuladoInvalida,
+    /// Mais acertos que questões, área repetida ou que não é da categoria.
+    AcertosInvalidos,
+    /// Fora de 1 a 1.440 minutos.
+    TempoInvalido,
     /// Falha ao ler ou gravar um arquivo ao lado do banco (o rascunho do assistente).
     Io(std::io::Error),
 }
@@ -351,6 +409,29 @@ fn hoje_nao_da(motivo: &HojeNaoDa, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     match motivo {
         HojeNaoDa::ComFeito(b) => write!(f, "o bloco \"{b}\" de hoje já tem algo feito"),
         HojeNaoDa::SemBloco => write!(f, "hoje ficaria sem nenhum bloco"),
+    }
+}
+
+impl Erro {
+    /// `Display` dos erros dos simulados, sem nada que a pessoa escreveu; sem frase, o código.
+    fn frase_de_simulado(&self) -> &'static str {
+        match self {
+            Erro::CategoriaDeSimuladoMudou => "a categoria de simulado mudou",
+            Erro::NomeDeCategoriaDeSimuladoInvalido => "o nome da categoria de simulado não vale",
+            Erro::NomeDeCategoriaDeSimuladoRepetido => {
+                "já existe uma categoria de simulado com esse nome"
+            }
+            Erro::AreasInvalidas => "as áreas da categoria de simulado não valem",
+            Erro::AreaEmUso => "a categoria de simulado já tem resultado",
+            Erro::QuestoesInvalidas => "o número de questões não vale",
+            Erro::MetaInvalida => "a meta de tempo não vale",
+            Erro::SimuladoMudou => "o simulado mudou",
+            Erro::ProvaInvalida => "o nome da prova não vale",
+            Erro::DataDoSimuladoInvalida => "a data do simulado não vale",
+            Erro::AcertosInvalidos => "os acertos do simulado não valem",
+            Erro::TempoInvalido => "o tempo do simulado não vale",
+            _ => self.tipo(),
+        }
     }
 }
 
@@ -454,6 +535,7 @@ impl fmt::Display for Erro {
             Erro::RevisaoMudou => write!(f, "a revisão mudou"),
             Erro::IntervalosInvalidos => write!(f, "os intervalos das revisões não valem"),
             Erro::Io(e) => write!(f, "arquivo: {}", e.kind()),
+            _ => f.write_str(self.frase_de_simulado()),
         }
     }
 }
@@ -532,6 +614,18 @@ impl Erro {
             Erro::PrazoJaFeito => "prazo_ja_feito",
             Erro::RevisaoMudou => "revisao_mudou",
             Erro::IntervalosInvalidos => "intervalos_invalidos",
+            Erro::CategoriaDeSimuladoMudou => "categoria_de_simulado_mudou",
+            Erro::NomeDeCategoriaDeSimuladoInvalido => "nome_de_categoria_de_simulado_invalido",
+            Erro::NomeDeCategoriaDeSimuladoRepetido => "nome_de_categoria_de_simulado_repetido",
+            Erro::AreasInvalidas => "areas_invalidas",
+            Erro::AreaEmUso => "area_em_uso",
+            Erro::QuestoesInvalidas => "questoes_invalidas",
+            Erro::MetaInvalida => "meta_invalida",
+            Erro::SimuladoMudou => "simulado_mudou",
+            Erro::ProvaInvalida => "prova_invalida",
+            Erro::DataDoSimuladoInvalida => "data_do_simulado_invalida",
+            Erro::AcertosInvalidos => "acertos_invalidos",
+            Erro::TempoInvalido => "tempo_invalido",
             Erro::Io(_) => "io",
         }
     }
@@ -615,7 +709,19 @@ impl Erro {
             | Erro::PrazoInvalido
             | Erro::PrazoJaFeito
             | Erro::RevisaoMudou
-            | Erro::IntervalosInvalidos => self.to_string(),
+            | Erro::IntervalosInvalidos
+            | Erro::CategoriaDeSimuladoMudou
+            | Erro::NomeDeCategoriaDeSimuladoInvalido
+            | Erro::NomeDeCategoriaDeSimuladoRepetido
+            | Erro::AreasInvalidas
+            | Erro::AreaEmUso
+            | Erro::QuestoesInvalidas
+            | Erro::MetaInvalida
+            | Erro::SimuladoMudou
+            | Erro::ProvaInvalida
+            | Erro::DataDoSimuladoInvalida
+            | Erro::AcertosInvalidos
+            | Erro::TempoInvalido => self.to_string(),
             // o `io::Error` do std não cita o caminho, mas quem monta mensagem por cima dele pode: por
             // precaução vai só o tipo do erro
             Erro::Io(e) => format!("arquivo: {}", e.kind()),

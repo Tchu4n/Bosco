@@ -21,6 +21,14 @@ pub struct CategoriaId(pub u32);
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct LembreteId(pub u32);
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct CategoriaDeSimuladoId(pub u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SimuladoId(pub u32);
+
 /// Quem estuda: o nome e, se a pessoa quiser, o aniversário (`docs/sistema/modelo-de-dados.md`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -283,6 +291,74 @@ pub struct RevisaoRespondida {
     pub resposta: RespostaDaRevisao,
 }
 
+/// O que a pessoa compara nos simulados, como "ENEM" (`docs/sistema/simulados-e-provas.md`). Não tem
+/// relação com a `Categoria` dos lembretes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct CategoriaDeSimulado {
+    pub nome: String,
+    pub formato: Formato,
+    /// O dia em que foi apagada: some das telas com os registros dela, que não mudam.
+    pub apagada: Option<Date>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum Formato {
+    /// Na ordem da tela.
+    Areas(Vec<Area>),
+    Inteira {
+        questoes: u16,
+        /// A meta de tempo, em minutos.
+        meta: Option<u16>,
+    },
+}
+
+impl Formato {
+    /// A área pode ter acertos; a da prova inteira é a 0.
+    pub(crate) fn tem(&self, area: u8) -> bool {
+        match self {
+            Formato::Areas(areas) => areas.iter().any(|a| a.id == area),
+            Formato::Inteira { .. } => area == 0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Area {
+    /// De 1 em diante, só nesta categoria: os registros apontam para ele, e não para o nome.
+    pub id: u8,
+    pub nome: String,
+    /// Nome do token de cor do tema, como em `Materia`.
+    pub cor: String,
+    pub questoes: u16,
+}
+
+/// Uma vez que a pessoa sentou para fazer uma prova, ou parte dela (D1 do plano 14).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Simulado {
+    pub categoria: CategoriaDeSimuladoId,
+    pub prova: String,
+    pub data: Date,
+    pub minutos: Option<u16>,
+    /// Em ordem de área, só as feitas; vazio se a prova só foi marcada como feita.
+    pub acertos: Vec<Acerto>,
+    /// O dia em que foi apagado.
+    pub apagado: Option<Date>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Acerto {
+    /// O `Area::id`; 0 é a prova inteira.
+    pub area: u8,
+    pub certas: u16,
+    /// O total daquela vez, que pode não ser o da categoria.
+    pub questoes: u16,
+}
+
 /// Os dias, depois de visto o assunto, em que a revisão dele abre, se a pessoa não escolheu outros.
 pub(crate) const INTERVALOS_PADRAO: [u16; 2] = [7, 30];
 
@@ -455,6 +531,12 @@ pub struct Plano {
     /// Em ordem; vazio é "nenhum", e `None`, o padrão (`intervalos_das_revisoes`).
     #[serde(default)]
     pub intervalos: Option<Vec<u16>>,
+    /// Todas, também as apagadas.
+    #[serde(default)]
+    pub categorias_de_simulado: BTreeMap<CategoriaDeSimuladoId, CategoriaDeSimulado>,
+    /// Todos, também os apagados.
+    #[serde(default)]
+    pub simulados: BTreeMap<SimuladoId, Simulado>,
 }
 
 impl Plano {

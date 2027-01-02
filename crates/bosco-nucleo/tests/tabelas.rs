@@ -2,6 +2,9 @@
 
 #[path = "comum/aula.rs"]
 mod aula;
+#[allow(dead_code)] // cada suíte usa uma parte
+#[path = "comum/simulados.rs"]
+mod simulados;
 
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -13,10 +16,11 @@ use bosco_nucleo::banco::Banco;
 use bosco_nucleo::exemplo;
 use bosco_nucleo::lembretes;
 use bosco_nucleo::modelo::{
-    Agendada, Aniversario, AssuntoId, Ate, AtividadeFeita, Bloco, BlocoDaRotina, CategoriaId,
-    Conteudo, DiaEspecial, Estado, Lembrete, LembreteFeito, LembreteId, Linha, MateriaId,
-    MudancaNaGrade, Perfil, Plano, Repeticao, RespostaDaRevisao, RevisaoRespondida, RotinaDoPlano,
-    Tarefa, TipoAssunto, TipoDeLembrete, TipoDia,
+    Agendada, Aniversario, AssuntoId, Ate, AtividadeFeita, Bloco, BlocoDaRotina,
+    CategoriaDeSimuladoId, CategoriaId, Conteudo, DiaEspecial, Estado, Lembrete, LembreteFeito,
+    LembreteId, Linha, MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao, RespostaDaRevisao,
+    RevisaoRespondida, RotinaDoPlano, Simulado, SimuladoId, Tarefa, TipoAssunto, TipoDeLembrete,
+    TipoDia,
 };
 use bosco_nucleo::modelos::{self, Modelo};
 use bosco_nucleo::motor;
@@ -255,7 +259,7 @@ fn banco_v1_migra() -> R {
     {
         let conexao = Connection::open(&caminho)?;
         let versao: u32 = conexao.pragma_query_value(None, "user_version", |l| l.get(0))?;
-        assert_eq!(versao, 10);
+        assert_eq!(versao, 11);
         let sobrou: bool = conexao.query_row(
             "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'estado')",
             [],
@@ -496,7 +500,7 @@ fn banco_v3_migra() -> R {
     assert_eq!(banco.historico()?, vec![1, 2, 3, 4]);
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 10);
+    assert_eq!(versao, 11);
     // o último lote antigo desfaz, e o novo vive junto do antigo
     assert_eq!(banco.desfazer()?, Some(4));
     assert_eq!(banco.estado().feitas.len(), 2);
@@ -563,7 +567,7 @@ fn banco_v4_migra() -> R {
     assert_eq!(banco.historico()?, vec![1, 2, 3, 4, 5, 6]);
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 10);
+    assert_eq!(versao, 11);
     // o último lote antigo desfaz, e as tabelas novas vivem junto do histórico antigo
     assert_eq!(banco.desfazer()?, Some(6));
     assert_eq!(banco.estado().dias_completos.len(), 0);
@@ -608,7 +612,7 @@ fn banco_v5_migra() -> R {
     let mut banco = Banco::abrir(&caminho)?;
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 10);
+    assert_eq!(versao, 11);
     assert_eq!(banco.historico()?, (1..=11).collect::<Vec<_>>());
     assert_eq!(Some(banco.estado()), passos.next());
     while let Some(lote) = banco.desfazer()? {
@@ -653,7 +657,7 @@ fn banco_da_versao_6() -> R {
     let mut banco = Banco::abrir(&caminho)?;
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 10);
+    assert_eq!(versao, 11);
     assert_eq!(banco.historico()?, (1..=20).collect::<Vec<_>>());
     assert_eq!(Some(banco.estado()), passos.next());
     assert_eq!(banco.estado().materias.len(), 4);
@@ -707,7 +711,7 @@ fn banco_da_versao_7() -> R {
     let mut banco = Banco::abrir(&caminho)?;
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 10);
+    assert_eq!(versao, 11);
     assert_eq!(banco.historico()?, (1..=28).collect::<Vec<_>>());
     let estado = banco.estado();
     assert_eq!(Some(estado), passos.next());
@@ -928,7 +932,7 @@ fn banco_da_versao_8() -> R {
     let mut banco = Banco::abrir(&caminho)?;
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 10);
+    assert_eq!(versao, 11);
     assert_eq!(banco.historico()?, (1..=24).collect::<Vec<_>>());
     let estado = banco.estado();
     assert_eq!(Some(estado), passos.next());
@@ -1131,7 +1135,7 @@ fn banco_da_versao_9() -> R {
     let mut banco = Banco::abrir(&caminho)?;
     let versao: i64 =
         Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    assert_eq!(versao, 10);
+    assert_eq!(versao, 11);
     assert_eq!(banco.historico()?, (1..=39).collect::<Vec<_>>());
     let estado = banco.estado();
     assert_eq!(Some(estado), passos.next());
@@ -1146,6 +1150,59 @@ fn banco_da_versao_9() -> R {
     assert!(estado.revisoes.is_empty());
     assert_eq!(estado.intervalos, None);
     assert_eq!(estado.intervalos_das_revisoes(), [7, 30]);
+    while let Some(lote) = banco.desfazer()? {
+        assert_eq!(Some(banco.estado()), passos.next(), "desfazer {lote}");
+    }
+    assert_eq!(banco.estado(), &Estado::default());
+    while let Some(lote) = banco.refazer()? {
+        assert_eq!(Some(banco.estado()), passos.next(), "refazer {lote}");
+    }
+    assert_eq!(passos.next(), None);
+    assert_eq!(Banco::abrir(&caminho)?.estado(), banco.estado());
+    drop(banco);
+    let _ = std::fs::remove_dir_all(&p);
+    Ok(())
+}
+
+/// O que a versão 10 deixou em `banco_v10_passos.json`.
+#[derive(serde::Deserialize)]
+struct PassosDaV10 {
+    agora: DateTime,
+    /// O `motor::hoje` e o `lembretes::ler` em `agora`.
+    tela: serde_json::Value,
+    pendencias: serde_json::Value,
+    previsao: BTreeMap<MateriaId, Date>,
+    /// Como em `PassosDaV8`.
+    passos: Vec<Estado>,
+}
+
+#[test]
+fn banco_da_versao_10() -> R {
+    // fixtures/banco_v10.db: criado pelo código da versão 10, com os 39 primeiros lotes do da versão 9
+    // e mais 11: intervalos mudados duas vezes, respostas de revisão (uma desmarcada e respondida de
+    // novo, outra desfeita pelo Histórico), dois dias de revisão e, no fim, um lote por refazer.
+    let p = pasta("v10")?;
+    let caminho = p.join("bosco.db");
+    std::fs::copy("tests/fixtures/banco_v10.db", &caminho)?;
+    let v10: PassosDaV10 = serde_json::from_str(include_str!("fixtures/banco_v10_passos.json"))?;
+    let mut passos = v10.passos.iter();
+    let mut banco = Banco::abrir(&caminho)?;
+    let versao: i64 =
+        Connection::open(&caminho)?.pragma_query_value(None, "user_version", |l| l.get(0))?;
+    assert_eq!(versao, 11);
+    assert_eq!(banco.historico()?, (1..=49).collect::<Vec<_>>());
+    let estado = banco.estado();
+    assert_eq!(Some(estado), passos.next());
+    let tela = serde_json::to_value(motor::hoje(estado, v10.agora))?;
+    assert!(contem(&tela, &v10.tela), "{tela:#}");
+    let pendencias = serde_json::to_value(lembretes::ler(estado, v10.agora))?;
+    assert!(contem(&pendencias, &v10.pendencias), "{pendencias:#}");
+    assert_eq!(
+        motor::encaixar(estado, v10.agora.date()).previsao,
+        v10.previsao
+    );
+    assert!(!estado.revisoes.is_empty() && estado.intervalos.is_some());
+    assert!(estado.categorias_de_simulado.is_empty() && estado.simulados.is_empty());
     while let Some(lote) = banco.desfazer()? {
         assert_eq!(Some(banco.estado()), passos.next(), "desfazer {lote}");
     }
@@ -1234,5 +1291,45 @@ fn dia_de_revisao_vai_e_volta() -> R {
         tipo: TipoDia::Revisao,
     }];
     assert_eq!(ida_e_volta("dia-de-revisao", &plano)?, plano);
+    Ok(())
+}
+
+/// A ordem das áreas é a da tela, e não a dos números; zero acerto não é área em branco.
+#[test]
+fn simulados_vao_e_voltam() -> R {
+    let mut plano = exemplo_aplicado()?;
+    let mut apagada = simulados::com_areas("ENEM", &[1]);
+    apagada.apagada = Some(date(2027, 1, 20));
+    plano.categorias_de_simulado = (1..)
+        .map(CategoriaDeSimuladoId)
+        .zip([
+            simulados::com_areas("ENEM", &[3, 1, 7, 2]),
+            simulados::inteira("Treinamento", Some(40)),
+            simulados::inteira("Redação", None),
+            apagada,
+        ])
+        .collect();
+    let registros = [
+        simulados::simulado("Só feita", &[]),
+        simulados::simulado("ENEM 2011 Regular", &[(2, 0, 45)]),
+        Simulado {
+            minutos: Some(312),
+            ..simulados::simulado(
+                "Todas",
+                &[(1, 35, 45), (2, 27, 45), (3, 24, 45), (7, 20, 25)],
+            )
+        },
+        Simulado {
+            categoria: CategoriaDeSimuladoId(2),
+            minutos: Some(25),
+            ..simulados::simulado("Lista 1", &[(0, 11, 15)])
+        },
+        Simulado {
+            apagado: Some(date(2027, 1, 3)),
+            ..simulados::simulado("ENEM 2010", &[(1, 30, 45)])
+        },
+    ];
+    plano.simulados = (1..).map(SimuladoId).zip(registros).collect();
+    assert_eq!(ida_e_volta("simulados", &plano)?, plano);
     Ok(())
 }

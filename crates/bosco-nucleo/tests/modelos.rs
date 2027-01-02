@@ -5,7 +5,7 @@ use std::error::Error;
 
 use bosco_nucleo::banco::Erro;
 use bosco_nucleo::modelo::{
-    Bloco, Celula, Conteudo, Estado, Materia, MateriaId, TipoAssunto, TipoFase,
+    Bloco, Celula, Conteudo, Estado, Formato, Materia, MateriaId, TipoAssunto, TipoFase,
 };
 use bosco_nucleo::modelos::{self, Modelo, RetaFinal, UsoDoPeriodo};
 use bosco_nucleo::operacoes::{self, Operacao};
@@ -1094,4 +1094,38 @@ fn grade_enem_com_a_tarde_dividida_em_tres() {
         grade_enem(&blocos, &SEMANA, UsoDoPeriodo::UmaMateria),
         "13335 12223 16662 14446 1R656 SSSS."
     );
+}
+
+/// A tabela das prontas, na spec.
+#[test]
+fn categorias_de_simulado_prontas() {
+    let prontas = modelos::categorias_de_simulado();
+    let nomes: Vec<&str> = prontas.iter().map(|c| c.nome.as_str()).collect();
+    assert_eq!(
+        nomes,
+        ["ENEM", "Treinamento ENEM", "ENCCEJA · Fatec · UERJ"]
+    );
+    let areas = |formato: &Formato| match formato {
+        Formato::Areas(areas) => areas
+            .iter()
+            .map(|a| format!("{} {} {} {}", a.id, a.nome, a.cor, a.questoes))
+            .collect(),
+        Formato::Inteira { .. } => Vec::new(),
+    };
+    assert_eq!(
+        areas(&prontas[0].formato),
+        [
+            "1 Linguagens materia/lin 45",
+            "2 Humanas materia/hum 45",
+            "3 Natureza materia/nat 45",
+            "4 Matemática materia/mat 45"
+        ]
+    );
+    let treino = Formato::Inteira {
+        questoes: 15,
+        meta: Some(40),
+    };
+    assert_eq!(prontas[1].formato, treino);
+    assert_eq!(areas(&prontas[2].formato), ["1 Matemática materia/mat 30"]);
+    assert!(prontas.iter().all(|c| c.apagada.is_none()));
 }

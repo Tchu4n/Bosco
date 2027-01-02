@@ -9,10 +9,11 @@ use rusqlite::{OptionalExtension, Transaction, params};
 
 use crate::banco::Erro;
 use crate::modelo::{
-    Agendada, Aniversario, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, BlocoDaRotina,
-    Categoria, CategoriaId, Celula, Conteudo, DiaEspecial, Fase, Feita, Lembrete, LembreteFeito,
-    LembreteId, Linha, Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao,
-    RespostaDaRevisao, RevisaoRespondida, RotinaDoPlano, Tarefa, TipoAssunto, TipoDeLembrete,
+    Acerto, Agendada, Aniversario, Area, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco,
+    BlocoDaRotina, Categoria, CategoriaDeSimulado, CategoriaDeSimuladoId, CategoriaId, Celula,
+    Conteudo, DiaEspecial, Fase, Feita, Formato, Lembrete, LembreteFeito, LembreteId, Linha,
+    Materia, MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao, RespostaDaRevisao,
+    RevisaoRespondida, RotinaDoPlano, Simulado, SimuladoId, Tarefa, TipoAssunto, TipoDeLembrete,
     TipoDia, TipoFase,
 };
 
@@ -25,6 +26,10 @@ use crate::modelo::{
 /// Falha do SQLite.
 pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
     for tabela in [
+        "acerto_de_simulado",
+        "simulado",
+        "area_de_simulado",
+        "categoria_de_simulado",
         "revisao",
         "lembrete_feito",
         "lembrete",
@@ -101,11 +106,24 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
             m.apagada.map(|d| d.to_string())
         ])?;
     }
+    gravar_filas(tx, &plano.filas)?;
+    gravar_agenda(tx, plano)?;
+    gravar_grade(tx, plano)?;
+    gravar_rotinas(tx, &plano.rotinas)?;
+    gravar_lembretes(tx, plano)?;
+    gravar_revisoes(tx, &plano.revisoes)?;
+    gravar_simulados(tx, plano)
+}
+
+fn gravar_filas(
+    tx: &Transaction<'_>,
+    filas: &BTreeMap<MateriaId, Vec<Assunto>>,
+) -> Result<(), Erro> {
     let mut fila = tx.prepare_cached("INSERT INTO fila (materia) VALUES (?1)")?;
     let mut assunto = tx.prepare_cached(
         "INSERT INTO assunto (id, materia, ordem, nome, blocos, adiamentos, tipo) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
     )?;
-    for (id, assuntos) in &plano.filas {
+    for (id, assuntos) in filas {
         fila.execute([id.0])?;
         for (ordem, a) in (0_u32..).zip(assuntos) {
             assunto.execute(params![
@@ -119,11 +137,133 @@ pub fn gravar(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
             ])?;
         }
     }
-    gravar_agenda(tx, plano)?;
-    gravar_grade(tx, plano)?;
-    gravar_rotinas(tx, &plano.rotinas)?;
-    gravar_lembretes(tx, plano)?;
-    gravar_revisoes(tx, &plano.revisoes)
+    Ok(())
+}
+
+/// Os simulados e as categorias deles.
+fn gravar_simulados(tx: &Transaction<'_>, plano: &Plano) -> Result<(), Erro> {
+    let mut categoria = tx.prepare_cached(
+        "INSERT INTO categoria_de_simulado (id, nome, questoes, meta, apagada) VALUES (?1, ?2, ?3, ?4, ?5)",
+    )?;
+    let mut area = tx.prepare_cached(
+        "INSERT INTO area_de_simulado (categoria, area, ordem, nome, cor, questoes) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+    )?;
+    for (id, c) in &plano.categorias_de_simulado {
+        let (areas, questoes, meta) = match &c.formato {
+            Formato::Areas(areas) => (&areas[..], None, None),
+            Formato::Inteira { questoes, meta } => (&[][..], Some(*questoes), *meta),
+        };
+        let apagada = c.apagada.map(|d| d.to_string());
+        categoria.execute(params![id.0, c.nome, questoes, meta, apagada])?;
+        for (ordem, a) in (0_u32..).zip(areas) {
+            area.execute(params![id.0, a.id, ordem, a.nome, a.cor, a.questoes])?;
+        }
+    }
+    let mut simulado = tx.prepare_cached(
+        "INSERT INTO simulado (id, categoria, prova, data, minutos, apagado) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+    )?;
+    let mut acerto = tx.prepare_cached(
+        "INSERT INTO acerto_de_simulado (simulado, area, certas, questoes) VALUES (?1, ?2, ?3, ?4)",
+    )?;
+    for (id, s) in &plano.simulados {
+        simulado.execute(params![
+            id.0,
+            s.categoria.0,
+            s.prova,
+            s.data.to_string(),
+            s.minutos,
+            s.apagado.map(|d| d.to_string())
+        ])?;
+        for a in &s.acertos {
+            acerto.execute(params![id.0, a.area, a.certas, a.questoes])?;
+        }
+    }
+    Ok(())
+}
+
+fn ler_categorias_de_simulado(
+    tx: &Transaction<'_>,
+) -> Result<BTreeMap<CategoriaDeSimuladoId, CategoriaDeSimulado>, Erro> {
+    let mut consulta = tx.prepare_cached(
+        "SELECT categoria, area, nome, cor, questoes FROM area_de_simulado ORDER BY categoria, ordem",
+    )?;
+    let mut areas: BTreeMap<u32, Vec<Area>> = BTreeMap::new();
+    for linha in consulta.query_map([], |l| {
+        Ok((
+            l.get(0)?,
+            Area {
+                id: l.get(1)?,
+                nome: l.get(2)?,
+                cor: l.get(3)?,
+                questoes: l.get(4)?,
+            },
+        ))
+    })? {
+        let (categoria, area) = linha?;
+        areas.entry(categoria).or_default().push(area);
+    }
+    let mut consulta =
+        tx.prepare_cached("SELECT id, nome, questoes, meta, apagada FROM categoria_de_simulado")?;
+    let categorias = consulta
+        .query_map([], |l| {
+            let id = l.get(0)?;
+            let formato = match l.get(2)? {
+                Some(questoes) => Formato::Inteira {
+                    questoes,
+                    meta: l.get(3)?,
+                },
+                None => Formato::Areas(areas.remove(&id).unwrap_or_default()),
+            };
+            Ok((
+                CategoriaDeSimuladoId(id),
+                CategoriaDeSimulado {
+                    nome: l.get(1)?,
+                    formato,
+                    apagada: data_opcional(l, 4)?,
+                },
+            ))
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(categorias)
+}
+
+fn ler_simulados(tx: &Transaction<'_>) -> Result<BTreeMap<SimuladoId, Simulado>, Erro> {
+    let mut consulta = tx.prepare_cached(
+        "SELECT simulado, area, certas, questoes FROM acerto_de_simulado ORDER BY simulado, area",
+    )?;
+    let mut acertos: BTreeMap<u32, Vec<Acerto>> = BTreeMap::new();
+    for linha in consulta.query_map([], |l| {
+        Ok((
+            l.get(0)?,
+            Acerto {
+                area: l.get(1)?,
+                certas: l.get(2)?,
+                questoes: l.get(3)?,
+            },
+        ))
+    })? {
+        let (simulado, acerto) = linha?;
+        acertos.entry(simulado).or_default().push(acerto);
+    }
+    let mut consulta =
+        tx.prepare_cached("SELECT id, categoria, prova, data, minutos, apagado FROM simulado")?;
+    let simulados = consulta
+        .query_map([], |l| {
+            let id = l.get(0)?;
+            Ok((
+                SimuladoId(id),
+                Simulado {
+                    categoria: CategoriaDeSimuladoId(l.get(1)?),
+                    prova: l.get(2)?,
+                    data: data(l, 3)?,
+                    minutos: l.get(4)?,
+                    acertos: acertos.remove(&id).unwrap_or_default(),
+                    apagado: data_opcional(l, 5)?,
+                },
+            ))
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(simulados)
 }
 
 fn gravar_revisoes(
@@ -671,6 +811,8 @@ pub fn ler(tx: &Transaction<'_>) -> Result<Plano, Erro> {
         lembretes_feitos: ler_lembretes_feitos(tx)?,
         revisoes: ler_revisoes(tx)?,
         intervalos,
+        categorias_de_simulado: ler_categorias_de_simulado(tx)?,
+        simulados: ler_simulados(tx)?,
     })
 }
 

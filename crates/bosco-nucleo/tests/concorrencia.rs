@@ -377,9 +377,9 @@ fn versao_subiu_no_meio() -> R {
         )
     };
     assert_eq!(gravado()?, (3, 1, 2));
-    outra.pragma_update(None, "user_version", 11)?;
+    outra.pragma_update(None, "user_version", 12)?;
 
-    let recusado = |r: Result<Option<u64>, Erro>| matches!(r, Err(Erro::VersaoNova(11)));
+    let recusado = |r: Result<Option<u64>, Erro>| matches!(r, Err(Erro::VersaoNova(12)));
     assert!(recusado(banco.aplicar(criar(4)).map(Some)));
     // a linha mais nova e uma do meio
     assert!(recusado(banco.desfazer_lote(2, agora).map(Some)));
@@ -390,7 +390,7 @@ fn versao_subiu_no_meio() -> R {
     assert_eq!(banco.estado(), &antes);
 
     // a recusa não deixa a transação aberta: de volta à versão daqui, grava
-    outra.pragma_update(None, "user_version", 10)?;
+    outra.pragma_update(None, "user_version", 11)?;
     assert_eq!(banco.refazer()?, Some(3));
     Ok(())
 }

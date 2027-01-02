@@ -1,6 +1,8 @@
 //! Toda mudança no plano é uma operação com inversa (`docs/sistema/operacoes-desfazer-ia.md`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::mem::discriminant;
+use std::ops::RangeInclusive;
 
 use serde::{Deserialize, Serialize};
 
@@ -8,9 +10,10 @@ use crate::banco::Erro;
 use jiff::civil::{Date, DateTime, Weekday};
 
 use crate::modelo::{
-    Agendada, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, Categoria, CategoriaId, Conteudo,
-    DiaEspecial, Estado, Fase, Feita, Lembrete, LembreteFeito, LembreteId, Linha, Materia,
-    MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao, RevisaoRespondida, RotinaDoPlano, Tarefa,
+    Acerto, Agendada, Assunto, AssuntoId, Ate, AtividadeFeita, Bloco, Categoria,
+    CategoriaDeSimulado, CategoriaDeSimuladoId, CategoriaId, Conteudo, DiaEspecial, Estado, Fase,
+    Feita, Formato, Lembrete, LembreteFeito, LembreteId, Linha, Materia, MateriaId, MudancaNaGrade,
+    Perfil, Plano, Repeticao, RevisaoRespondida, RotinaDoPlano, Simulado, SimuladoId, Tarefa,
     TipoAssunto, TipoDeLembrete, TipoDia,
 };
 use crate::modelos::{self, Modelo};
@@ -128,6 +131,18 @@ pub enum Operacao {
     DesmarcarRevisao(RevisaoRespondida),
     /// Os intervalos das revisões, em dias; `None` é o padrão. A inversa são os de antes.
     DefinirIntervalos(Option<Vec<u16>>),
+    CriarCategoriaDeSimulado(CategoriaDeSimuladoId, CategoriaDeSimulado),
+    /// Troca a categoria inteira, também a data em que foi apagada; a inversa é a de antes. Serve para
+    /// editar e para apagar.
+    DefinirCategoriaDeSimulado(CategoriaDeSimuladoId, CategoriaDeSimulado),
+    /// Só a inversa de `CriarCategoriaDeSimulado` e a troca de plano: apagar é
+    /// `DefinirCategoriaDeSimulado`. Recusada se há registro dela.
+    RemoverCategoriaDeSimulado(CategoriaDeSimuladoId),
+    CriarSimulado(SimuladoId, Simulado),
+    /// Como `DefinirCategoriaDeSimulado`, com o registro.
+    DefinirSimulado(SimuladoId, Simulado),
+    /// Só a inversa de `CriarSimulado` e a troca de plano: apagar é `DefinirSimulado`.
+    RemoverSimulado(SimuladoId),
     /// Marca que este lote desfez, pelo Histórico, o lote desse número. Não muda o plano.
     DesfezLote(u64),
 }
@@ -141,6 +156,15 @@ const NOME_CATEGORIA: usize = 24;
 /// Limites do lembrete, em caracteres (D8 do plano 12).
 const TEXTO_LEMBRETE: usize = 120;
 const REFERENCIA: usize = 200;
+
+/// Limites dos simulados e das categorias deles (D5 do plano 14); os dos nomes, em caracteres.
+const NOME_CATEGORIA_DE_SIMULADO: usize = 40;
+const NOME_AREA: usize = 24;
+const AREAS: usize = 10;
+const PROVA: usize = 60;
+const QUESTOES: RangeInclusive<u16> = 1..=1000;
+const MINUTOS_DO_SIMULADO: RangeInclusive<u16> = 1..=1440;
+const PRIMEIRO_SIMULADO: Date = jiff::civil::date(2000, 1, 1);
 
 /// Quantos intervalos de revisão a pessoa pode ter.
 const INTERVALOS: usize = 6;
@@ -209,15 +233,7 @@ impl Operacao {
                 .materias
                 .get(id)
                 .map_or_else(|| self.clone(), |m| Operacao::CriarMateria(*id, m.clone())),
-            Operacao::DefinirPlano { .. } => Operacao::DefinirPlano {
-                nome: antes.nome.clone(),
-                inicio: antes.inicio,
-                limite: antes.limite,
-                fases: antes.fases.clone(),
-                blocos: antes.blocos.clone(),
-                dias_ativos: antes.dias_ativos.clone(),
-                tempo_livre_minutos_semana: antes.tempo_livre_minutos_semana,
-            },
+            Operacao::DefinirPlano { .. } => definir_plano_de(antes),
             Operacao::DefinirRotinas(_) => Operacao::DefinirRotinas(antes.rotinas.clone()),
             Operacao::DefinirDatas { ate, .. } => Operacao::DefinirDatas {
                 nome: antes.nome.clone(),
@@ -265,6 +281,12 @@ impl Operacao {
             Operacao::MarcarRevisao(r) => Operacao::DesmarcarRevisao(*r),
             Operacao::DesmarcarRevisao(r) => Operacao::MarcarRevisao(*r),
             Operacao::DefinirIntervalos(_) => Operacao::DefinirIntervalos(antes.intervalos.clone()),
+            Operacao::CriarCategoriaDeSimulado(..)
+            | Operacao::DefinirCategoriaDeSimulado(..)
+            | Operacao::RemoverCategoriaDeSimulado(_)
+            | Operacao::CriarSimulado(..)
+            | Operacao::DefinirSimulado(..)
+            | Operacao::RemoverSimulado(_) => self.inversa_de_simulado(antes),
             Operacao::DesfezLote(_) => self.clone(),
         }
     }
@@ -296,8 +318,33 @@ impl Operacao {
         }
     }
 
-    /// A operação como vai ser gravada: o nome da matéria sem os espaços das pontas, e os textos do
-    /// lembrete e da categoria também numa linha só. Fica fora de `aplicar`, para o histórico antigo
+    /// `inversa` das operações dos simulados e das categorias deles.
+    fn inversa_de_simulado(&self, antes: &Estado) -> Operacao {
+        let categoria = |id| antes.categorias_de_simulado.get(id).cloned();
+        let simulado = |id| antes.simulados.get(id).cloned();
+        match self {
+            Operacao::CriarCategoriaDeSimulado(id, _) => {
+                Some(Operacao::RemoverCategoriaDeSimulado(*id))
+            }
+            Operacao::DefinirCategoriaDeSimulado(id, _) => {
+                categoria(id).map(|c| Operacao::DefinirCategoriaDeSimulado(*id, c))
+            }
+            Operacao::RemoverCategoriaDeSimulado(id) => {
+                categoria(id).map(|c| Operacao::CriarCategoriaDeSimulado(*id, c))
+            }
+            Operacao::CriarSimulado(id, _) => Some(Operacao::RemoverSimulado(*id)),
+            Operacao::DefinirSimulado(id, _) => {
+                simulado(id).map(|s| Operacao::DefinirSimulado(*id, s))
+            }
+            Operacao::RemoverSimulado(id) => simulado(id).map(|s| Operacao::CriarSimulado(*id, s)),
+            _ => None,
+        }
+        .unwrap_or_else(|| self.clone())
+    }
+
+    /// A operação como vai ser gravada: o nome da matéria sem os espaços das pontas, os textos do
+    /// lembrete e da categoria também numa linha só, e os dos simulados, além disso, sem espaços
+    /// repetidos, com os acertos em ordem de área. Fica fora de `aplicar`, para o histórico antigo
     /// refazer igual.
     #[must_use]
     pub(crate) fn arrumada(mut self) -> Operacao {
@@ -316,6 +363,19 @@ impl Operacao {
                 l.texto = numa_linha(&l.texto);
                 l.referencia = numa_linha(&l.referencia);
             }
+            Operacao::CriarCategoriaDeSimulado(_, c)
+            | Operacao::DefinirCategoriaDeSimulado(_, c) => {
+                c.nome = sem_espacos_a_mais(&c.nome);
+                if let Formato::Areas(areas) = &mut c.formato {
+                    for a in areas {
+                        a.nome = sem_espacos_a_mais(&a.nome);
+                    }
+                }
+            }
+            Operacao::CriarSimulado(_, s) | Operacao::DefinirSimulado(_, s) => {
+                s.prova = sem_espacos_a_mais(&s.prova);
+                s.acertos.sort_by_key(|a| a.area);
+            }
             _ => {}
         }
         self
@@ -329,7 +389,8 @@ impl Operacao {
     /// nome da pessoa com mais de 40 caracteres; plano sem bloco, sem dia de estudo ou com blocos que
     /// se sobrepõem, ou com fases fora de ordem; rotinas que não valem; categoria ou lembrete que
     /// não vale (`conferir_categoria`, `conferir_lembrete`), ou marcar um lembrete que não existe;
-    /// responder à revisão de um assunto que não existe, ou intervalos que não valem.
+    /// responder à revisão de um assunto que não existe, ou intervalos que não valem; simulado ou
+    /// categoria de simulado que não vale (`conferir_simulado`, `conferir_categoria_de_simulado`).
     pub fn validar(&self, estado: &Estado) -> Result<(), Erro> {
         match self {
             Operacao::CriarAssunto(a)
@@ -373,6 +434,13 @@ impl Operacao {
                 return Err(Erro::RevisaoMudou);
             }
             Operacao::DefinirIntervalos(Some(dias)) => conferir_intervalos(dias)?,
+            Operacao::CriarCategoriaDeSimulado(id, c)
+            | Operacao::DefinirCategoriaDeSimulado(id, c) => {
+                conferir_categoria_de_simulado(*id, c, estado)?;
+            }
+            Operacao::CriarSimulado(_, s) | Operacao::DefinirSimulado(_, s) => {
+                conferir_simulado(s, estado)?;
+            }
             Operacao::DefinirPerfil(perfil) => conferir_perfil(perfil)?,
             Operacao::DefinirRotinas(rotinas) => conferir_rotinas(rotinas)?,
             // o nome é conferido em `datas`: o do assistente pode passar do limite e continua valendo
@@ -609,6 +677,46 @@ impl Operacao {
         Ok(())
     }
 
+    /// As operações dos simulados e das categorias deles.
+    fn aplicar_simulados(&self, estado: &mut Estado) -> Result<(), Erro> {
+        let (categorias, simulados) = (&mut estado.categorias_de_simulado, &mut estado.simulados);
+        match self {
+            Operacao::CriarCategoriaDeSimulado(id, c) => {
+                if categorias.contains_key(id) {
+                    return Err(Erro::CategoriaDeSimuladoMudou);
+                }
+                categorias.insert(*id, c.clone());
+            }
+            Operacao::DefinirCategoriaDeSimulado(id, c) => {
+                let atual = categorias.get_mut(id);
+                atual.ok_or(Erro::CategoriaDeSimuladoMudou)?.clone_from(c);
+            }
+            Operacao::RemoverCategoriaDeSimulado(id) => {
+                // o registro ficaria sem dona, e a próxima com esse número o herdaria
+                if simulados.values().any(|s| s.categoria == *id) {
+                    return Err(Erro::CategoriaDeSimuladoMudou);
+                }
+                let tirou = categorias.remove(id);
+                tirou.ok_or(Erro::CategoriaDeSimuladoMudou)?;
+            }
+            Operacao::CriarSimulado(id, s) => {
+                if simulados.contains_key(id) {
+                    return Err(Erro::SimuladoMudou);
+                }
+                simulados.insert(*id, s.clone());
+            }
+            Operacao::DefinirSimulado(id, s) => {
+                let atual = simulados.get_mut(id);
+                atual.ok_or(Erro::SimuladoMudou)?.clone_from(s);
+            }
+            Operacao::RemoverSimulado(id) => {
+                simulados.remove(id).ok_or(Erro::SimuladoMudou)?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     /// As operações dos assuntos: a ordem da fila é a da lista, e não a dos números.
     fn aplicar_fila(&self, estado: &mut Estado) -> Result<(), Erro> {
         match self {
@@ -781,6 +889,12 @@ impl Operacao {
             Operacao::MarcarRevisao(_)
             | Operacao::DesmarcarRevisao(_)
             | Operacao::DefinirIntervalos(_) => self.aplicar_revisoes(estado)?,
+            Operacao::CriarCategoriaDeSimulado(..)
+            | Operacao::DefinirCategoriaDeSimulado(..)
+            | Operacao::RemoverCategoriaDeSimulado(_)
+            | Operacao::CriarSimulado(..)
+            | Operacao::DefinirSimulado(..)
+            | Operacao::RemoverSimulado(_) => self.aplicar_simulados(estado)?,
             Operacao::DesfezLote(_) => {}
         }
         Ok(())
@@ -932,6 +1046,91 @@ fn conferir_intervalos(dias: &[u16]) -> Result<(), Erro> {
     let em_ordem = dias.windows(2).all(|par| par[0] < par[1]);
     if dias.len() > INTERVALOS || !em_ordem || dias.iter().any(|n| !(1..=365).contains(n)) {
         return Err(Erro::IntervalosInvalidos);
+    }
+    Ok(())
+}
+
+/// Sem quebra de linha, nem espaço nas pontas ou repetido.
+fn sem_espacos_a_mais(texto: &str) -> String {
+    texto.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// O nome, diferente do das outras que não foram apagadas; as áreas ou o total; e, se já há registro,
+/// o mesmo formato, com todas as áreas que têm resultado. Conta também o registro apagado, que pode
+/// voltar.
+fn conferir_categoria_de_simulado(
+    id: CategoriaDeSimuladoId,
+    c: &CategoriaDeSimulado,
+    estado: &Estado,
+) -> Result<(), Erro> {
+    // como vai ser gravado, sem olhar maiúsculas
+    let chave = |t: &str| sem_espacos_a_mais(t).to_lowercase();
+    let cabe = |t: &str, limite| (1..=limite).contains(&sem_espacos_a_mais(t).chars().count());
+    if !cabe(&c.nome, NOME_CATEGORIA_DE_SIMULADO) {
+        return Err(Erro::NomeDeCategoriaDeSimuladoInvalido);
+    }
+    let mut outras = estado.categorias_de_simulado.iter();
+    if c.apagada.is_none()
+        && outras.any(|(x, o)| *x != id && o.apagada.is_none() && chave(&o.nome) == chave(&c.nome))
+    {
+        return Err(Erro::NomeDeCategoriaDeSimuladoRepetido);
+    }
+    match &c.formato {
+        Formato::Areas(areas) => {
+            let numeros: BTreeSet<u8> = areas.iter().map(|a| a.id).collect();
+            let nomes: BTreeSet<String> = areas.iter().map(|a| chave(&a.nome)).collect();
+            if !(1..=AREAS).contains(&areas.len())
+                || numeros.contains(&0)
+                || numeros.len() != areas.len()
+                || nomes.len() != areas.len()
+                || !areas.iter().all(|a| cabe(&a.nome, NOME_AREA))
+            {
+                return Err(Erro::AreasInvalidas);
+            }
+            if !areas.iter().all(|a| QUESTOES.contains(&a.questoes)) {
+                return Err(Erro::QuestoesInvalidas);
+            }
+        }
+        Formato::Inteira { questoes, meta } => {
+            if !QUESTOES.contains(questoes) {
+                return Err(Erro::QuestoesInvalidas);
+            }
+            if meta.is_some_and(|m| !MINUTOS_DO_SIMULADO.contains(&m)) {
+                return Err(Erro::MetaInvalida);
+            }
+        }
+    }
+    let antes = estado.categorias_de_simulado.get(&id).map(|c| &c.formato);
+    let troca = antes.is_some_and(|f| discriminant(f) != discriminant(&c.formato));
+    let mut registros = estado.simulados.values().filter(|s| s.categoria == id);
+    if registros.any(|s| troca || !s.acertos.iter().all(|a| c.formato.tem(a.area))) {
+        return Err(Erro::AreaEmUso);
+    }
+    Ok(())
+}
+
+/// A prova, a data, o tempo e os acertos dentro dos limites, cada um de uma área da categoria. A
+/// categoria pode estar apagada, como num plano importado; quem salva pela tela confere isso e a data
+/// de hoje.
+fn conferir_simulado(s: &Simulado, estado: &Estado) -> Result<(), Erro> {
+    if !(1..=PROVA).contains(&sem_espacos_a_mais(&s.prova).chars().count()) {
+        return Err(Erro::ProvaInvalida);
+    }
+    if s.data < PRIMEIRO_SIMULADO {
+        return Err(Erro::DataDoSimuladoInvalida);
+    }
+    if s.minutos.is_some_and(|m| !MINUTOS_DO_SIMULADO.contains(&m)) {
+        return Err(Erro::TempoInvalido);
+    }
+    let categoria = estado.categorias_de_simulado.get(&s.categoria);
+    let formato = &categoria.ok_or(Erro::CategoriaDeSimuladoMudou)?.formato;
+    if !s.acertos.iter().all(|a| QUESTOES.contains(&a.questoes)) {
+        return Err(Erro::QuestoesInvalidas);
+    }
+    let areas: BTreeSet<u8> = s.acertos.iter().map(|a| a.area).collect();
+    let vale = |a: &Acerto| formato.tem(a.area) && a.certas <= a.questoes;
+    if areas.len() != s.acertos.len() || !s.acertos.iter().all(vale) {
+        return Err(Erro::AcertosInvalidos);
     }
     Ok(())
 }
@@ -1123,6 +1322,7 @@ fn tirar(estado: &Estado) -> impl Iterator<Item = Operacao> + '_ {
                 .map(|r| Operacao::DesmarcarRevisao(*r)),
         )
         .chain((estado.intervalos.is_some()).then_some(Operacao::DefinirIntervalos(None)))
+        .chain(tirar_simulados(estado))
         .chain(
             estado
                 .lembretes
@@ -1183,6 +1383,40 @@ fn tirar(estado: &Estado) -> impl Iterator<Item = Operacao> + '_ {
         )
 }
 
+/// Os registros antes das categorias, que não saem com registro.
+fn tirar_simulados(estado: &Estado) -> impl Iterator<Item = Operacao> + '_ {
+    let categorias = estado.categorias_de_simulado.keys();
+    let simulados = estado.simulados.keys();
+    simulados
+        .map(|id| Operacao::RemoverSimulado(*id))
+        .chain(categorias.map(|id| Operacao::RemoverCategoriaDeSimulado(*id)))
+}
+
+/// O nome, as datas, as fases e a rotina do começo de `estado`.
+fn definir_plano_de(estado: &Estado) -> Operacao {
+    Operacao::DefinirPlano {
+        nome: estado.nome.clone(),
+        inicio: estado.inicio,
+        limite: estado.limite,
+        fases: estado.fases.clone(),
+        blocos: estado.blocos.clone(),
+        dias_ativos: estado.dias_ativos.clone(),
+        tempo_livre_minutos_semana: estado.tempo_livre_minutos_semana,
+    }
+}
+
+/// As categorias antes dos registros delas.
+fn por_simulados(
+    categorias: BTreeMap<CategoriaDeSimuladoId, CategoriaDeSimulado>,
+    simulados: BTreeMap<SimuladoId, Simulado>,
+) -> impl Iterator<Item = Operacao> {
+    let simulados = simulados.into_iter();
+    categorias
+        .into_iter()
+        .map(|(id, c)| Operacao::CriarCategoriaDeSimulado(id, c))
+        .chain(simulados.map(|(id, s)| Operacao::CriarSimulado(id, s)))
+}
+
 /// As respostas e os intervalos do plano que entra. A resposta sem dono fica de fora (D4 do plano
 /// 13).
 fn por_revisoes(plano: &Plano) -> Vec<Operacao> {
@@ -1199,8 +1433,8 @@ fn por_revisoes(plano: &Plano) -> Vec<Operacao> {
 }
 
 /// As operações que trocam `estado` por `plano`: tiram as feitas (também as atividades), os
-/// assuntos, as respostas das revisões, os intervalos, os lembretes, as categorias e as matérias de
-/// agora e põem as do plano. Num lote só, um desfazer volta ao estado de antes.
+/// assuntos, as respostas das revisões, os intervalos, os lembretes, os simulados, as categorias e as
+/// matérias de agora e põem as do plano. Num lote só, um desfazer volta ao estado de antes.
 #[must_use]
 pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
     let revisoes = por_revisoes(&plano);
@@ -1257,6 +1491,7 @@ pub fn importar(estado: &Estado, plano: Plano) -> Vec<Operacao> {
                 .into_iter()
                 .map(Operacao::MarcarLembrete),
         )
+        .chain(por_simulados(plano.categorias_de_simulado, plano.simulados))
         .chain(
             plano
                 .filas

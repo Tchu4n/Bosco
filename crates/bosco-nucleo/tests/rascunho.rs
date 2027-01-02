@@ -11,9 +11,9 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use bosco_nucleo::banco::{Banco, Erro};
-use bosco_nucleo::modelo::{Bloco, Conteudo, MateriaId, Plano, TipoFase};
-use bosco_nucleo::modelos::{ICONES_DE_CATEGORIA, Modelo, RetaFinal, UsoDoPeriodo};
-use bosco_nucleo::operacoes::{self, Autor};
+use bosco_nucleo::modelo::{Bloco, CategoriaDeSimuladoId, Conteudo, MateriaId, Plano, TipoFase};
+use bosco_nucleo::modelos::{self, ICONES_DE_CATEGORIA, Modelo, RetaFinal, UsoDoPeriodo};
+use bosco_nucleo::operacoes::{self, Autor, Lote, Operacao};
 use bosco_nucleo::rascunho::{self, AvisoRascunho, MateriaDoRascunho, Rascunho};
 use bosco_nucleo::rotina::{self, FimDoPlano};
 use jiff::ToSpan;
@@ -568,6 +568,60 @@ fn comecar() -> R {
         );
         banco.desfazer()?;
         assert!(banco.estado().categorias.is_empty());
+    }
+    Ok(())
+}
+
+/// As três no ENEM e nenhuma no do zero. A que já existe não se repete; o nome da apagada está livre,
+/// mas o número dela, não.
+#[test]
+fn comecar_cria_as_categorias_de_simulado() -> R {
+    let mut zero = do_zero();
+    zero.limite = Some(d(2027, 6, 30));
+    zero.materias.push(materia("Latim".into(), true));
+    let prontas = modelos::categorias_de_simulado();
+    let [nova, treino, outras] = &prontas[..] else {
+        return Err("não são três".into());
+    };
+    let mut apagada = nova.clone();
+    apagada.apagada = Some(AGORA.date());
+    let mut minuscula = nova.clone();
+    minuscula.nome = "enem".into();
+    for (nome, r, antes, depois) in [
+        ("simulados-zero", zero, None, vec![]),
+        ("simulados-enem", enem(), None, vec![nova, treino, outras]),
+        (
+            "simulados-com-enem",
+            enem(),
+            Some(&minuscula),
+            vec![&minuscula, treino, outras],
+        ),
+        (
+            "simulados-com-apagada",
+            enem(),
+            Some(&apagada),
+            vec![&apagada, nova, treino, outras],
+        ),
+    ] {
+        let pasta = Pasta::nova(nome)?;
+        let mut banco = Banco::abrir(&pasta.banco())?;
+        if let Some(c) = antes {
+            banco.aplicar(Lote {
+                id: 0,
+                autor: Autor::Pessoa,
+                operacoes: vec![Operacao::CriarCategoriaDeSimulado(
+                    CategoriaDeSimuladoId(1),
+                    c.clone(),
+                )],
+            })?;
+        }
+        banco.criar_plano(&r)?;
+        let criadas = &banco.estado().categorias_de_simulado;
+        let esperadas = (1..).map(CategoriaDeSimuladoId).zip(depois.into_iter());
+        assert!(
+            criadas.iter().map(|(id, c)| (*id, c)).eq(esperadas),
+            "{nome}: {criadas:?}"
+        );
     }
     Ok(())
 }

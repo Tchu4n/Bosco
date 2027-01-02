@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::banco::Erro;
 use crate::modelo::{
-    Assunto, AssuntoId, Bloco, CategoriaId, Celula, Estado, Fase, Materia, MateriaId, Perfil,
-    TipoAssunto, TipoFase,
+    Assunto, AssuntoId, Bloco, CategoriaDeSimuladoId, CategoriaId, Celula, Estado, Fase, Materia,
+    MateriaId, Perfil, TipoAssunto, TipoFase,
 };
 use crate::modelos::{self, Modelo, RetaFinal, UsoDoPeriodo};
 use crate::operacoes::{self, LIMITE_MAXIMO, NOME_MATERIA, Operacao};
@@ -465,9 +465,30 @@ impl Rascunho {
                 )
                 .map(|(id, c)| Operacao::CriarCategoria(id, c)),
         );
+        if self.modelo == Modelo::Enem {
+            operacoes.extend(criar_categorias_de_simulado(estado));
+        }
         operacoes.extend(assuntos);
         Ok(operacoes)
     }
+}
+
+/// As categorias de simulado prontas que faltam em `estado`; o nome de uma apagada está livre, mas o
+/// número dela, não.
+fn criar_categorias_de_simulado(estado: &Estado) -> impl Iterator<Item = Operacao> {
+    let existe = |nome: &str| {
+        let mut categorias = estado.categorias_de_simulado.values();
+        categorias.any(|c| c.apagada.is_none() && c.nome.to_lowercase() == nome.to_lowercase())
+    };
+    let maior = estado.categorias_de_simulado.keys().map(|c| c.0).max();
+    (maior.unwrap_or(0).saturating_add(1)..)
+        .map(CategoriaDeSimuladoId)
+        .zip(
+            modelos::categorias_de_simulado()
+                .into_iter()
+                .filter(move |c| !existe(&c.nome)),
+        )
+        .map(|(id, c)| Operacao::CriarCategoriaDeSimulado(id, c))
 }
 
 /// Os assuntos com texto, sem os espaços das pontas; os vazios saem.

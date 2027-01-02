@@ -2,15 +2,19 @@
 
 #[path = "comum/aula.rs"]
 mod aula;
+#[allow(dead_code)] // cada suíte usa uma parte
+#[path = "comum/simulados.rs"]
+mod simulados;
 
 use std::error::Error;
 
 use aula::com_aula;
 use bosco_nucleo::banco::Banco;
 use bosco_nucleo::modelo::{
-    Aniversario, AssuntoId, Ate, BlocoDaRotina, Categoria, CategoriaId, Conteudo, Lembrete,
-    LembreteFeito, LembreteId, Linha, MateriaId, MudancaNaGrade, Perfil, Plano, Repeticao,
-    RespostaDaRevisao, RevisaoRespondida, RotinaDoPlano, Tarefa, TipoDeLembrete, TipoDia,
+    Aniversario, AssuntoId, Ate, BlocoDaRotina, Categoria, CategoriaDeSimuladoId, CategoriaId,
+    Conteudo, Lembrete, LembreteFeito, LembreteId, Linha, MateriaId, MudancaNaGrade, Perfil, Plano,
+    Repeticao, RespostaDaRevisao, RevisaoRespondida, RotinaDoPlano, Simulado, SimuladoId, Tarefa,
+    TipoDeLembrete, TipoDia,
 };
 use bosco_nucleo::modelos;
 use bosco_nucleo::motor::encaixar;
@@ -418,6 +422,91 @@ fn importar_troca_as_revisoes() -> Result<(), Box<dyn Error>> {
         banco.desfazer()?;
         assert_eq!(banco.recarregar()?, &antes);
     }
+    drop(banco);
+    let _ = std::fs::remove_dir_all(&pasta);
+    Ok(())
+}
+
+/// As categorias de simulado e os registros são os do plano novo, com os mesmos números ou não, e
+/// também os apagados; o JSON que não os tem deixa o plano sem nenhum.
+#[test]
+fn importar_troca_os_simulados() -> Result<(), Box<dyn Error>> {
+    let pasta =
+        std::env::temp_dir().join(format!("bosco-importar-simulados-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    std::fs::create_dir_all(&pasta)?;
+    let mut banco = Banco::abrir(&pasta.join("bosco.db"))?;
+    banco.semear_exemplo()?;
+    let (um, dois) = (CategoriaDeSimuladoId(1), CategoriaDeSimuladoId(2));
+    let apagado = Some(date(2027, 1, 3));
+    let mut escondida = simulados::inteira("Listas", Some(40));
+    escondida.apagada = apagado;
+    let da_lista = Simulado {
+        categoria: dois,
+        ..simulados::simulado("Lista 1", &[(0, 11, 15)])
+    };
+    let sem = Simulado {
+        apagado,
+        ..simulados::simulado("ENEM 2010", &[])
+    };
+    banco.aplicar(Lote {
+        id: 0,
+        autor: Autor::Pessoa,
+        operacoes: vec![
+            Operacao::CriarCategoriaDeSimulado(um, simulados::com_areas("ENEM", &[2, 1])),
+            Operacao::CriarCategoriaDeSimulado(dois, escondida.clone()),
+            Operacao::CriarSimulado(
+                SimuladoId(1),
+                simulados::simulado("ENEM 2011", &[(1, 35, 45)]),
+            ),
+            Operacao::CriarSimulado(SimuladoId(2), da_lista.clone()),
+            Operacao::CriarSimulado(SimuladoId(3), sem.clone()),
+        ],
+    })?;
+    let antes = banco.estado().clone();
+    assert_eq!(antes.simulados.len(), 3);
+
+    // os mesmos números, de outras coisas
+    let mut plano = com_aula(include_str!("fixtures/enem_medicina.json").parse()?);
+    plano.categorias_de_simulado = [
+        (um, escondida),
+        (CategoriaDeSimuladoId(7), simulados::com_areas("ENEM", &[5])),
+    ]
+    .into();
+    plano.simulados = [
+        (
+            SimuladoId(1),
+            Simulado {
+                categoria: um,
+                ..da_lista
+            },
+        ),
+        (
+            SimuladoId(9),
+            Simulado {
+                categoria: CategoriaDeSimuladoId(7),
+                ..sem
+            },
+        ),
+    ]
+    .into();
+    let json = serde_json::to_string(&plano)?;
+    let lote = banco.importar(Autor::Pessoa, json.parse()?)?;
+    assert_eq!(banco.recarregar()?, &plano);
+    assert_eq!(banco.desfazer()?, Some(lote));
+    assert_eq!(banco.recarregar()?, &antes);
+    assert_eq!(banco.refazer()?, Some(lote));
+    assert_eq!(banco.recarregar()?, &plano);
+    banco.desfazer()?;
+
+    banco.importar(
+        Autor::Pessoa,
+        include_str!("fixtures/enem_medicina.json").parse()?,
+    )?;
+    let depois = banco.recarregar()?;
+    assert!(depois.categorias_de_simulado.is_empty() && depois.simulados.is_empty());
+    banco.desfazer()?;
+    assert_eq!(banco.recarregar()?, &antes);
     drop(banco);
     let _ = std::fs::remove_dir_all(&pasta);
     Ok(())
